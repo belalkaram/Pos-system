@@ -4,6 +4,9 @@
   "description": "Smart POS and Inventory Management System",
   "main": "electron-main.js",
   "author": "Smart Gourmet Systems",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
