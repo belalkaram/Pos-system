@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
+import { repriceCart, customerDiscountAmount, PricingContext } from '../services/pricing';
+
+const readList = <T,>(key: string): T[] => {
+    try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+};
 
 // Palette for categories
 const CATEGORY_COLORS = [
@@ -34,7 +39,7 @@ const CATEGORY_COLORS = [
 ];
 
 const POS: React.FC = () => {
-    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, activeShift, openShift, flushNow } = useData();
+    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, activeShift, openShift, flushNow, customers } = useData();
     const { t, language } = useLanguage();
     const { user, userRole } = useAuth();
     const { addToast } = useToastStore();
@@ -63,7 +68,19 @@ const POS: React.FC = () => {
     const [showHeldModal, setShowHeldModal] = useState(false);
     const [lastOrder, setLastOrder] = useState<Order | null>(null);
 
-    const { subtotal, serviceCharge, tax, total } = useCartCalculation(cart, settings, orderType);
+    const [customerId, setCustomerId] = useState<string>('');
+    const [priceListId, setPriceListId] = useState<string>('');
+    const pricingCtx = useMemo<PricingContext>(() => ({
+        customerId: customerId || undefined,
+        priceListId: priceListId || undefined,
+        customerPrices: readList('customer_prices'),
+        priceLists: readList<any>('price_lists').filter((l: any) => l.isActive !== false),
+        customerDiscounts: readList('customer_discounts'),
+    }), [customerId, priceListId, cart]);
+    const pricedCart = useMemo(() => repriceCart(cart, pricingCtx), [cart, pricingCtx]);
+    const itemsGross = pricedCart.reduce((n, i) => n + i.totalItemPrice * i.quantity, 0);
+    const customerDiscount = customerDiscountAmount(itemsGross, customerId || undefined, pricingCtx.customerDiscounts);
+    const { subtotal, serviceCharge, tax, total } = useCartCalculation(pricedCart, settings, orderType, customerDiscount);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
     const receivedNum = parseFloat(cashReceived) || 0;
     const changeAmount = Math.max(0, receivedNum - total);
@@ -133,6 +150,10 @@ const POS: React.FC = () => {
             return;
         }
         if (cart.length === 0) return;
+        if (method === 'credit' && !customerId) {
+            addToast('اختر العميل أولاً للبيع الآجل', 'error');
+            return;
+        }
         if (orderType === 'dine-in' && !selectedTableId) {
             addToast('يرجى اختيار الطاولة أولاً', 'error');
             return;
@@ -140,9 +161,10 @@ const POS: React.FC = () => {
 
         const order: Order = {
             id: nextOrderNumber.toString(),
-            items: [...cart],
+            items: [...pricedCart],
             subtotal,
-            discount: 0,
+            discount: customerDiscount,
+            customerId: customerId || undefined,
             serviceCharge,
             tax,
             total,
@@ -174,6 +196,7 @@ const POS: React.FC = () => {
         clearCart(); setMobileView("items");
         setCashReceived('');
         setSelectedTableId(null);
+        setCustomerId(''); setPriceListId('');
         setShowSuccessModal(false);
     };
 
@@ -382,7 +405,7 @@ const POS: React.FC = () => {
                             <ShoppingBag size={40} />
                             <p className="text-xs font-black mt-2">السلة فارغة</p>
                         </div>
-                    ) : cart.map((item, idx) => {
+                    ) : pricedCart.map((item, idx) => {
                         const color = getCategoryColor(item.categoryId);
                         return (
                             <div key={idx} className="bg-background/40 p-2.5 rounded-xl border border-cardAccent flex flex-col gap-2 group animate-in slide-in-from-right duration-200">
@@ -417,6 +440,12 @@ const POS: React.FC = () => {
                             <span>المجموع</span>
                             <span>{subtotal.toFixed(2)} {currency}</span>
                         </div>
+                        {customerDiscount > 0 && (
+                            <div className="flex justify-between text-accentGreen text-xs font-bold">
+                                <span>خصم العميل</span>
+                                <span>-{customerDiscount.toFixed(2)} {currency}</span>
+                            </div>
+                        )}
                         <div className="flex justify-between text-base font-black text-textPrimary pt-2 border-t border-cardAccent/30">
                             <span className="text-primary">الإجمالي</span>
                             <span className="text-primary">{total.toFixed(2)} <span className="text-xs opacity-60">{currency}</span></span>
@@ -424,6 +453,18 @@ const POS: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                            <select aria-label="العميل" value={customerId} onChange={e => setCustomerId(e.target.value)}
+                                className="h-9 px-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary outline-none">
+                                <option value="">عميل نقدي</option>
+                                {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                            <select aria-label="قائمة الأسعار" value={priceListId} onChange={e => setPriceListId(e.target.value)}
+                                className="h-9 px-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary outline-none">
+                                <option value="">السعر العادي</option>
+                                {readList<any>('price_lists').filter(l => l.isActive !== false).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                            </select>
+                        </div>
                         <div className="relative">
                             <input
                                 type="number"
@@ -435,7 +476,7 @@ const POS: React.FC = () => {
                             <Banknote size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary opacity-30" />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-2">
                             <button
                                 disabled={cart.length === 0}
                                 onClick={() => finalizeOrder('cash')}
@@ -449,6 +490,13 @@ const POS: React.FC = () => {
                                 className="flex flex-col items-center justify-center py-2 bg-accentBlue text-background rounded-xl font-black text-sm shadow-sm active:scale-95 disabled:opacity-30"
                             >
                                 <CreditCard size={16} className="mb-0.5" /> بطاقة
+                            </button>
+                            <button
+                                disabled={cart.length === 0 || !customerId}
+                                onClick={() => finalizeOrder('credit')}
+                                className="flex flex-col items-center justify-center py-2 bg-primary text-background rounded-xl font-black text-sm shadow-sm active:scale-95 disabled:opacity-30"
+                            >
+                                <Banknote size={16} className="mb-0.5" /> آجل
                             </button>
                         </div>
                     </div>
