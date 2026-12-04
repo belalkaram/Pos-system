@@ -155,7 +155,11 @@ const POS: React.FC = () => {
             performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' }
         };
 
-        addOrder(order);
+        const result = addOrder(order);
+        if (result && !result.ok) {
+            addToast(result.message || 'تعذر إتمام البيع', 'error');
+            return;
+        }
         setLastOrder(order);
         if (isAutoPrint) {
             setTimeout(() => { window.print(); resetPOS(); }, 300);

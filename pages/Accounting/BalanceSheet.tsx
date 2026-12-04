@@ -3,40 +3,29 @@ import React, { useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { PieChart, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { useLedger } from '../../services/useLedger';
+import { balanceSheet } from '../../services/accounting/reports';
+import { ACC } from '../../services/accounting/chart';
 
 const BalanceSheet: React.FC = () => {
-    const { customers, suppliers, inventory, settings } = useData();
+    const { settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
+    // الميزانية من القيود المرحّلة فقط: الأصول = الخصوم + حقوق الملكية (شاملة أرباح الفترة غير المقفلة)
+    const ledger = useLedger();
     const balanceData = useMemo(() => {
-        // الأصول
-        const inventoryValue = (inventory || []).reduce((sum, i) => {
-            const totalQty = Object.values(i.warehouseQuantities || {}).reduce((a, b) => a + b, 0);
-            return sum + (i.costPerUnit * totalQty);
-        }, 0);
-        const receivables = (customers || []).reduce((sum, c) => sum + Math.max(c.balance || 0, 0), 0);
-        const cashBalance = JSON.parse(localStorage.getItem('cash_balance') || '0');
-        const bankBalance = JSON.parse(localStorage.getItem('bank_balance') || '0');
-
-        const totalCurrentAssets = inventoryValue + receivables + cashBalance + bankBalance;
-        const totalAssets = totalCurrentAssets;
-
-        // الالتزامات
-        const payables = (suppliers || []).reduce((sum, s) => sum + Math.max(s.balance || 0, 0), 0);
-        const totalCurrentLiabilities = payables;
-        const totalLiabilities = totalCurrentLiabilities;
-
-        // حقوق الملكية
-        const equity = totalAssets - totalLiabilities;
-
+        const r = balanceSheet(ledger.accounts, ledger.entries);
+        const amt = (code: string) => r.assets.find(l => l.code === code)?.amount ?? 0;
+        const cashBalance = amt(ACC.CASH), bankBalance = amt(ACC.BANK), receivables = amt(ACC.AR), inventoryValue = amt(ACC.INVENTORY);
+        const payables = r.liabilities.find(l => l.code === ACC.AP)?.amount ?? 0;
         return {
             inventoryValue, receivables, cashBalance, bankBalance,
-            totalCurrentAssets, totalAssets,
-            payables, totalCurrentLiabilities, totalLiabilities,
-            equity
+            totalCurrentAssets: r.totalAssets, totalAssets: r.totalAssets,
+            payables, totalCurrentLiabilities: r.totalLiabilities, totalLiabilities: r.totalLiabilities,
+            equity: r.totalEquity, isBalanced: r.isBalanced,
         };
-    }, [customers, suppliers, inventory]);
+    }, [ledger]);
 
     return (
         <div className="space-y-8 pb-12 font-cairo">

@@ -13,7 +13,7 @@ const Purchases: React.FC = () => {
 
   const [showModal, setShowModal] = useState(false);
   const [supplierId, setSupplierId] = useState('');
-  const [warehouseId, setWarehouseId] = useState('1');
+  const [warehouseId, setWarehouseId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit'>('cash');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [purchaseItems, setPurchaseItems] = useState<PurchaseItem[]>([]);
@@ -28,6 +28,31 @@ const Purchases: React.FC = () => {
     const newItem: PurchaseItem = { inventoryItemId: selectedInventoryId, itemName: language === 'ar' ? invItem.nameAr : invItem.nameEn, quantity: Number(quantity), cost: Number(cost), total: Number(quantity) * Number(cost) };
     setPurchaseItems(prev => [...prev, newItem]);
     setSelectedInventoryId(''); setQuantity(0); setCost(0);
+  };
+
+  const effectiveWarehouseId = warehouseId || warehouses[0]?.id || '';
+
+  const handleSave = () => {
+    if (purchaseItems.length === 0) { alert('أضف صنفاً واحداً على الأقل'); return; }
+    const total = Math.round(purchaseItems.reduce((s, i) => s + Math.round(i.total * 100), 0)) / 100;
+    const res = addPurchase({
+      id: Date.now().toString(), supplierId: supplierId || undefined, supplierName: suppliers.find(s => s.id === supplierId)?.name,
+      warehouseId: effectiveWarehouseId, invoiceNumber, date: new Date().toISOString().split('T')[0],
+      items: purchaseItems.map(i => ({ ...i, total: Math.round(i.quantity * i.cost * 100) / 100 })),
+      totalAmount: Math.round(purchaseItems.reduce((s, i) => s + Math.round(i.quantity * i.cost * 100), 0)) / 100,
+      paymentMethod,
+    });
+    if (!res.ok) { alert(res.message || 'تعذر حفظ الفاتورة'); return; }
+    setPurchaseItems([]); setInvoiceNumber(''); setSupplierId('');
+    setShowModal(false);
+  };
+
+  // حذف = إلغاء بسبب (لا حذف فعلي): يعكس المخزون والخزينة وحساب المورد
+  const handleCancel = (id: string) => {
+    const reason = window.prompt('سبب إلغاء الفاتورة (مطلوب):');
+    if (!reason || !reason.trim()) return;
+    const res = deletePurchase(id, reason.trim());
+    if (!res.ok) alert(res.message || 'تعذر إلغاء الفاتورة');
   };
 
   // طباعة فاتورة شراء
@@ -76,7 +101,7 @@ const Purchases: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-white/5">
               {purchases.map(p => (
-                <tr key={p.id} className="hover:bg-background/40 transition-colors group">
+                <tr key={p.id} className={`hover:bg-background/40 transition-colors group ${(p as any).status === 'cancelled' ? 'opacity-50 line-through' : ''}`}>
                   <td className="px-8 py-6 font-bold text-white">{p.date}</td>
                   <td className="px-8 py-6 font-bold text-secondary">{p.supplierName}</td>
                   <td className="px-8 py-6 font-bold text-secondary">{p.invoiceNumber || '-'}</td>
@@ -86,7 +111,7 @@ const Purchases: React.FC = () => {
                       <button onClick={() => handlePrintPurchase(p)} className="p-3 bg-background border border-white/5 text-primary rounded-xl hover:bg-primary hover:text-white transition-all" title="طباعة">
                         <Printer size={16} />
                       </button>
-                      <button onClick={() => deletePurchase(p.id)} className="p-3 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all" title="حذف">
+                      <button disabled={(p as any).status === 'cancelled'} onClick={() => handleCancel(p.id)} className="p-3 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all" title="إلغاء الفاتورة">
                         <Trash2 size={16} />
                       </button>
                     </div>
@@ -121,6 +146,22 @@ const Purchases: React.FC = () => {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">المخزن</label>
+                  <select className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={effectiveWarehouseId} onChange={e => setWarehouseId(e.target.value)}>
+                    {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">طريقة الدفع</label>
+                  <select className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
+                    <option value="cash">نقدي (من الخزينة)</option>
+                    <option value="credit">آجل (على المورد)</option>
+                  </select>
+                </div>
+              </div>
+
               <div className="bg-background rounded-3xl p-6 border border-white/5 space-y-4">
                 <h4 className="text-xs font-black text-primary uppercase">إضافة صنف للفاتورة</h4>
                 <div className="grid grid-cols-2 gap-4">
@@ -148,7 +189,7 @@ const Purchases: React.FC = () => {
                 ))}
               </div>
 
-              <button onClick={() => { addPurchase({ id: Date.now().toString(), supplierId, supplierName: suppliers.find(s => s.id === supplierId)?.name, warehouseId, invoiceNumber, date: new Date().toISOString().split('T')[0], items: purchaseItems, totalAmount: purchaseItems.reduce((s, i) => s + i.total, 0), paymentMethod }); setShowModal(false); }} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg shadow-xl active:scale-95 transition-all mt-4">حفظ الفاتورة</button>
+              <button onClick={handleSave} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg shadow-xl active:scale-95 transition-all mt-4">حفظ الفاتورة</button>
             </div>
           </div>
         </div>
