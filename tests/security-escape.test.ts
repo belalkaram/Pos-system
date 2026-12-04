@@ -15,3 +15,18 @@ describe('escapeHtml', () => {
     expect(escapeHtml('مطعم الشام')).toBe('مطعم الشام');
   });
 });
+
+import fs from 'fs';
+import path from 'path';
+describe('print templates escape user data', () => {
+  it('printService/PrintBarcode wrap user fields in escape helper', () => {
+    const ps = fs.readFileSync(path.join(__dirname, '..', 'utils/printService.ts'), 'utf8');
+    for (const f of ['settings.restaurantNameAr', 'partyName', 'description', 'supplierName', 'item.name', 'order.id', 'accountName']) {
+      expect(ps).not.toContain('${' + f + '}');
+      expect(ps).toContain('${esc(' + f);
+    }
+    const pb = fs.readFileSync(path.join(__dirname, '..', 'pages/Inventory/PrintBarcode.tsx'), 'utf8');
+    expect(pb).not.toContain('${item.name}');
+    expect(pb).toContain('escapeHtml(item.name)');
+  });
+});
