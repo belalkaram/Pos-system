@@ -20,6 +20,7 @@ const BalanceSheet: React.FC = () => {
         const cashBalance = amt(ACC.CASH), bankBalance = amt(ACC.BANK), receivables = amt(ACC.AR), inventoryValue = amt(ACC.INVENTORY);
         const payables = r.liabilities.find(l => l.code === ACC.AP)?.amount ?? 0;
         return {
+            assetLines: r.assets, liabilityLines: r.liabilities, equityLines: r.equity, currentEarnings: r.currentEarnings,
             inventoryValue, receivables, cashBalance, bankBalance,
             totalCurrentAssets: r.totalAssets, totalAssets: r.totalAssets,
             payables, totalCurrentLiabilities: r.totalLiabilities, totalLiabilities: r.totalLiabilities,
@@ -43,16 +44,26 @@ const BalanceSheet: React.FC = () => {
                         <div>
                             <h4 className="text-sm font-bold text-secondary mb-3">{language === 'ar' ? 'الأصول المتداولة' : 'Current Assets'}</h4>
                             <div className="space-y-3 bg-background rounded-2xl p-4">
-                                <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'النقدية' : 'Cash'}</span><span className="font-bold">{balanceData.cashBalance.toLocaleString()}</span></div>
-                                <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'البنوك' : 'Banks'}</span><span className="font-bold">{balanceData.bankBalance.toLocaleString()}</span></div>
-                                <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'الذمم المدينة' : 'Receivables'}</span><span className="font-bold">{balanceData.receivables.toLocaleString()}</span></div>
-                                <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'المخزون' : 'Inventory'}</span><span className="font-bold">{balanceData.inventoryValue.toLocaleString()}</span></div>
+                                {balanceData.assetLines.filter(l => l.code < '1200').map(l => (
+                                    <div key={l.code} className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? l.nameAr : l.nameEn}</span><span className="font-bold">{l.amount.toLocaleString()}</span></div>
+                                ))}
                                 <div className="border-t border-cardAccent pt-3 flex justify-between font-black">
                                     <span>{language === 'ar' ? 'إجمالي الأصول المتداولة' : 'Total Current Assets'}</span>
-                                    <span className="text-accentGreen">{balanceData.totalCurrentAssets.toLocaleString()}</span>
+                                    <span className="text-accentGreen">{balanceData.assetLines.filter(l => l.code < '1200').reduce((s, l) => s + l.amount, 0).toLocaleString()}</span>
                                 </div>
                             </div>
                         </div>
+
+                        {balanceData.assetLines.some(l => l.code >= '1200') && (
+                            <div>
+                                <h4 className="text-sm font-bold text-secondary mb-3">{language === 'ar' ? 'الأصول الثابتة (بعد الإهلاك)' : 'Fixed Assets (net)'}</h4>
+                                <div className="space-y-3 bg-background rounded-2xl p-4">
+                                    {balanceData.assetLines.filter(l => l.code >= '1200').map(l => (
+                                        <div key={l.code} className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? l.nameAr : l.nameEn}</span><span className="font-bold">{l.amount.toLocaleString()}</span></div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         <div className="bg-accentGreen/10 rounded-2xl p-4 border border-accentGreen/20">
                             <div className="flex justify-between font-black text-lg">
@@ -71,7 +82,9 @@ const BalanceSheet: React.FC = () => {
                             <h3 className="text-xl font-black text-red-500 mb-4 flex items-center gap-3"><TrendingDown size={24} />{language === 'ar' ? 'الالتزامات' : 'Liabilities'}</h3>
                             <div className="space-y-3 bg-background rounded-2xl p-4">
                                 <h4 className="text-sm font-bold text-secondary">{language === 'ar' ? 'الالتزامات المتداولة' : 'Current Liabilities'}</h4>
-                                <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'الذمم الدائنة' : 'Payables'}</span><span className="font-bold">{balanceData.payables.toLocaleString()}</span></div>
+                                {balanceData.liabilityLines.map(l => (
+                                    <div key={l.code} className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? l.nameAr : l.nameEn}</span><span className="font-bold">{l.amount.toLocaleString()}</span></div>
+                                ))}
                                 <div className="border-t border-cardAccent pt-3 flex justify-between font-black">
                                     <span>{language === 'ar' ? 'إجمالي الالتزامات' : 'Total Liabilities'}</span>
                                     <span className="text-red-500">{balanceData.totalLiabilities.toLocaleString()}</span>
@@ -82,8 +95,12 @@ const BalanceSheet: React.FC = () => {
                         {/* حقوق الملكية */}
                         <div>
                             <h3 className="text-xl font-black text-primary mb-4 flex items-center gap-3"><DollarSign size={24} />{language === 'ar' ? 'حقوق الملكية' : 'Equity'}</h3>
-                            <div className="bg-background rounded-2xl p-4">
-                                <div className="flex justify-between font-black">
+                            <div className="bg-background rounded-2xl p-4 space-y-3">
+                                {balanceData.equityLines.map(l => (
+                                    <div key={l.code} className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? l.nameAr : l.nameEn}</span><span className="font-bold">{l.amount.toLocaleString()}</span></div>
+                                ))}
+                                <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'أرباح الفترة' : 'Current earnings'}</span><span className="font-bold">{balanceData.currentEarnings.toLocaleString()}</span></div>
+                                <div className="border-t border-cardAccent pt-3 flex justify-between font-black">
                                     <span>{language === 'ar' ? 'صافي حقوق الملكية' : 'Net Equity'}</span>
                                     <span className="text-primary">{balanceData.equity.toLocaleString()}</span>
                                 </div>

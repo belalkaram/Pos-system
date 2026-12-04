@@ -19,8 +19,10 @@ const StockMovement: React.FC = () => {
         const mvts = storedMovements.map((m: any) => {
             const item = inventory.find(i => i.id === m.itemId);
             const itemName = item ? (language === 'ar' ? item.nameAr : item.nameEn) : 'غير معروف';
-            const type = ['purchase', 'transfer_in', 'production'].includes(m.type) ? 'in' : 'out';
-            return { id: m.id, date: m.date, type, itemName, quantity: m.quantity, ref: m.notes || m.type };
+            // direction: purchases/transfers-in are in, sales/transfers-out are out; production and adjustments carry a signed quantity
+            const type = m.type === 'purchase' || m.type === 'transfer_in' ? 'in'
+                : (m.type === 'production' || m.type === 'adjustment') ? (m.quantity >= 0 ? 'in' : 'out') : 'out';
+            return { id: m.id, date: m.date, type, itemName, quantity: Math.abs(m.quantity), ref: m.notes || m.type };
         });
 
         return mvts.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());

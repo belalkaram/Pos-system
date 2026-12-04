@@ -28,7 +28,7 @@ const IncomeStatement: React.FC = () => {
         const netProfit = r.netIncome;
         return {
             salesRevenue, costOfSales, grossProfit, grossMargin: salesRevenue > 0 ? (grossProfit / salesRevenue) * 100 : 0,
-            operatingExpenses, netProfit, netMargin: salesRevenue > 0 ? (netProfit / salesRevenue) * 100 : 0,
+            expenseLines: r.expenses.filter(l => l.code !== ACC.COGS), operatingExpenses, netProfit, netMargin: salesRevenue > 0 ? (netProfit / salesRevenue) * 100 : 0,
         };
     }, [ledger, dateRange]);
 
@@ -80,7 +80,12 @@ const IncomeStatement: React.FC = () => {
                     {/* المصروفات */}
                     <div className="bg-background rounded-2xl p-6 border border-cardAccent">
                         <h4 className="font-black text-red-500 mb-4">{language === 'ar' ? 'المصروفات التشغيلية' : 'Operating Expenses'}</h4>
-                        <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'إجمالي المصروفات' : 'Total Expenses'}</span><span className="font-bold text-red-500">({incomeData.operatingExpenses.toLocaleString()})</span></div>
+                        <div className="space-y-2 mb-3">
+                            {incomeData.expenseLines.map(l => (
+                                <div key={l.code} className="flex justify-between text-sm"><span className="text-secondary">{language === 'ar' ? l.nameAr : l.nameEn}</span><span className="font-bold text-textPrimary">({l.amount.toLocaleString()})</span></div>
+                            ))}
+                        </div>
+                        <div className="flex justify-between border-t border-cardAccent pt-3"><span className="text-textPrimary">{language === 'ar' ? 'إجمالي المصروفات' : 'Total Expenses'}</span><span className="font-bold text-red-500">({incomeData.operatingExpenses.toLocaleString()})</span></div>
                     </div>
 
                     {/* صافي الربح */}
