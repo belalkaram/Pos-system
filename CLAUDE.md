@@ -6,10 +6,12 @@
 
 ## أوامر
 - `npm install` ثم `npm run dev` (واجهة فقط) أو `npm run electron:dev`
-- `npx tsc --noEmit` — فحص الأنواع (الحالي: 34 خطأ، الهدف 0)
+- `npx tsc --noEmit` — فحص الأنواع (الحالي: 0 أخطاء)
 - `npm run build` — بناء Vite
 - `npm run build:exe` — مثبّت ويندوز
-- `npm test` — (سيُضاف في المرحلة 0) اختبارات Vitest
+- `npm test` — اختبارات Vitest (تحتاج نسخة Node من better-sqlite3: `npm run rebuild:node`)
+- `npm run rebuild:electron` — قبل `electron:dev`/`build:exe` (ABI الخاص بـ Electron)
+- `VITE_DEMO_DATA=true npm run dev` — تشغيل ببيانات تجريبية (افتراضياً لا توجد بيانات تجريبية)
 
 ## قواعد التنفيذ (إلزامية)
 1. **اشتغل على مراحل مجدولة**: خذ مرحلة واحدة من `docs/ROADMAP.md`، ونفّذها، ثم اختبرها، ثم علّم عليها ✅ قبل الانتقال للتالية.
