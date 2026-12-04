@@ -15,7 +15,9 @@
     "start": "electron .",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:3000 && electron .\"",
     "build:exe": "npm run build && electron-builder build --win --x64",
-    "build:portable": "npm run build && electron-builder build --win portable"
+    "build:portable": "npm run build && electron-builder build --win portable",
+    "rebuild:node": "npm rebuild better-sqlite3",
+    "rebuild:electron": "electron-builder install-app-deps"
   },
   "dependencies": {
     "better-sqlite3": "^12.5.0",
