@@ -4,7 +4,7 @@ import { makeOrder, makeState, opts } from './testFixtures';
 import { trialBalance, accountBalance, balanceSheet } from './accounting/reports';
 import { partyBalance } from './accounting/ledger';
 
-const ok = (r: Result): BusinessState => { if (!r.ok) throw new Error(r.message); return r.state; };
+const ok = (r: Result): BusinessState => { if (!r.ok) throw new Error((r as { message?: string }).message); return r.state; };
 const qty = (s: BusinessState, id: string, wh = 'w1') => s.inventory.find(i => i.id === id)!.warehouseQuantities[wh];
 const bal = (s: BusinessState, code: string) => accountBalance(s.ledger.accounts, s.ledger.entries, code);
 
