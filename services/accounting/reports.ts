@@ -33,7 +33,7 @@ export const trialBalance = (accounts: Account[], entries: JournalEntry[], range
     const mv = m.get(a.code);
     if (!mv) continue;
     const net = mv.d - mv.c;
-    if (net === 0 && mv.d === 0) continue;
+    if (net === 0) continue; // accounts with zero net balance are omitted
     const debit = net > 0 ? net : 0;
     const credit = net < 0 ? -net : 0;
     td += debit; tc += credit;
