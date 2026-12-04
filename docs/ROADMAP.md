@@ -24,13 +24,22 @@
 - **غير متحقق منه:** (1) سيناريو "موظف كاشير بعد الدخول يُرفض من IPC الإداري" على Electron حي — `better-sqlite3` لم يُحمَّل داخل ملف Electron المتاح (عدم توافق ABI) فلا توجد سجلات موظفين في الاختبار الحي؛ مغطّى بالاختبارات الوحدوية فقط. (2) CSP لم تُختبر مع Tailwind CDN في Electron بصرياً؛ تسمح بـ `unsafe-inline` للسكربت بسبب إعداد Tailwind المضمّن — تُشدَّد عند بناء Tailwind محلياً. (3) `npm run build:exe` ومسار `resourcesPath` للـ preload في النسخة المُثبَّتة. (4) تصدير/استيراد Excel عبر الواجهة (اختُبر الـ util فقط). (5) القفل في الذاكرة فيُصفَّر عند إعادة تشغيل التطبيق.
 - متبقٍ مقصود: `UserManagement` (settings/users) ما زالت قائمة localStorage ولا تنشئ حسابات دخول فعلية (لا تخزّن كلمة مرور)؛ تُربط بنموذج المستخدمين عند إعادة تصميمه في مرحلة لاحقة. `console.log` الحساسة في `context/DataContext.tsx` (سطر 212 و275) خارج ملكية هذه المرحلة.
 
-## المرحلة 2 — طبقة البيانات (SQLite حقيقي) 🔴 ⬜ (1-1.5 أسبوع)
+## المرحلة 2 — طبقة البيانات (SQLite حقيقي) 🔴 ✅ منفّذة (مع الاستثناءات أدناه) (1-1.5 أسبوع)
 - نظام migrations مرقّم (`PRAGMA user_version`) وإعادة كتابة `schema.sql` بحيث يطابق الأنواع في `types.ts`.
 - استبدال "delete all/insert all" بعمليات CRUD لكل كيان عبر IPC (إدراج/تعديل/حذف فردي داخل transaction).
 - نقل بيانات الموديولات الـ 45 ذات `localStorage` إلى جداول SQLite.
 - نقل البيانات القديمة من localStorage/`pos_cache` تلقائياً مرة واحدة.
 - نسخ احتياطي تلقائي فعلي (SQLite `backup()` + تدوير) + استعادة كاملة مع تحقق.
 - **بوابة الخروج:** اختبار: إضافة/تعديل/حذف كل كيان ← إعادة تشغيل ← البيانات سليمة؛ اختبار فشل transaction لا يُفسد شيئاً.
+- **الحالة (2026-12-04) — فرع `claude/phase2-data-dfcf6c`:**
+  - ✅ migrations بـ `PRAGMA user_version` (`database/migrations.js`)؛ الـ schema الجديد v1 مطابق لـ `types.ts` ويشمل tables/stock_movements/attendance/loans/purchases/notifications/shifts/counters/kv_store/meta. `schema.sql` حُذف (المصدر الوحيد هو migrations.js).
+  - ✅ بدل delete-all/insert-all: diff-sync داخل transaction لكل جدول بالـ id (upsert + حذف الغائب، **بما فيه المصفوفة الفارغة**) بدل CRUD فردي عبر IPC — القرار في `docs/DECISIONS.md` D-01.
+  - ✅ بيانات الموديولات القديمة (~45 مفتاح localStorage) تُحفظ في `kv_store` داخل SQLite (hydrate قبل React + write-through) وتدخل النسخ الاحتياطي — **لكنها ما زالت JSON blobs وليست جداول مفصّلة** (D-02). تحويلها لجداول حقيقية يتم مع المرحلتين 3/4.
+  - ✅ ترحيل لمرة واحدة: localStorage/`pos_cache` ← SQLite (الكيانات الأساسية عند أول حفظ، والـ kv عند أول تشغيل).
+  - ✅ نسخ احتياطي تلقائي فعلي (`VACUUM INTO` لملف .db متسق، تدوير 10، عند التشغيل/كل 6 ساعات/عند الإغلاق، بحد أدنى 30 دقيقة بين نسختين) + تصدير/استعادة JSON لكل الجداول مع تحقق (format/schemaVersion/جداول/أعمدة) ونسخة أمان قبل الاستعادة وrollback ذري.
+  - **ما تم اختباره فعلاً:** 88 اختبار وحدة (`npm test`) تعمل على **SQLite حقيقي** (`better-sqlite3` تحت Node 24، ملفات مؤقتة) تشمل: round-trip لكل الكيانات الـ 16 + الإعدادات، migrations (ترتيب/rollback/إصدار أحدث/ترقية DB قديمة)، diff-sync (حذف حتى الفارغ، ترتيب، atomic)، kv، النسخ/الاستعادة (JSON + .db + legacy + ملفات تالفة)، ومعالجات IPC الحقيقية عبر ipcMain/dialog وهميين.
+  - **ما لم يُختبر:** تشغيل Electron فعلياً (نافذة/preload/dialog حقيقي) وبناء `better-sqlite3` بـ ABI الخاص بـ Electron (يحتاج `electron-rebuild`/`electron-builder install-app-deps` — لم أشغّله)؛ سلوك `DataContext`/`index.tsx` في المتصفح الفعلي (تم التحقق من tsc/build فقط، لا اختبارات React). الاختبار الكامل "إضافة/تعديل/حذف ← إعادة تشغيل" على مستوى التطبيق يحتاج تشغيل يدوي.
+  - ⚠️ كلمات مرور الموظفين/الأدمن تُخزَّن كما يسلّمها `AuthContext` في عمودين `password_hash`/`admin_password_hash` — التجزئة مسؤولية جلسة الأمان (المرحلة 1)؛ هذه الجلسة لم تغيّر منطق المصادقة.
 
 ## المرحلة 3 — تكامل المنطق التجاري 🔴 ⬜ (1.5-2 أسبوع)
 - طبقة خدمات (`services/`) نقية وقابلة للاختبار: بيع، شراء، مرتجعات، تحويل مخزون، خزينة.
