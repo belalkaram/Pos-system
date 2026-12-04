@@ -232,7 +232,7 @@ const Attendance: React.FC = () => {
             </div>
 
             {/* سجل الحضور اليوم */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <div className="p-6 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'سجل الحضور' : 'Attendance Record'} - {new Date(selectedDate).toLocaleDateString('ar-EG')}
@@ -322,7 +322,7 @@ const Attendance: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {language === 'ar' ? 'تسجيل حضور' : 'Record Attendance'}

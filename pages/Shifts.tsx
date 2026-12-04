@@ -19,7 +19,7 @@ const Shifts: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-surface rounded-[40px] border border-white/5 overflow-hidden shadow-2xl">
+      <div className="bg-surface rounded-3xl border border-white/5 overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-right">
             <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-white/5">

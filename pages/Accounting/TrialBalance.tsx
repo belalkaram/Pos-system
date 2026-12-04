@@ -46,7 +46,7 @@ const TrialBalance: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
                         <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'رقم الحساب' : 'Account No.'}</th>
@@ -56,7 +56,7 @@ const TrialBalance: React.FC = () => {
                     </tr></thead>
                     <tbody>
                         {trialBalanceData.items.length === 0 ? (
-                            <tr><td colSpan={4} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد حسابات' : 'No accounts'}</td></tr>
+                            <tr><td colSpan={4} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد حسابات' : 'No accounts'}</td></tr>
                         ) : (
                             trialBalanceData.items.map((acc: any) => (
                                 <tr key={acc.id} className="border-b border-cardAccent/50 hover:bg-background/30">

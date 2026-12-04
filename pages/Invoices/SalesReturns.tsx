@@ -58,13 +58,13 @@ const SalesReturns: React.FC = () => {
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{ar ? 'إجمالي المبلغ' : 'Total Amount'}</p><p className="text-xl sm:text-2xl font-black text-red-500">{stats.amount.toLocaleString()} {currency}</p></div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
                         {[ar ? 'التاريخ' : 'Date', ar ? 'الفاتورة' : 'Invoice', ar ? 'العميل' : 'Customer', ar ? 'الأصناف' : 'Items', ar ? 'المبلغ' : 'Amount', ar ? 'السبب' : 'Reason'].map(h => <th key={h} className="text-right p-5 text-xs font-black text-secondary uppercase">{h}</th>)}
                     </tr></thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={6} className="p-12 text-center text-secondary"><RotateCcw size={40} className="mx-auto mb-3 opacity-30" />{ar ? 'لا توجد مرتجعات' : 'No returns'}</td></tr> :
+                        {filtered.length === 0 ? <tr><td colSpan={6} className="p-6 sm:p-10 text-center text-secondary"><RotateCcw size={40} className="mx-auto mb-3 opacity-30" />{ar ? 'لا توجد مرتجعات' : 'No returns'}</td></tr> :
                             filtered.map(r => (
                                 <tr key={r.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-5 text-secondary">{r.date}</td>

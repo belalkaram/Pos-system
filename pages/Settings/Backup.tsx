@@ -59,7 +59,7 @@ const Backup: React.FC = () => {
             {message && <div className={`rounded-2xl p-4 text-sm font-bold break-all ${message.type === 'ok' ? 'bg-accentGreen/10 text-accentGreen border border-accentGreen/20' : 'bg-red-500/10 text-red-500 border border-red-500/20'}`}>{message.text}</div>}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent text-center">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent text-center">
                     <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4"><Download size={32} className="text-primary" /></div>
                     <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'إنشاء نسخة احتياطية' : 'Create Backup'}</h3>
                     <p className="text-secondary text-sm mb-6">{ar ? 'ملف يحتوي على جميع الجداول والبيانات' : 'A file with all tables and data'}</p>
@@ -68,7 +68,7 @@ const Backup: React.FC = () => {
                     </button>
                 </div>
 
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent text-center">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent text-center">
                     <div className="w-20 h-20 bg-accentBlue/10 rounded-full flex items-center justify-center mx-auto mb-4"><Upload size={32} className="text-accentBlue" /></div>
                     <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'استعادة البيانات' : 'Restore Data'}</h3>
                     <p className="text-secondary text-sm mb-6">{ar ? 'استعادة من نسخة سابقة (يتم التحقق من الملف أولاً)' : 'Restore from a previous backup (validated first)'}</p>
@@ -79,7 +79,7 @@ const Backup: React.FC = () => {
             </div>
 
             {isDesktop && (
-                <div className="bg-surface p-6 rounded-[32px] border border-cardAccent space-y-4">
+                <div className="bg-surface p-6 rounded-3xl border border-cardAccent space-y-4">
                     <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3"><ShieldCheck size={22} className="text-accentGreen" /><div><h3 className="font-black text-textPrimary">{ar ? 'النسخ التلقائي' : 'Automatic backups'}</h3><p className="text-secondary text-xs">{ar ? 'عند التشغيل، كل 6 ساعات، وعند الإغلاق - يتم الاحتفاظ بآخر 10 نسخ' : 'On start, every 6 h and on quit - the last 10 are kept'}</p></div></div>
                         <button onClick={handleAutoNow} disabled={autoRunning} className="px-4 py-2 rounded-xl bg-primary/10 text-primary font-black text-sm flex items-center gap-2 disabled:opacity-50"><RefreshCw size={16} className={autoRunning ? 'animate-spin' : ''} />{ar ? 'نسخ الآن' : 'Run now'}</button>

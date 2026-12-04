@@ -247,7 +247,7 @@ const Menu: React.FC = () => {
                     {menuItems.map((item) => {
                         const category = categories.find(c => c.id === item.categoryId);
                         return (
-                            <div key={item.id} className="bg-surface rounded-[32px] border border-cardAccent p-6 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
+                            <div key={item.id} className="bg-surface rounded-3xl border border-cardAccent p-6 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
                                 <div className="flex justify-between items-start mb-6 relative z-10">
                                     <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white bg-primary/20 shadow-lg">
                                         <UtensilsCrossed size={20} className="text-primary" />
@@ -279,7 +279,7 @@ const Menu: React.FC = () => {
 
             {/* List View */}
             {viewMode === 'list' && (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden animate-in fade-in duration-500">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
@@ -338,7 +338,7 @@ const Menu: React.FC = () => {
             {/* Import Modal */}
             {showImportModal && (
                 <div className="fixed inset-0 z-[150] flex items-center justify-center bg-background/80 backdrop-blur-md p-4 overflow-y-auto">
-                    <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-5xl shadow-2xl p-6 md:p-10 my-8 animate-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-5xl shadow-2xl p-6 md:p-10 my-8 animate-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary flex items-center gap-3"><UploadCloud className="text-primary" /> الاستيراد والدمج الذكي</h3>
                             <button onClick={() => setShowImportModal(false)} className="text-secondary hover:text-textPrimary transition-colors" disabled={isProcessing}><XCircle size={32} /></button>
@@ -346,7 +346,7 @@ const Menu: React.FC = () => {
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                             {/* Left Side: AI Converter Guide */}
-                            <div className="bg-primary/5 p-8 rounded-[40px] border border-primary/20 space-y-6">
+                            <div className="bg-primary/5 p-5 sm:p-8 rounded-3xl border border-primary/20 space-y-6">
                                 <div className="flex items-center gap-3 mb-2">
                                     <Sparkles className="text-primary animate-pulse" size={28} />
                                     <h4 className="text-xl font-black text-textPrimary">محول المنيو بالذكاء الاصطناعي</h4>
@@ -397,7 +397,7 @@ const Menu: React.FC = () => {
                                         onChange={handleImportFile}
                                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                                     />
-                                    <div className="border-2 border-dashed border-cardAccent rounded-[40px] p-16 flex flex-col items-center justify-center group-hover:border-primary/50 transition-all bg-background/40">
+                                    <div className="border-2 border-dashed border-cardAccent rounded-3xl p-16 flex flex-col items-center justify-center group-hover:border-primary/50 transition-all bg-background/40">
                                         {isProcessing ? (
                                             <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mb-6" />
                                         ) : (
@@ -408,7 +408,7 @@ const Menu: React.FC = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-3 p-5 bg-accentGreen/5 rounded-[24px] border border-accentGreen/20">
+                                <div className="flex items-center gap-3 p-5 bg-accentGreen/5 rounded-2xl border border-accentGreen/20">
                                     <CheckCircle2 size={24} className="text-accentGreen shrink-0" />
                                     <p className="text-xs text-accentGreen font-bold leading-relaxed">نظام الدمج الذكي يقوم بتوحيد الأقسام المتكررة وتحويل الأسعار المختلفة لنفس المنتج إلى (أحجام/خيارات) تلقائياً.</p>
                                 </div>
@@ -421,7 +421,7 @@ const Menu: React.FC = () => {
             {/* Add / Edit Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-4 overflow-y-auto">
-                    <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-3xl shadow-2xl p-6 md:p-10 my-8">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-3xl shadow-2xl p-6 md:p-10 my-8">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">{isEdit ? 'تعديل صنف' : t('addItem')}</h3>
                             <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={32} /></button>

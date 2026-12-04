@@ -193,7 +193,7 @@ const VehicleInventoryPage: React.FC = () => {
 
             {/* Vehicle Inventory */}
             {selectedVehicle ? (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <div className="p-6 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                         <div className="flex items-center gap-4">
                             <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -226,7 +226,7 @@ const VehicleInventoryPage: React.FC = () => {
                         <tbody>
                             {(!currentVehicleInventory || currentVehicleInventory.items.length === 0) ? (
                                 <tr>
-                                    <td colSpan={4} className="p-12 text-center">
+                                    <td colSpan={4} className="p-6 sm:p-10 text-center">
                                         <Package size={48} className="mx-auto text-secondary/30 mb-4" />
                                         <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد أصناف في هذه السيارة' : 'No items in this vehicle'}</p>
                                     </td>
@@ -263,7 +263,7 @@ const VehicleInventoryPage: React.FC = () => {
                     </table>
                 </div>
             ) : (
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-12 text-center">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-6 sm:p-10 text-center">
                     <Car size={64} className="mx-auto text-secondary/30 mb-4" />
                     <p className="text-secondary font-bold text-lg">{language === 'ar' ? 'اختر سيارة لعرض المخزون' : 'Select a vehicle to view inventory'}</p>
                 </div>
@@ -272,7 +272,7 @@ const VehicleInventoryPage: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {language === 'ar' ? 'إضافة صنف للسيارة' : 'Add Item to Vehicle'}

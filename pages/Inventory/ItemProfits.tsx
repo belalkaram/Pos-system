@@ -50,7 +50,7 @@ const ItemProfits: React.FC = () => {
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><div className="flex items-center gap-4"><div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center"><Package className="text-accentBlue" size={24} /></div><div><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'متوسط الهامش' : 'Avg Margin'}</p><p className="text-2xl font-black text-accentBlue">{stats.avgMargin.toFixed(1)}%</p></div></div></div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
                         <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
@@ -62,7 +62,7 @@ const ItemProfits: React.FC = () => {
                     </tr></thead>
                     <tbody>
                         {itemProfits.length === 0 ? (
-                            <tr><td colSpan={6} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد بيانات' : 'No data'}</td></tr>
+                            <tr><td colSpan={6} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد بيانات' : 'No data'}</td></tr>
                         ) : (
                             itemProfits.slice(0, 50).map(item => (
                                 <tr key={item.id} className="border-b border-cardAccent/50 hover:bg-background/30">

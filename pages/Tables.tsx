@@ -50,7 +50,7 @@ const Tables: React.FC = () => {
                 <div 
                     key={table.id}
                     onClick={() => handleTableClick(table.id)}
-                    className={`relative p-6 rounded-[32px] border transition-all cursor-pointer group hover:-translate-y-1 shadow-xl flex flex-col items-center justify-center aspect-square
+                    className={`relative p-6 rounded-3xl border transition-all cursor-pointer group hover:-translate-y-1 shadow-xl flex flex-col items-center justify-center aspect-square
                         ${table.status === 'available' ? 'bg-surface border-white/5 hover:border-accentGreen' : ''}
                         ${table.status === 'occupied' ? 'bg-red-500/10 border-red-500/20' : ''}
                         ${table.status === 'bill_requested' ? 'bg-yellow-500/10 border-yellow-500/20' : ''}
@@ -79,7 +79,7 @@ const Tables: React.FC = () => {
 
         {showAdd && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-sm shadow-2xl p-8">
+                <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-sm shadow-2xl p-5 sm:p-8">
                     <h3 className="text-xl font-black text-white mb-6">إضافة طاولة جديدة</h3>
                     <div className="space-y-4">
                         <input className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" placeholder="اسم الطاولة (مثلاً: T-10)" value={newTableName} onChange={e => setNewTableName(e.target.value)} />

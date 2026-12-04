@@ -79,8 +79,6 @@ const Suppliers: React.FC = () => {
 
   const handlePayDebt = () => {
       if(!payModal.supplier || payAmount <= 0) return;
-      const updatedBalance = payModal.supplier.balance - payAmount;
-      updateSupplier({ ...payModal.supplier, balance: updatedBalance });
       addTransaction({ 
           id: Date.now().toString(), 
           type: 'expense', 
@@ -157,7 +155,7 @@ const Suppliers: React.FC = () => {
             <p className="text-secondary text-xs mt-1 font-bold">إدارة الموردين والعمليات الحسابية المرتبطة بهم</p>
         </div>
         
-        <div className="flex gap-2 bg-surface p-1.5 rounded-[22px] border border-cardAccent shadow-sm">
+        <div className="flex gap-2 bg-surface p-1.5 rounded-2xl border border-cardAccent shadow-sm">
            <button 
              onClick={() => setActiveTab('directory')}
              className={`px-6 py-3 rounded-2xl text-xs font-black transition-all ${activeTab === 'directory' ? 'bg-primary text-background shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
@@ -183,7 +181,7 @@ const Suppliers: React.FC = () => {
         <>
           {/* Summary Stat Card */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="md:col-span-1 bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
+              <div className="md:col-span-1 bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group">
                   <div className="relative z-10">
                       <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي المستحقات للموردين</p>
                       <h3 className="text-xl sm:text-2xl font-black text-red-500">{totalDebts.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
@@ -191,7 +189,7 @@ const Suppliers: React.FC = () => {
                   <Landmark size={80} className="absolute -bottom-4 -left-4 text-textPrimary opacity-[0.03] rotate-12" />
               </div>
               
-              <div className="md:col-span-2 bg-surface p-6 rounded-[32px] border border-cardAccent flex items-center px-8">
+              <div className="md:col-span-2 bg-surface p-6 rounded-3xl border border-cardAccent flex items-center px-8">
                   <div className="relative flex-1">
                       <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={20} />
                       <input 
@@ -208,15 +206,15 @@ const Suppliers: React.FC = () => {
           {/* Suppliers Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {filteredSuppliers.length === 0 ? (
-              <div className="col-span-full py-20 text-center bg-surface rounded-[32px] border border-dashed border-cardAccent">
+              <div className="col-span-full py-20 text-center bg-surface rounded-3xl border border-dashed border-cardAccent">
                 <Truck size={48} className="mx-auto text-secondary opacity-20 mb-4" />
                 <p className="text-secondary font-bold italic">لا يوجد موردين مطابقين للبحث</p>
               </div>
             ) : filteredSuppliers.map(s => (
-                <div key={s.id} className="bg-surface p-8 rounded-[32px] border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden flex flex-col justify-between">
+                <div key={s.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden flex flex-col justify-between">
                     <div className="flex items-start justify-between relative z-10 mb-6">
                         <div className="flex items-center gap-4">
-                            <div className="w-16 h-16 rounded-[22px] bg-background flex items-center justify-center text-primary border border-cardAccent shadow-inner">
+                            <div className="w-16 h-16 rounded-2xl bg-background flex items-center justify-center text-primary border border-cardAccent shadow-inner">
                                 <Truck size={28} />
                             </div>
                             <div className="min-w-0">
@@ -260,7 +258,7 @@ const Suppliers: React.FC = () => {
       ) : (
         <div className="space-y-8 animate-in slide-in-from-left duration-500">
            {/* Ledger View Content */}
-           <div className="bg-surface p-6 md:p-8 rounded-[32px] border border-cardAccent shadow-xl space-y-6">
+           <div className="bg-surface p-6 md:p-8 rounded-3xl border border-cardAccent shadow-xl space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                   <div className="space-y-2">
                       <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
@@ -291,17 +289,17 @@ const Suppliers: React.FC = () => {
 
            {/* Stats Row */}
            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden">
                     <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي فواتير الفترة</p>
                     <h3 className="text-xl sm:text-2xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
                     <TrendingDown size={80} className="absolute -bottom-4 -left-4 text-red-500 opacity-[0.03]" />
                 </div>
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden">
                     <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي المدفوعات</p>
                     <h3 className="text-xl sm:text-2xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
                     <TrendingUp size={80} className="absolute -bottom-4 -left-4 text-accentGreen opacity-[0.03]" />
                 </div>
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden">
                     <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي التغير</p>
                     <h3 className={`text-3xl font-black ${stats.netBalance >= 0 ? 'text-primary' : 'text-accentGreen'}`}>{Math.abs(stats.netBalance).toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
                     <Landmark size={80} className="absolute -bottom-4 -left-4 text-primary opacity-[0.03]" />
@@ -309,7 +307,7 @@ const Suppliers: React.FC = () => {
            </div>
 
            {/* Ledger Table */}
-           <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden shadow-2xl">
+           <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl">
               <div className="overflow-x-auto">
                   <table className="w-full text-sm text-right">
                       <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
@@ -360,7 +358,7 @@ const Suppliers: React.FC = () => {
       {/* Add / Edit Modal */}
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-            <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-xl shadow-2xl p-10 animate-in zoom-in duration-300">
+            <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-xl shadow-2xl p-5 sm:p-8 animate-in zoom-in duration-300">
                 <div className="flex justify-between items-center mb-8">
                     <h3 className="text-2xl font-black text-textPrimary">{isEdit ? 'تعديل بيانات المورد' : 'إضافة مورد جديد'}</h3>
                     <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={32}/></button>
@@ -403,7 +401,7 @@ const Suppliers: React.FC = () => {
       {/* Pay Debt Modal */}
       {payModal.show && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-            <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-md shadow-2xl p-10 animate-in zoom-in duration-300">
+            <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-md shadow-2xl p-5 sm:p-8 animate-in zoom-in duration-300">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-2xl font-black text-textPrimary">{t('payDebt')}</h3>
                     <button onClick={() => setPayModal({show: false})} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={24}/></button>

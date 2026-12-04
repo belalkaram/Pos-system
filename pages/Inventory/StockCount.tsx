@@ -51,7 +51,7 @@ const StockCount: React.FC = () => {
 
             {hasDiscrepancy && <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 flex items-center gap-3"><AlertCircle className="text-red-500" size={20} /><span className="text-red-500 font-bold">{language === 'ar' ? 'توجد فروقات في بعض الأصناف' : 'Some items have discrepancies'}</span></div>}
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
                         <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
@@ -61,7 +61,7 @@ const StockCount: React.FC = () => {
                     </tr></thead>
                     <tbody>
                         {filtered.length === 0 ? (
-                            <tr><td colSpan={4} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد أصناف' : 'No items'}</td></tr>
+                            <tr><td colSpan={4} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد أصناف' : 'No items'}</td></tr>
                         ) : (
                             filtered.map(item => {
                                 const diff = getDifference(item);

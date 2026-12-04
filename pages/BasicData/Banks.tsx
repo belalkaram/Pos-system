@@ -197,7 +197,7 @@ const Banks: React.FC = () => {
             {viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {filteredBanks.map(bank => (
-                        <div key={bank.id} className="bg-surface p-6 rounded-[32px] border border-cardAccent hover:border-primary/40 transition-all group">
+                        <div key={bank.id} className="bg-surface p-6 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group">
                             <div className="flex items-start justify-between mb-4">
                                 <div className="flex items-center gap-3">
                                     <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -235,7 +235,7 @@ const Banks: React.FC = () => {
                     )}
                 </div>
             ) : (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
@@ -269,7 +269,7 @@ const Banks: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingBank ? (language === 'ar' ? 'تعديل البنك' : 'Edit Bank') : (language === 'ar' ? 'بنك جديد' : 'New Bank')}

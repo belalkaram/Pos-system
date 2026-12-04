@@ -121,7 +121,7 @@ const Employees: React.FC = () => {
           <p className="text-secondary text-xs mt-1 font-bold">إدارة الكادر الوظيفي وبيانات الدخول</p>
         </div>
 
-        <div className="flex gap-2 bg-surface p-1.5 rounded-[22px] border border-cardAccent overflow-x-auto max-w-full shadow-sm">
+        <div className="flex gap-2 bg-surface p-1.5 rounded-2xl border border-cardAccent overflow-x-auto max-w-full shadow-sm">
           {[
             { id: 'list', label: t('employees') },
             { id: 'attendance', label: 'الحضور' },
@@ -131,7 +131,7 @@ const Employees: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-6 py-3 rounded-[16px] text-xs font-black whitespace-nowrap transition-all duration-300 ${activeTab === tab.id ? 'bg-primary text-background glow-primary' : 'text-secondary hover:text-textPrimary'}`}
+              className={`px-6 py-3 rounded-xl text-xs font-black whitespace-nowrap transition-all duration-300 ${activeTab === tab.id ? 'bg-primary text-background glow-primary' : 'text-secondary hover:text-textPrimary'}`}
             >
               {tab.label}
             </button>
@@ -172,9 +172,9 @@ const Employees: React.FC = () => {
             const roleInfo = getRoleInfo(emp.role);
             const RoleIcon = roleInfo.icon;
             return (
-              <div key={emp.id} className="bg-surface p-8 rounded-[32px] border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden flex flex-col justify-between">
+              <div key={emp.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden flex flex-col justify-between">
                 <div className="flex items-start gap-5 relative z-10">
-                  <div className="w-20 h-20 rounded-[24px] bg-background flex items-center justify-center font-black text-3xl text-primary border border-cardAccent group-hover:scale-110 transition-transform shadow-inner">
+                  <div className="w-20 h-20 rounded-2xl bg-background flex items-center justify-center font-black text-3xl text-primary border border-cardAccent group-hover:scale-110 transition-transform shadow-inner">
                     {emp.nameEn.charAt(0)}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -217,7 +217,7 @@ const Employees: React.FC = () => {
       )}
 
       {activeTab === 'list' && viewMode === 'list' && (
-        <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden animate-in fade-in duration-500">
+        <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
           <table className="w-full">
             <thead>
               <tr className="border-b border-cardAccent bg-background/50">
@@ -288,7 +288,7 @@ const Employees: React.FC = () => {
 
       {showAddModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6 overflow-y-auto">
-          <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-2xl shadow-2xl p-8 md:p-12 animate-in fade-in zoom-in duration-300">
+          <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-5 sm:p-8 md:p-12 animate-in fade-in zoom-in duration-300">
             <div className="flex justify-between items-center mb-10">
               <div>
                 <h3 className="text-2xl font-black text-textPrimary">{isEdit ? 'تعديل بيانات الموظف' : t('addEmployee')}</h3>

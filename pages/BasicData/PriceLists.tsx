@@ -228,7 +228,7 @@ const PriceLists: React.FC = () => {
                 {filteredLists.map(list => (
                     <div
                         key={list.id}
-                        className={`bg-surface p-6 rounded-[32px] border transition-all group cursor-pointer ${selectedListId === list.id ? 'border-primary ring-2 ring-primary/20' : 'border-cardAccent hover:border-primary/40'
+                        className={`bg-surface p-6 rounded-3xl border transition-all group cursor-pointer ${selectedListId === list.id ? 'border-primary ring-2 ring-primary/20' : 'border-cardAccent hover:border-primary/40'
                             } ${!list.isActive && 'opacity-60'}`}
                         onClick={() => setSelectedListId(list.id === selectedListId ? null : list.id)}
                     >
@@ -277,7 +277,7 @@ const PriceLists: React.FC = () => {
 
             {/* Selected List Items Preview */}
             {selectedList && (
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
                     <h3 className="font-black text-textPrimary text-lg mb-4">
                         {language === 'ar' ? 'أصناف القائمة:' : 'List Items:'} {selectedList.name}
                     </h3>
@@ -302,7 +302,7 @@ const PriceLists: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingList ? (language === 'ar' ? 'تعديل القائمة' : 'Edit List') : (language === 'ar' ? 'قائمة أسعار جديدة' : 'New Price List')}

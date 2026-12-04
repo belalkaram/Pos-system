@@ -54,7 +54,7 @@ const IncomeStatement: React.FC = () => {
                 <div className={`p-6 rounded-3xl border ${incomeData.netProfit >= 0 ? 'bg-accentGreen/5 border-accentGreen/20' : 'bg-red-500/5 border-red-500/20'}`}><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'صافي الربح' : 'Net Profit'}</p><p className={`text-2xl font-black ${incomeData.netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>{incomeData.netProfit.toLocaleString()}</p></div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent p-8 max-w-3xl mx-auto">
+            <div className="bg-surface rounded-3xl border border-cardAccent p-5 sm:p-8 max-w-3xl mx-auto">
                 <h3 className="text-xl font-black text-center text-textPrimary mb-8">{language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}</h3>
 
                 <div className="space-y-4">

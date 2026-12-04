@@ -39,7 +39,7 @@ const BankStatements: React.FC = () => {
                     <p className={`text-2xl font-black ${balance >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>{balance.toLocaleString()} {currency}</p>
                 </div>
 
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <table className="w-full">
                         <thead><tr className="border-b border-cardAccent bg-background/50">
                             <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
@@ -48,7 +48,7 @@ const BankStatements: React.FC = () => {
                             <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'صادر' : 'Debit'}</th>
                         </tr></thead>
                         <tbody>
-                            {transactions.length === 0 ? <tr><td colSpan={4} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد حركات' : 'No transactions'}</td></tr> :
+                            {transactions.length === 0 ? <tr><td colSpan={4} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد حركات' : 'No transactions'}</td></tr> :
                                 transactions.map((t: any) => (
                                     <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                         <td className="p-5 text-secondary">{new Date(t.date).toLocaleDateString('ar-EG')}</td>

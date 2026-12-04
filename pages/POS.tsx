@@ -207,7 +207,7 @@ const POS: React.FC = () => {
             {/* Overlay if shift is closed */}
             {!activeShift && userRole === 'cashier' && (
                 <div className="absolute inset-0 z-[45] bg-background/60 backdrop-blur-md flex items-center justify-center p-4">
-                    <div className="bg-surface p-10 rounded-[32px] border border-primary/20 shadow-2xl text-center max-w-md animate-in zoom-in duration-500">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-primary/20 shadow-2xl text-center max-w-md animate-in zoom-in duration-500">
                         <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-primary/20">
                             <DoorOpen size={32} className="text-primary" />
                         </div>
@@ -222,7 +222,7 @@ const POS: React.FC = () => {
             <div className={`flex-1 min-h-0 flex-col gap-3 overflow-hidden no-print ${mobileView === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
 
                 {/* Categories Section (Flex Wrap) */}
-                <div className="bg-surface p-4 rounded-[28px] border border-cardAccent shadow-sm">
+                <div className="bg-surface p-4 rounded-2xl border border-cardAccent shadow-sm">
                     <div className="flex items-center gap-3 mb-4 border-b border-cardAccent pb-3">
                         <div className="p-2 bg-primary/10 text-primary rounded-xl">
                             <Filter size={18} />
@@ -285,7 +285,7 @@ const POS: React.FC = () => {
                                         key={item.id}
                                         onClick={() => handleProductClick(item)}
                                         style={{ borderTop: `4px solid ${color}` }}
-                                        className={`bg-surface rounded-[22px] border border-cardAccent p-3 transition-all relative group shadow-sm hover:shadow-md hover:-translate-y-0.5 ${item.available ? 'cursor-pointer' : 'opacity-40 grayscale pointer-events-none'}`}
+                                        className={`bg-surface rounded-2xl border border-cardAccent p-3 transition-all relative group shadow-sm hover:shadow-md hover:-translate-y-0.5 ${item.available ? 'cursor-pointer' : 'opacity-40 grayscale pointer-events-none'}`}
                                     >
                                         {count > 0 && <div style={{ backgroundColor: color }} className="absolute -top-3 -left-1.5 w-7 h-7 text-white rounded-full flex items-center justify-center font-black text-xs z-20 shadow-lg glow-primary animate-in zoom-in">{count}</div>}
                                         <div className="flex flex-col h-full justify-between">
@@ -335,7 +335,7 @@ const POS: React.FC = () => {
 
                 {/* Order Type Selector (Tiny Buttons) */}
                 <div className="p-2 bg-background/50">
-                    <div className="grid grid-cols-3 gap-1 bg-background p-1 rounded-[14px] border border-cardAccent">
+                    <div className="grid grid-cols-3 gap-1 bg-background p-1 rounded-xl border border-cardAccent">
                         {[
                             { id: 'dine-in', icon: Utensils, label: t('dine-in') },
                             { id: 'takeaway', icon: ShoppingBag, label: t('takeaway') },
@@ -344,7 +344,7 @@ const POS: React.FC = () => {
                             <button
                                 key={type.id}
                                 onClick={() => setOrderType(type.id as any)}
-                                className={`flex items-center justify-center py-1.5 px-0.5 rounded-[10px] transition-all gap-1 ${orderType === type.id ? 'bg-primary text-background shadow-md scale-105 z-10 font-black' : 'text-secondary hover:text-textPrimary'}`}
+                                className={`flex items-center justify-center py-1.5 px-0.5 rounded-xl transition-all gap-1 ${orderType === type.id ? 'bg-primary text-background shadow-md scale-105 z-10 font-black' : 'text-secondary hover:text-textPrimary'}`}
                             >
                                 <type.icon size={11} />
                                 <span className="text-xs font-black uppercase tracking-tighter">{type.label}</span>
@@ -385,7 +385,7 @@ const POS: React.FC = () => {
                     ) : cart.map((item, idx) => {
                         const color = getCategoryColor(item.categoryId);
                         return (
-                            <div key={idx} className="bg-background/40 p-2.5 rounded-[18px] border border-cardAccent flex flex-col gap-2 group animate-in slide-in-from-right duration-200">
+                            <div key={idx} className="bg-background/40 p-2.5 rounded-xl border border-cardAccent flex flex-col gap-2 group animate-in slide-in-from-right duration-200">
                                 <div className="flex justify-between items-start">
                                     <div className="min-w-0 flex-1">
                                         <h4 className="font-black text-textPrimary text-xs truncate leading-tight">{language === 'ar' ? item.nameAr : item.nameEn}</h4>
@@ -549,7 +549,7 @@ const POS: React.FC = () => {
             {/* Success Modal */}
             {showSuccessModal && lastOrder && (
                 <div className="fixed inset-0 z-[200] flex items-center justify-center bg-background/95 backdrop-blur-md p-4 no-print text-center">
-                    <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-sm shadow-2xl p-10 animate-in zoom-in duration-500">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-sm shadow-2xl p-5 sm:p-8 animate-in zoom-in duration-500">
                         <div className="w-16 h-16 bg-accentGreen/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-accentGreen/20">
                             <CheckCircle2 size={36} className="text-accentGreen" />
                         </div>

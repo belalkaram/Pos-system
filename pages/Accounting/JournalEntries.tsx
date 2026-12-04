@@ -252,7 +252,7 @@ const JournalEntries: React.FC = () => {
             </div>
 
             {/* Entries Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
@@ -268,7 +268,7 @@ const JournalEntries: React.FC = () => {
                     <tbody>
                         {filteredEntries.length === 0 ? (
                             <tr>
-                                <td colSpan={7} className="p-12 text-center">
+                                <td colSpan={7} className="p-6 sm:p-10 text-center">
                                     <FileText size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد قيود' : 'No entries found'}</p>
                                 </td>

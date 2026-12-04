@@ -64,7 +64,7 @@ const KitchenTicket = React.memo(({
     const table = tables.find(t => t.id === order.tableId);
 
     return (
-        <div className={`rounded-[20px] border-2 flex flex-col justify-between overflow-hidden shadow-md transition-all duration-500 ${getAgeColor()} ${isCompact ? 'min-h-[180px]' : 'min-h-[240px]'}`}>
+        <div className={`rounded-xl border-2 flex flex-col justify-between overflow-hidden shadow-md transition-all duration-500 ${getAgeColor()} ${isCompact ? 'min-h-[180px]' : 'min-h-[240px]'}`}>
             <div className="p-3">
                 <div className="flex justify-between items-start mb-3">
                     <div className="space-y-0.5">

@@ -36,7 +36,7 @@ const BalanceSheet: React.FC = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 {/* الأصول */}
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-8">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-5 sm:p-8">
                     <h3 className="text-xl font-black text-accentGreen mb-6 flex items-center gap-3"><TrendingUp size={24} />{language === 'ar' ? 'الأصول' : 'Assets'}</h3>
 
                     <div className="space-y-6">
@@ -64,7 +64,7 @@ const BalanceSheet: React.FC = () => {
                 </div>
 
                 {/* الالتزامات وحقوق الملكية */}
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-8">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-5 sm:p-8">
                     <div className="space-y-6">
                         {/* الالتزامات */}
                         <div>

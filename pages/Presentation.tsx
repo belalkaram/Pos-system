@@ -127,7 +127,7 @@ const Presentation: React.FC = () => {
         <div className="hidden lg:flex justify-center items-center animate-in zoom-in fade-in duration-1000">
           <div className="relative w-full aspect-square max-w-md">
             <div className={`absolute inset-0 bg-gradient-to-br ${currentSlide.color} rounded-[60px] opacity-20 blur-[80px] animate-pulse`} />
-            <div className="relative bg-surface rounded-[60px] border border-white/10 p-12 shadow-2xl flex items-center justify-center">
+            <div className="relative bg-surface rounded-[60px] border border-white/10 p-6 sm:p-10 shadow-2xl flex items-center justify-center">
               <currentSlide.icon size={200} className={`text-transparent bg-gradient-to-br ${currentSlide.color} bg-clip-text opacity-80`} />
 
               {/* Floating icons */}

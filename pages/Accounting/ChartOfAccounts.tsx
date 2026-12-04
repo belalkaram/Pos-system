@@ -331,14 +331,14 @@ const ChartOfAccounts: React.FC = () => {
 
             {/* Tree View */}
             {viewMode === 'tree' && (
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
                     {buildTree(null).map(account => renderTreeItem(account))}
                 </div>
             )}
 
             {/* List View */}
             {viewMode === 'list' && (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
@@ -376,7 +376,7 @@ const ChartOfAccounts: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingAccount ? (language === 'ar' ? 'تعديل الحساب' : 'Edit Account') : (language === 'ar' ? 'إضافة حساب جديد' : 'Add New Account')}

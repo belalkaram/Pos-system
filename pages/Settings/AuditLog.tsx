@@ -50,7 +50,7 @@ const AuditLog: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
                         <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الوقت' : 'Time'}</th>
@@ -60,7 +60,7 @@ const AuditLog: React.FC = () => {
                         <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'التفاصيل' : 'Details'}</th>
                     </tr></thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد سجلات' : 'No logs'}</td></tr> :
+                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد سجلات' : 'No logs'}</td></tr> :
                             filtered.map(l => (
                                 <tr key={l.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-5 text-secondary text-sm">{new Date(l.timestamp).toLocaleString('ar-EG')}</td>

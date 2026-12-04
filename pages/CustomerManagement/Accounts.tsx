@@ -4,6 +4,8 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useLedger } from '../../services/useLedger';
+import { partyStatement } from '../../services/accounting/ledger';
 import {
     Search, DollarSign, User, Calendar, FileSpreadsheet,
     TrendingUp, TrendingDown, Filter, ChevronDown, Printer
@@ -24,47 +26,13 @@ const CustomerAccounts: React.FC = () => {
         c.name.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    // الحصول على حركات العميل المحدد
+    // Statement rows come from the posted journal only (credit sales, receipts, returns, opening balance)
+    const ledgerState = useLedger();
     const customerTransactions = useMemo(() => {
         if (selectedCustomerId === 'all') return [];
-
-        const customer = customers.find(c => c.id === selectedCustomerId);
-        if (!customer) return [];
-
-        const customerOrders = orders
-            .filter(o => o.customerId === selectedCustomerId)
-            .map(o => ({
-                id: o.id,
-                date: o.createdAt,
-                type: 'sale' as const,
-                description: `فاتورة بيع #${(o as any).invoiceNumber || o.id}`,
-                debit: o.total,
-                credit: 0
-            }));
-
-        const customerPayments = transactions
-            .filter(t => t.referenceId === selectedCustomerId && t.category === 'debt_payment')
-            .map(t => ({
-                id: t.id,
-                date: t.date,
-                type: 'payment' as const,
-                description: t.description,
-                debit: 0,
-                credit: t.amount
-            }));
-
-        let allTransactions = [...customerOrders, ...customerPayments];
-
-        // فلترة حسب التاريخ
-        if (dateFrom) {
-            allTransactions = allTransactions.filter(t => new Date(t.date) >= new Date(dateFrom));
-        }
-        if (dateTo) {
-            allTransactions = allTransactions.filter(t => new Date(t.date) <= new Date(dateTo));
-        }
-
-        return allTransactions.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    }, [selectedCustomerId, orders, transactions, dateFrom, dateTo, customers]);
+        return partyStatement(ledgerState.entries, 'customer', selectedCustomerId)
+            .filter(t => (!dateFrom || t.date >= dateFrom) && (!dateTo || t.date <= dateTo));
+    }, [selectedCustomerId, ledgerState, dateFrom, dateTo]);
 
     // حساب الرصيد التراكمي
     const transactionsWithBalance = useMemo(() => {
@@ -197,7 +165,7 @@ const CustomerAccounts: React.FC = () => {
             {/* Customer Statement OR All Customers List */}
             {selectedCustomerId === 'all' ? (
                 // All Customers Summary
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <div className="p-6 border-b border-cardAccent bg-background/30">
                         <h3 className="font-black text-textPrimary text-lg">
                             {language === 'ar' ? 'ملخص أرصدة العملاء' : 'Customer Balances Summary'}
@@ -273,7 +241,7 @@ const CustomerAccounts: React.FC = () => {
                     )}
 
                     {/* Statement Table */}
-                    <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                    <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                         <div className="p-6 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                             <h3 className="font-black text-textPrimary text-lg">
                                 {language === 'ar' ? 'كشف الحساب التفصيلي' : 'Detailed Statement'}
@@ -298,7 +266,7 @@ const CustomerAccounts: React.FC = () => {
                             <tbody>
                                 {transactionsWithBalance.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="p-12 text-center">
+                                        <td colSpan={5} className="p-6 sm:p-10 text-center">
                                             <FileSpreadsheet size={48} className="mx-auto text-secondary/30 mb-4" />
                                             <p className="text-secondary font-bold">
                                                 {language === 'ar' ? 'لا توجد حركات' : 'No transactions found'}

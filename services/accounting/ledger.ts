@@ -67,3 +67,33 @@ export const partyBalance = (entries: JournalEntry[], partyType: 'customer' | 's
   }
   return (partyType === 'customer' ? net : -net) / 100;
 };
+
+export interface PartyStatementRow {
+  id: string;
+  date: string;
+  description: string;
+  sourceType?: string;
+  sourceId?: string;
+  /** amount that increases what the party owes us (customer) / what we owe them (supplier) */
+  debit: number;
+  /** amount that settles it (receipts, payments, returns) */
+  credit: number;
+}
+
+/** Statement rows for one customer/supplier derived ONLY from posted journal entries (single source of truth). */
+export const partyStatement = (entries: JournalEntry[], partyType: 'customer' | 'supplier', partyId: string): PartyStatementRow[] => {
+  const code = partyType === 'customer' ? '1130' : '2110';
+  const rows: PartyStatementRow[] = [];
+  for (const e of entries as PartyEntry[]) {
+    if (e.status !== 'posted' || e.partyType !== partyType || e.partyId !== partyId) continue;
+    let d = 0, c = 0;
+    for (const l of e.lines) if (l.accountCode === code) { d += Math.round(l.debit * 100); c += Math.round(l.credit * 100); }
+    const inc = (partyType === 'customer' ? d - c : c - d) / 100; // net increase of the balance
+    if (inc === 0) continue;
+    rows.push({
+      id: e.id, date: e.date, description: e.description, sourceType: e.sourceType, sourceId: e.sourceId,
+      debit: inc > 0 ? inc : 0, credit: inc < 0 ? -inc : 0,
+    });
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
+};

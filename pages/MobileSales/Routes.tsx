@@ -207,7 +207,7 @@ const Routes: React.FC = () => {
             {/* Routes Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredRoutes.map(route => (
-                    <div key={route.id} className="bg-surface p-6 rounded-[32px] border border-cardAccent hover:border-primary/40 transition-all group">
+                    <div key={route.id} className="bg-surface p-6 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group">
                         <div className="flex items-start justify-between mb-4">
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">

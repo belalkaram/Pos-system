@@ -127,7 +127,7 @@ const DailyJournal: React.FC = () => {
             {/* Sections */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Sales */}
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <DollarSign size={20} className="text-primary" />
                         {language === 'ar' ? 'المبيعات' : 'Sales'} ({dailyData.sales.length})
@@ -147,7 +147,7 @@ const DailyJournal: React.FC = () => {
                 </div>
 
                 {/* Cash Transactions */}
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <Wallet size={20} className="text-accentGreen" />
                         {language === 'ar' ? 'حركة الصندوق' : 'Cash Flow'} ({dailyData.cashIn.length + dailyData.cashOut.length})
@@ -175,7 +175,7 @@ const DailyJournal: React.FC = () => {
                 </div>
 
                 {/* Customer Receipts */}
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <TrendingUp size={20} className="text-accentBlue" />
                         {language === 'ar' ? 'تحصيلات العملاء' : 'Customer Receipts'} ({dailyData.receipts.length})
@@ -195,7 +195,7 @@ const DailyJournal: React.FC = () => {
                 </div>
 
                 {/* Supplier Payments */}
-                <div className="bg-surface rounded-[32px] border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <TrendingDown size={20} className="text-red-500" />
                         {language === 'ar' ? 'مدفوعات الموردين' : 'Supplier Payments'} ({dailyData.payments.length})

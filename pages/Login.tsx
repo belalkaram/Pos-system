@@ -54,9 +54,9 @@ const Login: React.FC = () => {
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-accentBlue/5 rounded-full blur-[100px] pointer-events-none" />
 
-      <div className="bg-surface rounded-[40px] border border-white/5 w-full max-w-[480px] overflow-hidden shadow-2xl relative z-10">
+      <div className="bg-surface rounded-3xl border border-white/5 w-full max-w-[480px] overflow-hidden shadow-2xl relative z-10">
         <div className="p-6 sm:p-12 text-center">
-          <div className="w-20 h-20 bg-primary/10 rounded-[24px] flex items-center justify-center mx-auto mb-8 text-primary shadow-xl border border-primary/20 glow-primary">
+          <div className="w-20 h-20 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-8 text-primary shadow-xl border border-primary/20 glow-primary">
             <Terminal size={40} />
           </div>
           <h2 className="text-4xl font-black text-white mb-2 tracking-tight">برنامج المحاسب</h2>

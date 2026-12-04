@@ -58,7 +58,7 @@ const StockMovement: React.FC = () => {
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><div className="flex items-center gap-4"><div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center"><Package className="text-primary" size={24} /></div><div><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'عدد الأصناف' : 'Items'}</p><p className="text-2xl font-black text-primary">{stats.totalItems}</p></div></div></div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
                         <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
@@ -68,7 +68,7 @@ const StockMovement: React.FC = () => {
                         <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المرجع' : 'Reference'}</th>
                     </tr></thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد حركات' : 'No movements'}</td></tr> :
+                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد حركات' : 'No movements'}</td></tr> :
                             filtered.slice(0, 50).map((m: any) => (
                                 <tr key={m.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-5 text-secondary">{new Date(m.date).toLocaleDateString('ar-EG')}</td>

@@ -51,7 +51,7 @@ const Warehouses: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {warehouses.map(w => (
-          <div key={w.id} className="bg-surface p-8 rounded-[32px] border border-white/5 hover:border-primary/40 transition-all group flex flex-col justify-between">
+          <div key={w.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-4 mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-background flex items-center justify-center text-primary border border-white/5 shadow-inner">

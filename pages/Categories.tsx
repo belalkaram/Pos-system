@@ -46,7 +46,7 @@ const Categories: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {categories.map(cat => (
-            <div key={cat.id} className="bg-surface p-8 rounded-[32px] border border-white/5 hover:border-primary/50 transition-all group flex flex-col items-center text-center">
+            <div key={cat.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-white/5 hover:border-primary/50 transition-all group flex flex-col items-center text-center">
                 <div className="w-20 h-20 rounded-3xl bg-background flex items-center justify-center text-primary mb-6 border border-white/5 shadow-xl">
                     <Grid size={32} />
                 </div>
@@ -62,7 +62,7 @@ const Categories: React.FC = () => {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-            <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-md shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+            <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-md shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                 <div className="flex justify-between items-center mb-8">
                     <h3 className="text-2xl font-black text-white">{isEdit ? 'تعديل قسم' : 'إضافة قسم جديد'}</h3>
                     <button onClick={() => setShowModal(false)} className="text-secondary hover:text-white transition-colors"><XCircle size={32}/></button>

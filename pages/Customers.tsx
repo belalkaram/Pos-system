@@ -34,7 +34,6 @@ const Customers: React.FC = () => {
 
     const handlePayDebt = () => {
         if (!payModal.customer || payAmount <= 0) return;
-        updateCustomer({ ...payModal.customer, balance: payModal.customer.balance - payAmount });
         addTransaction({ id: Date.now().toString(), type: 'income', category: 'debt_payment', amount: payAmount, date: new Date().toISOString(), description: `سداد دين من العميل ${payModal.customer.name}`, referenceId: payModal.customer.id });
         setPayModal({ show: false });
         setPayAmount(0);
@@ -75,10 +74,10 @@ const Customers: React.FC = () => {
             {viewMode === 'grid' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {customers.map(c => (
-                        <div key={c.id} className="bg-surface p-8 rounded-[32px] border border-white/5 hover:border-primary/40 transition-all group relative overflow-hidden">
+                        <div key={c.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group relative overflow-hidden">
                             <div className="flex items-start justify-between relative z-10 mb-6">
                                 <div className="flex items-center gap-4">
-                                    <div className="w-16 h-16 rounded-[22px] bg-background flex items-center justify-center font-black text-2xl text-primary border border-white/5">
+                                    <div className="w-16 h-16 rounded-2xl bg-background flex items-center justify-center font-black text-2xl text-primary border border-white/5">
                                         {c.name.charAt(0)}
                                     </div>
                                     <div>
@@ -109,7 +108,7 @@ const Customers: React.FC = () => {
 
             {/* List View */}
             {viewMode === 'list' && (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden animate-in fade-in duration-500">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
@@ -159,7 +158,7 @@ const Customers: React.FC = () => {
             {/* Add Customer Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-md shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-md shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-white">{language === 'ar' ? 'إضافة عميل جديد' : 'Add New Customer'}</h3>
                             <button onClick={() => setShowModal(false)} className="text-secondary hover:text-white transition-colors"><XCircle size={32} /></button>
@@ -205,7 +204,7 @@ const Customers: React.FC = () => {
             {/* Pay Modal */}
             {payModal.show && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-md shadow-2xl p-10">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-md shadow-2xl p-5 sm:p-8">
                         <h3 className="text-2xl font-black text-white mb-2">{t('payDebt')}</h3>
                         <p className="text-secondary text-xs mb-8">{payModal.customer?.name}</p>
                         <div className="space-y-6">

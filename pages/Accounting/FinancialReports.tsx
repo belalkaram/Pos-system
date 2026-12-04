@@ -197,10 +197,10 @@ const FinancialReports: React.FC = () => {
             </div>
 
             {/* Report Content */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 {/* Income Statement */}
                 {selectedReport === 'income' && (
-                    <div className="p-8">
+                    <div className="p-5 sm:p-8">
                         <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
                             {language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}
                         </h3>
@@ -269,7 +269,7 @@ const FinancialReports: React.FC = () => {
 
                 {/* Balance Sheet */}
                 {selectedReport === 'balance' && (
-                    <div className="p-8">
+                    <div className="p-5 sm:p-8">
                         <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
                             {language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}
                         </h3>
@@ -325,7 +325,7 @@ const FinancialReports: React.FC = () => {
 
                 {/* Cash Flow */}
                 {selectedReport === 'cashflow' && (
-                    <div className="p-8">
+                    <div className="p-5 sm:p-8">
                         <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
                             {language === 'ar' ? 'التدفقات النقدية' : 'Cash Flow Statement'}
                         </h3>

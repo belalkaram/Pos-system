@@ -12,7 +12,7 @@ import { Supplier, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
 
 const SupplierPayments: React.FC = () => {
-    const { suppliers, updateSupplier, addTransaction, treasury, settings } = useData();
+    const { suppliers, addTransaction, treasury, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -57,12 +57,7 @@ const SupplierPayments: React.FC = () => {
             return;
         }
 
-        // تحديث رصيد المورد
-        updateSupplier({
-            ...selectedSupplier,
-            balance: selectedSupplier.balance - formData.amount
-        });
-
+        // balance + ledger are updated by addTransaction (settlement of a customer/supplier)
         // إضافة سند الصرف في الخزينة
         addTransaction({
             id: Date.now().toString(),
@@ -192,7 +187,7 @@ const SupplierPayments: React.FC = () => {
             </div>
 
             {/* سندات الصرف */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <div className="p-6 border-b border-cardAccent bg-background/30">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'سجل سندات الصرف' : 'Payment History'}
@@ -211,7 +206,7 @@ const SupplierPayments: React.FC = () => {
                     <tbody>
                         {filteredPayments.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="p-12 text-center">
+                                <td colSpan={5} className="p-6 sm:p-10 text-center">
                                     <CreditCard size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">
                                         {language === 'ar' ? 'لا توجد سندات صرف' : 'No payments found'}
@@ -258,7 +253,7 @@ const SupplierPayments: React.FC = () => {
             {/* Modal سند صرف جديد */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {language === 'ar' ? 'سند صرف جديد' : 'New Payment Voucher'}

@@ -4,13 +4,15 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useLedger } from '../../services/useLedger';
+import { partyStatement } from '../../services/accounting/ledger';
 import {
     FileText, Search, Calendar, User,
     TrendingUp, TrendingDown, DollarSign
 } from 'lucide-react';
 
 const SupplierAccountsPage: React.FC = () => {
-    const { suppliers, purchases, settings } = useData();
+    const { suppliers, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -18,49 +20,21 @@ const SupplierAccountsPage: React.FC = () => {
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
 
-    // بناء حركات الحسابات
+    // Statement rows come from the posted journal only (purchases, payments, returns, opening balance)
+    const ledgerState = useLedger();
     const transactions = useMemo(() => {
-        let allTransactions: any[] = [];
-
-        // أوامر الشراء
-        purchases.forEach(po => {
-            allTransactions.push({
-                id: po.id,
-                date: po.date,
-                type: 'purchase',
-                supplierId: po.supplierId,
-                supplierName: po.supplierName || suppliers.find(s => s.id === po.supplierId)?.name || '',
-                description: language === 'ar' ? `فاتورة شراء #${(po as any).docNumber || po.invoiceNumber || po.id}` : `Purchase #${(po as any).docNumber || po.invoiceNumber || po.id}`,
-                debit: po.totalAmount,
-                credit: 0
+        const rows: any[] = [];
+        suppliers
+            .filter(sp => selectedSupplier === 'all' || sp.id === selectedSupplier)
+            .forEach(sp => {
+                partyStatement(ledgerState.entries, 'supplier', sp.id).forEach(r => rows.push({
+                    ...r, supplierId: sp.id, supplierName: sp.name,
+                }));
             });
-        });
-
-        // المدفوعات من localStorage
-        const payments = JSON.parse(localStorage.getItem('supplier_payments') || '[]');
-        payments.forEach((p: any) => {
-            allTransactions.push({
-                id: p.id,
-                date: p.date,
-                type: 'payment',
-                supplierId: p.supplierId,
-                supplierName: p.supplierName,
-                description: language === 'ar' ? `سند صرف #${p.receiptNumber}` : `Payment #${p.receiptNumber}`,
-                debit: 0,
-                credit: p.amount
-            });
-        });
-
-        // فلترة
-        return allTransactions
-            .filter(t => {
-                const matchesSupplier = selectedSupplier === 'all' || t.supplierId === selectedSupplier;
-                const matchesDateFrom = !dateFrom || t.date >= dateFrom;
-                const matchesDateTo = !dateTo || t.date <= dateTo;
-                return matchesSupplier && matchesDateFrom && matchesDateTo;
-            })
-            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    }, [purchases, suppliers, selectedSupplier, dateFrom, dateTo, language]);
+        return rows
+            .filter(t => (!dateFrom || t.date >= dateFrom) && (!dateTo || t.date <= dateTo))
+            .sort((x, y) => x.date.localeCompare(y.date));
+    }, [ledgerState, suppliers, selectedSupplier, dateFrom, dateTo]);
 
     // حساب الأرصدة
     const withBalance = useMemo(() => {
@@ -175,7 +149,7 @@ const SupplierAccountsPage: React.FC = () => {
             </div>
 
             {/* Transactions Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
@@ -190,7 +164,7 @@ const SupplierAccountsPage: React.FC = () => {
                     <tbody>
                         {withBalance.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-12 text-center">
+                                <td colSpan={6} className="p-6 sm:p-10 text-center">
                                     <FileText size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد حركات' : 'No transactions found'}</p>
                                 </td>

@@ -66,7 +66,7 @@ export const Badge: React.FC<{ children: React.ReactNode, variant?: 'primary' | 
 
 export const EmptyState: React.FC<{ icon: LucideIcon, title: string, description: string, actionLabel?: string, onAction?: () => void }> = ({ icon: Icon, title, description, actionLabel, onAction }) => (
     <div className="flex flex-col items-center justify-center py-20 px-6 text-center animate-in fade-in zoom-in duration-700">
-        <div className="w-24 h-24 bg-surface rounded-[32px] flex items-center justify-center mb-6 border border-cardAccent shadow-inner">
+        <div className="w-24 h-24 bg-surface rounded-3xl flex items-center justify-center mb-6 border border-cardAccent shadow-inner">
             <Icon size={40} className="text-secondary opacity-30" />
         </div>
         <h3 className="text-xl font-black text-textPrimary mb-2">{title}</h3>

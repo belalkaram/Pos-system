@@ -177,7 +177,7 @@ const Payroll: React.FC = () => {
             </div>
 
             {/* Payroll Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <div className="p-6 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'كشف المرتبات' : 'Payroll Sheet'} - {selectedMonth}
@@ -208,7 +208,7 @@ const Payroll: React.FC = () => {
                     <tbody>
                         {filteredPayroll.length === 0 ? (
                             <tr>
-                                <td colSpan={7} className="p-12 text-center">
+                                <td colSpan={7} className="p-6 sm:p-10 text-center">
                                     <Wallet size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد مرتبات لهذا الشهر' : 'No payroll for this month'}</p>
                                     <p className="text-secondary/60 text-sm mt-2">{language === 'ar' ? 'اضغط "إعداد المرتبات" لإنشاء كشف المرتبات' : 'Click "Generate" to create payroll'}</p>

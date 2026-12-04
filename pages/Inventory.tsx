@@ -107,7 +107,7 @@ const Inventory: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-surface rounded-[40px] border border-cardAccent overflow-hidden shadow-2xl">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl">
                 {filteredInventory.length === 0 ? (
                     <EmptyState icon={Archive} title="لا توجد مواد خام" description="ابدأ بإضافة أول مادة خام لتتبع مخزونك بدقة" actionLabel="إضافة الآن" onAction={handleOpenAdd} />
                 ) : (
@@ -238,7 +238,7 @@ const Inventory: React.FC = () => {
 
             {showTransferModal && (
                 <div className="fixed inset-0 z-[120] flex items-center justify-center bg-background/90 backdrop-blur-2xl p-6">
-                    <div className="bg-surface rounded-[48px] border border-cardAccent w-full max-w-2xl shadow-2xl p-12 animate-in zoom-in duration-300">
+                    <div className="bg-surface rounded-[48px] border border-cardAccent w-full max-w-2xl shadow-2xl p-6 sm:p-10 animate-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-10">
                             <h3 className="text-xl sm:text-2xl font-black text-textPrimary flex items-center gap-4">
                                 <ArrowRightLeft className="text-primary" size={32} /> نقل مخزون بين المواقع

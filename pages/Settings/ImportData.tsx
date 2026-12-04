@@ -49,7 +49,7 @@ const ImportData: React.FC = () => {
                 ))}
             </div>
 
-            <div className="bg-surface p-8 rounded-[32px] border-2 border-dashed border-cardAccent hover:border-primary/40 transition-all cursor-pointer text-center" onClick={() => fileRef.current?.click()}>
+            <div className="bg-surface p-5 sm:p-8 rounded-3xl border-2 border-dashed border-cardAccent hover:border-primary/40 transition-all cursor-pointer text-center" onClick={() => fileRef.current?.click()}>
                 <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" onChange={handleFileSelect} className="hidden" />
                 <Upload size={48} className="mx-auto text-secondary/50 mb-4" />
                 <p className="text-textPrimary font-bold text-lg mb-2">{language === 'ar' ? 'اضغط لاختيار ملف أو اسحبه هنا' : 'Click to select or drag file here'}</p>

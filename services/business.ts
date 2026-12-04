@@ -354,6 +354,9 @@ export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: B
     tx.type === 'expense' && st0.suppliers.some(x => x.id === tx.referenceId) ? 'supplier'
       : tx.type === 'income' && st0.customers.some(x => x.id === tx.referenceId) ? 'customer' : undefined;
   let s: BusinessState = { ...st0, treasury: [tx, ...st0.treasury] };
+  // a settlement lowers what the party owes / what we owe (cached balance, kept equal to the ledger by reconcileParties)
+  if (party === 'customer') s = { ...s, customers: addBalance(s.customers, tx.referenceId, -tx.amount) };
+  if (party === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, tx.referenceId, -tx.amount) };
   s = post(s, {
     date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId: tx.id, now: o.now,
     partyType: party, partyId: party ? tx.referenceId : undefined, lines: treasuryLines(tx, { party }),
@@ -364,7 +367,11 @@ export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: B
 /** Remove a manual treasury row: the row goes away, its journal entry is reversed (never deleted). */
 export const removeTreasury = (st0: BusinessState, txId: string, o: BusinessOptions): Result => guard(() => {
   const entry = st0.ledger.entries.find(e => e.sourceType === 'treasury' && e.sourceId === txId);
+  const removed = st0.treasury.find(t => t.id === txId);
   let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== txId) };
+  const pe = entry as (typeof entry & { partyType?: string; partyId?: string }) | undefined;
+  if (removed && pe?.partyType === 'customer') s = { ...s, customers: addBalance(s.customers, pe.partyId, removed.amount) };
+  if (removed && pe?.partyType === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, pe.partyId, removed.amount) };
   if (entry && !st0.ledger.entries.some(e => e.reversalOf === entry.id)) {
     const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
     s = { ...s, ledger: r.ledger, counters: r.counters };
@@ -402,6 +409,35 @@ export const processOpeningStock = (st0: BusinessState, item: InventoryItem, o: 
     s = post(s, {
       date: dayOf(o.now), description: `رصيد افتتاحي للمخزون - ${item.nameAr}`, sourceType: 'opening_stock', sourceId: item.id, now: o.now,
       lines: [{ accountCode: ACC.INVENTORY, debit: fromMinor(value) }, { accountCode: ACC.CAPITAL, credit: fromMinor(value) }],
+    });
+  }
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- OPENING PARTY BALANCE
+/**
+ * Adds a customer/supplier. A non-zero opening balance is posted so AR/AP in the ledger equals the party balance:
+ * customer owes us: Dr AR / Cr Capital; supplier we owe: Dr Capital / Cr AP (negative balances flip the sides).
+ */
+export const processOpeningParty = (
+  st0: BusinessState, kind: 'customer' | 'supplier', party: { id: string; name: string; balance: number }, o: BusinessOptions,
+): Result => guard(() => {
+  const list = kind === 'customer' ? st0.customers : st0.suppliers;
+  if (list.some(x => x.id === party.id)) return fail('duplicate', `Party ${party.id} already exists`);
+  let s: BusinessState = kind === 'customer'
+    ? { ...st0, customers: [...st0.customers, party as any] }
+    : { ...st0, suppliers: [...st0.suppliers, party as any] };
+  const bal = round2(party.balance || 0);
+  if (bal !== 0) {
+    const abs = Math.abs(bal);
+    const partyAcc = kind === 'customer' ? ACC.AR : ACC.AP;
+    const partyDebit = kind === 'customer' ? bal > 0 : bal < 0;
+    s = post(s, {
+      date: dayOf(o.now), description: `رصيد افتتاحي - ${party.name}`, sourceType: 'opening_party', sourceId: party.id, now: o.now,
+      partyType: kind, partyId: party.id,
+      lines: partyDebit
+        ? [{ accountCode: partyAcc, debit: abs }, { accountCode: ACC.CAPITAL, credit: abs }]
+        : [{ accountCode: ACC.CAPITAL, debit: abs }, { accountCode: partyAcc, credit: abs }],
     });
   }
   return { ok: true, state: s };

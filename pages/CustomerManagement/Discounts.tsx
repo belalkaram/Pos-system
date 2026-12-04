@@ -197,7 +197,7 @@ const CustomerDiscounts: React.FC = () => {
             {/* Discounts Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredDiscounts.map(discount => (
-                    <div key={discount.id} className={`bg-surface p-6 rounded-[32px] border transition-all group ${discount.isActive ? 'border-cardAccent hover:border-primary/40' : 'border-red-500/20 opacity-60'}`}>
+                    <div key={discount.id} className={`bg-surface p-6 rounded-3xl border transition-all group ${discount.isActive ? 'border-cardAccent hover:border-primary/40' : 'border-red-500/20 opacity-60'}`}>
                         <div className="flex items-start justify-between mb-4">
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 rounded-xl bg-accentGreen/10 flex items-center justify-center">
@@ -254,7 +254,7 @@ const CustomerDiscounts: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingDiscount ? (language === 'ar' ? 'تعديل الخصم' : 'Edit Discount') : (language === 'ar' ? 'خصم جديد' : 'New Discount')}

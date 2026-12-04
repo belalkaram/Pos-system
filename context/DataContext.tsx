@@ -8,7 +8,7 @@ import {
 } from '../constants';
 import {
   BusinessState, BusinessOptions, Result as BizResult, SaleOrder, PurchaseDoc, processSale, cancelSale, processPurchase, cancelPurchase,
-  processTransfer, processOpeningStock, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
+  processTransfer, processOpeningStock, processOpeningParty, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
 } from '../services/business';
 import { round2 } from '../services/money';
 import { loadLedger, saveLedger, loadCounters, saveCounters, loadCancelled, saveCancelled } from '../services/store';
@@ -459,11 +459,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const updateWarehouse = (w: Warehouse) => setWarehouses(prev => prev.map(wh => wh.id === w.id ? w : wh));
   const deleteWarehouse = (id: string) => setWarehouses(prev => prev.filter(w => w.id !== id));
 
-  const addCustomer = (c: Customer) => setCustomers(prev => [...prev, c]);
+  const addCustomer = (c: Customer) => { run(processOpeningParty(currentBiz(), 'customer', c, bizOptions())); };
   const updateCustomer = (c: Customer) => setCustomers(prev => prev.map(cust => cust.id === c.id ? c : cust));
   const deleteCustomer = (id: string) => setCustomers(prev => prev.filter(c => c.id !== id));
 
-  const addSupplier = (s: Supplier) => setSuppliers(prev => [...prev, s]);
+  const addSupplier = (s: Supplier) => { run(processOpeningParty(currentBiz(), 'supplier', s, bizOptions())); };
   const updateSupplier = (s: Supplier) => setSuppliers(prev => prev.map(sup => sup.id === s.id ? s : sup));
   const deleteSupplier = (id: string) => setSuppliers(prev => prev.filter(s => s.id !== id));
 

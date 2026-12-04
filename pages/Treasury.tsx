@@ -33,6 +33,7 @@ const Treasury: React.FC = () => {
     const [category, setCategory] = useState('general');
 
     const categories = [
+        { id: 'debt_payment', label: language === 'ar' ? 'تسوية ذمم' : 'Debt settlement' },
         { id: 'general', label: language === 'ar' ? 'عام' : 'General' },
         { id: 'sales', label: language === 'ar' ? 'مبيعات' : 'Sales' },
         { id: 'purchases', label: language === 'ar' ? 'مشتريات' : 'Purchases' },
@@ -94,15 +95,15 @@ const Treasury: React.FC = () => {
                 </div>
 
                 {!activeShift ? (
-                    <div className="bg-surface p-12 rounded-[40px] border border-cardAccent text-center shadow-2xl">
-                        <div className="w-20 h-20 bg-accentGreen/10 rounded-[28px] flex items-center justify-center mx-auto mb-6 text-accentGreen border border-accentGreen/20">
+                    <div className="bg-surface p-6 sm:p-10 rounded-3xl border border-cardAccent text-center shadow-2xl">
+                        <div className="w-20 h-20 bg-accentGreen/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-accentGreen border border-accentGreen/20">
                             <CheckCircle2 size={40} />
                         </div>
                         <h3 className="text-2xl font-black text-textPrimary mb-2">الوردية مغلقة حالياً</h3>
                         <p className="text-secondary font-bold text-sm">يمكنك فتح وردية جديدة من شاشة نقطة البيع (POS)</p>
                     </div>
                 ) : (
-                    <div className="bg-surface p-10 rounded-[40px] border border-cardAccent space-y-8 shadow-2xl relative overflow-hidden">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-8 shadow-2xl relative overflow-hidden">
                         <div className="flex justify-between items-center relative z-10">
                             <div className="space-y-1">
                                 <p className="text-xs font-black text-secondary uppercase tracking-[0.2em]">إجمالي مبيعاتك في هذه الوردية</p>
@@ -125,7 +126,7 @@ const Treasury: React.FC = () => {
                         <div className="pt-8 border-t border-cardAccent">
                             <button
                                 onClick={() => setShowCloseModal(true)}
-                                className="w-full flex items-center justify-center gap-3 py-6 bg-red-500 text-white rounded-[28px] font-black text-xl hover:bg-red-600 transition-all shadow-xl active:scale-95"
+                                className="w-full flex items-center justify-center gap-3 py-6 bg-red-500 text-white rounded-2xl font-black text-xl hover:bg-red-600 transition-all shadow-xl active:scale-95"
                             >
                                 <Lock size={20} /> إغلاق الوردية (التقفيل)
                             </button>
@@ -180,7 +181,7 @@ const Treasury: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden shadow-2xl">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-right">
                         <thead className="text-xs text-secondary uppercase bg-background/30 border-b border-cardAccent">
@@ -200,8 +201,8 @@ const Treasury: React.FC = () => {
                                     <td className="px-8 py-6">
                                         <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs text-textPrimary">
                                             <User size={14} className="text-primary" />
-                                            <span className="font-black">{trx.performedBy?.name || 'Sys'}</span>
-                                            <span className="opacity-40">({trx.performedBy?.role || 'Admin'})</span>
+                                            <span className="font-black">{trx.performedBy?.name || (language === 'ar' ? 'النظام' : 'System')}</span>
+                                            {trx.performedBy?.role && <span className="opacity-40">({trx.performedBy.role})</span>}
                                         </div>
                                     </td>
                                     <td className="px-8 py-6 text-center">

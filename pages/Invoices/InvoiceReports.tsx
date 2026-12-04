@@ -50,8 +50,8 @@ const InvoiceReports: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-6">
-                <div className="bg-accentGreen/5 p-8 rounded-[32px] border border-accentGreen/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المبيعات' : 'Net Sales'}</p><p className="text-4xl font-black text-accentGreen">{data.netSales.toLocaleString()} {currency}</p></div>
-                <div className="bg-red-500/5 p-8 rounded-[32px] border border-red-500/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المشتريات' : 'Net Purchases'}</p><p className="text-4xl font-black text-red-500">{data.netPurchases.toLocaleString()} {currency}</p></div>
+                <div className="bg-accentGreen/5 p-5 sm:p-8 rounded-3xl border border-accentGreen/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المبيعات' : 'Net Sales'}</p><p className="text-4xl font-black text-accentGreen">{data.netSales.toLocaleString()} {currency}</p></div>
+                <div className="bg-red-500/5 p-5 sm:p-8 rounded-3xl border border-red-500/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المشتريات' : 'Net Purchases'}</p><p className="text-4xl font-black text-red-500">{data.netPurchases.toLocaleString()} {currency}</p></div>
             </div>
         </div>
     );

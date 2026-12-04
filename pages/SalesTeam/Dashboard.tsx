@@ -142,7 +142,7 @@ const SalesTeamDashboard: React.FC = () => {
             {/* Achievement Rate & Top Agent */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* معدل الإنجاز */}
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent">
                     <h3 className="font-black text-textPrimary text-lg mb-6">
                         {language === 'ar' ? 'معدل تحقيق الأهداف' : 'Achievement Rate'}
                     </h3>
@@ -166,14 +166,14 @@ const SalesTeamDashboard: React.FC = () => {
                 </div>
 
                 {/* أفضل مندوب */}
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent">
                     <h3 className="font-black text-textPrimary text-lg mb-6 flex items-center gap-2">
                         <Award className="text-primary" size={20} />
                         {language === 'ar' ? 'أفضل مندوب' : 'Top Agent'}
                     </h3>
                     {topAgent && (
                         <div className="flex items-center gap-6">
-                            <div className="w-20 h-20 rounded-[24px] bg-gradient-to-br from-primary to-primary/50 flex items-center justify-center font-black text-3xl text-background">
+                            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-primary/50 flex items-center justify-center font-black text-3xl text-background">
                                 {topAgent.name.charAt(0)}
                             </div>
                             <div className="flex-1">
@@ -196,7 +196,7 @@ const SalesTeamDashboard: React.FC = () => {
             </div>
 
             {/* Agents List */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <div className="p-6 border-b border-cardAccent bg-background/30">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'أداء المندوبين' : 'Agent Performance'}

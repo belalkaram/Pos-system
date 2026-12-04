@@ -14,7 +14,7 @@ import {
 const CHART_COLORS = ['#FF9F43', '#00CFDE', '#28C76F', '#EA5455', '#7367F0', '#F1C40F'];
 
 const StatCard = ({ title, value, icon: Icon, colorClass, subtitle }: any) => (
-  <div className="bg-surface p-6 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm hover:shadow-md transition-all duration-300">
+  <div className="bg-surface p-6 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm hover:shadow-md transition-all duration-300">
     <div className="flex justify-between items-start relative z-10">
       <div className="space-y-2">
         <p className="text-secondary text-xs font-black uppercase tracking-widest">{title}</p>
@@ -134,7 +134,7 @@ const Dashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* شارت المبيعات الرئيسي */}
-        <div className="lg:col-span-8 bg-surface p-8 rounded-[40px] border border-cardAccent shadow-sm">
+        <div className="lg:col-span-8 bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
           <div className="flex justify-between items-center mb-8">
             <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><TrendingUp className="text-primary" /> مبيعات آخر ٧ أيام</h3>
           </div>
@@ -158,7 +158,7 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* توزيع الأقسام مبيعاً */}
-        <div className="lg:col-span-4 bg-surface p-8 rounded-[40px] border border-cardAccent shadow-sm">
+        <div className="lg:col-span-4 bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
           <h3 className="text-lg font-black text-textPrimary mb-8 flex items-center gap-3"><PieIcon className="text-primary" /> توزيع الأقسام</h3>
           {categoryDistribution.length === 0 ? (
             <div className="h-full flex items-center justify-center text-secondary/30 text-xs font-black py-20">لا توجد بيانات</div>
@@ -198,7 +198,7 @@ const Dashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* الأصناف الأكثر مبيعاً - تصميم جديد بالكامل */}
-        <div className="bg-surface p-8 rounded-[40px] border border-cardAccent shadow-sm">
+        <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
            <div className="flex justify-between items-center mb-8">
               <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><Trophy className="text-yellow-500" /> الأصناف الأكثر طلباً</h3>
               <BarChart3 size={18} className="text-secondary opacity-30" />
@@ -230,7 +230,7 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* تنبيهات النواقص السريعة */}
-        <div className="bg-surface p-8 rounded-[40px] border border-cardAccent shadow-sm">
+        <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
            <h3 className="text-lg font-black text-textPrimary mb-8 flex items-center gap-3"><Package className="text-red-500" /> حالة المخزون (تحذيرات)</h3>
            <div className="space-y-3">
               {inventory.filter(i => Object.values(i.warehouseQuantities).reduce((a: number, b: number) => a + b, 0) <= i.minLevel).slice(0, 4).map(item => (
@@ -256,7 +256,7 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* آخر العمليات المالية */}
-      <div className="bg-surface p-8 rounded-[40px] border border-cardAccent shadow-sm">
+      <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
            <h3 className="text-lg font-black text-textPrimary mb-6 flex items-center gap-3"><CheckCircle2 className="text-accentGreen" /> سجل العمليات الأخيرة</h3>
            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {orders.slice(0, 3).map(order => (

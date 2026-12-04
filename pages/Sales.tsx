@@ -151,7 +151,7 @@ const Sales: React.FC = () => {
 
             {/* Advanced Filter Panel */}
             {showFilters && (
-                <div className="bg-surface p-6 rounded-[32px] border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
+                <div className="bg-surface p-6 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Search */}
                         <div className="space-y-2">
@@ -246,17 +246,17 @@ const Sales: React.FC = () => {
             {/* Dynamic Statistics Cards */}
             {userRole !== 'cashier' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 no-print">
-                    <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group">
                         <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي مبيعات الفلترة</p>
                         <h3 className="text-xl sm:text-2xl font-black text-accentGreen group-hover:scale-105 transition-transform duration-500">{totalGross.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-accentGreen/10 rounded-full blur-2xl group-hover:bg-accentGreen/20 transition-all" />
                     </div>
-                    <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group">
                         <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">ضريبة القيمة المضافة</p>
                         <h3 className="text-xl sm:text-2xl font-black text-red-500 group-hover:scale-105 transition-transform duration-500">{totalTax.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-red-500/10 rounded-full blur-2xl group-hover:bg-red-500/20 transition-all" />
                     </div>
-                    <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group">
                         <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي الربح المفلتر</p>
                         <h3 className="text-xl sm:text-2xl font-black text-primary group-hover:scale-105 transition-transform duration-500">{totalNet.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all" />
@@ -265,7 +265,7 @@ const Sales: React.FC = () => {
             )}
 
             {/* Results Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden shadow-2xl no-print relative">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl no-print relative">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-right">
                         <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">

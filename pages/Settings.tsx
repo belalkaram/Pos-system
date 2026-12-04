@@ -116,7 +116,7 @@ const Settings: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Company Details */}
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6 shadow-sm">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6 shadow-sm">
                     <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                         <Building2 className="text-primary" /> هوية المنشأة (تظهر بالفاتورة)
                     </h3>
@@ -153,7 +153,7 @@ const Settings: React.FC = () => {
                 </div>
 
                 {/* Tax & Services Settings */}
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6 shadow-sm">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6 shadow-sm">
                     <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                         <Calculator className="text-primary" /> إعدادات الضرائب والخدمة
                     </h3>
@@ -182,7 +182,7 @@ const Settings: React.FC = () => {
                 </div>
 
                 {/* Security Settings */}
-                <div className="bg-surface p-8 rounded-[32px] border border-primary/20 space-y-6 shadow-2xl shadow-primary/5 relative overflow-hidden">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-primary/20 space-y-6 shadow-2xl shadow-primary/5 relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
                     <h3 className="text-lg font-black text-primary flex items-center gap-3 relative z-10">
                         <ShieldCheck /> إعدادات الأمان والدخول
@@ -248,7 +248,7 @@ const Settings: React.FC = () => {
 
                 {/* Backup & Printers */}
                 <div className="space-y-8">
-                    <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6">
                         <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                             <Database className="text-primary" /> {t('backup')}
                         </h3>
@@ -272,7 +272,7 @@ const Settings: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6">
                         <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                             <Printer className="text-primary" /> خيارات الطباعة
                         </h3>
@@ -287,7 +287,7 @@ const Settings: React.FC = () => {
             </div>
 
             {/* Factory Reset Zone */}
-            <div className="md:col-span-2 bg-red-500/5 p-8 rounded-[32px] border border-red-500/20 space-y-6 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="md:col-span-2 bg-red-500/5 p-5 sm:p-8 rounded-3xl border border-red-500/20 space-y-6 flex flex-col md:flex-row items-center justify-between gap-6">
                 <div>
                     <h3 className="text-lg font-black text-red-500 flex items-center gap-3 mb-2">
                         منطقة الخطر (Factory Reset)

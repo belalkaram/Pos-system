@@ -106,7 +106,7 @@ const SupplierAccounts: React.FC = () => {
 
       {/* Filter Panel */}
       {showFilters && (
-        <div className="bg-surface p-6 md:p-8 rounded-[32px] border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
+        <div className="bg-surface p-6 md:p-8 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <div className="space-y-2">
                     <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
@@ -157,21 +157,21 @@ const SupplierAccounts: React.FC = () => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm">
+          <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
                   <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي فواتير الفترة</p>
                   <h3 className="text-xl sm:text-2xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <TrendingDown size={80} className="absolute -bottom-4 -left-4 text-red-500 opacity-[0.03] rotate-12" />
           </div>
-          <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm">
+          <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
                   <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي المدفوعات (السداد)</p>
                   <h3 className="text-xl sm:text-2xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <TrendingUp size={80} className="absolute -bottom-4 -left-4 text-accentGreen opacity-[0.03] rotate-12" />
           </div>
-          <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm">
+          <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
                   <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي التغير في المديونية</p>
                   <h3 className={`text-3xl font-black ${stats.netBalance >= 0 ? 'text-primary' : 'text-accentGreen'}`}>{Math.abs(stats.netBalance).toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
@@ -181,7 +181,7 @@ const SupplierAccounts: React.FC = () => {
       </div>
 
       {/* Ledger Table */}
-      <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden shadow-2xl relative">
+      <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl relative">
           <div className="overflow-x-auto">
               <table className="w-full text-sm text-right">
                   <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
@@ -254,7 +254,7 @@ const SupplierAccounts: React.FC = () => {
           </div>
       </div>
 
-      <div className="p-8 bg-surface rounded-[32px] border-2 border-dashed border-cardAccent flex flex-col md:flex-row justify-between items-center gap-6 shadow-sm">
+      <div className="p-5 sm:p-8 bg-surface rounded-3xl border-2 border-dashed border-cardAccent flex flex-col md:flex-row justify-between items-center gap-6 shadow-sm">
           <div className="space-y-1">
               <h4 className="text-xl font-black text-textPrimary">ملخص مديونية الموردين الإجمالية</h4>
               <p className="text-secondary text-sm font-bold">بناءً على جميع الفواتير المسجلة بالسيستم</p>
