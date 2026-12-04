@@ -20,6 +20,9 @@ interface FixedAsset {
     depreciationRate: number;
     location?: string;
     status: 'active' | 'disposed' | 'fully_depreciated';
+    /** sum of posted monthly depreciation (journal is the source of truth) */
+    accumulatedDepreciation?: number;
+    depreciatedPeriods?: string[];
 }
 
 const CATEGORIES = ['مباني', 'سيارات', 'أثاث', 'أجهزة كمبيوتر', 'معدات', 'أخرى'];
@@ -27,7 +30,7 @@ const CATEGORIES_EN = ['Buildings', 'Vehicles', 'Furniture', 'Computers', 'Equip
 
 const FixedAssets: React.FC = () => {
     const { language } = useLanguage();
-    const { settings } = useData();
+    const { settings, postAssetPurchase, postDepreciation } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [assets, setAssets] = useState<FixedAsset[]>(() => {
@@ -80,6 +83,8 @@ const FixedAssets: React.FC = () => {
             status: 'active'
         };
 
+        const posted = postAssetPurchase({ id: newAsset.id, name: newAsset.name, value: newAsset.purchaseValue, date: newAsset.purchaseDate });
+        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل شراء الأصل'); return; }
         saveAssets([...assets, newAsset]);
         closeModal();
     };
@@ -126,11 +131,26 @@ const FixedAssets: React.FC = () => {
         }
     };
 
-    // حساب الإهلاك
-    const calculateDepreciation = (asset: FixedAsset) => {
-        const years = (new Date().getTime() - new Date(asset.purchaseDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000);
-        const totalDepreciation = asset.purchaseValue * (asset.depreciationRate / 100) * years;
-        return Math.min(totalDepreciation, asset.purchaseValue);
+    // accumulated depreciation = what has actually been posted to the journal
+    const calculateDepreciation = (asset: FixedAsset) => asset.accumulatedDepreciation ?? 0;
+
+    // post this month's depreciation for every active asset (straight line, once per asset per month)
+    const postMonthlyDepreciation = () => {
+        const period = new Date().toISOString().slice(0, 7);
+        let posted = 0;
+        const updated = assets.map(a => {
+            const done = a.accumulatedDepreciation ?? 0;
+            const monthly = Math.round((a.purchaseValue * (a.depreciationRate / 100) / 12) * 100) / 100;
+            const amount = Math.min(monthly, Math.round((a.purchaseValue - done) * 100) / 100);
+            if (a.status !== 'active' || (a.depreciatedPeriods || []).includes(period) || amount <= 0) return a;
+            const res = postDepreciation({ assetId: a.id, name: a.name, amount, period });
+            if (!res.ok) return a;
+            posted++;
+            const acc = Math.round((done + amount) * 100) / 100;
+            return { ...a, accumulatedDepreciation: acc, depreciatedPeriods: [...(a.depreciatedPeriods || []), period], status: acc >= a.purchaseValue ? 'fully_depreciated' as const : a.status };
+        });
+        saveAssets(updated);
+        alert(posted > 0 ? (language === 'ar' ? `تم ترحيل إهلاك ${period} لعدد ${posted} أصل` : `Depreciation ${period} posted for ${posted} assets`) : (language === 'ar' ? 'لا يوجد إهلاك جديد لهذا الشهر' : 'No new depreciation this month'));
     };
 
     const stats = useMemo(() => {
@@ -183,6 +203,9 @@ const FixedAssets: React.FC = () => {
                         ))}
                     </select>
 
+                    <button onClick={postMonthlyDepreciation} className="flex items-center gap-2 bg-surface text-textPrimary border border-cardAccent px-5 py-3 rounded-2xl hover:border-primary transition-all font-black text-sm">
+                        {language === 'ar' ? 'ترحيل إهلاك الشهر' : 'Post monthly depreciation'}
+                    </button>
                     <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'أصل جديد' : 'New Asset'}

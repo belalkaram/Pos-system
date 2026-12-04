@@ -23,7 +23,7 @@ interface ManufacturingOrder {
 }
 
 const ManufacturingOrders: React.FC = () => {
-    const { settings } = useData();
+    const { settings, menuItems, completeProduction } = useData();
     const { language } = useLanguage();
 
     const [orders, setOrders] = useState<ManufacturingOrder[]>(() => {
@@ -80,6 +80,18 @@ const ManufacturingOrders: React.FC = () => {
     };
 
     const updateStatus = (id: string, status: ManufacturingOrder['status']) => {
+        if (status === 'completed') {
+            // completing consumes raw materials and adds the finished product to inventory
+            const order = orders.find(o => o.id === id);
+            const recipe = recipes.find((r: any) => r.name === order?.recipeName);
+            if (!order || !recipe) { alert(language === 'ar' ? 'الوصفة غير موجودة' : 'Recipe not found'); return; }
+            const outName = menuItems.find(m => m.id === recipe.outputItemId)?.nameAr || recipe.name;
+            const res = completeProduction({
+                orderId: order.id, outputItemId: recipe.outputItemId, outputName: outName,
+                recipeYield: recipe.outputQuantity || 1, ingredients: recipe.ingredients, quantity: order.quantity,
+            });
+            if (!res.ok) { alert(res.message || (language === 'ar' ? 'تعذر إتمام أمر التصنيع' : 'Could not complete order')); return; }
+        }
         saveOrders(orders.map(o => {
             if (o.id === id) {
                 return {

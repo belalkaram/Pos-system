@@ -493,5 +493,79 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
   return { ok: true, state: s };
 });
 
+// ---------------------------------------------------------------- FIXED ASSETS
+/** Purchase of a fixed asset paid in cash: Dr Fixed assets / Cr Cash (+ treasury row). Idempotent per asset id. */
+export const processAssetPurchase = (
+  st0: BusinessState, a: { id: string; name: string; value: number; date?: string }, o: BusinessOptions,
+): Result => guard(() => {
+  if (a.value <= 0) return fail('invalid_amount', 'Invalid asset value');
+  const date = a.date || o.now;
+  let s: BusinessState = {
+    ...st0,
+    treasury: [{ id: `ASSET-${a.id}`, type: 'expense', category: 'other', amount: a.value, date, description: `شراء أصل ثابت: ${a.name}`, performedBy: o.by }, ...st0.treasury],
+  };
+  s = post(s, {
+    date: dayOf(date), description: `شراء أصل ثابت - ${a.name}`, sourceType: 'asset_purchase', sourceId: a.id, now: o.now,
+    lines: [{ accountCode: ACC.FIXED_ASSETS, debit: a.value }, { accountCode: ACC.CASH, credit: a.value }],
+  });
+  return { ok: true, state: s };
+});
+
+/** Monthly depreciation: Dr Depreciation expense / Cr Accumulated depreciation. Idempotent per asset+period. */
+export const processDepreciation = (
+  st0: BusinessState, d: { assetId: string; name: string; amount: number; period: string }, o: BusinessOptions,
+): Result => guard(() => {
+  if (d.amount <= 0) return fail('invalid_amount', 'Nothing to depreciate');
+  const s = post(st0, {
+    date: dayOf(o.now), description: `إهلاك ${d.period} - ${d.name}`, sourceType: 'depreciation', sourceId: `${d.assetId}-${d.period}`, now: o.now,
+    lines: [{ accountCode: ACC.DEPRECIATION, debit: d.amount }, { accountCode: ACC.ACCUM_DEPR, credit: d.amount }],
+  });
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- MANUFACTURING
+export interface ProductionInput {
+  orderId: string;
+  outputItemId: string;      // menu/product id the recipe produces
+  outputName: string;
+  recipeYield: number;       // units produced by ONE run of the recipe
+  ingredients: { itemId: string; quantity: number }[]; // per run
+  quantity: number;          // units ordered
+}
+
+/**
+ * Completes a manufacturing order: consumes raw materials from the sales warehouse and adds the finished product
+ * as an inventory item `FG-<outputItemId>` at weighted-average cost. Both sides are inventory, so the ledger is
+ * unchanged (raw -> finished goods). Fails on shortage unless negative stock is allowed. Idempotent per order id.
+ */
+export const processProduction = (st0: BusinessState, p: ProductionInput, o: BusinessOptions): Result => guard(() => {
+  if (p.quantity <= 0 || p.recipeYield <= 0) return fail('invalid_amount', 'Invalid quantity');
+  if (st0.stockMovements.some(m => m.id.startsWith(`PROD-${p.orderId}-`))) return fail('duplicate', 'Order already completed');
+  const wh = o.warehouseId;
+  const scale = p.quantity / p.recipeYield;
+  const lines = p.ingredients.filter(i => i.itemId && i.quantity > 0).map(i => ({ itemId: i.itemId, quantity: Math.round(i.quantity * scale * 1000) / 1000 }));
+  if (!lines.length) return fail('no_ingredients', 'Recipe has no ingredients');
+  const shortages = stock.findShortages(st0.inventory, lines, wh);
+  if (shortages.length && !o.allowNegativeStock) return fail('insufficient_stock', 'Not enough raw material');
+  const cost = lines.reduce((sum, l) => sum + toMinor(l.quantity * (st0.inventory.find(i => i.id === l.itemId)?.costPerUnit ?? 0)), 0);
+  const unitCostOut = fromMinor(Math.round(cost / p.quantity));
+  const fgId = `FG-${p.outputItemId}`;
+  let inv = stock.applyDeltas(st0.inventory, lines.map(l => ({ itemId: l.itemId, warehouseId: wh, delta: -l.quantity })));
+  const existing = inv.find(i => i.id === fgId);
+  if (existing) {
+    const onHand = Object.values(existing.warehouseQuantities).reduce((a, b) => a + b, 0);
+    const newCost = onHand + p.quantity > 0 ? (onHand * existing.costPerUnit + p.quantity * unitCostOut) / (onHand + p.quantity) : unitCostOut;
+    inv = stock.applyDeltas(inv.map(i => (i.id === fgId ? { ...i, costPerUnit: round2(newCost) } : i)), [{ itemId: fgId, warehouseId: wh, delta: p.quantity }]);
+  } else {
+    inv = [...inv, { id: fgId, nameAr: p.outputName, nameEn: p.outputName, unit: 'وحدة', minLevel: 0, costPerUnit: unitCostOut, warehouseQuantities: { [wh]: p.quantity } } as InventoryItem];
+  }
+  const date = o.now;
+  const moves: StockMovement[] = [
+    ...lines.map((l): StockMovement => ({ id: `PROD-${p.orderId}-${l.itemId}-${wh}-out`, itemId: l.itemId, warehouseId: wh, type: 'production', quantity: -l.quantity, date, notes: `استهلاك تصنيع ${p.orderId}` })),
+    { id: `PROD-${p.orderId}-${fgId}-${wh}-in`, itemId: fgId, warehouseId: wh, type: 'production', quantity: p.quantity, date, notes: `إنتاج ${p.outputName} (${p.orderId})` },
+  ];
+  return { ok: true, state: { ...st0, inventory: inv, stockMovements: [...moves, ...st0.stockMovements] } };
+});
+
 export type { JournalEntry };
 export { ACC, reverseEntry };
