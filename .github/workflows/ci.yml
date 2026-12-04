@@ -13,6 +13,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm rebuild better-sqlite3
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
