@@ -20,6 +20,7 @@
     "rebuild:electron": "electron-builder install-app-deps"
   },
   "dependencies": {
+    "@fontsource/cairo": "^5.3.0",
     "better-sqlite3": "^12.5.0",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.562.0",
@@ -34,9 +35,12 @@
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.7.1",
     "concurrently": "^8.2.2",
     "electron": "^31.0.0",
     "electron-builder": "^24.13.3",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^3.4.19",
     "typescript": "^5.3.3",
     "vite": "^5.0.12",
     "vitest": "^2.1.9",
@@ -50,9 +54,13 @@
       "buildResources": "."
     },
     "files": [
-      "**/*",
-      "!src/**",
-      "!node_modules/.cache/**"
+      "electron-main.js",
+      "preload.js",
+      "package.json",
+      "dist/**/*",
+      "database/**/*",
+      "security/**/*",
+      "!**/*.test.*"
     ],
     "win": {
       "target": [
@@ -72,17 +80,11 @@
       "createStartMenuShortcut": true,
       "shortcutName": "المحاسب الذكي"
     },
-    "extraFiles": [
-      {
-        "from": "preload.js",
-        "to": "preload.js"
-      },
-      {
-        "from": "database",
-        "to": "database"
-      }
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*"
     ],
-    "asar": true
+    "npmRebuild": true
   },
   "overrides": {
     "uuid": "^11.1.1"

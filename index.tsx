@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import './styles/fonts';
 import { DEMO_MODE, loadSeedData } from './seedData';
 import { initKvBridge } from './utils/kvBridge';
 

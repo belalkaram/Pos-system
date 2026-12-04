@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /* Smart Accountant POS - Main Styles */
 
 /* ===== GLOBAL FONT SETTINGS ===== */

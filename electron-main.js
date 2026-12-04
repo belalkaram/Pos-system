@@ -65,9 +65,7 @@ function createWindow() {
   writeLog('Creating Window...');
 
   // Determine preload path - in production it's in resources folder, in dev it's in project root
-  const preloadPath = app.isPackaged
-    ? path.join(process.resourcesPath, 'preload.js')
-    : path.join(__dirname, 'preload.js');
+  const preloadPath = path.join(__dirname, 'preload.js'); // inside app.asar when packaged
 
   writeLog(`Preload path: ${preloadPath}`);
 
