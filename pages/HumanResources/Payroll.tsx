@@ -23,7 +23,7 @@ interface PayrollRecord {
 }
 
 const Payroll: React.FC = () => {
-    const { employees, settings } = useData();
+    const { employees, settings, postHrCash } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -47,6 +47,35 @@ const Payroll: React.FC = () => {
     });
 
     // إنشاء مرتبات الشهر لجميع الموظفين
+    // monthly deduction = installments of the employee's active advances (capped by what is still owed)
+    const loanDeduction = (employeeId: string): number => {
+        const loans = JSON.parse(localStorage.getItem('employee_loans') || '[]');
+        return loans
+            .filter((l: any) => l.employeeId === employeeId && l.status === 'active')
+            .reduce((sum: number, l: any) => sum + Math.min(l.monthlyInstallment, l.remainingAmount), 0);
+    };
+
+    // apply the recovered installments to the employee's advances (updates remaining / completes them)
+    const applyLoanRecovery = (employeeId: string, amount: number, date: string) => {
+        let left = amount;
+        const loans = JSON.parse(localStorage.getItem('employee_loans') || '[]').map((l: any) => {
+            if (l.employeeId !== employeeId || l.status !== 'active' || left <= 0) return l;
+            const pay = Math.min(l.monthlyInstallment, l.remainingAmount, left);
+            left -= pay;
+            const remaining = l.remainingAmount - pay;
+            return { ...l, remainingAmount: remaining, status: remaining <= 0 ? 'completed' : 'active', payments: [...(l.payments || []), { date, amount: pay }] };
+        });
+        localStorage.setItem('employee_loans', JSON.stringify(loans));
+    };
+
+    // records a salary in treasury + journal; returns true when it was posted
+    const paySalaryRecord = (p: PayrollRecord, date: string): boolean => {
+        const res = postHrCash({ kind: 'salary', id: p.id, employeeName: p.employeeName, gross: p.baseSalary + p.allowances, advancesRecovered: p.deductions, date });
+        if (!res.ok) { alert(res.message || 'تعذر صرف الراتب'); return false; }
+        if (p.deductions > 0) applyLoanRecovery(p.employeeId, p.deductions, date);
+        return true;
+    };
+
     const generatePayroll = () => {
         const existingIds = payroll.filter(p => p.month === selectedMonth).map(p => p.employeeId);
         const newRecords: PayrollRecord[] = employees
@@ -57,9 +86,9 @@ const Payroll: React.FC = () => {
                 employeeName: e.nameAr,
                 month: selectedMonth,
                 baseSalary: e.baseSalary || 3000,
-                allowances: 500,
-                deductions: 0,
-                netSalary: (e.baseSalary || 3000) + 500,
+                allowances: 0,
+                deductions: loanDeduction(e.id),
+                netSalary: (e.baseSalary || 3000) - loanDeduction(e.id),
                 status: 'pending' as const
             }));
 
@@ -72,6 +101,9 @@ const Payroll: React.FC = () => {
     };
 
     const markAsPaid = (id: string) => {
+        const rec = payroll.find(p => p.id === id);
+        if (!rec || rec.status === 'paid') return;
+        if (!paySalaryRecord(rec, new Date().toISOString())) return;
         savePayroll(payroll.map(p => p.id === id ? {
             ...p,
             status: 'paid' as const,
@@ -80,12 +112,11 @@ const Payroll: React.FC = () => {
     };
 
     const payAll = () => {
-        const date = new Date().toISOString().split('T')[0];
-        savePayroll(payroll.map(p =>
-            p.month === selectedMonth && p.status === 'pending'
-                ? { ...p, status: 'paid' as const, paidDate: date }
-                : p
-        ));
+        const now = new Date().toISOString();
+        const date = now.split('T')[0];
+        const paidIds = new Set<string>();
+        payroll.filter(p => p.month === selectedMonth && p.status === 'pending').forEach(p => { if (paySalaryRecord(p, now)) paidIds.add(p.id); });
+        savePayroll(payroll.map(p => paidIds.has(p.id) ? { ...p, status: 'paid' as const, paidDate: date } : p));
     };
 
     const stats = useMemo(() => ({

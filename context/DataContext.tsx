@@ -8,7 +8,7 @@ import {
 } from '../constants';
 import {
   BusinessState, BusinessOptions, Result as BizResult, SaleOrder, PurchaseDoc, processSale, cancelSale, processPurchase, cancelPurchase,
-  processTransfer, processOpeningStock, processOpeningParty, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
+  processTransfer, processOpeningStock, processOpeningParty, processHrCash, HrCashInput, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
 } from '../services/business';
 import { round2 } from '../services/money';
 import { loadLedger, saveLedger, loadCounters, saveCounters, loadCancelled, saveCancelled } from '../services/store';
@@ -42,6 +42,8 @@ interface DataContextType {
   inventory: InventoryItem[];
   setInventory: React.Dispatch<React.SetStateAction<InventoryItem[]>>;
   addInventoryItem: (item: InventoryItem) => void;
+  /** payroll / employee advances: writes the treasury row and the journal entry (idempotent per id) */
+  postHrCash: (input: HrCashInput) => ActionResult;
   editInventoryItem: (item: InventoryItem) => void;
   deleteInventoryItem: (id: string) => void;
   transferStock: (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string) => ActionResult;
@@ -485,6 +487,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const deleteTransaction = (id: string) => { run(removeTreasury(currentBiz(), id, bizOptions())); };
 
   // New items go through the business layer so opening stock is posted to the ledger (Dr Inventory / Cr Capital).
+  const postHrCash = (input: HrCashInput): ActionResult => run(processHrCash(currentBiz(), input, bizOptions()));
   const addInventoryItem = (item: InventoryItem) => { run(processOpeningStock(currentBiz(), item, bizOptions())); };
   const editInventoryItem = (item: InventoryItem) => setInventory(prev => prev.map(i => i.id === item.id ? item : i));
   const deleteInventoryItem = (id: string) => setInventory(prev => prev.filter(i => i.id !== id));
@@ -701,7 +704,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       menuItems, setMenuItems, addMenuItem, updateMenuItem, deleteMenuItem,
       orders, setOrders, addOrder, updateOrderStatus, recallLastOrder, lastCompletedOrderId, nextOrderNumber,
       tables, addTable, updateTable, deleteTable,
-      inventory, setInventory, addInventoryItem, editInventoryItem, deleteInventoryItem, transferStock,
+      inventory, setInventory, addInventoryItem, postHrCash, editInventoryItem, deleteInventoryItem, transferStock,
       warehouses, addWarehouse, updateWarehouse, deleteWarehouse,
       stockMovements,
       customers, addCustomer, updateCustomer, deleteCustomer,

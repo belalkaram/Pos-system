@@ -22,7 +22,7 @@ interface Loan {
 }
 
 const Loans: React.FC = () => {
-    const { employees, settings } = useData();
+    const { employees, settings, postHrCash } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -72,11 +72,17 @@ const Loans: React.FC = () => {
             payments: []
         };
 
+        const posted = postHrCash({ kind: 'loan_issue', id: newLoan.id, employeeName: newLoan.employeeName, amount: newLoan.amount });
+        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل السلفة'); return; }
         saveLoans([...loans, newLoan]);
         closeModal();
     };
 
     const makePayment = (loanId: string) => {
+        const loan = loans.find(l => l.id === loanId);
+        if (!loan || loan.status !== 'active') return;
+        const posted = postHrCash({ kind: 'loan_repay', id: `${loanId}-${loan.payments.length + 1}`, employeeName: loan.employeeName, amount: Math.min(loan.monthlyInstallment, loan.remainingAmount) });
+        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل السداد'); return; }
         saveLoans(loans.map(l => {
             if (l.id === loanId && l.status === 'active') {
                 const paymentAmount = Math.min(l.monthlyInstallment, l.remainingAmount);

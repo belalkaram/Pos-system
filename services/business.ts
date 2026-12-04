@@ -443,5 +443,55 @@ export const processOpeningParty = (
   return { ok: true, state: s };
 });
 
+// ---------------------------------------------------------------- HR CASH (payroll / employee advances)
+export type HrCashInput =
+  | { kind: 'salary'; id: string; employeeName: string; gross: number; advancesRecovered?: number; date?: string }
+  | { kind: 'loan_issue'; id: string; employeeName: string; amount: number; date?: string }
+  | { kind: 'loan_repay'; id: string; employeeName: string; amount: number; date?: string };
+
+/**
+ * Cash movements of the HR module, written to the treasury AND the journal (idempotent per id):
+ * salary: Dr Salaries(gross) / Cr Cash(gross - recovered) / Cr Employee advances(recovered)
+ * loan_issue: Dr Employee advances / Cr Cash;  loan_repay: Dr Cash / Cr Employee advances.
+ */
+export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOptions): Result => guard(() => {
+  const date = i.date || o.now;
+  if (i.kind === 'salary') {
+    const rec = round2(i.advancesRecovered ?? 0);
+    const cash = fromMinor(toMinor(i.gross) - toMinor(rec));
+    if (i.gross <= 0 || cash < 0) return fail('invalid_amount', 'Invalid salary amount');
+    let s: BusinessState = st0;
+    if (cash > 0) {
+      s = { ...s, treasury: [{ id: `SAL-${i.id}`, type: 'expense', category: 'salaries', amount: cash, date, description: `راتب ${i.employeeName}`, performedBy: o.by }, ...s.treasury] };
+    }
+    s = post(s, {
+      date: dayOf(date), description: `راتب ${i.employeeName}`, sourceType: 'payroll', sourceId: i.id, now: o.now,
+      lines: [
+        { accountCode: ACC.SALARIES, debit: i.gross },
+        ...(cash > 0 ? [{ accountCode: ACC.CASH, credit: cash }] : []),
+        ...(rec > 0 ? [{ accountCode: ACC.EMP_ADVANCES, credit: rec }] : []),
+      ],
+    });
+    return { ok: true, state: s };
+  }
+  if (i.amount <= 0) return fail('invalid_amount', 'Invalid amount');
+  const issue = i.kind === 'loan_issue';
+  let s: BusinessState = {
+    ...st0,
+    treasury: [{
+      id: `LOAN-${i.id}`, type: issue ? 'expense' : 'income', category: 'other', amount: i.amount, date,
+      description: issue ? `سلفة للموظف ${i.employeeName}` : `سداد سلفة من ${i.employeeName}`, performedBy: o.by,
+    }, ...st0.treasury],
+  };
+  s = post(s, {
+    date: dayOf(date), description: issue ? `سلفة موظف - ${i.employeeName}` : `سداد سلفة - ${i.employeeName}`,
+    sourceType: issue ? 'loan_issue' : 'loan_repay', sourceId: i.id, now: o.now,
+    lines: issue
+      ? [{ accountCode: ACC.EMP_ADVANCES, debit: i.amount }, { accountCode: ACC.CASH, credit: i.amount }]
+      : [{ accountCode: ACC.CASH, debit: i.amount }, { accountCode: ACC.EMP_ADVANCES, credit: i.amount }],
+  });
+  return { ok: true, state: s };
+});
+
 export type { JournalEntry };
 export { ACC, reverseEntry };
