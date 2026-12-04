@@ -200,108 +200,7 @@ function setupIpcHandlers() {
     await shell.openPath(app.getPath('userData'));
   });
 
-  // Database Handlers (SQLite)
-  let dbService = null;
-  try {
-    writeLog('Requiring db-service...');
-    dbService = require('./database/db-service');
-
-    writeLog('Initializing Database...');
-    dbService.initDatabase();
-    writeLog('Database initialized successfully.');
-  } catch (err) {
-    writeLog(`FATAL: DB Service Failed: ${err.message} \n${err.stack} `);
-
-    // Show error box
-    setTimeout(() => {
-      dialog.showErrorBox('Database Failure', `Error details in: ${logPath} \n\n` + err.message);
-    }, 1000);
-  }
-
-  // Register handlers regardless of success (to meaningful errors to renderer)
-  ipcMain.handle('db-read', async () => {
-    if (!dbService) throw new Error("DB Service not initialized");
-    writeLog('IPC: db-read called');
-    return dbService.loadAllData();
-  });
-
-  ipcMain.handle('db-write', async (event, data) => {
-    if (!dbService) throw new Error("DB Service not initialized");
-
-    try {
-      writeLog('IPC: db-write called');
-      return dbService.saveBulk(data);
-    } catch (e) {
-      writeLog(`IPC: db - write ERROR: ${e.message} `);
-      return false;
-    }
-  });
-
-  // Backup Export Handler
-  ipcMain.handle('backup-export', async (event, data) => {
-    try {
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      const defaultPath = `pos_backup_${timestamp}.json`;
-
-      const result = await dialog.showSaveDialog({
-        title: 'حفظ النسخة الاحتياطية',
-        defaultPath: defaultPath,
-        filters: [
-          { name: 'JSON Files', extensions: ['json'] },
-          { name: 'All Files', extensions: ['*'] }
-        ]
-      });
-
-      if (result.canceled || !result.filePath) {
-        return { success: false, canceled: true };
-      }
-
-      // Add metadata
-      const backupData = {
-        ...data,
-        backupMeta: {
-          version: '2.5.0',
-          createdAt: new Date().toISOString(),
-          source: 'electron-app'
-        }
-      };
-
-      fs.writeFileSync(result.filePath, JSON.stringify(backupData, null, 2), 'utf8');
-      writeLog(`Backup exported to: ${result.filePath}`);
-      return { success: true, path: result.filePath };
-    } catch (error) {
-      writeLog(`Backup export failed: ${error.message}`);
-      return { success: false, error: error.message };
-    }
-  });
-
-  // Backup Restore Handler
-  ipcMain.handle('backup-restore', async () => {
-    try {
-      const result = await dialog.showOpenDialog({
-        title: 'استعادة من نسخة احتياطية',
-        filters: [
-          { name: 'JSON Files', extensions: ['json'] },
-          { name: 'All Files', extensions: ['*'] }
-        ],
-        properties: ['openFile']
-      });
-
-      if (result.canceled || result.filePaths.length === 0) {
-        return { success: false, canceled: true };
-      }
-
-      const filePath = result.filePaths[0];
-      const fileContent = fs.readFileSync(filePath, 'utf8');
-      const data = JSON.parse(fileContent);
-
-      writeLog(`Backup restored from: ${filePath}`);
-      return { success: true, data: data };
-    } catch (error) {
-      writeLog(`Backup restore failed: ${error.message}`);
-      return { success: false, error: error.message };
-    }
-  });
+  // db-*/backup-* handlers live in database/ipc.js (registered in app.whenReady).
 }
 
 app.whenReady().then(() => {
@@ -309,7 +208,12 @@ app.whenReady().then(() => {
   // Setup IPC handlers
   setupIpcHandlers();
   // Data layer (SQLite diff-sync, kv_store, backups). Supersedes the legacy db-*/backup-* handlers above.
-  require('./database/ipc').registerDataIpc({ ipcMain, dialog, app, log: writeLog });
+  try {
+    require('./database/ipc').registerDataIpc({ ipcMain, dialog, app, log: writeLog });
+  } catch (err) {
+    writeLog(`FATAL: data layer failed: ${err.message}\n${err.stack}`);
+    dialog.showErrorBox('Database Failure', `Error details in: ${logPath}\n\n${err.message}`);
+  }
 
   // Create window
   createWindow();
