@@ -20,7 +20,7 @@ interface CustomerPrice {
 }
 
 const CustomerPricing: React.FC = () => {
-    const { customers, inventory, settings } = useData();
+    const { customers, menuItems: inventory, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -74,8 +74,8 @@ const CustomerPricing: React.FC = () => {
                 customerId: formData.customerId,
                 customerName: customer.name,
                 itemId: formData.itemId,
-                itemName: item.name,
-                standardPrice: item.price,
+                itemName: item.nameAr,
+                standardPrice: item.basePrice,
                 customPrice: formData.customPrice
             };
             savePrices([...prices, newPrice]);
@@ -275,12 +275,12 @@ const CustomerPricing: React.FC = () => {
                                     value={formData.itemId}
                                     onChange={e => {
                                         const item = inventory.find(i => i.id === e.target.value);
-                                        setFormData({ ...formData, itemId: e.target.value, customPrice: item?.price || 0 });
+                                        setFormData({ ...formData, itemId: e.target.value, customPrice: item?.basePrice || 0 });
                                     }}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الصنف...' : 'Select Item...'}</option>
                                     {inventory.map(item => (
-                                        <option key={item.id} value={item.id}>{item.name} ({item.price} {currency})</option>
+                                        <option key={item.id} value={item.id}>{item.nameAr} ({item.basePrice} {currency})</option>
                                     ))}
                                 </select>
                             </div>

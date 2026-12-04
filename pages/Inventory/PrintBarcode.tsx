@@ -1,5 +1,6 @@
 // المخزون - طباعة الباركود
 import React, { useState, useMemo } from 'react';
+import { escapeHtml } from '../../security/escapeHtml';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Printer, Search, CheckSquare, Square } from 'lucide-react';
@@ -45,7 +46,7 @@ const PrintBarcode: React.FC = () => {
         let html = '<html><head><style>body{font-family:Arial;}.label{display:inline-block;width:150px;padding:10px;border:1px solid #ccc;margin:5px;text-align:center;}.barcode{font-family:monospace;font-size:20px;letter-spacing:2px;}</style></head><body>';
         printItems.forEach(item => {
             for (let i = 0; i < copies; i++) {
-                html += `<div class="label"><div class="barcode">${item.barcode}</div><div>${item.name}</div><div><strong>${item.price} ${currency}</strong></div></div>`;
+                html += `<div class="label"><div class="barcode">${escapeHtml(item.barcode)}</div><div>${escapeHtml(item.name)}</div><div><strong>${escapeHtml(item.price)} ${escapeHtml(currency)}</strong></div></div>`;
             }
         });
         html += '</body></html>';

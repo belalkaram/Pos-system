@@ -1,12 +1,18 @@
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useMemo } from 'react';
 import { MenuItem, Order, InventoryItem, Employee, AppSettings, AttendanceRecord, Loan, Purchase, Warehouse, Customer, Supplier, TreasuryTransaction, StockMovement, Notification, Category, Table, CartItem, Shift } from '../types';
 import {
   INITIAL_MENU, INITIAL_INVENTORY, INITIAL_EMPLOYEES, INITIAL_SETTINGS,
   INITIAL_ATTENDANCE, INITIAL_WAREHOUSES, INITIAL_CUSTOMERS, INITIAL_SUPPLIERS,
   INITIAL_CATEGORIES, INITIAL_TREASURY
 } from '../constants';
-import { SEED_ORDERS, SEED_PURCHASES, SEED_TABLES, SEED_STOCK_MOVEMENTS } from '../seedData';
+import {
+  BusinessState, BusinessOptions, Result as BizResult, SaleOrder, PurchaseDoc, processSale, cancelSale, processPurchase, cancelPurchase,
+  processTransfer, processOpeningStock, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
+} from '../services/business';
+import { round2 } from '../services/money';
+import { loadLedger, saveLedger, loadCounters, saveCounters, loadCancelled, saveCancelled } from '../services/store';
+import { DEMO_MODE, SEED_ORDERS, SEED_PURCHASES, SEED_TABLES, SEED_STOCK_MOVEMENTS } from '../seedData';
 
 interface DataContextType {
   categories: Category[];
@@ -22,8 +28,8 @@ interface DataContextType {
 
   orders: Order[];
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
-  addOrder: (order: Order) => void;
-  updateOrderStatus: (id: string, status: Order['status']) => void;
+  addOrder: (order: Order) => ActionResult;
+  updateOrderStatus: (id: string, status: Order['status'], reason?: string) => ActionResult;
   recallLastOrder: () => void;
   lastCompletedOrderId: string | null;
   nextOrderNumber: number;
@@ -38,7 +44,7 @@ interface DataContextType {
   addInventoryItem: (item: InventoryItem) => void;
   editInventoryItem: (item: InventoryItem) => void;
   deleteInventoryItem: (id: string) => void;
-  transferStock: (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string) => void;
+  transferStock: (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string) => ActionResult;
 
   warehouses: Warehouse[];
   addWarehouse: (w: Warehouse) => void;
@@ -63,8 +69,12 @@ interface DataContextType {
   deleteTransaction: (id: string) => void;
 
   purchases: Purchase[];
-  addPurchase: (purchase: Purchase) => void;
-  deletePurchase: (id: string) => void;
+  addPurchase: (purchase: Purchase) => ActionResult;
+  /** "Delete" = cancel with a reason (stock/treasury/balances reversed; the document is kept). */
+  deletePurchase: (id: string, reason?: string) => ActionResult;
+  /** Partial/full sales return of whole units: restores stock, refunds treasury / customer balance, posts reversal journal. */
+  returnSale: (orderId: string, items: { id: string; quantity: number }[], reason: string) => ActionResult;
+  returnPurchase: (purchaseId: string, items: { inventoryItemId: string; quantity: number }[], reason: string) => ActionResult;
 
   employees: Employee[];
   setEmployees: React.Dispatch<React.SetStateAction<Employee[]>>;
@@ -98,7 +108,12 @@ interface DataContextType {
   closeShift: (endBalance: number) => void;
 
   restoreData: (data: any) => void;
+  /** Persist the latest state right now (call before blocking operations like window.print). */
+  flushNow: () => Promise<boolean>;
 }
+
+/** Result of a business action. `ok:false` means nothing was changed. */
+export interface ActionResult { ok: boolean; message?: string }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
@@ -115,14 +130,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const [orders, setOrders] = useState<Order[]>(() => {
     const saved = localStorage.getItem('orders');
-    return saved ? JSON.parse(saved) : SEED_ORDERS;
+    return saved ? JSON.parse(saved) : (DEMO_MODE ? SEED_ORDERS : []);
   });
 
   const [lastCompletedOrderId, setLastCompletedOrderId] = useState<string | null>(null);
 
   const [tables, setTables] = useState<Table[]>(() => {
     const saved = localStorage.getItem('tables');
-    return saved ? JSON.parse(saved) : SEED_TABLES;
+    return saved ? JSON.parse(saved) : (DEMO_MODE ? SEED_TABLES : []);
   });
 
   const [nextOrderNumber, setNextOrderNumber] = useState<number>(() => {
@@ -143,7 +158,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const [stockMovements, setStockMovements] = useState<StockMovement[]>(() => {
     const saved = localStorage.getItem('stockMovements');
-    return saved ? JSON.parse(saved) : SEED_STOCK_MOVEMENTS;
+    return saved ? JSON.parse(saved) : (DEMO_MODE ? SEED_STOCK_MOVEMENTS : []);
   });
 
   const [customers, setCustomers] = useState<Customer[]>(() => {
@@ -179,7 +194,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [purchases, setPurchases] = useState<Purchase[]>(() => {
     const saved = localStorage.getItem('purchases');
     if (saved) return JSON.parse(saved);
-    return SEED_PURCHASES;
+    return DEMO_MODE ? SEED_PURCHASES : [];
   });
 
   const [settings, setSettings] = useState<AppSettings>(() => {
@@ -217,91 +232,131 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     console.log('✅ Settings synced to localStorage');
   }, [settings]);
 
-  // ==================== PERSISTENCE LAYER (HYBRID) ====================
-  // 1. Load authoritative data from Local File DB on startup
-  useEffect(() => {
-    const loadFromDb = async () => {
-      try {
-        // @ts-ignore - ipcRenderer is exposed by preload.js
-        if ((window as any).ipcRenderer) {
-          const dbData = await (window as any).ipcRenderer.invoke('db-read');
+  // ==================== PERSISTENCE LAYER (SQLite via IPC, diff-sync) ====================
+  // Source of truth in Electron = SQLite (main process). In a plain browser (dev / demo) the
+  // collections fall back to per-key localStorage.
+  // Rules:
+  //  * Never write to the DB before the initial read finished (otherwise default/empty state would wipe it).
+  //  * A read failure leaves the DB untouched (no writes) - see dbReady.
+  //  * A never-saved DB (db-read -> null) is seeded ONCE from localStorage / legacy pos_cache.
+  const [dbReady, setDbReady] = useState(() => !(window as any).ipcRenderer);
 
-          if (dbData) {
-            console.log('✅ Loaded data from Local SQLite DB');
-            if (dbData.categories) setCategories(dbData.categories);
-            if (dbData.menuItems) setMenuItems(dbData.menuItems);
-            if (dbData.orders) setOrders(dbData.orders);
-            if (dbData.tables) setTables(dbData.tables);
-            if (dbData.nextOrderNumber) setNextOrderNumber(dbData.nextOrderNumber);
-            if (dbData.inventory) setInventory(dbData.inventory);
-            if (dbData.warehouses) setWarehouses(dbData.warehouses);
-            if (dbData.stockMovements) setStockMovements(dbData.stockMovements);
-            if (dbData.customers) setCustomers(dbData.customers);
-            if (dbData.suppliers) setSuppliers(dbData.suppliers);
-            if (dbData.treasury) setTreasury(dbData.treasury);
-            if (dbData.employees) setEmployees(dbData.employees);
-            if (dbData.attendance) setAttendance(dbData.attendance);
-            if (dbData.loans) setLoans(dbData.loans);
-            if (dbData.purchases) setPurchases(dbData.purchases);
-            if (dbData.settings) setSettings(dbData.settings);
-            if (dbData.notifications) setNotifications(dbData.notifications);
-            if (dbData.activeShift) setActiveShift(dbData.activeShift);
-            if (dbData.shiftHistory) setShiftHistory(dbData.shiftHistory);
-          }
+  const applyPersisted = (d: any) => {
+    if (d.categories) setCategories(d.categories);
+    if (d.menuItems) setMenuItems(d.menuItems);
+    if (d.orders) setOrders(d.orders);
+    if (d.tables) setTables(d.tables);
+    if (d.nextOrderNumber) setNextOrderNumber(Number(d.nextOrderNumber) || 1);
+    if (d.inventory) setInventory(d.inventory);
+    if (d.warehouses) setWarehouses(d.warehouses);
+    if (d.stockMovements) setStockMovements(d.stockMovements);
+    if (d.customers) setCustomers(d.customers);
+    if (d.suppliers) setSuppliers(d.suppliers);
+    if (d.treasury) setTreasury(d.treasury);
+    if (d.employees) setEmployees(d.employees);
+    if (d.attendance) setAttendance(d.attendance);
+    if (d.loans) setLoans(d.loans);
+    if (d.purchases) setPurchases(d.purchases);
+    if (d.settings) setSettings({ ...INITIAL_SETTINGS, ...d.settings });
+    if (d.notifications) setNotifications(d.notifications);
+    if (d.activeShift !== undefined) setActiveShift(d.activeShift || null);
+    if (d.shiftHistory) setShiftHistory(d.shiftHistory);
+  };
+
+  // 1. Load authoritative data from SQLite on startup
+  useEffect(() => {
+    const ipc = (window as any).ipcRenderer;
+    if (!ipc) { console.log('ℹ️ Browser mode: no ipcRenderer, using localStorage fallback'); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const dbData = await ipc.invoke('db-read');
+        if (cancelled) return;
+        if (dbData) {
+          applyPersisted(dbData);
         } else {
-          console.log('ℹ️ Running in Browser Mode (no ipcRenderer)');
+          // Fresh DB: current state already came from localStorage/seed; also adopt the legacy fallback cache if present.
+          try {
+            const legacy = localStorage.getItem('pos_cache');
+            if (legacy) applyPersisted(JSON.parse(legacy));
+          } catch { /* ignore corrupt legacy cache */ }
         }
+        setDbReady(true); // triggers the first save => one-time localStorage -> SQLite migration for a fresh DB
       } catch (error) {
-        console.error('Failed to load from DB:', error);
+        console.error('❌ Failed to load from SQLite - persistence disabled this session to protect existing data:', error);
       }
-    };
-    loadFromDb();
+    })();
+    return () => { cancelled = true; };
   }, []);
 
-  // 2. Save to Local File DB on any change (Debounced to prevent lag)
-  useEffect(() => {
-    const saveData = async () => {
-      const fullData = {
-        categories, menuItems, orders, tables, nextOrderNumber, inventory,
-        warehouses, stockMovements, customers, suppliers, treasury, employees,
-        attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
-      };
-
-      try {
-        // @ts-ignore - ipcRenderer is exposed by preload.js
-        const ipc = (window as any).ipcRenderer;
-        if (ipc) {
-          console.log('📤 Attemping to save to SQLite via ipcRenderer...');
-          console.log('📊 Data to save - Employees count:', fullData.employees?.length || 0);
-
-          const success = await ipc.invoke('db-write', fullData);
-          console.log('📥 db-write result:', success);
-
-          if (success) {
-            console.log('✅ Successfully saved to SQLite Database');
-            return; // Stop here, don't save to localStorage
-          } else {
-            console.warn('⚠️ db-write returned false - check db-service logs');
-          }
-        } else {
-          console.log('ℹ️ No ipcRenderer found - running in browser mode');
-        }
-      } catch (error) {
-        console.error('❌ Failed to save to SQLite:', error);
-      }
-
-      // Fallback to LocalStorage only if SQLite failed or running in browser
-      console.warn('⚠️ Saving to LocalStorage (Fallback)');
-      localStorage.setItem('pos_cache', JSON.stringify(fullData));
-    };
-
-    const handler = setTimeout(saveData, 2000); // Save every 2 seconds of inactivity
-    return () => clearTimeout(handler);
-  }, [
+  // 2. Save to SQLite (debounced) on any change. Latest snapshot kept in a ref so it can also be flushed on unload.
+  const latestData = {
     categories, menuItems, orders, tables, nextOrderNumber, inventory,
     warehouses, stockMovements, customers, suppliers, treasury, employees,
     attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
+  };
+  const latestRef = useRef(latestData);
+  latestRef.current = latestData;
+
+  const persistNow = async (): Promise<boolean> => {
+    const ipc = (window as any).ipcRenderer;
+    const data = latestRef.current;
+    if (ipc) {
+      try {
+        const ok = await ipc.invoke('db-write', data);
+        if (!ok) console.error('❌ db-write returned false - data NOT saved (see main-process log)');
+        return !!ok;
+      } catch (error) {
+        console.error('❌ Failed to save to SQLite:', error);
+        return false;
+      }
+    }
+    // Browser fallback (dev / demo only): per-key localStorage so the useState initializers can read it back
+    try {
+      for (const [k, v] of Object.entries(data)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+      return true;
+    } catch (error) {
+      console.error('❌ localStorage fallback save failed:', error);
+      return false;
+    }
+  };
+
+  // Wait one tick so pending React state updates are in latestRef, then write immediately.
+  const flushNow = async (): Promise<boolean> => {
+    await new Promise<void>(r => setTimeout(r, 0));
+    return persistNow();
+  };
+
+  useEffect(() => {
+    if (!dbReady) return;
+    const handler = setTimeout(() => { void persistNow(); }, 1000);
+    return () => clearTimeout(handler);
+  }, [
+    dbReady, categories, menuItems, orders, tables, nextOrderNumber, inventory,
+    warehouses, stockMovements, customers, suppliers, treasury, employees,
+    attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
   ]);
+
+  // Financial records are written immediately (journal entries are written synchronously by the ledger,
+  // so orders / purchases / treasury must not lag a debounce window behind them).
+  useEffect(() => {
+    if (!dbReady) return;
+    void flushNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbReady, orders.length, purchases.length, treasury.length, stockMovements.length]);
+
+  // Flush pending changes when the window is closing / hidden so the last second of work is not lost
+  useEffect(() => {
+    if (!dbReady) return;
+    const flush = () => { void persistNow(); };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [dbReady]);
 
   // تزامن بين الـ tabs - لما tab تانية تعدل في البيانات، الـ tab دي هتتحدث تلقائياً
   useEffect(() => {
@@ -412,64 +467,104 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const updateSupplier = (s: Supplier) => setSuppliers(prev => prev.map(sup => sup.id === s.id ? s : sup));
   const deleteSupplier = (id: string) => setSuppliers(prev => prev.filter(s => s.id !== id));
 
-  const addTransaction = (t: TreasuryTransaction) => setTreasury(prev => [t, ...prev]);
-  const updateTransaction = (t: TreasuryTransaction) => setTreasury(prev => prev.map(old => old.id === t.id ? t : old));
-  const deleteTransaction = (id: string) => setTreasury(prev => prev.filter(t => t.id !== id));
+  // Manual treasury rows also post a balanced journal entry (see services/business.recordTreasury).
+  const addTransaction = (t: TreasuryTransaction) => { run(recordTreasury(currentBiz(), t, bizOptions(t.performedBy))); };
+  const updateTransaction = (t: TreasuryTransaction) => {
+    const old = treasury.find(x => x.id === t.id);
+    if (!old) return;
+    if (old.amount === t.amount && old.type === t.type && old.category === t.category && old.referenceId === t.referenceId) {
+      setTreasury(prev => prev.map(x => x.id === t.id ? t : x)); // description/date only: no accounting impact
+      return;
+    }
+    // amount/type/category changed: reverse the old posting and post the new one (history stays auditable)
+    const removed = removeTreasury(currentBiz(), t.id, bizOptions());
+    if (!removed.ok) { run(removed); return; }
+    bizRef.current = removed.state;
+    run(recordTreasury(removed.state, t, bizOptions(t.performedBy)));
+  };
+  const deleteTransaction = (id: string) => { run(removeTreasury(currentBiz(), id, bizOptions())); };
 
-  const addInventoryItem = (item: InventoryItem) => setInventory(prev => [...prev, item]);
+  // New items go through the business layer so opening stock is posted to the ledger (Dr Inventory / Cr Capital).
+  const addInventoryItem = (item: InventoryItem) => { run(processOpeningStock(currentBiz(), item, bizOptions())); };
   const editInventoryItem = (item: InventoryItem) => setInventory(prev => prev.map(i => i.id === item.id ? item : i));
   const deleteInventoryItem = (id: string) => setInventory(prev => prev.filter(i => i.id !== id));
 
-  const transferStock = (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string) => {
-    setInventory(prev => prev.map(item => {
-      if (item.id === itemId) {
-        const fromQty = item.warehouseQuantities[fromWarehouseId] || 0;
-        const toQty = item.warehouseQuantities[toWarehouseId] || 0;
-        if (fromQty < quantity) return item;
-        return { ...item, warehouseQuantities: { ...item.warehouseQuantities, [fromWarehouseId]: fromQty - quantity, [toWarehouseId]: toQty + quantity } };
-      }
-      return item;
-    }));
+  // ==================== BUSINESS ACTIONS (delegate to pure, tested services/) ====================
+  // Latest slices are mirrored in a ref so two actions in the same tick see each other's result.
+  const bizRef = useRef<BusinessState | null>(null);
+  const snapshot = (): BusinessState => ({
+    inventory, stockMovements, treasury, customers, suppliers,
+    orders: orders as SaleOrder[], purchases: purchases as PurchaseDoc[],
+    counters: loadCounters(), ledger: loadLedger(), cancelled: loadCancelled(),
+  });
+  const currentBiz = (): BusinessState => bizRef.current ?? snapshot();
+  // Reset the mirror after every render: React state is the source of truth between actions.
+  bizRef.current = null;
+
+  const bizOptions = (by?: { name: string; role: string }): BusinessOptions => ({
+    menuItems,
+    warehouseId: (settings as any).salesWarehouseId || warehouses[0]?.id || '',
+    warehouseIds: warehouses.map(w => w.id),
+    allowNegativeStock: (settings as any).allowNegativeStock === true,
+    now: new Date().toISOString(),
+    by,
+  });
+
+  const commitBiz = (st: BusinessState): void => {
+    bizRef.current = st;
+    setInventory(st.inventory); setStockMovements(st.stockMovements); setTreasury(st.treasury);
+    setCustomers(st.customers); setSuppliers(st.suppliers);
+    setOrders(st.orders); setPurchases(st.purchases);
+    saveLedger(st.ledger); saveCounters(st.counters); saveCancelled(st.cancelled);
   };
 
-  const addOrder = (order: Order) => {
-    // تعيين معرف الوردية إذا كانت موجودة، أو تسجيله كطلب مباشر (للأدمن)
-    const finalOrder = { ...order, shiftId: activeShift ? activeShift.id : undefined };
-    setOrders(prev => [finalOrder, ...prev]);
+  const run = (r: BizResult): ActionResult => {
+    if (r.ok) { commitBiz(r.state); return { ok: true }; }
+    const f = r as { error: string; message: string };
+    addNotification({ titleAr: 'تعذر تنفيذ العملية', titleEn: 'Action rejected', messageAr: arabicReason(f.error, f.message), messageEn: f.message, type: 'error' });
+    return { ok: false, message: arabicReason(f.error, f.message) };
+  };
+
+  const arabicReason = (code: string, fallback: string): string => ({
+    insufficient_stock: 'الكمية غير كافية في المخزن',
+    customer_required: 'يجب اختيار عميل للبيع الآجل',
+    customer_not_found: 'العميل غير موجود',
+    supplier_required: 'يجب اختيار مورد للشراء الآجل',
+    total_mismatch: 'إجمالي الفاتورة لا يساوي مجموع الأصناف',
+    reason_required: 'سبب الإلغاء مطلوب',
+    already_cancelled: 'الفاتورة ملغاة مسبقاً',
+    duplicate: 'رقم مكرر',
+    not_found: 'المستند غير موجود',
+  } as Record<string, string>)[code] ?? fallback;
+
+  const transferStock = (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string): ActionResult =>
+    run(processTransfer(currentBiz(), itemId, fromWarehouseId, toWarehouseId, quantity, notes, bizOptions()));
+
+  const addOrder = (order: Order): ActionResult => {
+    const res = run(processSale(currentBiz(), { ...order, shiftId: activeShift ? activeShift.id : undefined }, bizOptions(order.performedBy)));
+    if (!res.ok) return res;
     setNextOrderNumber(prev => prev + 1);
-
-    // تحديث مبيعات الوردية النشطة فقط إذا كانت موجودة
-    if (activeShift) {
-      setActiveShift({
-        ...activeShift,
-        totalSales: activeShift.totalSales + order.total
-      });
-    }
-
+    if (activeShift) setActiveShift({ ...activeShift, totalSales: round2(activeShift.totalSales + order.total) });
     if (order.type === 'dine-in' && order.tableId) {
       setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'occupied', currentOrderId: order.id } : t));
     }
-
-    // تسجيل في الخزينة بشكل طبيعي كإيراد مبيعات
-    addTransaction({
-      id: Date.now().toString(),
-      type: 'income',
-      category: 'sales',
-      amount: order.total,
-      date: new Date().toISOString(),
-      description: `Order #${order.id}`,
-      referenceId: order.id,
-      performedBy: order.performedBy
-    });
+    return res;
   };
 
-  const updateOrderStatus = (id: string, status: Order['status']) => {
-    if (status === 'completed') setLastCompletedOrderId(id);
-    setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
-    if (status === 'completed' || status === 'cancelled') {
-      const order = orders.find(o => o.id === id);
-      if (order && order.tableId) setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'available', currentOrderId: undefined } : t));
+  const updateOrderStatus = (id: string, status: Order['status'], reason?: string): ActionResult => {
+    const order = orders.find(o => o.id === id);
+    if (status === 'cancelled' && order && order.status !== 'cancelled') {
+      const res = run(cancelSale(currentBiz(), id, reason || 'إلغاء الطلب', bizOptions()));
+      if (!res.ok) return res;
+      if (activeShift && order.shiftId === activeShift.id) setActiveShift({ ...activeShift, totalSales: round2(activeShift.totalSales - order.total) });
+    } else {
+      if (status === 'completed') setLastCompletedOrderId(id);
+      setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
     }
+    if ((status === 'completed' || status === 'cancelled') && order && order.tableId) {
+      setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'available', currentOrderId: undefined } : t));
+    }
+    return { ok: true };
   };
 
   const recallLastOrder = () => {
@@ -478,42 +573,68 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setLastCompletedOrderId(null);
   };
 
-  const addPurchase = (purchase: Purchase) => {
-    setPurchases(prev => [purchase, ...prev]);
-    purchase.items.forEach(pItem => {
-      setInventory(prev => prev.map(inv => {
-        if (inv.id === pItem.inventoryItemId) {
-          const currentQty = inv.warehouseQuantities[purchase.warehouseId] || 0;
-          return { ...inv, warehouseQuantities: { ...inv.warehouseQuantities, [purchase.warehouseId]: currentQty + pItem.quantity } };
-        }
-        return inv;
-      }));
-    });
-    addTransaction({
-      id: Date.now().toString(),
-      type: 'expense',
-      category: 'purchases',
-      amount: purchase.totalAmount,
-      date: new Date().toISOString(),
-      description: `Purchase Inv #${purchase.invoiceNumber}`,
-      referenceId: purchase.id,
-      performedBy: purchase.performedBy
-    });
+  const addPurchase = (purchase: Purchase): ActionResult =>
+    run(processPurchase(currentBiz(), purchase, bizOptions(purchase.performedBy)));
+
+  const deletePurchase = (id: string, reason?: string): ActionResult =>
+    run(cancelPurchase(currentBiz(), id, reason || 'إلغاء فاتورة شراء', bizOptions()));
+
+  // Returns are logged (display only) under the key the Returns pages read; the accounting source of truth is the journal.
+  const logReturn = (key: 'sales_returns' | 'purchase_returns', row: Record<string, unknown>) => {
+    try { localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key) || '[]'), row])); } catch { /* ignore */ }
   };
 
-  const deletePurchase = (id: string) => setPurchases(prev => prev.filter(p => p.id !== id));
+  const returnSale = (orderId: string, items: { id: string; quantity: number }[], reason: string): ActionResult => {
+    const before = currentBiz();
+    const order = before.orders.find(o => o.id === orderId);
+    const res = returnSaleItems(before, orderId, items, reason, bizOptions());
+    const out = run(res);
+    if (out.ok && order && res.ok) {
+      const after = res.state.orders.find(o => o.id === orderId);
+      const refund = round2((after?.refunded?.total ?? 0) - (order.refunded?.total ?? 0));
+      logReturn('sales_returns', {
+        id: `${Date.now()}`, date: new Date().toISOString().split('T')[0], originalInvoice: order.invoiceNumber ?? order.id, orderId,
+        customerId: order.customerId ?? '', customerName: customers.find(c => c.id === order.customerId)?.name ?? '-',
+        items: items.filter(i => i.quantity > 0).map(i => { const it = order.items.find(x => x.id === i.id); return { itemId: i.id, name: it?.nameAr ?? i.id, qty: i.quantity, price: it?.totalItemPrice ?? 0 }; }),
+        total: refund, reason,
+      });
+    }
+    return out;
+  };
+
+  const returnPurchase = (purchaseId: string, items: { inventoryItemId: string; quantity: number }[], reason: string): ActionResult => {
+    const before = currentBiz();
+    const p = before.purchases.find(x => x.id === purchaseId);
+    const res = returnPurchaseItems(before, purchaseId, items, reason, bizOptions());
+    const out = run(res);
+    if (out.ok && p && res.ok) {
+      const after = res.state.purchases.find(x => x.id === purchaseId);
+      logReturn('purchase_returns', {
+        id: `${Date.now()}`, date: new Date().toISOString().split('T')[0], originalInvoice: p.docNumber ?? p.invoiceNumber, purchaseId,
+        supplierId: p.supplierId ?? '', supplierName: p.supplierName ?? '-',
+        items: items.filter(i => i.quantity > 0).map(i => ({ itemId: i.inventoryItemId, name: p.items.find(x => x.inventoryItemId === i.inventoryItemId)?.itemName ?? i.inventoryItemId, qty: i.quantity })),
+        total: round2((after?.refunded ?? 0) - (p.refunded ?? 0)), reason,
+      });
+    }
+    return out;
+  };
 
   const addEmployee = (e: Employee) => setEmployees(prev => [...prev, e]);
   const updateEmployee = (e: Employee) => setEmployees(prev => prev.map(emp => emp.id === e.id ? e : emp));
   const deleteEmployee = (id: string) => setEmployees(prev => prev.filter(emp => emp.id !== id));
 
+  // Local calendar date (toISOString() is UTC and shifts the day for KSA between 00:00-03:00).
+  const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
   const checkIn = (employeeId: string) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate();
+    // no second open check-in for the same employee on the same day
+    if (attendance.some(r => r.employeeId === employeeId && r.date === today && !r.checkOut)) return;
     setAttendance(prev => [{ id: Date.now().toString(), employeeId, date: today, checkIn: new Date().toISOString(), hoursWorked: 0, status: 'present' }, ...prev]);
   };
 
   const checkOut = (employeeId: string) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate();
     setAttendance(prev => prev.map(record => {
       if (record.employeeId === employeeId && record.date === today && !record.checkOut) {
         const checkOutTime = new Date();
@@ -550,11 +671,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const closeShift = (endBalance: number) => {
     if (!activeShift) return;
+    // Expected drawer cash = opening float + cash sales - cash refunds (card/credit sales never enter the drawer).
+    const cashNet = (orders as SaleOrder[])
+      .filter(o => o.shiftId === activeShift.id && o.paymentMethod === 'cash')
+      .reduce((sum, o) => sum + Math.round((o.total - (o.status === 'cancelled' ? o.total : (o.refunded?.total ?? 0))) * 100), 0) / 100;
     const closedShift: Shift = {
       ...activeShift,
       endTime: new Date().toISOString(),
       endBalance,
-      expectedBalance: activeShift.startBalance + activeShift.totalSales,
+      expectedBalance: round2(activeShift.startBalance + cashNet),
       status: 'closed'
     };
     setShiftHistory(prev => [closedShift, ...prev]);
@@ -566,12 +691,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
   };
 
-  const restoreData = (data: any) => {
-    if (data.categories) setCategories(data.categories);
-    if (data.menuItems) setMenuItems(data.menuItems);
-    if (data.orders) setOrders(data.orders);
-    if (data.settings) setSettings(data.settings);
-  };
+  // Restores every persisted collection (not just 4). The Electron restore flow replaces the SQLite data in the main
+  // process and reloads the window; this is used by browser-mode restores / in-memory refreshes.
+  const restoreData = (data: any) => applyPersisted(data || {});
 
   return (
     <DataContext.Provider value={{
@@ -585,14 +707,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       customers, addCustomer, updateCustomer, deleteCustomer,
       suppliers, addSupplier, updateSupplier, deleteSupplier,
       treasury, addTransaction, updateTransaction, deleteTransaction,
-      purchases, addPurchase, deletePurchase,
+      purchases, addPurchase, deletePurchase, returnSale, returnPurchase,
       employees, setEmployees, addEmployee, updateEmployee, deleteEmployee,
       attendance, setAttendance, checkIn, checkOut, addManualAttendance,
       loans, addLoan, deleteLoan,
       settings, setSettings, updateSettings,
       notifications, addNotification, markAsRead, clearNotifications,
       activeShift, shiftHistory, openShift, closeShift,
-      restoreData
+      restoreData, flushNow
     }}>
       {children}
     </DataContext.Provider>

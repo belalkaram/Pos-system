@@ -183,7 +183,7 @@ const Customers: React.FC = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('address')}</label>
+                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'العنوان' : 'Address'}</label>
                                 <input
                                     className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold"
                                     value={formCustomer.address}

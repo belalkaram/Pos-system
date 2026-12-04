@@ -9,7 +9,19 @@ import {
 import { Order } from '../types';
 import { EmptyState } from '../components/ui/Atoms';
 
-const NEW_ORDER_SOUND = "https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3";
+// Local WebAudio beep: no external asset, works offline.
+const playNewOrderBeep = () => {
+    try {
+        const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = 880; gain.gain.value = 0.15;
+        osc.start(); osc.stop(ctx.currentTime + 0.25);
+        setTimeout(() => { void ctx.close(); }, 400);
+    } catch { /* audio not available */ }
+};
 
 const KitchenTicket = React.memo(({ 
     order, 
@@ -118,7 +130,7 @@ const Kitchen: React.FC = () => {
 
     useEffect(() => {
         if (activeOrders.length > prevOrdersCount && !isMuted) {
-            new Audio(NEW_ORDER_SOUND).play().catch(() => {});
+            playNewOrderBeep();
         }
         setPrevOrdersCount(activeOrders.length);
     }, [activeOrders.length, prevOrdersCount, isMuted]);

@@ -1,154 +1,89 @@
-
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useMemo } from 'react';
 import { UserRole, Employee } from '../types';
+import { AuthBackend, AuthResult, AuthSession, selectBackend } from '../security/authClient';
 
 interface AuthContextType {
   isAuthenticated: boolean;
   userRole: UserRole | null;
-  login: (u: string, p: string) => Promise<boolean>;
+  login: (u: string, p: string) => Promise<AuthResult>;
+  setupAdmin: (u: string, p: string) => Promise<AuthResult>;
+  changePassword: (oldPassword: string, newPassword: string) => Promise<AuthResult>;
   logout: () => void;
   user: string | null;
   currentEmployee: Employee | null;
-  isLoading: boolean; // حالة التحميل
+  isLoading: boolean;
+  needsSetup: boolean;
+  mustChangePassword: boolean;
+  /** true only for the insecure browser-only demo (no Electron main process). */
+  isDemoMode: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// دالة لقراءة البيانات من localStorage فوراً (قبل الـ render)
-const getInitialAuthState = () => {
+/** Remove credentials left in localStorage by older versions (Electron only). */
+function scrubLegacyStorage() {
   try {
-    const savedAuth = localStorage.getItem('isAuthenticated');
-    const savedRole = localStorage.getItem('userRole') as UserRole;
-    const savedUserName = localStorage.getItem('userName');
-    const savedEmp = localStorage.getItem('currentEmployee');
-
-    if (savedAuth === 'true' && savedRole) {
-      return {
-        isAuthenticated: true,
-        user: savedUserName || 'المستخدم',
-        userRole: savedRole,
-        currentEmployee: savedEmp ? JSON.parse(savedEmp) : null,
-        isLoading: false
-      };
-    }
-  } catch (error) {
-    console.error('Error reading auth state:', error);
-  }
-
-  return {
-    isAuthenticated: false,
-    user: null,
-    userRole: null,
-    currentEmployee: null,
-    isLoading: false
-  };
-};
+    ['isAuthenticated', 'userRole', 'userName', 'currentEmployee'].forEach((k) => localStorage.removeItem(k));
+    const emps = localStorage.getItem('employees');
+    if (emps) localStorage.setItem('employees', JSON.stringify((JSON.parse(emps) as any[]).map((e) => ({ ...e, password: '', passwordEncrypted: '' }))));
+    const s = localStorage.getItem('settings');
+    if (s) localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(s), adminPassword: '' }));
+  } catch { /* storage unavailable */ }
+}
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // تهيئة الـ state مباشرة من localStorage (ليس في useEffect)
-  const initialState = getInitialAuthState();
+  const backend: AuthBackend = useMemo(() => selectBackend(), []);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialState.isAuthenticated);
-  const [user, setUser] = useState<string | null>(initialState.user);
-  const [userRole, setUserRole] = useState<UserRole | null>(initialState.userRole);
-  const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(initialState.currentEmployee);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-
-  const login = async (u: string, p: string): Promise<boolean> => {
-    const usernameInput = u.trim().toLowerCase();
-    const passwordInput = p.trim();
-
-    // Try to load settings and employees from DB via IPC if available
-    let savedSettings: any = {};
-    let savedEmployees: Employee[] = [];
-
-    // Check if in Electron
-    if (typeof window !== 'undefined' && (window as any).ipcRenderer) {
+  useEffect(() => {
+    let cancelled = false;
+    if (!backend.isDemo) scrubLegacyStorage();
+    (async () => {
       try {
-        const dbData = await (window as any).ipcRenderer.invoke('db-read');
-        if (dbData) {
-          savedSettings = dbData.settings || {};
-          savedEmployees = dbData.employees || [];
-          // Update localStorage just in case
-          localStorage.setItem('settings', JSON.stringify(savedSettings));
-          localStorage.setItem('employees', JSON.stringify(savedEmployees));
-        } else {
-          // Fallback to localStorage
-          savedSettings = JSON.parse(localStorage.getItem('settings') || '{}');
-          savedEmployees = JSON.parse(localStorage.getItem('employees') || '[]');
-        }
+        const [st, ses] = await Promise.all([backend.status(), backend.session()]);
+        if (!cancelled) { setNeedsSetup(st.needsSetup); setSession(ses); }
       } catch (e) {
-        console.error("Auth DB Read Failed", e);
-        // Fallback
-        savedSettings = JSON.parse(localStorage.getItem('settings') || '{}');
-        savedEmployees = JSON.parse(localStorage.getItem('employees') || '[]');
+        console.error('Auth init failed');
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-    } else {
-      // Browser Mode
-      savedSettings = JSON.parse(localStorage.getItem('settings') || '{}');
-      savedEmployees = JSON.parse(localStorage.getItem('employees') || '[]');
-    }
+    })();
+    return () => { cancelled = true; };
+  }, [backend]);
 
-    const adminUser = (savedSettings.adminUsername || 'admin').toLowerCase();
-    const adminPass = savedSettings.adminPassword || '123456';
-
-    let role: UserRole | null = null;
-    let displayName = '';
-    let empRecord: Employee | null = null;
-
-    // 1. Check Admin
-    if (usernameInput === adminUser && passwordInput === adminPass) {
-      role = 'admin';
-      displayName = savedSettings.restaurantNameAr || 'مدير النظام';
-    }
-    // 2. Check Employees
-    else {
-      const foundEmp = savedEmployees.find(e =>
-        e.username?.toLowerCase() === usernameInput &&
-        e.password === passwordInput
-      );
-
-      if (foundEmp) {
-        empRecord = foundEmp;
-        displayName = foundEmp.nameAr;
-        // Map roles
-        const roleMap: Record<string, UserRole> = {
-          'كاشير': 'cashier', 'محاسب': 'accountant', 'مدير': 'manager', 'شيف': 'chef', 'مدير النظام': 'admin',
-          'cashier': 'cashier', 'accountant': 'accountant', 'manager': 'manager', 'chef': 'chef', 'admin': 'admin'
-        };
-        role = roleMap[foundEmp.role] || 'cashier';
-      }
-    }
-
-    if (role) {
-      setIsAuthenticated(true);
-      setUser(displayName);
-      setUserRole(role);
-      setCurrentEmployee(empRecord);
-
-      localStorage.setItem('isAuthenticated', 'true');
-      localStorage.setItem('userRole', role);
-      localStorage.setItem('userName', displayName);
-      if (empRecord) localStorage.setItem('currentEmployee', JSON.stringify(empRecord));
-      return true;
-    }
-
-    return false;
+  const apply = (r: AuthResult) => {
+    if (r.ok && r.session) { setSession(r.session); setNeedsSetup(false); }
+    return r;
   };
 
-  const logout = () => {
-    setIsAuthenticated(false);
-    setUser(null);
-    setUserRole(null);
-    setCurrentEmployee(null);
-    localStorage.removeItem('isAuthenticated');
-    localStorage.removeItem('userRole');
-    localStorage.removeItem('userName');
-    localStorage.removeItem('currentEmployee');
+  const login = async (u: string, p: string) => {
+    try { return apply(await backend.login(u, p)); } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
   };
+  const setupAdmin = async (u: string, p: string) => {
+    try { return apply(await backend.setup(u, p)); } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
+  };
+  const changePassword = async (o: string, n: string) => {
+    try {
+      const r = await backend.changePassword(o, n);
+      if (r.ok) setSession((s) => (s ? { ...s, mustChangePassword: false } : s));
+      return r;
+    } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
+  };
+  const logout = () => { setSession(null); backend.logout().catch(() => {}); };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, userRole, login, logout, user, currentEmployee, isLoading }}>
+    <AuthContext.Provider value={{
+      isAuthenticated: !!session,
+      userRole: session?.role ?? null,
+      login, setupAdmin, changePassword, logout,
+      user: session?.displayName ?? null,
+      currentEmployee: session?.employee ?? null,
+      isLoading, needsSetup,
+      mustChangePassword: !!session?.mustChangePassword,
+      isDemoMode: backend.isDemo,
+    }}>
       {children}
     </AuthContext.Provider>
   );

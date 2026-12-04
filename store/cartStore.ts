@@ -21,7 +21,8 @@ export const useCartStore = create<CartState>()(
       cart: [],
       heldOrders: [],
       addToCart: (item, variant, addons) => set((state) => {
-        const itemPrice = variant ? variant.price : item.basePrice;
+        // Variant prices are surcharges over the base price (seed data: small=0, large=+10)
+        const itemPrice = item.basePrice + (variant ? variant.price : 0);
         const addonsPrice = addons.reduce((sum, a) => sum + a.price, 0);
         const finalPrice = itemPrice + addonsPrice;
 

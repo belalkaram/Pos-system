@@ -389,7 +389,7 @@ const Suppliers: React.FC = () => {
                         )}
                     </div>
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('address')}</label>
+                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'العنوان' : 'Address'}</label>
                         <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formSupplier.address} onChange={e => setFormSupplier({...formSupplier, address: e.target.value})} />
                     </div>
                     <button onClick={handleSave} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform">

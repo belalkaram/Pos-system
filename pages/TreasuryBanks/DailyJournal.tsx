@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 const DailyJournal: React.FC = () => {
-    const { orders, settings } = useData();
+    const { orders, customers, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -138,7 +138,7 @@ const DailyJournal: React.FC = () => {
                         ) : (
                             dailyData.sales.map(s => (
                                 <div key={s.id} className="flex justify-between items-center p-3 bg-background rounded-xl">
-                                    <span className="text-textPrimary font-bold">{s.customerName || (language === 'ar' ? 'نقدي' : 'Cash')}</span>
+                                    <span className="text-textPrimary font-bold">{customers.find(c => c.id === s.customerId)?.name || (language === 'ar' ? 'نقدي' : 'Cash')}</span>
                                     <span className="font-black text-primary">{(s.total || 0).toLocaleString()} {currency}</span>
                                 </div>
                             ))

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 const CustomerAccounts: React.FC = () => {
-    const { customers, orders, transactions, settings } = useData();
+    const { customers, orders, treasury: transactions, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -35,9 +35,9 @@ const CustomerAccounts: React.FC = () => {
             .filter(o => o.customerId === selectedCustomerId)
             .map(o => ({
                 id: o.id,
-                date: o.date,
+                date: o.createdAt,
                 type: 'sale' as const,
-                description: `فاتورة بيع #${o.orderNumber}`,
+                description: `فاتورة بيع #${(o as any).invoiceNumber || o.id}`,
                 debit: o.total,
                 credit: 0
             }));

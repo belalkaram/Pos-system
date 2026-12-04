@@ -11,7 +11,7 @@ import {
     LayoutGrid, List
 } from 'lucide-react';
 import { useToastStore } from '../store/toastStore';
-import * as XLSX from 'xlsx';
+import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
 
 const Menu: React.FC = () => {
     const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem, categories, addCategory, settings, inventory } = useData();
@@ -108,10 +108,7 @@ const Menu: React.FC = () => {
             ["عصير مانجو", "Mango Juice", "مشروبات", "Drinks", "80", "لتر عائلي"]
         ];
 
-        const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Menu Template");
-        XLSX.writeFile(wb, "smart_menu_template.xlsx");
+        void downloadXlsx("smart_menu_template.xlsx", [{ name: "Menu Template", rows: [headers, ...rows], widths: [24, 24, 20, 20, 10, 24] }]);
         addToast('تم تحميل قالب الدمج التلقائي', 'success');
     };
 
@@ -122,13 +119,9 @@ const Menu: React.FC = () => {
         setIsProcessing(true);
         const reader = new FileReader();
 
-        reader.onload = (event) => {
+        reader.onload = async (event) => {
             try {
-                const data = new Uint8Array(event.target?.result as ArrayBuffer);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const sheetName = workbook.SheetNames[0];
-                const worksheet = workbook.Sheets[sheetName];
-                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as any[][];
+                const jsonData = (await readSheetRows(event.target?.result as ArrayBuffer, file.name)) as any[][];
 
                 const rows = jsonData.slice(1);
                 const mergedItemsMap = new Map<string, MenuItem>();
@@ -453,7 +446,7 @@ const Menu: React.FC = () => {
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('price')} (الأساسي)</label>
+                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
                                         <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
                                     </div>
                                     <div className="space-y-2">

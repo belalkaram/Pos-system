@@ -1,10 +1,26 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { loadSeedData, SEED_ORDERS, SEED_PURCHASES, SEED_STOCK_MOVEMENTS, SEED_TABLES } from './seedData';
+import './styles/fonts';
+import { DEMO_MODE, loadSeedData } from './seedData';
+import { initKvBridge } from './utils/kvBridge';
+
+// Electron only: make SQLite the source of truth for the localStorage-based modules BEFORE anything reads them.
+// (Import existing localStorage once, hydrate from SQLite, then mirror every later write.)
+const initPersistence = async () => {
+  const ipc = (window as any).ipcRenderer;
+  if (!ipc) return;
+  try {
+    const h = await initKvBridge(ipc, window.localStorage, Storage.prototype);
+    console.log(`✅ kv bridge ready (hydrated ${h.hydrated} keys, migrated ${h.migrated} from localStorage)`);
+  } catch (e) {
+    console.error('❌ kv bridge failed - modules keep using plain localStorage this session:', e);
+  }
+};
 
 // تحميل البيانات التجريبية عند أول مرة يتم فيها تشغيل التطبيق
 const initializeSeedData = () => {
+  if (!DEMO_MODE) return; // production: start with no demo data (enable with VITE_DEMO_DATA=true)
   const isDataLoaded = localStorage.getItem('seed_data_initialized');
 
   if (!isDataLoaded) {
@@ -17,17 +33,21 @@ const initializeSeedData = () => {
   }
 };
 
-// تشغيل التهيئة
-initializeSeedData();
+const start = async () => {
+  await initPersistence();
+  initializeSeedData();
 
-const rootElement = document.getElementById('root');
-if (!rootElement) {
-  throw new Error("Could not find root element to mount to");
-}
+  const rootElement = document.getElementById('root');
+  if (!rootElement) {
+    throw new Error("Could not find root element to mount to");
+  }
 
-const root = ReactDOM.createRoot(rootElement);
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+  const root = ReactDOM.createRoot(rootElement);
+  root.render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+};
+
+void start();

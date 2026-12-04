@@ -1,0 +1,69 @@
+import { allocateNumber, Counters } from '../numbering';
+import { Account } from './chart';
+import { buildLines, JournalEntry, JournalError, LineInput, reverseLines } from './journal';
+import { assertDateOpen, PeriodLock } from './periods';
+
+export interface LedgerState {
+  accounts: Account[];
+  entries: JournalEntry[];
+  lock: PeriodLock;
+}
+
+export interface PostParams {
+  date: string;
+  description: string;
+  lines: LineInput[];
+  sourceType?: string;
+  sourceId?: string;
+  partyType?: 'customer' | 'supplier';
+  partyId?: string;
+  now?: string;
+}
+
+export type PartyEntry = JournalEntry & { partyType?: 'customer' | 'supplier'; partyId?: string };
+
+/** Validates (double-entry, accounts, open period, idempotency) and appends a posted entry. Pure. */
+export const postEntry = (
+  ledger: LedgerState, counters: Counters, p: PostParams,
+): { ledger: LedgerState; counters: Counters; entry: JournalEntry } => {
+  if (p.sourceType && p.sourceId && ledger.entries.some(e => e.sourceType === p.sourceType && e.sourceId === p.sourceId)) {
+    throw new JournalError(`Duplicate posting for ${p.sourceType}:${p.sourceId}`);
+  }
+  assertDateOpen(ledger.lock, p.date);
+  const lines = buildLines(p.lines, ledger.accounts);
+  const alloc = allocateNumber(counters, 'journal');
+  const entry: PartyEntry = {
+    id: `je-${alloc.seq}`, entryNumber: alloc.number, date: p.date, description: p.description, lines,
+    status: 'posted', createdAt: p.now ?? new Date().toISOString(), sourceType: p.sourceType, sourceId: p.sourceId,
+    partyType: p.partyType, partyId: p.partyId,
+  };
+  return { ledger: { ...ledger, entries: [...ledger.entries, entry] }, counters: alloc.counters, entry };
+};
+
+/** Reverse a posted entry (new entry with swapped sides, dated `date`). */
+export const reverseEntry = (
+  ledger: LedgerState, counters: Counters, entryId: string, date: string, description: string, now?: string,
+): { ledger: LedgerState; counters: Counters; entry: JournalEntry } => {
+  const orig = ledger.entries.find(e => e.id === entryId);
+  if (!orig) throw new JournalError(`Entry ${entryId} not found`);
+  if (ledger.entries.some(e => e.reversalOf === entryId)) throw new JournalError(`Entry ${entryId} already reversed`);
+  assertDateOpen(ledger.lock, date);
+  const alloc = allocateNumber(counters, 'journal');
+  const entry: PartyEntry = {
+    ...(orig as PartyEntry), id: `je-${alloc.seq}`, entryNumber: alloc.number, date, description,
+    lines: reverseLines(orig.lines), createdAt: now ?? new Date().toISOString(),
+    sourceType: `${orig.sourceType ?? 'entry'}_reversal`, sourceId: orig.id, reversalOf: orig.id,
+  };
+  return { ledger: { ...ledger, entries: [...ledger.entries, entry] }, counters: alloc.counters, entry };
+};
+
+/** AR/AP sub-ledger: balance of one customer/supplier derived purely from journal entries. */
+export const partyBalance = (entries: JournalEntry[], partyType: 'customer' | 'supplier', partyId: string): number => {
+  const code = partyType === 'customer' ? '1130' : '2110';
+  let net = 0; // minor, debit-positive
+  for (const e of entries as PartyEntry[]) {
+    if (e.status !== 'posted' || e.partyType !== partyType || e.partyId !== partyId) continue;
+    for (const l of e.lines) if (l.accountCode === code) net += Math.round(l.debit * 100) - Math.round(l.credit * 100);
+  }
+  return (partyType === 'customer' ? net : -net) / 100;
+};

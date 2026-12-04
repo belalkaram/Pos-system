@@ -3,29 +3,20 @@ import React, { useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Scale, TrendingUp, TrendingDown } from 'lucide-react';
+import { useLedger } from '../../services/useLedger';
+import { trialBalance } from '../../services/accounting/reports';
 
 const TrialBalance: React.FC = () => {
     const { settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    // حساب الأرصدة من localStorage إذا لم تكن متوفرة في context
+    // ميزان المراجعة يُحسب من القيود المرحّلة فقط (وليس من حقل balance في الحسابات)
+    const ledger = useLedger();
     const trialBalanceData = useMemo(() => {
-        const accountsList = JSON.parse(localStorage.getItem('chart_of_accounts') || '[]');
-
-        let totalDebit = 0;
-        let totalCredit = 0;
-
-        const items = accountsList.map((acc: any) => {
-            const debit = acc.type === 'asset' || acc.type === 'expense' ? Math.abs(acc.balance || 0) : 0;
-            const credit = acc.type === 'liability' || acc.type === 'equity' || acc.type === 'revenue' ? Math.abs(acc.balance || 0) : 0;
-            totalDebit += debit;
-            totalCredit += credit;
-            return { ...acc, debit, credit };
-        });
-
-        return { items, totalDebit, totalCredit, isBalanced: Math.abs(totalDebit - totalCredit) < 0.01 };
-    }, []);
+        const tb = trialBalance(ledger.accounts, ledger.entries);
+        return { items: tb.rows.map(r => ({ id: r.code, code: r.code, nameAr: r.nameAr, nameEn: r.nameEn, debit: r.debit, credit: r.credit })), totalDebit: tb.totalDebit, totalCredit: tb.totalCredit, isBalanced: tb.isBalanced };
+    }, [ledger]);
 
     return (
         <div className="space-y-8 pb-12 font-cairo">

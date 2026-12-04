@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { saveEmployeeCredentials } from '../security/authClient';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -55,21 +56,37 @@ const Employees: React.FC = () => {
   };
 
   const handleOpenEdit = (emp: Employee) => {
-    setFormEmployee(emp);
+    setOriginalUsername(emp.username || '');
+    setFormEmployee({ ...emp, password: '' });
     setIsEdit(true);
     setShowAddModal(true);
   };
 
-  const handleSaveEmployee = () => {
+  const [originalUsername, setOriginalUsername] = useState('');
+
+  const handleSaveEmployee = async () => {
     if (!formEmployee.nameAr || !formEmployee.role) {
       alert(language === 'ar' ? 'يرجى إكمال البيانات الأساسية' : 'Please complete basic info');
       return;
     }
 
-    if (!formEmployee.username || !formEmployee.password) {
+    // Password is mandatory for new employees; when editing, blank = keep the current one.
+    if (!formEmployee.username || (!isEdit && !formEmployee.password)) {
       alert(language === 'ar' ? 'يرجى إدخال بيانات الدخول (اسم المستخدم وكلمة المرور)' : 'Please enter login credentials');
       return;
     }
+
+    // Credentials are hashed in the main process; the employee record never keeps the password.
+    const cred = await saveEmployeeCredentials({
+      username: formEmployee.username,
+      password: formEmployee.password || undefined,
+      previousUsername: isEdit ? originalUsername : undefined,
+    });
+    if (!cred.ok) {
+      alert(cred.reason || 'تعذر حفظ بيانات الدخول');
+      return;
+    }
+    if (!cred.keepPlain) formEmployee.password = '';
 
     if (isEdit && formEmployee.id) {
       updateEmployee(formEmployee as Employee);
@@ -362,7 +379,8 @@ const Employees: React.FC = () => {
                       className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                       value={formEmployee.password}
                       onChange={e => setFormEmployee({ ...formEmployee, password: e.target.value })}
-                      placeholder="••••••••"
+                      placeholder={isEdit ? 'اتركه فارغاً للإبقاء على كلمة المرور الحالية' : '8 أحرف على الأقل'}
+                      autoComplete="new-password"
                     />
                   </div>
                 </div>

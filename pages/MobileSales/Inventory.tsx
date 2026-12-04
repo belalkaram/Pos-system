@@ -72,7 +72,7 @@ const VehicleInventoryPage: React.FC = () => {
             } else {
                 existingInventory.items.push({
                     itemId: formData.itemId,
-                    itemName: item.name,
+                    itemName: item.nameAr,
                     quantity: formData.quantity,
                     unit: item.unit
                 });
@@ -85,7 +85,7 @@ const VehicleInventoryPage: React.FC = () => {
                 vehiclePlate: vehicle.plateNumber,
                 items: [{
                     itemId: formData.itemId,
-                    itemName: item.name,
+                    itemName: item.nameAr,
                     quantity: formData.quantity,
                     unit: item.unit
                 }],
@@ -294,7 +294,7 @@ const VehicleInventoryPage: React.FC = () => {
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الصنف...' : 'Select Item...'}</option>
                                     {inventory.map(item => (
-                                        <option key={item.id} value={item.id}>{item.name}</option>
+                                        <option key={item.id} value={item.id}>{item.nameAr}</option>
                                     ))}
                                 </select>
                             </div>
