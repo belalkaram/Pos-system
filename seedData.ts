@@ -7,6 +7,9 @@ import {
 } from './types';
 
 // =================== المخازن ===================
+// Demo data is OFF by default (production starts empty). Enable with VITE_DEMO_DATA=true.
+export const DEMO_MODE: boolean = (import.meta as any).env?.VITE_DEMO_DATA === 'true';
+
 export const SEED_WAREHOUSES: Warehouse[] = [
     { id: 'wh-001', name: 'المخزن الرئيسي', location: 'الدور الأول' },
     { id: 'wh-002', name: 'مخزن المطبخ', location: 'المطبخ الرئيسي' },

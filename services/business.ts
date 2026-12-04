@@ -378,5 +378,34 @@ export const reconcileParties = (st: BusinessState): { customers: string[]; supp
   suppliers: st.suppliers.filter(s => round2(partyBalance(st.ledger.entries, 'supplier', s.id)) !== round2(s.balance)).map(s => s.id),
 });
 
+// ---------------------------------------------------------------- OPENING STOCK
+/**
+ * Adds a new inventory item. When it carries opening quantities, the stock value (qty x cost) is posted
+ * Dr Inventory / Cr Capital (opening balance) and an 'adjustment' stock movement is written per warehouse,
+ * so the balance sheet never shows negative inventory once the stock starts to be consumed.
+ */
+export const processOpeningStock = (st0: BusinessState, item: InventoryItem, o: BusinessOptions): Result => guard(() => {
+  if (st0.inventory.some(x => x.id === item.id)) return fail('duplicate', `Inventory item ${item.id} already exists`);
+  const entries = Object.entries(item.warehouseQuantities || {}).filter(([, q]) => q > 0);
+  const value = entries.reduce((s, [, q]) => s + toMinor(q * (item.costPerUnit || 0)), 0);
+  let s: BusinessState = {
+    ...st0,
+    inventory: [...st0.inventory, item],
+    stockMovements: [
+      ...entries.map(([warehouseId, quantity]): StockMovement => ({
+        id: `OPEN-${item.id}-${warehouseId}`, itemId: item.id, warehouseId, type: 'adjustment', quantity, date: o.now, notes: 'رصيد افتتاحي',
+      })),
+      ...st0.stockMovements,
+    ],
+  };
+  if (value > 0) {
+    s = post(s, {
+      date: dayOf(o.now), description: `رصيد افتتاحي للمخزون - ${item.nameAr}`, sourceType: 'opening_stock', sourceId: item.id, now: o.now,
+      lines: [{ accountCode: ACC.INVENTORY, debit: fromMinor(value) }, { accountCode: ACC.CAPITAL, credit: fromMinor(value) }],
+    });
+  }
+  return { ok: true, state: s };
+});
+
 export type { JournalEntry };
 export { ACC, reverseEntry };

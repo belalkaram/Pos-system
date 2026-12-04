@@ -68,7 +68,8 @@ describe('VAT number', () => {
 describe('Saudi defaults', () => {
   it('constants no longer carry Egyptian values', () => {
     expect(INITIAL_SETTINGS).toMatchObject({ taxRate: 0.15, currencyEn: 'SAR', currencyAr: 'ر.س' });
-    expect(isValidVatNumber(INITIAL_SETTINGS.taxId)).toBe(true);
+    expect(INITIAL_SETTINGS.taxId).toBe(''); // no sample VAT number: must be entered in Settings
+    expect(isValidVatNumber('300000000000003')).toBe(true);
     expect(isLegacyEgyptSettings({ taxRate: 0.14, currencyEn: 'EGP' })).toBe(true);
     expect(isLegacyEgyptSettings(INITIAL_SETTINGS)).toBe(false);
   });

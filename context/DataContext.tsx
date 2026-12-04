@@ -8,11 +8,11 @@ import {
 } from '../constants';
 import {
   BusinessState, BusinessOptions, Result as BizResult, SaleOrder, PurchaseDoc, processSale, cancelSale, processPurchase, cancelPurchase,
-  processTransfer, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
+  processTransfer, processOpeningStock, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
 } from '../services/business';
 import { round2 } from '../services/money';
 import { loadLedger, saveLedger, loadCounters, saveCounters, loadCancelled, saveCancelled } from '../services/store';
-import { SEED_ORDERS, SEED_PURCHASES, SEED_TABLES, SEED_STOCK_MOVEMENTS } from '../seedData';
+import { DEMO_MODE, SEED_ORDERS, SEED_PURCHASES, SEED_TABLES, SEED_STOCK_MOVEMENTS } from '../seedData';
 
 interface DataContextType {
   categories: Category[];
@@ -108,6 +108,8 @@ interface DataContextType {
   closeShift: (endBalance: number) => void;
 
   restoreData: (data: any) => void;
+  /** Persist the latest state right now (call before blocking operations like window.print). */
+  flushNow: () => Promise<boolean>;
 }
 
 /** Result of a business action. `ok:false` means nothing was changed. */
@@ -128,14 +130,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const [orders, setOrders] = useState<Order[]>(() => {
     const saved = localStorage.getItem('orders');
-    return saved ? JSON.parse(saved) : SEED_ORDERS;
+    return saved ? JSON.parse(saved) : (DEMO_MODE ? SEED_ORDERS : []);
   });
 
   const [lastCompletedOrderId, setLastCompletedOrderId] = useState<string | null>(null);
 
   const [tables, setTables] = useState<Table[]>(() => {
     const saved = localStorage.getItem('tables');
-    return saved ? JSON.parse(saved) : SEED_TABLES;
+    return saved ? JSON.parse(saved) : (DEMO_MODE ? SEED_TABLES : []);
   });
 
   const [nextOrderNumber, setNextOrderNumber] = useState<number>(() => {
@@ -156,7 +158,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const [stockMovements, setStockMovements] = useState<StockMovement[]>(() => {
     const saved = localStorage.getItem('stockMovements');
-    return saved ? JSON.parse(saved) : SEED_STOCK_MOVEMENTS;
+    return saved ? JSON.parse(saved) : (DEMO_MODE ? SEED_STOCK_MOVEMENTS : []);
   });
 
   const [customers, setCustomers] = useState<Customer[]>(() => {
@@ -192,7 +194,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [purchases, setPurchases] = useState<Purchase[]>(() => {
     const saved = localStorage.getItem('purchases');
     if (saved) return JSON.parse(saved);
-    return SEED_PURCHASES;
+    return DEMO_MODE ? SEED_PURCHASES : [];
   });
 
   const [settings, setSettings] = useState<AppSettings>(() => {
@@ -319,6 +321,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  // Wait one tick so pending React state updates are in latestRef, then write immediately.
+  const flushNow = async (): Promise<boolean> => {
+    await new Promise<void>(r => setTimeout(r, 0));
+    return persistNow();
+  };
+
   useEffect(() => {
     if (!dbReady) return;
     const handler = setTimeout(() => { void persistNow(); }, 1000);
@@ -328,6 +336,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     warehouses, stockMovements, customers, suppliers, treasury, employees,
     attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
   ]);
+
+  // Financial records are written immediately (journal entries are written synchronously by the ledger,
+  // so orders / purchases / treasury must not lag a debounce window behind them).
+  useEffect(() => {
+    if (!dbReady) return;
+    void flushNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbReady, orders.length, purchases.length, treasury.length, stockMovements.length]);
 
   // Flush pending changes when the window is closing / hidden so the last second of work is not lost
   useEffect(() => {
@@ -468,7 +484,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
   const deleteTransaction = (id: string) => { run(removeTreasury(currentBiz(), id, bizOptions())); };
 
-  const addInventoryItem = (item: InventoryItem) => setInventory(prev => [...prev, item]);
+  // New items go through the business layer so opening stock is posted to the ledger (Dr Inventory / Cr Capital).
+  const addInventoryItem = (item: InventoryItem) => { run(processOpeningStock(currentBiz(), item, bizOptions())); };
   const editInventoryItem = (item: InventoryItem) => setInventory(prev => prev.map(i => i.id === item.id ? item : i));
   const deleteInventoryItem = (id: string) => setInventory(prev => prev.filter(i => i.id !== id));
 
@@ -697,7 +714,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       settings, setSettings, updateSettings,
       notifications, addNotification, markAsRead, clearNotifications,
       activeShift, shiftHistory, openShift, closeShift,
-      restoreData
+      restoreData, flushNow
     }}>
       {children}
     </DataContext.Provider>

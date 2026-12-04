@@ -34,7 +34,7 @@ const CATEGORY_COLORS = [
 ];
 
 const POS: React.FC = () => {
-    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, activeShift, openShift } = useData();
+    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, activeShift, openShift, flushNow } = useData();
     const { t, language } = useLanguage();
     const { user, userRole } = useAuth();
     const { addToast } = useToastStore();
@@ -162,7 +162,8 @@ const POS: React.FC = () => {
         }
         setLastOrder(order);
         if (isAutoPrint) {
-            setTimeout(() => { window.print(); resetPOS(); }, 300);
+            // persist BEFORE the blocking print dialog (a crash/close during print must not lose the sale)
+            setTimeout(async () => { await flushNow(); window.print(); resetPOS(); }, 300);
         } else {
             setShowSuccessModal(true);
         }
@@ -175,7 +176,8 @@ const POS: React.FC = () => {
         setShowSuccessModal(false);
     };
 
-    const handlePrintOrder = (order: Order, type: 'a4' | 'thermal') => {
+    const handlePrintOrder = async (order: Order, type: 'a4' | 'thermal') => {
+        await flushNow(); // persist BEFORE opening the print window
         const qrValue = generateZatcaBase64(
             settings.restaurantNameAr,
             settings.taxId,

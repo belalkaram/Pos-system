@@ -2,34 +2,37 @@
 // Initial data and configuration constants for the application
 // استيراد البيانات التجريبية
 import {
-  SEED_CATEGORIES, SEED_MENU, SEED_INVENTORY, SEED_EMPLOYEES,
+  DEMO_MODE, SEED_CATEGORIES, SEED_MENU, SEED_INVENTORY, SEED_EMPLOYEES,
   SEED_CUSTOMERS, SEED_SUPPLIERS, SEED_WAREHOUSES, SEED_TREASURY,
   SEED_ATTENDANCE
 } from './seedData';
 
-export const INITIAL_CATEGORIES = SEED_CATEGORIES;
+// Production starts with NO business data. Demo/seed data only when VITE_DEMO_DATA=true.
+const demo = <T,>(seed: T[]): T[] => (DEMO_MODE ? seed : []);
 
-export const INITIAL_MENU = SEED_MENU;
+export const INITIAL_CATEGORIES = demo(SEED_CATEGORIES);
 
-export const INITIAL_INVENTORY = SEED_INVENTORY;
+export const INITIAL_MENU = demo(SEED_MENU);
 
-export const INITIAL_EMPLOYEES = SEED_EMPLOYEES;
+export const INITIAL_INVENTORY = demo(SEED_INVENTORY);
 
-export const INITIAL_CUSTOMERS = SEED_CUSTOMERS;
+export const INITIAL_EMPLOYEES = demo(SEED_EMPLOYEES);
 
-export const INITIAL_SUPPLIERS = SEED_SUPPLIERS;
+export const INITIAL_CUSTOMERS = demo(SEED_CUSTOMERS);
 
-export const INITIAL_TREASURY = SEED_TREASURY;
+export const INITIAL_SUPPLIERS = demo(SEED_SUPPLIERS);
 
-export const INITIAL_WAREHOUSES = SEED_WAREHOUSES;
+export const INITIAL_TREASURY = demo(SEED_TREASURY);
 
-export const INITIAL_ATTENDANCE = SEED_ATTENDANCE;
+export const INITIAL_WAREHOUSES = DEMO_MODE ? SEED_WAREHOUSES : [{ id: 'WH-MAIN', name: 'المخزن الرئيسي', location: '' }];
+
+export const INITIAL_ATTENDANCE = demo(SEED_ATTENDANCE);
 
 export const INITIAL_SETTINGS = {
   restaurantNameEn: "Smart Gourmet",
   restaurantNameAr: "سمارت جورميه",
   branchNameAr: "الفرع الرئيسي",
-  taxId: "300000000000003", // sample 15-digit VAT no.; replace with the real one in Settings
+  taxId: "", // required: set the real 15-digit VAT number in Settings before issuing tax invoices
   addressAr: "الرياض، المملكة العربية السعودية",
   phone: "0110000000",
   taxRate: 0.15, // KSA VAT 15%
@@ -41,8 +44,7 @@ export const INITIAL_SETTINGS = {
   autoBackup: true,
   defaultAutoPrint: true,
   defaultCompactView: false,
-  adminUsername: "admin",
-  adminPassword: "123456"
+  adminUsername: "admin"
 };
 
 export const TRANSLATIONS = {

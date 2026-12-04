@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { loadSeedData } from './seedData';
+import { DEMO_MODE, loadSeedData } from './seedData';
 import { initKvBridge } from './utils/kvBridge';
 
 // Electron only: make SQLite the source of truth for the localStorage-based modules BEFORE anything reads them.
@@ -19,6 +19,7 @@ const initPersistence = async () => {
 
 // تحميل البيانات التجريبية عند أول مرة يتم فيها تشغيل التطبيق
 const initializeSeedData = () => {
+  if (!DEMO_MODE) return; // production: start with no demo data (enable with VITE_DEMO_DATA=true)
   const isDataLoaded = localStorage.getItem('seed_data_initialized');
 
   if (!isDataLoaded) {
