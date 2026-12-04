@@ -146,7 +146,7 @@ const NotificationCenter: React.FC = () => {
                 padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600,
                 background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)'
             }}>
-                <Icon size={12} />
+                <Icon size={14} />
                 {label}
             </span>
         );
@@ -268,13 +268,13 @@ const NotificationCenter: React.FC = () => {
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '20px', fontSize: '12px', color: 'var(--sa-text-secondary)' }}>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <Clock size={12} />
+                                    <Clock size={14} />
                                     {new Date(notification.sentAt).toLocaleDateString('ar-EG', {
                                         year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
                                     })}
                                 </span>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <Eye size={12} />
+                                    <Eye size={14} />
                                     {notification.readCount} / {notification.totalRecipients} قرأوا
                                 </span>
                             </div>

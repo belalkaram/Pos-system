@@ -251,3 +251,13 @@ select:focus-visible {
   color: #00CFDE;
   border: 1px solid rgba(0, 207, 222, 0.3);
 }
+/* ===== MOBILE ===== */
+@media (max-width: 767px) {
+  /* wide tables scroll inside their own box instead of being clipped by <main> */
+  main table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+}

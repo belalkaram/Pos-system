@@ -91,7 +91,7 @@ const BranchesWarehouses: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'الفروع والمخازن' : 'Branches & Warehouses'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -179,20 +179,20 @@ const BranchesWarehouses: React.FC = () => {
             {viewMode === 'grid' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {filteredWarehouses.map(w => (
-                        <div key={w.id} className="bg-surface p-8 rounded-[32px] border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden">
+                        <div key={w.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden">
                             <div className="flex items-start justify-between relative z-10 mb-6">
                                 <div className="flex items-center gap-4">
-                                    <div className="w-16 h-16 rounded-[22px] bg-primary/10 flex items-center justify-center border border-primary/20">
+                                    <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                                         <Warehouse className="text-primary" size={28} />
                                     </div>
                                     <div>
                                         <h3 className="font-black text-textPrimary text-lg">{w.name}</h3>
                                         <p className="text-xs text-secondary font-bold flex items-center gap-1">
-                                            <MapPin size={12} /> {w.location || '-'}
+                                            <MapPin size={14} /> {w.location || '-'}
                                         </p>
                                     </div>
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                     <button onClick={() => openEditModal(w)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={16} />
                                     </button>
@@ -204,13 +204,13 @@ const BranchesWarehouses: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="bg-background rounded-2xl p-4 border border-cardAccent text-center">
-                                    <p className="text-[10px] text-secondary font-black uppercase tracking-widest mb-1">
+                                    <p className="text-xs text-secondary font-black uppercase tracking-widest mb-1">
                                         {language === 'ar' ? 'الأصناف' : 'Items'}
                                     </p>
                                     <p className="text-xl font-black text-textPrimary">{getItemCount(w.id)}</p>
                                 </div>
                                 <div className="bg-background rounded-2xl p-4 border border-cardAccent text-center">
-                                    <p className="text-[10px] text-secondary font-black uppercase tracking-widest mb-1">
+                                    <p className="text-xs text-secondary font-black uppercase tracking-widest mb-1">
                                         {language === 'ar' ? 'الكميات' : 'Qty'}
                                     </p>
                                     <p className="text-xl font-black text-accentGreen">{getTotalQuantity(w.id)}</p>
@@ -234,15 +234,15 @@ const BranchesWarehouses: React.FC = () => {
 
             {/* List View */}
             {viewMode === 'list' && (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المخزن' : 'Warehouse'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموقع' : 'Location'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الأصناف' : 'Items'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكميات' : 'Qty'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المخزن' : 'Warehouse'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموقع' : 'Location'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الأصناف' : 'Items'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكميات' : 'Qty'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -275,7 +275,7 @@ const BranchesWarehouses: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-md shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-md shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingWarehouse
@@ -290,7 +290,7 @@ const BranchesWarehouses: React.FC = () => {
 
                         <div className="space-y-6">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم المخزن' : 'Warehouse Name'} *
                                 </label>
                                 <input
@@ -300,7 +300,7 @@ const BranchesWarehouses: React.FC = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الموقع' : 'Location'}
                                 </label>
                                 <input

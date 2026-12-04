@@ -7,7 +7,7 @@ import { ClipboardList, Plus, Search, XCircle, CheckCircle } from 'lucide-react'
 interface StockOrder { id: string; date: string; type: 'add' | 'issue' | 'transfer'; items: { itemId: string; itemName: string; qty: number }[]; status: 'pending' | 'approved'; notes?: string; }
 
 const StockOrders: React.FC = () => {
-    const { inventory } = useData();
+    const { inventory, adjustStock } = useData();
     const { language } = useLanguage();
 
     const [orders, setOrders] = useState<StockOrder[]>(() => JSON.parse(localStorage.getItem('stock_orders') || '[]'));
@@ -24,14 +24,25 @@ const StockOrders: React.FC = () => {
         setShowModal(false); setFormData({ type: 'add', itemId: '', qty: 0, notes: '' });
     };
 
-    const approve = (id: string) => save(orders.map(o => o.id === id ? { ...o, status: 'approved' } : o));
+    // approving moves stock (and posts the valuation to the journal); transfer vouchers are done from the stock-transfer screen
+    const approve = (id: string) => {
+        const order = orders.find(o => o.id === id);
+        if (!order || order.status === 'approved') return;
+        if (order.type === 'transfer') { alert(language === 'ar' ? 'استخدم "نقل مخزون" من شاشة أرصدة المخزن لتحويل الكميات بين المخازن' : 'Use stock transfer from the balances screen'); return; }
+        const res = adjustStock(order.items.map(it => ({
+            id: order.id, itemId: it.itemId, delta: order.type === 'add' ? it.qty : -it.qty,
+            reason: order.type === 'add' ? 'إذن إضافة مخزون' : 'إذن صرف مخزون',
+        })));
+        if (!res.ok) { alert(res.message || 'تعذر اعتماد الإذن'); return; }
+        save(orders.map(o => o.id === id ? { ...o, status: 'approved' } : o));
+    };
 
     const stats = useMemo(() => ({ total: orders.length, pending: orders.filter(o => o.status === 'pending').length }), [orders]);
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'أذونات المخزن' : 'Stock Orders'}</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'أذونات المخزن' : 'Stock Orders'}</h2>
                 <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'إذن جديد' : 'New Order'}</button>
             </div>
 
@@ -40,18 +51,18 @@ const StockOrders: React.FC = () => {
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'في الانتظار' : 'Pending'}</p><p className="text-2xl font-black text-primary">{stats.pending}</p></div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'اعتماد' : 'Approve'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'اعتماد' : 'Approve'}</th>
                     </tr></thead>
                     <tbody>
-                        {orders.length === 0 ? <tr><td colSpan={6} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد أذونات' : 'No orders'}</td></tr> :
+                        {orders.length === 0 ? <tr><td colSpan={6} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد أذونات' : 'No orders'}</td></tr> :
                             orders.map(o => (
                                 <tr key={o.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-5 text-secondary">{new Date(o.date).toLocaleDateString('ar-EG')}</td>
@@ -67,7 +78,7 @@ const StockOrders: React.FC = () => {
             </div>
 
             {showModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10">
+                <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8">
                     <div className="flex justify-between items-center mb-8"><h3 className="text-2xl font-black text-textPrimary">{language === 'ar' ? 'إذن جديد' : 'New Order'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={32} /></button></div>
                     <div className="space-y-4">
                         <select className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value as any })}><option value="add">{language === 'ar' ? 'إذن إضافة' : 'Add'}</option><option value="issue">{language === 'ar' ? 'إذن صرف' : 'Issue'}</option><option value="transfer">{language === 'ar' ? 'إذن تحويل' : 'Transfer'}</option></select>

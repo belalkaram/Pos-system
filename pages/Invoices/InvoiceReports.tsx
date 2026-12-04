@@ -34,8 +34,8 @@ const InvoiceReports: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'تقارير الفواتير' : 'Invoice Reports'}</h2>
-                <div className="flex items-center gap-3">
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'تقارير الفواتير' : 'Invoice Reports'}</h2>
+                <div className="flex flex-wrap items-center gap-3">
                     <input type="date" value={dateRange.from} onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
                     <input type="date" value={dateRange.to} onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" />
@@ -50,8 +50,8 @@ const InvoiceReports: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-6">
-                <div className="bg-accentGreen/5 p-8 rounded-[32px] border border-accentGreen/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المبيعات' : 'Net Sales'}</p><p className="text-4xl font-black text-accentGreen">{data.netSales.toLocaleString()} {currency}</p></div>
-                <div className="bg-red-500/5 p-8 rounded-[32px] border border-red-500/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المشتريات' : 'Net Purchases'}</p><p className="text-4xl font-black text-red-500">{data.netPurchases.toLocaleString()} {currency}</p></div>
+                <div className="bg-accentGreen/5 p-5 sm:p-8 rounded-3xl border border-accentGreen/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المبيعات' : 'Net Sales'}</p><p className="text-4xl font-black text-accentGreen">{data.netSales.toLocaleString()} {currency}</p></div>
+                <div className="bg-red-500/5 p-5 sm:p-8 rounded-3xl border border-red-500/20 text-center"><p className="text-secondary text-sm mb-2">{language === 'ar' ? 'صافي المشتريات' : 'Net Purchases'}</p><p className="text-4xl font-black text-red-500">{data.netPurchases.toLocaleString()} {currency}</p></div>
             </div>
         </div>
     );

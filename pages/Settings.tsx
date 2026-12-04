@@ -104,9 +104,9 @@ const Settings: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo max-w-5xl mx-auto animate-in fade-in duration-500">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap gap-3 justify-between items-center">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">{t('settings')}</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('settings')}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">تخصيص النظام وتعديل بيانات المنشأة والأمان</p>
                 </div>
                 <button onClick={handleSaveGeneral} className="bg-primary text-background px-10 py-4 rounded-2xl font-black text-sm shadow-xl glow-primary active:scale-95 transition-all">
@@ -116,65 +116,65 @@ const Settings: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Company Details */}
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6 shadow-sm">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6 shadow-sm">
                     <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                         <Building2 className="text-primary" /> هوية المنشأة (تظهر بالفاتورة)
                     </h3>
                     <div className="space-y-4">
                         <div className="grid grid-cols-1 gap-4">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={12} /> اسم المطعم (عربي)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> اسم المطعم (عربي)</label>
                                 <input name="restaurantNameAr" value={formData.restaurantNameAr} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={12} /> اسم المطعم (إنجليزي)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> اسم المطعم (إنجليزي)</label>
                                 <input name="restaurantNameEn" value={formData.restaurantNameEn} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Hash size={12} /> الرقم الضريبي</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Hash size={14} /> الرقم الضريبي</label>
                                 <input name="taxId" value={formData.taxId} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="000-000-000" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={12} /> نوع/اسم الفرع</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> نوع/اسم الفرع</label>
                                 <input name="branchNameAr" value={formData.branchNameAr} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="مثلاً: الفرع الرئيسي" />
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><MapPin size={12} /> العنوان التفصيلي</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><MapPin size={14} /> العنوان التفصيلي</label>
                             <input name="addressAr" value={formData.addressAr} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="المدينة، الحي، الشارع" />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Phone size={12} /> رقم التواصل</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Phone size={14} /> رقم التواصل</label>
                             <input name="phone" value={formData.phone} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="01XXXXXXXXX" />
                         </div>
                     </div>
                 </div>
 
                 {/* Tax & Services Settings */}
-                <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6 shadow-sm">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6 shadow-sm">
                     <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                         <Calculator className="text-primary" /> إعدادات الضرائب والخدمة
                     </h3>
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('tax')} (%)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('tax')} (%)</label>
                                 <input type="number" step="0.01" name="taxRate" value={formData.taxRate} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">رسوم الخدمة (%)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">رسوم الخدمة (%)</label>
                                 <input type="number" step="0.01" name="serviceRate" value={formData.serviceRate} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">العملة (عربي)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">العملة (عربي)</label>
                                 <input name="currencyAr" value={formData.currencyAr} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">العملة (EN)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">العملة (EN)</label>
                                 <input name="currencyEn" value={formData.currencyEn} onChange={handleChange} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                         </div>
@@ -182,15 +182,15 @@ const Settings: React.FC = () => {
                 </div>
 
                 {/* Security Settings */}
-                <div className="bg-surface p-8 rounded-[32px] border border-primary/20 space-y-6 shadow-2xl shadow-primary/5 relative overflow-hidden">
+                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-primary/20 space-y-6 shadow-2xl shadow-primary/5 relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
                     <h3 className="text-lg font-black text-primary flex items-center gap-3 relative z-10">
                         <ShieldCheck /> إعدادات الأمان والدخول
                     </h3>
                     <div className="space-y-4 relative z-10">
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                <Lock size={12} /> كلمة المرور الحالية
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                <Lock size={14} /> كلمة المرور الحالية
                             </label>
                             <input
                                 type="password"
@@ -202,8 +202,8 @@ const Settings: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                <UserCog size={12} /> اسم مستخدم المدير الجديد
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                <UserCog size={14} /> اسم مستخدم المدير الجديد
                             </label>
                             <input
                                 name="newUsername"
@@ -213,8 +213,8 @@ const Settings: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                <Lock size={12} /> كلمة مرور المدير الجديدة
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                <Lock size={14} /> كلمة مرور المدير الجديدة
                             </label>
                             <input
                                 type="password"
@@ -226,7 +226,7 @@ const Settings: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
                                 تأكيد كلمة المرور
                             </label>
                             <input
@@ -248,7 +248,7 @@ const Settings: React.FC = () => {
 
                 {/* Backup & Printers */}
                 <div className="space-y-8">
-                    <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6">
                         <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                             <Database className="text-primary" /> {t('backup')}
                         </h3>
@@ -272,7 +272,7 @@ const Settings: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="bg-surface p-8 rounded-[32px] border border-cardAccent space-y-6">
+                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-6">
                         <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
                             <Printer className="text-primary" /> خيارات الطباعة
                         </h3>
@@ -287,7 +287,7 @@ const Settings: React.FC = () => {
             </div>
 
             {/* Factory Reset Zone */}
-            <div className="md:col-span-2 bg-red-500/5 p-8 rounded-[32px] border border-red-500/20 space-y-6 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="md:col-span-2 bg-red-500/5 p-5 sm:p-8 rounded-3xl border border-red-500/20 space-y-6 flex flex-col md:flex-row items-center justify-between gap-6">
                 <div>
                     <h3 className="text-lg font-black text-red-500 flex items-center gap-3 mb-2">
                         منطقة الخطر (Factory Reset)

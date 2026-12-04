@@ -77,9 +77,9 @@ const Purchases: React.FC = () => {
 
   return (
     <div className="space-y-8 pb-12 font-cairo">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-          <h2 className="text-3xl font-black text-white">{t('purchases')}</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-white">{t('purchases')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">توثيق فواتير المشتريات وتوريد المخزون</p>
         </div>
         <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-8 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
@@ -87,10 +87,10 @@ const Purchases: React.FC = () => {
         </button>
       </div>
 
-      <div className="bg-surface rounded-[32px] border border-white/5 overflow-hidden shadow-2xl">
+      <div className="bg-surface rounded-3xl border border-white/5 overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-right">
-            <thead className="text-[10px] text-secondary uppercase bg-background/50 border-b border-white/5">
+            <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-white/5">
               <tr>
                 <th className="px-8 py-6 font-black tracking-widest">{t('date')}</th>
                 <th className="px-8 py-6 font-black tracking-widest">{t('supplier')}</th>
@@ -107,7 +107,7 @@ const Purchases: React.FC = () => {
                   <td className="px-8 py-6 font-bold text-secondary">{p.invoiceNumber || '-'}</td>
                   <td className="px-8 py-6 text-left font-black text-accentGreen">{p.totalAmount.toLocaleString()} {currency}</td>
                   <td className="px-8 py-6">
-                    <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-all">
+                    <div className="flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all">
                       <button onClick={() => handlePrintPurchase(p)} className="p-3 bg-background border border-white/5 text-primary rounded-xl hover:bg-primary hover:text-white transition-all" title="طباعة">
                         <Printer size={16} />
                       </button>
@@ -126,7 +126,7 @@ const Purchases: React.FC = () => {
       {/* Add Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-          <div className="bg-surface rounded-[40px] border border-white/10 w-full max-w-2xl shadow-2xl p-10 max-h-[90vh] overflow-y-auto">
+          <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-2xl shadow-2xl p-5 sm:p-8 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-8">
               <h3 className="text-2xl font-black text-white">{t('addPurchase')}</h3>
               <button onClick={() => setShowModal(false)} className="text-secondary hover:text-white transition-colors"><XCircle size={32} /></button>
@@ -134,27 +134,27 @@ const Purchases: React.FC = () => {
             <div className="space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('supplier')}</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('supplier')}</label>
                   <select className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
                     <option value="">اختر مورد</option>
                     {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('invoiceNum')}</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('invoiceNum')}</label>
                   <input className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">المخزن</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المخزن</label>
                   <select className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={effectiveWarehouseId} onChange={e => setWarehouseId(e.target.value)}>
                     {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">طريقة الدفع</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">طريقة الدفع</label>
                   <select className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
                     <option value="cash">نقدي (من الخزينة)</option>
                     <option value="credit">آجل (على المورد)</option>
@@ -182,7 +182,7 @@ const Purchases: React.FC = () => {
                   <div key={idx} className="flex justify-between items-center p-4 bg-background rounded-2xl border border-white/5">
                     <div>
                       <p className="text-sm font-black text-white">{item.itemName}</p>
-                      <p className="text-[10px] text-secondary">{item.quantity} وحدة × {item.cost}</p>
+                      <p className="text-xs text-secondary">{item.quantity} وحدة × {item.cost}</p>
                     </div>
                     <p className="font-black text-primary">{item.total} {currency}</p>
                   </div>

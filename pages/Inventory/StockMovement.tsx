@@ -19,8 +19,10 @@ const StockMovement: React.FC = () => {
         const mvts = storedMovements.map((m: any) => {
             const item = inventory.find(i => i.id === m.itemId);
             const itemName = item ? (language === 'ar' ? item.nameAr : item.nameEn) : 'غير معروف';
-            const type = ['purchase', 'transfer_in', 'production'].includes(m.type) ? 'in' : 'out';
-            return { id: m.id, date: m.date, type, itemName, quantity: m.quantity, ref: m.notes || m.type };
+            // direction: purchases/transfers-in are in, sales/transfers-out are out; production and adjustments carry a signed quantity
+            const type = m.type === 'purchase' || m.type === 'transfer_in' ? 'in'
+                : (m.type === 'production' || m.type === 'adjustment') ? (m.quantity >= 0 ? 'in' : 'out') : 'out';
+            return { id: m.id, date: m.date, type, itemName, quantity: Math.abs(m.quantity), ref: m.notes || m.type };
         });
 
         return mvts.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -41,7 +43,7 @@ const StockMovement: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'حركة المخزن' : 'Stock Movement'}</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'حركة المخزن' : 'Stock Movement'}</h2>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary w-48" /></div>
                     <select className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
@@ -52,23 +54,23 @@ const StockMovement: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><div className="flex items-center gap-4"><div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center"><TrendingUp className="text-accentGreen" size={24} /></div><div><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الوارد' : 'Total In'}</p><p className="text-2xl font-black text-accentGreen">{stats.totalIn}</p></div></div></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><div className="flex items-center gap-4"><div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center"><TrendingDown className="text-red-500" size={24} /></div><div><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الصادر' : 'Total Out'}</p><p className="text-2xl font-black text-red-500">{stats.totalOut}</p></div></div></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><div className="flex items-center gap-4"><div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center"><Package className="text-primary" size={24} /></div><div><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'عدد الأصناف' : 'Items'}</p><p className="text-2xl font-black text-primary">{stats.totalItems}</p></div></div></div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'المرجع' : 'Reference'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المرجع' : 'Reference'}</th>
                     </tr></thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد حركات' : 'No movements'}</td></tr> :
+                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد حركات' : 'No movements'}</td></tr> :
                             filtered.slice(0, 50).map((m: any) => (
                                 <tr key={m.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-5 text-secondary">{new Date(m.date).toLocaleDateString('ar-EG')}</td>

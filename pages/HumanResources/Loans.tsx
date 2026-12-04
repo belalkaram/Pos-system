@@ -22,7 +22,7 @@ interface Loan {
 }
 
 const Loans: React.FC = () => {
-    const { employees, settings } = useData();
+    const { employees, settings, postHrCash } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -72,11 +72,17 @@ const Loans: React.FC = () => {
             payments: []
         };
 
+        const posted = postHrCash({ kind: 'loan_issue', id: newLoan.id, employeeName: newLoan.employeeName, amount: newLoan.amount });
+        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل السلفة'); return; }
         saveLoans([...loans, newLoan]);
         closeModal();
     };
 
     const makePayment = (loanId: string) => {
+        const loan = loans.find(l => l.id === loanId);
+        if (!loan || loan.status !== 'active') return;
+        const posted = postHrCash({ kind: 'loan_repay', id: `${loanId}-${loan.payments.length + 1}`, employeeName: loan.employeeName, amount: Math.min(loan.monthlyInstallment, loan.remainingAmount) });
+        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل السداد'); return; }
         saveLoans(loans.map(l => {
             if (l.id === loanId && l.status === 'active') {
                 const paymentAmount = Math.min(l.monthlyInstallment, l.remainingAmount);
@@ -115,7 +121,7 @@ const Loans: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'سلف الموظفين' : 'Employee Loans'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -201,22 +207,22 @@ const Loans: React.FC = () => {
             </div>
 
             {/* Loans Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموظف' : 'Employee'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'القسط' : 'Installment'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المتبقي' : 'Remaining'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموظف' : 'Employee'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'القسط' : 'Installment'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المتبقي' : 'Remaining'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredLoans.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-12 text-center">
+                                <td colSpan={6} className="p-6 sm:p-10 text-center">
                                     <Banknote size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد سلف' : 'No loans found'}</p>
                                 </td>
@@ -268,7 +274,7 @@ const Loans: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {language === 'ar' ? 'سلفة جديدة' : 'New Loan'}
@@ -280,7 +286,7 @@ const Loans: React.FC = () => {
 
                         <div className="space-y-5">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الموظف' : 'Employee'} *
                                 </label>
                                 <select
@@ -297,7 +303,7 @@ const Loans: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'مبلغ السلفة' : 'Loan Amount'} *
                                     </label>
                                     <input
@@ -308,7 +314,7 @@ const Loans: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'القسط الشهري' : 'Monthly Installment'} *
                                     </label>
                                     <input

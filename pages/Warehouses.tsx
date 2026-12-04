@@ -39,9 +39,9 @@ const Warehouses: React.FC = () => {
 
   return (
     <div className="space-y-8 pb-12 font-cairo">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-          <h2 className="text-3xl font-black text-white">{t('warehouses')}</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-white">{t('warehouses')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">إدارة مواقع التخزين والتوزيع المكاني</p>
         </div>
         <Button onClick={handleOpenAdd} className="gap-2">
@@ -51,7 +51,7 @@ const Warehouses: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {warehouses.map(w => (
-          <div key={w.id} className="bg-surface p-8 rounded-[32px] border border-white/5 hover:border-primary/40 transition-all group flex flex-col justify-between">
+          <div key={w.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-4 mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-background flex items-center justify-center text-primary border border-white/5 shadow-inner">
@@ -59,7 +59,7 @@ const Warehouses: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-black text-white text-lg">{w.name}</h3>
-                  <p className="text-xs text-secondary font-bold flex items-center gap-1"><MapPin size={12} /> {w.location || 'غير محدد'}</p>
+                  <p className="text-xs text-secondary font-bold flex items-center gap-1"><MapPin size={14} /> {w.location || 'غير محدد'}</p>
                 </div>
               </div>
             </div>
@@ -84,11 +84,11 @@ const Warehouses: React.FC = () => {
           <Modal.Body>
             <div className="space-y-4">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
+                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
                 <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="مثال: المخزن الرئيسي" autoFocus />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('location')}</label>
+                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('location')}</label>
                 <Input value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} placeholder="مثال: الطابق الأرضي - خلف المطبخ" />
               </div>
             </div>

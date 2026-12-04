@@ -21,7 +21,7 @@ export const Modal = ({ isOpen, onClose, children }: ModalProps) => {
     <ModalContext.Provider value={{ onClose }}>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-        <div className="bg-surface rounded-[32px] border border-cardAccent w-full max-w-md shadow-2xl relative z-10 overflow-hidden flex flex-col animate-in zoom-in duration-300">
+        <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-md shadow-2xl relative z-10 overflow-hidden flex flex-col animate-in zoom-in duration-300">
           {children}
         </div>
       </div>
@@ -35,7 +35,7 @@ Modal.Header = ({ title, subtitle }: { title: string; subtitle?: string }) => {
     <div className="p-6 border-b border-cardAccent flex justify-between items-center bg-background/20">
       <div>
         <h3 className="text-lg font-black text-textPrimary">{title}</h3>
-        {subtitle && <p className="text-[10px] text-secondary font-bold">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-secondary font-bold">{subtitle}</p>}
       </div>
       <button onClick={onClose} className="p-1.5 text-secondary hover:text-textPrimary transition-colors">
         <XCircle size={22} />

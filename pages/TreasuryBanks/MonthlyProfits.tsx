@@ -29,9 +29,9 @@ const MonthlyProfits: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap gap-3 justify-between items-center">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'الأرباح الشهرية' : 'Monthly Profits'}</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'الأرباح الشهرية' : 'Monthly Profits'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'تقرير الأرباح' : 'Profit report'}</p>
                 </div>
                 <select className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
@@ -50,13 +50,13 @@ const MonthlyProfits: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الشهر' : 'Month'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الربح' : 'Profit'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الشهر' : 'Month'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الربح' : 'Profit'}</th>
                         </tr>
                     </thead>
                     <tbody>

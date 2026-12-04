@@ -28,7 +28,7 @@ const IncomeStatement: React.FC = () => {
         const netProfit = r.netIncome;
         return {
             salesRevenue, costOfSales, grossProfit, grossMargin: salesRevenue > 0 ? (grossProfit / salesRevenue) * 100 : 0,
-            operatingExpenses, netProfit, netMargin: salesRevenue > 0 ? (netProfit / salesRevenue) * 100 : 0,
+            expenseLines: r.expenses.filter(l => l.code !== ACC.COGS), operatingExpenses, netProfit, netMargin: salesRevenue > 0 ? (netProfit / salesRevenue) * 100 : 0,
         };
     }, [ledger, dateRange]);
 
@@ -36,10 +36,10 @@ const IncomeStatement: React.FC = () => {
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'الإيرادات والمصروفات' : 'Revenue and expenses'}</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <Calendar size={18} className="text-secondary" />
                     <input type="date" value={dateRange.from} onChange={e => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
@@ -47,14 +47,14 @@ const IncomeStatement: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</p><p className="text-2xl font-black text-accentGreen">{incomeData.salesRevenue.toLocaleString()}</p></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'تكلفة المبيعات' : 'COGS'}</p><p className="text-2xl font-black text-red-500">{incomeData.costOfSales.toLocaleString()}</p></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الربح' : 'Gross Profit'}</p><p className="text-2xl font-black text-accentBlue">{incomeData.grossProfit.toLocaleString()}</p></div>
                 <div className={`p-6 rounded-3xl border ${incomeData.netProfit >= 0 ? 'bg-accentGreen/5 border-accentGreen/20' : 'bg-red-500/5 border-red-500/20'}`}><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'صافي الربح' : 'Net Profit'}</p><p className={`text-2xl font-black ${incomeData.netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>{incomeData.netProfit.toLocaleString()}</p></div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent p-8 max-w-3xl mx-auto">
+            <div className="bg-surface rounded-3xl border border-cardAccent p-5 sm:p-8 max-w-3xl mx-auto">
                 <h3 className="text-xl font-black text-center text-textPrimary mb-8">{language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}</h3>
 
                 <div className="space-y-4">
@@ -80,7 +80,12 @@ const IncomeStatement: React.FC = () => {
                     {/* المصروفات */}
                     <div className="bg-background rounded-2xl p-6 border border-cardAccent">
                         <h4 className="font-black text-red-500 mb-4">{language === 'ar' ? 'المصروفات التشغيلية' : 'Operating Expenses'}</h4>
-                        <div className="flex justify-between"><span className="text-textPrimary">{language === 'ar' ? 'إجمالي المصروفات' : 'Total Expenses'}</span><span className="font-bold text-red-500">({incomeData.operatingExpenses.toLocaleString()})</span></div>
+                        <div className="space-y-2 mb-3">
+                            {incomeData.expenseLines.map(l => (
+                                <div key={l.code} className="flex justify-between text-sm"><span className="text-secondary">{language === 'ar' ? l.nameAr : l.nameEn}</span><span className="font-bold text-textPrimary">({l.amount.toLocaleString()})</span></div>
+                            ))}
+                        </div>
+                        <div className="flex justify-between border-t border-cardAccent pt-3"><span className="text-textPrimary">{language === 'ar' ? 'إجمالي المصروفات' : 'Total Expenses'}</span><span className="font-bold text-red-500">({incomeData.operatingExpenses.toLocaleString()})</span></div>
                     </div>
 
                     {/* صافي الربح */}

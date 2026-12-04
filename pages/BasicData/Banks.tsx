@@ -120,7 +120,7 @@ const Banks: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'البنوك' : 'Banks'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -197,7 +197,7 @@ const Banks: React.FC = () => {
             {viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {filteredBanks.map(bank => (
-                        <div key={bank.id} className="bg-surface p-6 rounded-[32px] border border-cardAccent hover:border-primary/40 transition-all group">
+                        <div key={bank.id} className="bg-surface p-6 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group">
                             <div className="flex items-start justify-between mb-4">
                                 <div className="flex items-center gap-3">
                                     <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -208,7 +208,7 @@ const Banks: React.FC = () => {
                                         <p className="text-xs text-secondary">{bank.branch}</p>
                                     </div>
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                     <button onClick={() => openEditModal(bank)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={14} />
                                     </button>
@@ -218,7 +218,7 @@ const Banks: React.FC = () => {
                                 </div>
                             </div>
                             <div className="bg-background rounded-xl p-4 border border-cardAccent mb-3">
-                                <p className="text-[10px] text-secondary font-black uppercase mb-1">{language === 'ar' ? 'رقم الحساب' : 'Account #'}</p>
+                                <p className="text-xs text-secondary font-black uppercase mb-1">{language === 'ar' ? 'رقم الحساب' : 'Account #'}</p>
                                 <p className="font-mono text-textPrimary font-bold">{bank.accountNumber}</p>
                             </div>
                             <div className="flex items-center justify-between">
@@ -235,15 +235,15 @@ const Banks: React.FC = () => {
                     )}
                 </div>
             ) : (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البنك' : 'Bank'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الحساب' : 'Account #'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الفرع' : 'Branch'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البنك' : 'Bank'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الحساب' : 'Account #'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الفرع' : 'Branch'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -269,7 +269,7 @@ const Banks: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingBank ? (language === 'ar' ? 'تعديل البنك' : 'Edit Bank') : (language === 'ar' ? 'بنك جديد' : 'New Bank')}
@@ -281,7 +281,7 @@ const Banks: React.FC = () => {
 
                         <div className="space-y-5">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم البنك' : 'Bank Name'} *
                                 </label>
                                 <input
@@ -293,7 +293,7 @@ const Banks: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'رقم الحساب' : 'Account #'} *
                                     </label>
                                     <input
@@ -303,7 +303,7 @@ const Banks: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الفرع' : 'Branch'}
                                     </label>
                                     <input
@@ -316,7 +316,7 @@ const Banks: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         IBAN
                                     </label>
                                     <input
@@ -326,7 +326,7 @@ const Banks: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}
                                     </label>
                                     <input

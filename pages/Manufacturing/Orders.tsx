@@ -23,7 +23,7 @@ interface ManufacturingOrder {
 }
 
 const ManufacturingOrders: React.FC = () => {
-    const { settings } = useData();
+    const { settings, menuItems, completeProduction } = useData();
     const { language } = useLanguage();
 
     const [orders, setOrders] = useState<ManufacturingOrder[]>(() => {
@@ -80,6 +80,18 @@ const ManufacturingOrders: React.FC = () => {
     };
 
     const updateStatus = (id: string, status: ManufacturingOrder['status']) => {
+        if (status === 'completed') {
+            // completing consumes raw materials and adds the finished product to inventory
+            const order = orders.find(o => o.id === id);
+            const recipe = recipes.find((r: any) => r.name === order?.recipeName);
+            if (!order || !recipe) { alert(language === 'ar' ? 'الوصفة غير موجودة' : 'Recipe not found'); return; }
+            const outName = menuItems.find(m => m.id === recipe.outputItemId)?.nameAr || recipe.name;
+            const res = completeProduction({
+                orderId: order.id, outputItemId: recipe.outputItemId, outputName: outName,
+                recipeYield: recipe.outputQuantity || 1, ingredients: recipe.ingredients, quantity: order.quantity,
+            });
+            if (!res.ok) { alert(res.message || (language === 'ar' ? 'تعذر إتمام أمر التصنيع' : 'Could not complete order')); return; }
+        }
         saveOrders(orders.map(o => {
             if (o.id === id) {
                 return {
@@ -137,7 +149,7 @@ const ManufacturingOrders: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'أوامر التصنيع' : 'Manufacturing Orders'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -224,22 +236,22 @@ const ManufacturingOrders: React.FC = () => {
             </div>
 
             {/* Orders List */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الأمر' : 'Order #'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الأمر' : 'Order #'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredOrders.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-12 text-center">
+                                <td colSpan={6} className="p-6 sm:p-10 text-center">
                                     <ClipboardList size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد أوامر' : 'No orders found'}</p>
                                 </td>
@@ -283,7 +295,7 @@ const ManufacturingOrders: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {language === 'ar' ? 'أمر تصنيع جديد' : 'New Manufacturing Order'}
@@ -295,7 +307,7 @@ const ManufacturingOrders: React.FC = () => {
 
                         <div className="space-y-5">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الوصفة' : 'Recipe'} *
                                 </label>
                                 <select
@@ -311,7 +323,7 @@ const ManufacturingOrders: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الكمية' : 'Quantity'} *
                                 </label>
                                 <input
@@ -324,7 +336,7 @@ const ManufacturingOrders: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'ملاحظات' : 'Notes'}
                                 </label>
                                 <input

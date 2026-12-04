@@ -176,7 +176,7 @@ const JournalEntries: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'قيود اليومية' : 'Journal Entries'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -252,23 +252,23 @@ const JournalEntries: React.FC = () => {
             </div>
 
             {/* Entries Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم القيد' : 'Entry #'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المدين' : 'Debit'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الدائن' : 'Credit'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم القيد' : 'Entry #'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المدين' : 'Debit'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الدائن' : 'Credit'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredEntries.length === 0 ? (
                             <tr>
-                                <td colSpan={7} className="p-12 text-center">
+                                <td colSpan={7} className="p-6 sm:p-10 text-center">
                                     <FileText size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد قيود' : 'No entries found'}</p>
                                 </td>
@@ -312,7 +312,7 @@ const JournalEntries: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-3xl shadow-2xl p-10 animate-in fade-in zoom-in duration-300 max-h-[90vh] overflow-y-auto">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-3xl shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300 max-h-[90dvh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {language === 'ar' ? 'قيد يومية جديد' : 'New Journal Entry'}
@@ -326,7 +326,7 @@ const JournalEntries: React.FC = () => {
                             {/* Header Fields */}
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'التاريخ' : 'Date'}
                                     </label>
                                     <input
@@ -337,7 +337,7 @@ const JournalEntries: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'البيان' : 'Description'}
                                     </label>
                                     <input
@@ -351,8 +351,8 @@ const JournalEntries: React.FC = () => {
 
                             {/* Lines */}
                             <div className="space-y-4">
-                                <div className="flex justify-between items-center">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest">
+                                <div className="flex flex-wrap gap-3 justify-between items-center">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest">
                                         {language === 'ar' ? 'بنود القيد' : 'Entry Lines'}
                                     </label>
                                     <button onClick={addLine} className="text-primary text-sm font-bold flex items-center gap-1 hover:underline">
@@ -364,9 +364,9 @@ const JournalEntries: React.FC = () => {
                                     <table className="w-full">
                                         <thead>
                                             <tr className="border-b border-cardAccent">
-                                                <th className="text-right p-3 text-[10px] font-black text-secondary">{language === 'ar' ? 'الحساب' : 'Account'}</th>
-                                                <th className="text-center p-3 text-[10px] font-black text-secondary">{language === 'ar' ? 'مدين' : 'Debit'}</th>
-                                                <th className="text-center p-3 text-[10px] font-black text-secondary">{language === 'ar' ? 'دائن' : 'Credit'}</th>
+                                                <th className="text-right p-3 text-xs font-black text-secondary">{language === 'ar' ? 'الحساب' : 'Account'}</th>
+                                                <th className="text-center p-3 text-xs font-black text-secondary">{language === 'ar' ? 'مدين' : 'Debit'}</th>
+                                                <th className="text-center p-3 text-xs font-black text-secondary">{language === 'ar' ? 'دائن' : 'Credit'}</th>
                                                 <th className="w-12"></th>
                                             </tr>
                                         </thead>

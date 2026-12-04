@@ -167,7 +167,7 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
   const { isAuthenticated, userRole, isLoading, mustChangePassword } = useAuth();
 
   if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center bg-background text-secondary font-cairo">...</div>;
+    return <div className="min-h-dvh flex items-center justify-center bg-background text-secondary font-cairo">...</div>;
   }
 
   if (!isAuthenticated || mustChangePassword) {

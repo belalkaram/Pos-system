@@ -20,6 +20,9 @@ interface FixedAsset {
     depreciationRate: number;
     location?: string;
     status: 'active' | 'disposed' | 'fully_depreciated';
+    /** sum of posted monthly depreciation (journal is the source of truth) */
+    accumulatedDepreciation?: number;
+    depreciatedPeriods?: string[];
 }
 
 const CATEGORIES = ['مباني', 'سيارات', 'أثاث', 'أجهزة كمبيوتر', 'معدات', 'أخرى'];
@@ -27,7 +30,7 @@ const CATEGORIES_EN = ['Buildings', 'Vehicles', 'Furniture', 'Computers', 'Equip
 
 const FixedAssets: React.FC = () => {
     const { language } = useLanguage();
-    const { settings } = useData();
+    const { settings, postAssetPurchase, postDepreciation } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [assets, setAssets] = useState<FixedAsset[]>(() => {
@@ -80,6 +83,8 @@ const FixedAssets: React.FC = () => {
             status: 'active'
         };
 
+        const posted = postAssetPurchase({ id: newAsset.id, name: newAsset.name, value: newAsset.purchaseValue, date: newAsset.purchaseDate });
+        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل شراء الأصل'); return; }
         saveAssets([...assets, newAsset]);
         closeModal();
     };
@@ -126,11 +131,26 @@ const FixedAssets: React.FC = () => {
         }
     };
 
-    // حساب الإهلاك
-    const calculateDepreciation = (asset: FixedAsset) => {
-        const years = (new Date().getTime() - new Date(asset.purchaseDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000);
-        const totalDepreciation = asset.purchaseValue * (asset.depreciationRate / 100) * years;
-        return Math.min(totalDepreciation, asset.purchaseValue);
+    // accumulated depreciation = what has actually been posted to the journal
+    const calculateDepreciation = (asset: FixedAsset) => asset.accumulatedDepreciation ?? 0;
+
+    // post this month's depreciation for every active asset (straight line, once per asset per month)
+    const postMonthlyDepreciation = () => {
+        const period = new Date().toISOString().slice(0, 7);
+        let posted = 0;
+        const updated = assets.map(a => {
+            const done = a.accumulatedDepreciation ?? 0;
+            const monthly = Math.round((a.purchaseValue * (a.depreciationRate / 100) / 12) * 100) / 100;
+            const amount = Math.min(monthly, Math.round((a.purchaseValue - done) * 100) / 100);
+            if (a.status !== 'active' || (a.depreciatedPeriods || []).includes(period) || amount <= 0) return a;
+            const res = postDepreciation({ assetId: a.id, name: a.name, amount, period });
+            if (!res.ok) return a;
+            posted++;
+            const acc = Math.round((done + amount) * 100) / 100;
+            return { ...a, accumulatedDepreciation: acc, depreciatedPeriods: [...(a.depreciatedPeriods || []), period], status: acc >= a.purchaseValue ? 'fully_depreciated' as const : a.status };
+        });
+        saveAssets(updated);
+        alert(posted > 0 ? (language === 'ar' ? `تم ترحيل إهلاك ${period} لعدد ${posted} أصل` : `Depreciation ${period} posted for ${posted} assets`) : (language === 'ar' ? 'لا يوجد إهلاك جديد لهذا الشهر' : 'No new depreciation this month'));
     };
 
     const stats = useMemo(() => {
@@ -152,7 +172,7 @@ const FixedAssets: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'الأصول الثابتة' : 'Fixed Assets'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -183,6 +203,9 @@ const FixedAssets: React.FC = () => {
                         ))}
                     </select>
 
+                    <button onClick={postMonthlyDepreciation} className="flex items-center gap-2 bg-surface text-textPrimary border border-cardAccent px-5 py-3 rounded-2xl hover:border-primary transition-all font-black text-sm">
+                        {language === 'ar' ? 'ترحيل إهلاك الشهر' : 'Post monthly depreciation'}
+                    </button>
                     <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'أصل جديد' : 'New Asset'}
@@ -239,23 +262,23 @@ const FixedAssets: React.FC = () => {
             </div>
 
             {/* Assets Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الأصل' : 'Asset'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الفئة' : 'Category'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'تاريخ الشراء' : 'Purchase Date'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'قيمة الشراء' : 'Purchase Value'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الإهلاك' : 'Depreciation'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'القيمة الحالية' : 'Current Value'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الأصل' : 'Asset'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الفئة' : 'Category'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'تاريخ الشراء' : 'Purchase Date'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'قيمة الشراء' : 'Purchase Value'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الإهلاك' : 'Depreciation'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'القيمة الحالية' : 'Current Value'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredAssets.length === 0 ? (
                             <tr>
-                                <td colSpan={7} className="p-12 text-center">
+                                <td colSpan={7} className="p-6 sm:p-10 text-center">
                                     <Building2 size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد أصول' : 'No assets found'}</p>
                                 </td>
@@ -303,7 +326,7 @@ const FixedAssets: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300 max-h-[90vh] overflow-y-auto">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300 max-h-[90dvh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingAsset ? (language === 'ar' ? 'تعديل الأصل' : 'Edit Asset') : (language === 'ar' ? 'أصل ثابت جديد' : 'New Fixed Asset')}
@@ -316,7 +339,7 @@ const FixedAssets: React.FC = () => {
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الكود' : 'Code'} *
                                     </label>
                                     <input
@@ -327,7 +350,7 @@ const FixedAssets: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الفئة' : 'Category'}
                                     </label>
                                     <select
@@ -343,7 +366,7 @@ const FixedAssets: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم الأصل' : 'Asset Name'} *
                                 </label>
                                 <input
@@ -355,7 +378,7 @@ const FixedAssets: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'تاريخ الشراء' : 'Purchase Date'}
                                     </label>
                                     <input
@@ -366,7 +389,7 @@ const FixedAssets: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الموقع' : 'Location'}
                                     </label>
                                     <input
@@ -379,7 +402,7 @@ const FixedAssets: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'قيمة الشراء' : 'Purchase Value'} *
                                     </label>
                                     <input
@@ -390,7 +413,7 @@ const FixedAssets: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نسبة الإهلاك (%)' : 'Depreciation Rate (%)'}
                                     </label>
                                     <input

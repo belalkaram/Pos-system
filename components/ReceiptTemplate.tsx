@@ -25,10 +25,10 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
         <div className="receipt-template font-sans !text-black bg-white text-right p-4 w-full max-w-[400px] mx-auto border border-gray-100" dir="rtl">
             {/* Header */}
             <div className="text-center space-y-1 mb-6 border-b-2 border-dashed border-black pb-4">
-                <h1 className="text-3xl font-black !text-black mb-1">{settings.restaurantNameAr}</h1>
+                <h1 className="text-xl sm:text-2xl font-black !text-black mb-1">{settings.restaurantNameAr}</h1>
                 <p className="text-sm font-black !text-gray-700 bg-gray-100 py-1 rounded-md">{settings.branchNameAr}</p>
                 
-                <div className="flex flex-col text-[11px] !text-black font-bold pt-2 space-y-0.5">
+                <div className="flex flex-col text-xs !text-black font-bold pt-2 space-y-0.5">
                     {settings.taxId && <span className="flex justify-center gap-1"><span>الرقم الضريبي:</span> <span className="font-black">{settings.taxId}</span></span>}
                     {settings.addressAr && <span className="flex justify-center gap-1"><span>الموقع:</span> <span className="font-black">{settings.addressAr}</span></span>}
                     {settings.phone && <span className="flex justify-center gap-1"><span>للتواصل:</span> <span className="font-black">{settings.phone}</span></span>}
@@ -64,7 +64,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                         <tr key={idx} className="align-top">
                             <td className="py-2">
                                 <div className="font-black !text-black">{language === 'ar' ? item.nameAr : item.nameEn}</div>
-                                {item.selectedVariant && <div className="text-[9px] !text-gray-500 font-bold">({item.selectedVariant.nameAr})</div>}
+                                {item.selectedVariant && <div className="text-xs !text-gray-500 font-bold">({item.selectedVariant.nameAr})</div>}
                             </td>
                             <td className="py-2 text-center !text-black font-bold">{item.quantity}</td>
                             <td className="py-2 text-left font-black !text-black">{(item.totalItemPrice * item.quantity).toFixed(2)}</td>
@@ -83,7 +83,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                     <span className="!text-black">الصافي النهائي:</span>
                     <span className="!text-black">{order.total.toFixed(2)} <span className="text-xs">{currency}</span></span>
                 </div>
-                <p className="text-[10px] text-center !text-gray-500 font-bold">* جميع الأسعار تشمل ضريبة القيمة المضافة {(settings.taxRate * 100)}%</p>
+                <p className="text-xs text-center !text-gray-500 font-bold">* جميع الأسعار تشمل ضريبة القيمة المضافة {(settings.taxRate * 100)}%</p>
             </div>
 
             {/* QR Code Section */}
@@ -93,8 +93,8 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
             
             {/* Footer */}
             <div className="text-center mt-6 space-y-1 border-t border-gray-100 pt-4 italic">
-                <p className="text-[12px] font-black !text-black">{t('thankYou')}</p>
-                <p className="text-[8px] !text-gray-400 font-bold uppercase tracking-widest">Powered by Smart Gourmet Systems</p>
+                <p className="text-sm font-black !text-black">{t('thankYou')}</p>
+                <p className="text-xs !text-gray-400 font-bold uppercase tracking-widest">Powered by Smart Gourmet Systems</p>
             </div>
         </div>
     );

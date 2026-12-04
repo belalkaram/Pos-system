@@ -12,7 +12,7 @@ import { Supplier, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
 
 const SupplierPayments: React.FC = () => {
-    const { suppliers, updateSupplier, addTransaction, treasury, settings } = useData();
+    const { suppliers, addTransaction, treasury, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -57,12 +57,7 @@ const SupplierPayments: React.FC = () => {
             return;
         }
 
-        // تحديث رصيد المورد
-        updateSupplier({
-            ...selectedSupplier,
-            balance: selectedSupplier.balance - formData.amount
-        });
-
+        // balance + ledger are updated by addTransaction (settlement of a customer/supplier)
         // إضافة سند الصرف في الخزينة
         addTransaction({
             id: Date.now().toString(),
@@ -111,7 +106,7 @@ const SupplierPayments: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'مدفوعات الموردين' : 'Supplier Payments'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -192,7 +187,7 @@ const SupplierPayments: React.FC = () => {
             </div>
 
             {/* سندات الصرف */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <div className="p-6 border-b border-cardAccent bg-background/30">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'سجل سندات الصرف' : 'Payment History'}
@@ -201,17 +196,17 @@ const SupplierPayments: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'طباعة' : 'Print'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'طباعة' : 'Print'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredPayments.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="p-12 text-center">
+                                <td colSpan={5} className="p-6 sm:p-10 text-center">
                                     <CreditCard size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">
                                         {language === 'ar' ? 'لا توجد سندات صرف' : 'No payments found'}
@@ -258,7 +253,7 @@ const SupplierPayments: React.FC = () => {
             {/* Modal سند صرف جديد */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {language === 'ar' ? 'سند صرف جديد' : 'New Payment Voucher'}
@@ -271,7 +266,7 @@ const SupplierPayments: React.FC = () => {
                         <div className="space-y-6">
                             {/* اختيار المورد */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المورد' : 'Supplier'} *
                                 </label>
                                 <select
@@ -294,7 +289,7 @@ const SupplierPayments: React.FC = () => {
                             {/* الرصيد الحالي */}
                             {selectedSupplier && (
                                 <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4">
-                                    <p className="text-[10px] text-red-400 font-black uppercase mb-1">
+                                    <p className="text-xs text-red-400 font-black uppercase mb-1">
                                         {language === 'ar' ? 'المبلغ المستحق للمورد' : 'Amount Due'}
                                     </p>
                                     <p className="text-2xl font-black text-red-500">
@@ -305,7 +300,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* المبلغ */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid'} *
                                 </label>
                                 <input
@@ -319,7 +314,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* طريقة الدفع */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'طريقة الدفع' : 'Payment Method'}
                                 </label>
                                 <select
@@ -335,7 +330,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* التاريخ */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'التاريخ' : 'Date'}
                                 </label>
                                 <input
@@ -348,7 +343,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* البيان */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'البيان' : 'Description'}
                                 </label>
                                 <input

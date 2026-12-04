@@ -5,7 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Calculator, CheckCircle, AlertCircle, Search } from 'lucide-react';
 
 const StockCount: React.FC = () => {
-    const { inventory, warehouses } = useData();
+    const { inventory, warehouses, adjustStock } = useData();
     const { language } = useLanguage();
 
     const [searchQuery, setSearchQuery] = useState('');
@@ -37,6 +37,17 @@ const StockCount: React.FC = () => {
         return counted - item.quantity;
     };
 
+    // approve the count: every difference becomes a stock adjustment (movement + journal), applied to the sales warehouse
+    const approveCount = () => {
+        const items = inventoryWithTotals
+            .map(i => ({ id: `CNT-${Date.now()}`, itemId: i.id, delta: Math.round(((getDifference(i) ?? 0)) * 1000) / 1000, reason: 'تسوية جرد' }))
+            .filter(x => x.delta !== 0);
+        if (!items.length) { alert(language === 'ar' ? 'لا توجد فروقات لاعتمادها' : 'No differences to approve'); return; }
+        const res = adjustStock(items);
+        if (!res.ok) { alert(res.message || 'تعذر اعتماد الجرد'); return; }
+        setCounts({});
+    };
+
     const hasDiscrepancy = inventoryWithTotals.some(i => {
         const diff = getDifference(i);
         return diff !== null && diff !== 0;
@@ -45,23 +56,25 @@ const StockCount: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'الجرد المخزني' : 'Stock Count'}</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'الجرد المخزني' : 'Stock Count'}</h2>
                 <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary w-64" /></div>
             </div>
 
+            {hasDiscrepancy && <button onClick={approveCount} className="bg-primary text-background px-6 py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'اعتماد الجرد وتسوية الفروقات' : 'Approve count & adjust'}</button>}
+
             {hasDiscrepancy && <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 flex items-center gap-3"><AlertCircle className="text-red-500" size={20} /><span className="text-red-500 font-bold">{language === 'ar' ? 'توجد فروقات في بعض الأصناف' : 'Some items have discrepancies'}</span></div>}
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الرصيد الفعلي' : 'System Qty'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'العد الفعلي' : 'Counted'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الفرق' : 'Difference'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الصنف' : 'Item'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الرصيد الفعلي' : 'System Qty'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'العد الفعلي' : 'Counted'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الفرق' : 'Difference'}</th>
                     </tr></thead>
                     <tbody>
                         {filtered.length === 0 ? (
-                            <tr><td colSpan={4} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد أصناف' : 'No items'}</td></tr>
+                            <tr><td colSpan={4} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد أصناف' : 'No items'}</td></tr>
                         ) : (
                             filtered.map(item => {
                                 const diff = getDifference(item);

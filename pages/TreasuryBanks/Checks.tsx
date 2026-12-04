@@ -37,7 +37,7 @@ const CheckManagement: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
                 <div className="flex gap-3">
                     <select className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
@@ -59,19 +59,19 @@ const CheckManagement: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الرقم' : 'Number'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الطرف' : 'Party'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الاستحقاق' : 'Due'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'إجراء' : 'Action'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الرقم' : 'Number'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الطرف' : 'Party'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الاستحقاق' : 'Due'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'إجراء' : 'Action'}</th>
                     </tr></thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={7} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد شيكات' : 'No checks'}</td></tr> :
+                        {filtered.length === 0 ? <tr><td colSpan={7} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد شيكات' : 'No checks'}</td></tr> :
                             filtered.map(c => (
                                 <tr key={c.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-5 font-black text-primary">{c.number}</td>
@@ -88,7 +88,7 @@ const CheckManagement: React.FC = () => {
             </div>
 
             {showModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10">
+                <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8">
                     <div className="flex justify-between items-center mb-8"><h3 className="text-2xl font-black text-textPrimary">{language === 'ar' ? 'شيك جديد' : 'New Check'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={32} /></button></div>
                     <div className="space-y-4">
                         <div className="flex gap-4"><button onClick={() => setFormData({ ...formData, type: 'received' })} className={`flex-1 py-3 rounded-xl font-black ${formData.type === 'received' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'وارد' : 'Received'}</button><button onClick={() => setFormData({ ...formData, type: 'issued' })} className={`flex-1 py-3 rounded-xl font-black ${formData.type === 'issued' ? 'bg-red-500 text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'صادر' : 'Issued'}</button></div>

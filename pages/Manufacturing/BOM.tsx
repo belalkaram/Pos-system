@@ -177,7 +177,7 @@ const BOM: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'قوائم المواد (BOM)' : 'Bill of Materials'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -254,10 +254,10 @@ const BOM: React.FC = () => {
             {viewMode === 'grid' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {filteredRecipes.map(recipe => (
-                        <div key={recipe.id} className="bg-surface p-8 rounded-[32px] border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden">
+                        <div key={recipe.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden">
                             <div className="flex items-start justify-between relative z-10 mb-6">
                                 <div className="flex items-center gap-4">
-                                    <div className="w-16 h-16 rounded-[22px] bg-primary/10 flex items-center justify-center border border-primary/20">
+                                    <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                                         <ChefHat className="text-primary" size={28} />
                                     </div>
                                     <div>
@@ -267,7 +267,7 @@ const BOM: React.FC = () => {
                                         </p>
                                     </div>
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                     <button onClick={() => openEditModal(recipe)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={16} />
                                     </button>
@@ -279,7 +279,7 @@ const BOM: React.FC = () => {
 
                             {/* المكونات */}
                             <div className="bg-background rounded-2xl p-4 border border-cardAccent mb-4">
-                                <p className="text-[10px] text-secondary font-black uppercase tracking-widest mb-3">
+                                <p className="text-xs text-secondary font-black uppercase tracking-widest mb-3">
                                     {language === 'ar' ? 'المكونات' : 'Ingredients'} ({recipe.ingredients.length})
                                 </p>
                                 <div className="space-y-2">
@@ -299,7 +299,7 @@ const BOM: React.FC = () => {
 
                             {/* التكلفة */}
                             <div className="bg-background rounded-2xl p-4 border border-cardAccent">
-                                <p className="text-[10px] text-secondary font-black uppercase tracking-widest mb-1">
+                                <p className="text-xs text-secondary font-black uppercase tracking-widest mb-1">
                                     {language === 'ar' ? 'تكلفة الوصفة' : 'Recipe Cost'}
                                 </p>
                                 <p className="text-xl font-black text-accentGreen">
@@ -327,15 +327,15 @@ const BOM: React.FC = () => {
 
             {/* List View */}
             {viewMode === 'list' && (
-                <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المنتج النهائي' : 'Output'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المكونات' : 'Ingredients'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التكلفة' : 'Cost'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المنتج النهائي' : 'Output'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المكونات' : 'Ingredients'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التكلفة' : 'Cost'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -368,7 +368,7 @@ const BOM: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-2xl shadow-2xl p-10 animate-in fade-in zoom-in duration-300 max-h-[90vh] overflow-y-auto">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300 max-h-[90dvh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingRecipe ? (language === 'ar' ? 'تعديل الوصفة' : 'Edit Recipe') : (language === 'ar' ? 'إضافة وصفة جديدة' : 'Add New Recipe')}
@@ -381,7 +381,7 @@ const BOM: React.FC = () => {
                         <div className="space-y-6">
                             {/* اسم الوصفة */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم الوصفة' : 'Recipe Name'} *
                                 </label>
                                 <input
@@ -395,7 +395,7 @@ const BOM: React.FC = () => {
                             {/* المنتج النهائي */}
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'المنتج النهائي' : 'Output Product'} *
                                     </label>
                                     <select
@@ -410,7 +410,7 @@ const BOM: React.FC = () => {
                                     </select>
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الكمية المنتجة' : 'Output Quantity'}
                                     </label>
                                     <input
@@ -425,8 +425,8 @@ const BOM: React.FC = () => {
 
                             {/* المكونات */}
                             <div className="space-y-4">
-                                <div className="flex justify-between items-center">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest">
+                                <div className="flex flex-wrap gap-3 justify-between items-center">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest">
                                         {language === 'ar' ? 'المكونات' : 'Ingredients'}
                                     </label>
                                     <button onClick={addIngredient} className="text-primary text-sm font-bold flex items-center gap-1 hover:underline">
@@ -473,7 +473,7 @@ const BOM: React.FC = () => {
 
                             {/* ملاحظات */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'ملاحظات' : 'Notes'}
                                 </label>
                                 <textarea

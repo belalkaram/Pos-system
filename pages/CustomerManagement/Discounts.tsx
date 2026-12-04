@@ -130,7 +130,7 @@ const CustomerDiscounts: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'خصومات العملاء' : 'Customer Discounts'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -197,7 +197,7 @@ const CustomerDiscounts: React.FC = () => {
             {/* Discounts Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredDiscounts.map(discount => (
-                    <div key={discount.id} className={`bg-surface p-6 rounded-[32px] border transition-all group ${discount.isActive ? 'border-cardAccent hover:border-primary/40' : 'border-red-500/20 opacity-60'}`}>
+                    <div key={discount.id} className={`bg-surface p-6 rounded-3xl border transition-all group ${discount.isActive ? 'border-cardAccent hover:border-primary/40' : 'border-red-500/20 opacity-60'}`}>
                         <div className="flex items-start justify-between mb-4">
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 rounded-xl bg-accentGreen/10 flex items-center justify-center">
@@ -210,7 +210,7 @@ const CustomerDiscounts: React.FC = () => {
                                     </p>
                                 </div>
                             </div>
-                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                 <button onClick={() => openEditModal(discount)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                     <Edit3 size={14} />
                                 </button>
@@ -254,7 +254,7 @@ const CustomerDiscounts: React.FC = () => {
             {/* Modal */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-[40px] border border-cardAccent w-full max-w-lg shadow-2xl p-10 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-8">
                             <h3 className="text-2xl font-black text-textPrimary">
                                 {editingDiscount ? (language === 'ar' ? 'تعديل الخصم' : 'Edit Discount') : (language === 'ar' ? 'خصم جديد' : 'New Discount')}
@@ -266,7 +266,7 @@ const CustomerDiscounts: React.FC = () => {
 
                         <div className="space-y-5">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'العميل' : 'Customer'} *
                                 </label>
                                 <select
@@ -283,7 +283,7 @@ const CustomerDiscounts: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نوع الخصم' : 'Type'}
                                     </label>
                                     <select
@@ -296,7 +296,7 @@ const CustomerDiscounts: React.FC = () => {
                                     </select>
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'القيمة' : 'Value'} *
                                     </label>
                                     <input
@@ -310,7 +310,7 @@ const CustomerDiscounts: React.FC = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الحد الأدنى للشراء' : 'Min Purchase'}
                                     </label>
                                     <input
@@ -321,7 +321,7 @@ const CustomerDiscounts: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الحد الأقصى للخصم' : 'Max Discount'}
                                     </label>
                                     <input

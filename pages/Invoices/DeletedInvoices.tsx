@@ -21,19 +21,19 @@ const DeletedInvoices: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-3xl font-black text-textPrimary">{ar ? 'الفواتير الملغاة' : 'Cancelled Invoices'}</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{ar ? 'الفواتير الملغاة' : 'Cancelled Invoices'}</h2>
                 <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input placeholder={ar ? 'بحث برقم الفاتورة...' : 'Search by invoice #...'} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pr-12 pl-4 py-3 bg-surface border border-cardAccent rounded-2xl text-textPrimary font-bold text-sm" /></div>
             </div>
 
             <div className="bg-accentBlue/5 border border-accentBlue/20 rounded-2xl p-4 flex items-start gap-3"><AlertCircle size={20} className="text-accentBlue shrink-0 mt-0.5" /><div><p className="text-accentBlue font-bold">{ar ? 'ملاحظة' : 'Note'}</p><p className="text-secondary text-sm">{ar ? 'الفواتير لا تُحذف نهائياً؛ يتم إلغاؤها بسبب وتُعكس آثارها على المخزون والخزينة والحسابات، ويبقى سجلها للمراجعة.' : 'Invoices are never hard-deleted; they are cancelled with a reason and all effects are reversed.'}</p></div></div>
 
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        {[ar ? 'الرقم' : 'Number', ar ? 'النوع' : 'Type', ar ? 'التاريخ' : 'Date', ar ? 'المبلغ' : 'Amount', ar ? 'تاريخ الإلغاء' : 'Cancelled', ar ? 'بواسطة' : 'By', ar ? 'السبب' : 'Reason'].map(h => <th key={h} className="text-right p-5 text-[10px] font-black text-secondary uppercase">{h}</th>)}
+                        {[ar ? 'الرقم' : 'Number', ar ? 'النوع' : 'Type', ar ? 'التاريخ' : 'Date', ar ? 'المبلغ' : 'Amount', ar ? 'تاريخ الإلغاء' : 'Cancelled', ar ? 'بواسطة' : 'By', ar ? 'السبب' : 'Reason'].map(h => <th key={h} className="text-right p-5 text-xs font-black text-secondary uppercase">{h}</th>)}
                     </tr></thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={7} className="p-12 text-center"><Trash2 size={48} className="mx-auto text-secondary/30 mb-4" /><p className="text-secondary">{ar ? 'لا توجد فواتير ملغاة' : 'No cancelled invoices'}</p></td></tr> :
+                        {filtered.length === 0 ? <tr><td colSpan={7} className="p-6 sm:p-10 text-center"><Trash2 size={48} className="mx-auto text-secondary/30 mb-4" /><p className="text-secondary">{ar ? 'لا توجد فواتير ملغاة' : 'No cancelled invoices'}</p></td></tr> :
                             filtered.map(d => (
                                 <tr key={d.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-5 font-black text-primary">{d.number}</td>

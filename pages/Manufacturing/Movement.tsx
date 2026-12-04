@@ -22,6 +22,7 @@ interface ManufacturingMovement {
 
 const ManufacturingMovement: React.FC = () => {
     const { language } = useLanguage();
+    const { inventory } = useData();
 
     // أوامر التصنيع
     const orders = useMemo(() => {
@@ -51,8 +52,8 @@ const ManufacturingMovement: React.FC = () => {
                         orderId: order.id,
                         orderNumber: order.orderNumber,
                         type: 'consumption',
-                        itemName: ing.itemName,
-                        quantity: ing.quantity * order.quantity,
+                        itemName: inventory.find(i => i.id === ing.itemId)?.nameAr || ing.itemName || ing.itemId || '-',
+                        quantity: Math.round(ing.quantity * (order.quantity / (recipe.outputQuantity || 1)) * 1000) / 1000,
                         unit: ing.unit
                     });
                 });
@@ -72,15 +73,15 @@ const ManufacturingMovement: React.FC = () => {
         });
 
         return allMovements.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [orders, recipes]);
+    }, [orders, recipes, inventory]);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState<string>('all');
     const [selectedDate, setSelectedDate] = useState('');
 
     const filteredMovements = movements.filter(m => {
-        const matchesSearch = m.itemName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            m.orderNumber.includes(searchQuery);
+        const matchesSearch = (m.itemName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (m.orderNumber || '').includes(searchQuery);
         const matchesType = filterType === 'all' || m.type === filterType;
         const matchesDate = !selectedDate || m.date.startsWith(selectedDate);
         return matchesSearch && matchesType && matchesDate;
@@ -98,7 +99,7 @@ const ManufacturingMovement: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'حركة التصنيع' : 'Manufacturing Movement'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -186,22 +187,22 @@ const ManufacturingMovement: React.FC = () => {
             </div>
 
             {/* Movements Table */}
-            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الأمر' : 'Order #'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الصنف' : 'Item'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوحدة' : 'Unit'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الأمر' : 'Order #'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الصنف' : 'Item'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوحدة' : 'Unit'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredMovements.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-12 text-center">
+                                <td colSpan={6} className="p-6 sm:p-10 text-center">
                                     <ArrowRightLeft size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد حركات تصنيع' : 'No manufacturing movements'}</p>
                                     <p className="text-secondary/60 text-sm mt-2">{language === 'ar' ? 'أكمل أوامر التصنيع لعرض الحركات' : 'Complete manufacturing orders to see movements'}</p>

@@ -12,17 +12,17 @@ const Shifts: React.FC = () => {
 
   return (
     <div className="space-y-8 pb-12 font-cairo animate-in fade-in duration-500">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-            <h2 className="text-3xl font-black text-white">سجل الورديات</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-white">سجل الورديات</h2>
             <p className="text-secondary text-xs mt-1 font-bold">مراجعة أداء الكاشيرات ومطابقة النقدية</p>
         </div>
       </div>
 
-      <div className="bg-surface rounded-[40px] border border-white/5 overflow-hidden shadow-2xl">
+      <div className="bg-surface rounded-3xl border border-white/5 overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-right">
-            <thead className="text-[10px] text-secondary uppercase bg-background/50 border-b border-white/5">
+            <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-white/5">
               <tr>
                 <th className="px-8 py-6 font-black tracking-widest">التاريخ / المستخدم</th>
                 <th className="px-8 py-6 font-black tracking-widest text-center">وقت الفتح/الإغلاق</th>
@@ -52,14 +52,14 @@ const Shifts: React.FC = () => {
                             </div>
                             <div>
                                 <p className="font-black text-white">{shift.userName}</p>
-                                <p className="text-[10px] text-secondary font-bold">{new Date(shift.startTime).toLocaleDateString()}</p>
+                                <p className="text-xs text-secondary font-bold">{new Date(shift.startTime).toLocaleDateString()}</p>
                             </div>
                         </div>
                       </td>
                       <td className="px-8 py-6 text-center">
                           <div className="flex flex-col gap-1">
-                              <span className="text-[10px] bg-background px-2 py-0.5 rounded border border-white/5 text-secondary font-black">فتح: {new Date(shift.startTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                              <span className="text-[10px] bg-background px-2 py-0.5 rounded border border-white/5 text-secondary font-black">قفل: {shift.endTime ? new Date(shift.endTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--:--'}</span>
+                              <span className="text-xs bg-background px-2 py-0.5 rounded border border-white/5 text-secondary font-black">فتح: {new Date(shift.startTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                              <span className="text-xs bg-background px-2 py-0.5 rounded border border-white/5 text-secondary font-black">قفل: {shift.endTime ? new Date(shift.endTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--:--'}</span>
                           </div>
                       </td>
                       <td className="px-8 py-6 text-center font-bold text-white">{shift.startBalance.toLocaleString()}</td>
@@ -67,7 +67,7 @@ const Shifts: React.FC = () => {
                       <td className="px-8 py-6 text-center">
                           <div className="flex flex-col">
                               <span className="text-white font-bold">{shift.expectedBalance?.toLocaleString()}</span>
-                              <span className="text-[10px] text-secondary">فعلي: {shift.endBalance?.toLocaleString()}</span>
+                              <span className="text-xs text-secondary">فعلي: {shift.endBalance?.toLocaleString()}</span>
                           </div>
                       </td>
                       <td className="px-8 py-6 text-left">

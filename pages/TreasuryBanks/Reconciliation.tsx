@@ -22,7 +22,7 @@ const BankReconciliation: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
-            <div><h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
+            <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
 
             <div className="grid grid-cols-2 gap-6">
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
@@ -51,7 +51,7 @@ const BankReconciliation: React.FC = () => {
                 </div>
             </div>
 
-            <div className={`p-8 rounded-3xl border text-center ${isReconciled ? 'bg-accentGreen/10 border-accentGreen/20' : 'bg-red-500/10 border-red-500/20'}`}>
+            <div className={`p-5 sm:p-8 rounded-3xl border text-center ${isReconciled ? 'bg-accentGreen/10 border-accentGreen/20' : 'bg-red-500/10 border-red-500/20'}`}>
                 {isReconciled ? <CheckCircle size={48} className="mx-auto text-accentGreen mb-4" /> : <AlertCircle size={48} className="mx-auto text-red-500 mb-4" />}
                 <p className="text-secondary text-sm mb-2">{language === 'ar' ? 'الفرق' : 'Difference'}</p>
                 <p className={`text-3xl font-black ${isReconciled ? 'text-accentGreen' : 'text-red-500'}`}>{difference.toLocaleString()} {currency}</p>

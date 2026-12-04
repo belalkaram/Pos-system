@@ -354,6 +354,9 @@ export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: B
     tx.type === 'expense' && st0.suppliers.some(x => x.id === tx.referenceId) ? 'supplier'
       : tx.type === 'income' && st0.customers.some(x => x.id === tx.referenceId) ? 'customer' : undefined;
   let s: BusinessState = { ...st0, treasury: [tx, ...st0.treasury] };
+  // a settlement lowers what the party owes / what we owe (cached balance, kept equal to the ledger by reconcileParties)
+  if (party === 'customer') s = { ...s, customers: addBalance(s.customers, tx.referenceId, -tx.amount) };
+  if (party === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, tx.referenceId, -tx.amount) };
   s = post(s, {
     date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId: tx.id, now: o.now,
     partyType: party, partyId: party ? tx.referenceId : undefined, lines: treasuryLines(tx, { party }),
@@ -364,7 +367,11 @@ export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: B
 /** Remove a manual treasury row: the row goes away, its journal entry is reversed (never deleted). */
 export const removeTreasury = (st0: BusinessState, txId: string, o: BusinessOptions): Result => guard(() => {
   const entry = st0.ledger.entries.find(e => e.sourceType === 'treasury' && e.sourceId === txId);
+  const removed = st0.treasury.find(t => t.id === txId);
   let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== txId) };
+  const pe = entry as (typeof entry & { partyType?: string; partyId?: string }) | undefined;
+  if (removed && pe?.partyType === 'customer') s = { ...s, customers: addBalance(s.customers, pe.partyId, removed.amount) };
+  if (removed && pe?.partyType === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, pe.partyId, removed.amount) };
   if (entry && !st0.ledger.entries.some(e => e.reversalOf === entry.id)) {
     const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
     s = { ...s, ledger: r.ledger, counters: r.counters };
@@ -404,6 +411,205 @@ export const processOpeningStock = (st0: BusinessState, item: InventoryItem, o: 
       lines: [{ accountCode: ACC.INVENTORY, debit: fromMinor(value) }, { accountCode: ACC.CAPITAL, credit: fromMinor(value) }],
     });
   }
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- OPENING PARTY BALANCE
+/**
+ * Adds a customer/supplier. A non-zero opening balance is posted so AR/AP in the ledger equals the party balance:
+ * customer owes us: Dr AR / Cr Capital; supplier we owe: Dr Capital / Cr AP (negative balances flip the sides).
+ */
+export const processOpeningParty = (
+  st0: BusinessState, kind: 'customer' | 'supplier', party: { id: string; name: string; balance: number }, o: BusinessOptions,
+): Result => guard(() => {
+  const list = kind === 'customer' ? st0.customers : st0.suppliers;
+  if (list.some(x => x.id === party.id)) return fail('duplicate', `Party ${party.id} already exists`);
+  let s: BusinessState = kind === 'customer'
+    ? { ...st0, customers: [...st0.customers, party as any] }
+    : { ...st0, suppliers: [...st0.suppliers, party as any] };
+  const bal = round2(party.balance || 0);
+  if (bal !== 0) {
+    const abs = Math.abs(bal);
+    const partyAcc = kind === 'customer' ? ACC.AR : ACC.AP;
+    const partyDebit = kind === 'customer' ? bal > 0 : bal < 0;
+    s = post(s, {
+      date: dayOf(o.now), description: `رصيد افتتاحي - ${party.name}`, sourceType: 'opening_party', sourceId: party.id, now: o.now,
+      partyType: kind, partyId: party.id,
+      lines: partyDebit
+        ? [{ accountCode: partyAcc, debit: abs }, { accountCode: ACC.CAPITAL, credit: abs }]
+        : [{ accountCode: ACC.CAPITAL, debit: abs }, { accountCode: partyAcc, credit: abs }],
+    });
+  }
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- HR CASH (payroll / employee advances)
+export type HrCashInput =
+  | { kind: 'salary'; id: string; employeeName: string; gross: number; advancesRecovered?: number; date?: string }
+  | { kind: 'loan_issue'; id: string; employeeName: string; amount: number; date?: string }
+  | { kind: 'loan_repay'; id: string; employeeName: string; amount: number; date?: string };
+
+/**
+ * Cash movements of the HR module, written to the treasury AND the journal (idempotent per id):
+ * salary: Dr Salaries(gross) / Cr Cash(gross - recovered) / Cr Employee advances(recovered)
+ * loan_issue: Dr Employee advances / Cr Cash;  loan_repay: Dr Cash / Cr Employee advances.
+ */
+export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOptions): Result => guard(() => {
+  const date = i.date || o.now;
+  if (i.kind === 'salary') {
+    const rec = round2(i.advancesRecovered ?? 0);
+    const cash = fromMinor(toMinor(i.gross) - toMinor(rec));
+    if (i.gross <= 0 || cash < 0) return fail('invalid_amount', 'Invalid salary amount');
+    let s: BusinessState = st0;
+    if (cash > 0) {
+      s = { ...s, treasury: [{ id: `SAL-${i.id}`, type: 'expense', category: 'salaries', amount: cash, date, description: `راتب ${i.employeeName}`, performedBy: o.by }, ...s.treasury] };
+    }
+    s = post(s, {
+      date: dayOf(date), description: `راتب ${i.employeeName}`, sourceType: 'payroll', sourceId: i.id, now: o.now,
+      lines: [
+        { accountCode: ACC.SALARIES, debit: i.gross },
+        ...(cash > 0 ? [{ accountCode: ACC.CASH, credit: cash }] : []),
+        ...(rec > 0 ? [{ accountCode: ACC.EMP_ADVANCES, credit: rec }] : []),
+      ],
+    });
+    return { ok: true, state: s };
+  }
+  if (i.amount <= 0) return fail('invalid_amount', 'Invalid amount');
+  const issue = i.kind === 'loan_issue';
+  let s: BusinessState = {
+    ...st0,
+    treasury: [{
+      id: `LOAN-${i.id}`, type: issue ? 'expense' : 'income', category: 'other', amount: i.amount, date,
+      description: issue ? `سلفة للموظف ${i.employeeName}` : `سداد سلفة من ${i.employeeName}`, performedBy: o.by,
+    }, ...st0.treasury],
+  };
+  s = post(s, {
+    date: dayOf(date), description: issue ? `سلفة موظف - ${i.employeeName}` : `سداد سلفة - ${i.employeeName}`,
+    sourceType: issue ? 'loan_issue' : 'loan_repay', sourceId: i.id, now: o.now,
+    lines: issue
+      ? [{ accountCode: ACC.EMP_ADVANCES, debit: i.amount }, { accountCode: ACC.CASH, credit: i.amount }]
+      : [{ accountCode: ACC.CASH, debit: i.amount }, { accountCode: ACC.EMP_ADVANCES, credit: i.amount }],
+  });
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- FIXED ASSETS
+/** Purchase of a fixed asset paid in cash: Dr Fixed assets / Cr Cash (+ treasury row). Idempotent per asset id. */
+export const processAssetPurchase = (
+  st0: BusinessState, a: { id: string; name: string; value: number; date?: string }, o: BusinessOptions,
+): Result => guard(() => {
+  if (a.value <= 0) return fail('invalid_amount', 'Invalid asset value');
+  const date = a.date || o.now;
+  let s: BusinessState = {
+    ...st0,
+    treasury: [{ id: `ASSET-${a.id}`, type: 'expense', category: 'other', amount: a.value, date, description: `شراء أصل ثابت: ${a.name}`, performedBy: o.by }, ...st0.treasury],
+  };
+  s = post(s, {
+    date: dayOf(date), description: `شراء أصل ثابت - ${a.name}`, sourceType: 'asset_purchase', sourceId: a.id, now: o.now,
+    lines: [{ accountCode: ACC.FIXED_ASSETS, debit: a.value }, { accountCode: ACC.CASH, credit: a.value }],
+  });
+  return { ok: true, state: s };
+});
+
+/** Monthly depreciation: Dr Depreciation expense / Cr Accumulated depreciation. Idempotent per asset+period. */
+export const processDepreciation = (
+  st0: BusinessState, d: { assetId: string; name: string; amount: number; period: string }, o: BusinessOptions,
+): Result => guard(() => {
+  if (d.amount <= 0) return fail('invalid_amount', 'Nothing to depreciate');
+  const s = post(st0, {
+    date: dayOf(o.now), description: `إهلاك ${d.period} - ${d.name}`, sourceType: 'depreciation', sourceId: `${d.assetId}-${d.period}`, now: o.now,
+    lines: [{ accountCode: ACC.DEPRECIATION, debit: d.amount }, { accountCode: ACC.ACCUM_DEPR, credit: d.amount }],
+  });
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- MANUFACTURING
+export interface ProductionInput {
+  orderId: string;
+  outputItemId: string;      // menu/product id the recipe produces
+  outputName: string;
+  recipeYield: number;       // units produced by ONE run of the recipe
+  ingredients: { itemId: string; quantity: number }[]; // per run
+  quantity: number;          // units ordered
+}
+
+/**
+ * Completes a manufacturing order: consumes raw materials from the sales warehouse and adds the finished product
+ * as an inventory item `FG-<outputItemId>` at weighted-average cost. Both sides are inventory, so the ledger is
+ * unchanged (raw -> finished goods). Fails on shortage unless negative stock is allowed. Idempotent per order id.
+ */
+export const processProduction = (st0: BusinessState, p: ProductionInput, o: BusinessOptions): Result => guard(() => {
+  if (p.quantity <= 0 || p.recipeYield <= 0) return fail('invalid_amount', 'Invalid quantity');
+  if (st0.stockMovements.some(m => m.id.startsWith(`PROD-${p.orderId}-`))) return fail('duplicate', 'Order already completed');
+  const wh = o.warehouseId;
+  const scale = p.quantity / p.recipeYield;
+  const lines = p.ingredients.filter(i => i.itemId && i.quantity > 0).map(i => ({ itemId: i.itemId, quantity: Math.round(i.quantity * scale * 1000) / 1000 }));
+  if (!lines.length) return fail('no_ingredients', 'Recipe has no ingredients');
+  const shortages = stock.findShortages(st0.inventory, lines, wh);
+  if (shortages.length && !o.allowNegativeStock) return fail('insufficient_stock', 'Not enough raw material');
+  const cost = lines.reduce((sum, l) => sum + toMinor(l.quantity * (st0.inventory.find(i => i.id === l.itemId)?.costPerUnit ?? 0)), 0);
+  const unitCostOut = fromMinor(Math.round(cost / p.quantity));
+  const fgId = `FG-${p.outputItemId}`;
+  let inv = stock.applyDeltas(st0.inventory, lines.map(l => ({ itemId: l.itemId, warehouseId: wh, delta: -l.quantity })));
+  const existing = inv.find(i => i.id === fgId);
+  if (existing) {
+    const onHand = Object.values(existing.warehouseQuantities).reduce((a, b) => a + b, 0);
+    const newCost = onHand + p.quantity > 0 ? (onHand * existing.costPerUnit + p.quantity * unitCostOut) / (onHand + p.quantity) : unitCostOut;
+    inv = stock.applyDeltas(inv.map(i => (i.id === fgId ? { ...i, costPerUnit: round2(newCost) } : i)), [{ itemId: fgId, warehouseId: wh, delta: p.quantity }]);
+  } else {
+    inv = [...inv, { id: fgId, nameAr: p.outputName, nameEn: p.outputName, unit: 'وحدة', minLevel: 0, costPerUnit: unitCostOut, warehouseQuantities: { [wh]: p.quantity } } as InventoryItem];
+  }
+  const date = o.now;
+  const moves: StockMovement[] = [
+    ...lines.map((l): StockMovement => ({ id: `PROD-${p.orderId}-${l.itemId}-${wh}-out`, itemId: l.itemId, warehouseId: wh, type: 'production', quantity: -l.quantity, date, notes: `استهلاك تصنيع ${p.orderId}` })),
+    { id: `PROD-${p.orderId}-${fgId}-${wh}-in`, itemId: fgId, warehouseId: wh, type: 'production', quantity: p.quantity, date, notes: `إنتاج ${p.outputName} (${p.orderId})` },
+  ];
+  return { ok: true, state: { ...st0, inventory: inv, stockMovements: [...moves, ...st0.stockMovements] } };
+});
+
+// ---------------------------------------------------------------- STOCK ADJUSTMENT (count / add / issue vouchers)
+export interface StockAdjustmentInput { id: string; itemId: string; delta: number; reason: string; warehouseId?: string }
+
+/**
+ * Changes on-hand quantity by a signed delta (stock count difference, add voucher, issue voucher) at the item's cost.
+ * gain: Dr Inventory / Cr Other income; loss: Dr General expense / Cr Inventory. Idempotent per id.
+ */
+export const processStockAdjustment = (st0: BusinessState, a: StockAdjustmentInput, o: BusinessOptions): Result => guard(() => {
+  const wh = a.warehouseId || o.warehouseId;
+  const item = st0.inventory.find(i => i.id === a.itemId);
+  if (!item) return fail('unknown_item', 'Inventory item not found');
+  if (!a.delta) return fail('invalid_amount', 'Zero adjustment');
+  if (a.delta < 0 && !o.allowNegativeStock && stock.getQty(item, wh) + 1e-9 < -a.delta) return fail('insufficient_stock', 'Not enough stock');
+  const value = toMinor(Math.abs(a.delta) * item.costPerUnit);
+  let s: BusinessState = {
+    ...st0,
+    inventory: stock.applyDeltas(st0.inventory, [{ itemId: a.itemId, warehouseId: wh, delta: a.delta }]),
+    stockMovements: [{ id: `ADJ-${a.id}-${a.itemId}-${wh}`, itemId: a.itemId, warehouseId: wh, type: 'adjustment', quantity: a.delta, date: o.now, notes: a.reason }, ...st0.stockMovements],
+  };
+  if (value > 0) {
+    const v = fromMinor(value);
+    s = post(s, {
+      date: dayOf(o.now), description: `${a.reason} - ${item.nameAr}`, sourceType: 'stock_adjustment', sourceId: `${a.id}-${a.itemId}`, now: o.now,
+      lines: a.delta > 0
+        ? [{ accountCode: ACC.INVENTORY, debit: v }, { accountCode: ACC.OTHER_INCOME, credit: v }]
+        : [{ accountCode: ACC.GENERAL_EXP, debit: v }, { accountCode: ACC.INVENTORY, credit: v }],
+    });
+  }
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- CASH <-> BANK TRANSFER
+/** Moves money between cash on hand (1110) and bank (1120). Journal only: both sides are assets. Idempotent per id. */
+export const processCashTransfer = (
+  st0: BusinessState, t: { id: string; from: 'cash' | 'bank'; to: 'cash' | 'bank'; amount: number; notes?: string; date?: string }, o: BusinessOptions,
+): Result => guard(() => {
+  if (t.amount <= 0 || t.from === t.to) return fail('invalid_transfer', 'Invalid transfer');
+  const code = (k: 'cash' | 'bank') => (k === 'cash' ? ACC.CASH : ACC.BANK);
+  const s = post(st0, {
+    date: dayOf(t.date || o.now), description: t.notes ? `تحويل داخلي - ${t.notes}` : 'تحويل داخلي بين الصندوق والبنك',
+    sourceType: 'cash_transfer', sourceId: t.id, now: o.now,
+    lines: [{ accountCode: code(t.to), debit: t.amount }, { accountCode: code(t.from), credit: t.amount }],
+  });
   return { ok: true, state: s };
 });
 
