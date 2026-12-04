@@ -37,7 +37,7 @@ const CustomerAccounts: React.FC = () => {
                 id: o.id,
                 date: o.createdAt,
                 type: 'sale' as const,
-                description: `فاتورة بيع #${o.id}`,
+                description: `فاتورة بيع #${(o as any).invoiceNumber || o.id}`,
                 debit: o.total,
                 credit: 0
             }));

@@ -30,7 +30,7 @@ const SupplierAccountsPage: React.FC = () => {
                 type: 'purchase',
                 supplierId: po.supplierId,
                 supplierName: po.supplierName || suppliers.find(s => s.id === po.supplierId)?.name || '',
-                description: language === 'ar' ? `فاتورة شراء #${po.id.slice(-6)}` : `Purchase #${po.id.slice(-6)}`,
+                description: language === 'ar' ? `فاتورة شراء #${(po as any).docNumber || po.invoiceNumber || po.id}` : `Purchase #${(po as any).docNumber || po.invoiceNumber || po.id}`,
                 debit: po.totalAmount,
                 credit: 0
             });
