@@ -2,12 +2,15 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToastStore } from '../../store/toastStore';
+import { round2 } from '../../services/money';
 import { CreditCard, Search, Plus, XCircle, Trash2, User, Calendar, DollarSign } from 'lucide-react';
 
 interface Installment { id: string; customerId: string; customerName: string; totalAmount: number; paidAmount: number; monthlyAmount: number; startDate: string; months: number; status: 'active' | 'completed'; }
 
 const Installments: React.FC = () => {
-    const { customers, settings } = useData();
+    const { customers, settings, addTransaction } = useData();
+    const { addToast } = useToastStore();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -20,10 +23,14 @@ const Installments: React.FC = () => {
 
     const handleAdd = () => {
         const customer = customers.find(c => c.id === formData.customerId);
-        if (!customer || formData.totalAmount <= 0) return;
+        if (!customer || formData.totalAmount <= 0 || formData.months < 1) return;
+        if (formData.totalAmount > customer.balance) {
+            addToast(`مبلغ التقسيط أكبر من مديونية العميل (${customer.balance.toLocaleString()})`, 'error');
+            return;
+        }
         const newInst: Installment = {
             id: Date.now().toString(), customerId: formData.customerId, customerName: customer.name,
-            totalAmount: formData.totalAmount, paidAmount: 0, monthlyAmount: formData.totalAmount / formData.months,
+            totalAmount: formData.totalAmount, paidAmount: 0, monthlyAmount: round2(formData.totalAmount / formData.months),
             startDate: new Date().toISOString().split('T')[0], months: formData.months, status: 'active'
         };
         save([...installments, newInst]);
@@ -31,11 +38,18 @@ const Installments: React.FC = () => {
     };
 
     const makePayment = (id: string) => {
-        save(installments.map(i => {
-            if (i.id !== id) return i;
-            const newPaid = i.paidAmount + i.monthlyAmount;
-            return { ...i, paidAmount: newPaid, status: newPaid >= i.totalAmount ? 'completed' : 'active' };
-        }));
+        const inst = installments.find(i => i.id === id);
+        if (!inst || inst.status === 'completed') return;
+        const amount = round2(Math.min(inst.monthlyAmount, inst.totalAmount - inst.paidAmount));
+        if (amount <= 0) return;
+        const n = Math.round(inst.paidAmount / (inst.monthlyAmount || 1)) + 1;
+        // each installment is a real customer receipt: treasury + ledger + customer balance
+        addTransaction({
+            id: `INS-${inst.id}-${n}`, type: 'income', category: 'debt_payment', amount,
+            date: new Date().toISOString(), description: `قسط ${n} من ${inst.months} - ${inst.customerName}`, referenceId: inst.customerId,
+        });
+        const newPaid = round2(inst.paidAmount + amount);
+        save(installments.map(i => i.id !== id ? i : { ...i, paidAmount: newPaid, status: newPaid >= i.totalAmount ? 'completed' : 'active' }));
     };
 
     const filtered = installments.filter(i => i.customerName.toLowerCase().includes(searchQuery.toLowerCase()));

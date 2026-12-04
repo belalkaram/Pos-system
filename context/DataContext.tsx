@@ -8,7 +8,7 @@ import {
 } from '../constants';
 import {
   BusinessState, BusinessOptions, Result as BizResult, SaleOrder, PurchaseDoc, processSale, cancelSale, processPurchase, cancelPurchase,
-  processTransfer, processOpeningStock, processOpeningParty, processHrCash, HrCashInput, processAssetPurchase, processDepreciation, processProduction, ProductionInput, processStockAdjustment, StockAdjustmentInput, processCashTransfer, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
+  processTransfer, processOpeningStock, processOpeningParty, processHrCash, HrCashInput, processCheckStatus, CheckDoc, processAssetPurchase, processDepreciation, processProduction, ProductionInput, processStockAdjustment, StockAdjustmentInput, processCashTransfer, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
 } from '../services/business';
 import { round2 } from '../services/money';
 import { loadLedger, saveLedger, loadCounters, saveCounters, loadCancelled, saveCancelled } from '../services/store';
@@ -44,6 +44,7 @@ interface DataContextType {
   addInventoryItem: (item: InventoryItem) => void;
   /** payroll / employee advances: writes the treasury row and the journal entry (idempotent per id) */
   postHrCash: (input: HrCashInput) => ActionResult;
+  setCheckStatus: (check: CheckDoc, status: 'pending' | 'collected' | 'bounced') => ActionResult;
   /** applies stock count differences / add & issue vouchers (stock movement + journal); all-or-nothing */
   adjustStock: (items: StockAdjustmentInput[]) => ActionResult;
   postCashTransfer: (t: { id: string; from: 'cash' | 'bank'; to: 'cash' | 'bank'; amount: number; notes?: string; date?: string }) => ActionResult;
@@ -508,6 +509,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const postDepreciation = (d: { assetId: string; name: string; amount: number; period: string }): ActionResult => run(processDepreciation(currentBiz(), d, bizOptions()));
   const completeProduction = (p: ProductionInput): ActionResult => run(processProduction(currentBiz(), p, bizOptions()));
   const postHrCash = (input: HrCashInput): ActionResult => run(processHrCash(currentBiz(), input, bizOptions()));
+  const setCheckStatus = (check: CheckDoc, status: 'pending' | 'collected' | 'bounced'): ActionResult => run(processCheckStatus(currentBiz(), check, status, bizOptions()));
   const addInventoryItem = (item: InventoryItem) => { run(processOpeningStock(currentBiz(), item, bizOptions())); };
   const editInventoryItem = (item: InventoryItem) => setInventory(prev => prev.map(i => i.id === item.id ? item : i));
   const deleteInventoryItem = (id: string) => setInventory(prev => prev.filter(i => i.id !== id));
@@ -724,7 +726,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       menuItems, setMenuItems, addMenuItem, updateMenuItem, deleteMenuItem,
       orders, setOrders, addOrder, updateOrderStatus, recallLastOrder, lastCompletedOrderId, nextOrderNumber,
       tables, addTable, updateTable, deleteTable,
-      inventory, setInventory, addInventoryItem, postHrCash, adjustStock, postCashTransfer, postAssetPurchase, postDepreciation, completeProduction, editInventoryItem, deleteInventoryItem, transferStock,
+      inventory, setInventory, addInventoryItem, postHrCash, setCheckStatus, adjustStock, postCashTransfer, postAssetPurchase, postDepreciation, completeProduction, editInventoryItem, deleteInventoryItem, transferStock,
       warehouses, addWarehouse, updateWarehouse, deleteWarehouse,
       stockMovements,
       customers, addCustomer, updateCustomer, deleteCustomer,

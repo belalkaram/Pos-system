@@ -20,14 +20,15 @@ interface CashTransaction {
 }
 
 const CashManagement: React.FC = () => {
-    const { settings } = useData();
+    const { settings, treasury, addTransaction } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    const [transactions, setTransactions] = useState<CashTransaction[]>(() => {
-        const saved = localStorage.getItem('cash_transactions');
-        return saved ? JSON.parse(saved) : [];
-    });
+    // single source of truth: the treasury (same rows as the Treasury page and the ledger), not a private list
+    const transactions = useMemo<CashTransaction[]>(() => treasury.map(t => ({
+        id: t.id, date: t.date.slice(0, 10), type: t.type === 'income' ? 'in' : 'out', amount: t.amount,
+        description: t.description, category: t.category, reference: t.referenceId,
+    })), [treasury]);
 
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -39,11 +40,6 @@ const CashManagement: React.FC = () => {
         category: '',
         reference: ''
     });
-
-    const saveTransactions = (data: CashTransaction[]) => {
-        localStorage.setItem('cash_transactions', JSON.stringify(data));
-        setTransactions(data);
-    };
 
     const filteredTransactions = transactions.filter(t => {
         const matchesSearch = t.description.toLowerCase().includes(searchQuery.toLowerCase());
@@ -57,17 +53,14 @@ const CashManagement: React.FC = () => {
             return;
         }
 
-        const newTransaction: CashTransaction = {
-            id: Date.now().toString(),
-            date: new Date().toISOString().split('T')[0],
-            type: formData.type,
+        addTransaction({
+            id: `CASH-${Date.now()}`,
+            type: formData.type === 'in' ? 'income' : 'expense',
+            category: 'other',
             amount: formData.amount,
-            description: formData.description,
-            category: formData.category,
-            reference: formData.reference
-        };
-
-        saveTransactions([...transactions, newTransaction]);
+            date: new Date().toISOString(),
+            description: formData.category ? `${formData.description} (${formData.category})` : formData.description,
+        });
         closeModal();
     };
 

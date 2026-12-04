@@ -613,5 +613,50 @@ export const processCashTransfer = (
   return { ok: true, state: s };
 });
 
+// ---------------------------------------------------------------- CHECKS
+export interface CheckDoc { id: string; number: string; type: 'received' | 'issued'; amount: number; party: string; date?: string }
+
+/**
+ * Check lifecycle. A pending check has no accounting effect; 'collected' posts to the bank
+ * (received: Dr Bank / Cr AR or other income; issued: Dr AP or expense / Cr Bank, party balance adjusted when the
+ * party name matches a customer/supplier). Leaving 'collected' (bounced / back to pending) reverses the entry.
+ */
+export const processCheckStatus = (
+  st0: BusinessState, c: CheckDoc, status: 'pending' | 'collected' | 'bounced', o: BusinessOptions,
+): Result => guard(() => {
+  if (c.amount <= 0) return fail('invalid_amount', 'Invalid check amount');
+  const mine = st0.ledger.entries.filter(e => e.sourceType === 'check' && (e.sourceId === c.id || e.sourceId.startsWith(c.id + '#')));
+  const live = mine.find(e => !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id));
+  const partyOf = () => {
+    const name = c.party.trim().toLowerCase();
+    if (!name) return undefined;
+    return c.type === 'received'
+      ? st0.customers.find(x => x.name.trim().toLowerCase() === name)
+      : st0.suppliers.find(x => x.name.trim().toLowerCase() === name);
+  };
+  if (status === 'collected') {
+    if (live) return { ok: true, state: st0 };
+    const p = partyOf();
+    const received = c.type === 'received';
+    const lines = received
+      ? [{ accountCode: ACC.BANK, debit: c.amount }, { accountCode: p ? ACC.AR : ACC.OTHER_INCOME, credit: c.amount }]
+      : [{ accountCode: p ? ACC.AP : ACC.GENERAL_EXP, debit: c.amount }, { accountCode: ACC.BANK, credit: c.amount }];
+    let s = post(st0, {
+      date: dayOf(c.date || o.now), description: `${received ? 'تحصيل شيك' : 'صرف شيك'} رقم ${c.number}${c.party ? ' - ' + c.party : ''}`,
+      sourceType: 'check', sourceId: mine.length === 0 ? c.id : `${c.id}#${mine.length}`, now: o.now,
+      partyType: p ? (received ? 'customer' : 'supplier') : undefined, partyId: p?.id, lines,
+    });
+    if (p) s = received ? { ...s, customers: addBalance(s.customers, p.id, -c.amount) } : { ...s, suppliers: addBalance(s.suppliers, p.id, -c.amount) };
+    return { ok: true, state: s };
+  }
+  if (!live) return { ok: true, state: st0 };
+  const r = reverseEntry(st0.ledger, st0.counters, live.id, dayOf(o.now), `عكس: ${live.description}`, o.now);
+  let s: BusinessState = { ...st0, ledger: r.ledger, counters: r.counters };
+  const pe = live as typeof live & { partyType?: string; partyId?: string };
+  if (pe.partyType === 'customer') s = { ...s, customers: addBalance(s.customers, pe.partyId, c.amount) };
+  if (pe.partyType === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, pe.partyId, c.amount) };
+  return { ok: true, state: s };
+});
+
 export type { JournalEntry };
 export { ACC, reverseEntry };
