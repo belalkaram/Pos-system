@@ -158,9 +158,11 @@ import MaintenancePage from './pages/admin/MaintenancePage';
 
 interface ProtectedRouteProps {
   allowedRoles?: readonly UserRole[];
+  /** Outermost guard only: mounts DataProvider after login (db IPC requires a session). */
+  withData?: boolean;
 }
 
-const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
+const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
   const { isAuthenticated, userRole, isLoading, mustChangePassword } = useAuth();
 
   if (isLoading) {
@@ -176,7 +178,9 @@ const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
     return <Navigate to={home} replace />;
   }
 
-  return <Outlet />;
+  // DataProvider loads/saves via IPC, which the main process only allows for a logged-in session.
+  // Mounting it here (and not above the router) prevents a pre-login load/save of stale data.
+  return withData ? <DataProvider><Outlet /></DataProvider> : <Outlet />;
 };
 
 const App: React.FC = () => {
@@ -184,12 +188,12 @@ const App: React.FC = () => {
     <ThemeProvider>
       <AuthProvider>
         <LanguageProvider>
-          <DataProvider>
+          <>
             <Router>
               <Routes>
                 <Route path="/login" element={<Login />} />
 
-                <Route element={<ProtectedRoute />}>
+                <Route element={<ProtectedRoute withData />}>
                   <Route path="/" element={<Layout />}>
 
                     {/* Dashboard الرئيسي */}
@@ -385,7 +389,7 @@ const App: React.FC = () => {
                 </Route>
 
                 {/* Super Admin Routes */}
-                <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.superAdmin} />}>
+                <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.superAdmin} withData />}>
                 <Route path="/super-admin" element={<AdminLayout />}>
                   <Route index element={<AdminDashboard />} />
                   <Route path="tenants" element={<TenantManagement />} />
@@ -403,7 +407,7 @@ const App: React.FC = () => {
               </Routes>
             </Router>
             <ToastContainer />
-          </DataProvider>
+          </>
         </LanguageProvider>
       </AuthProvider>
     </ThemeProvider>
