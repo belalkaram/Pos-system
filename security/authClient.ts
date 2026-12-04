@@ -1,0 +1,136 @@
+// Renderer-side auth backends. The Electron backend is a thin IPC client (all checks
+// happen in the main process). The demo backend exists ONLY for plain-browser
+// hosting (Vite dev in a normal browser / Vercel preview) and is NOT secure.
+import type { Employee, UserRole } from '../types';
+
+export interface AuthSession {
+  username: string;
+  role: UserRole;
+  displayName: string;
+  employee: Employee | null;
+  mustChangePassword: boolean;
+}
+export type AuthResult =
+  | { ok: true; session?: AuthSession }
+  | { ok: false; code: string; reason?: string; retryAfterMs?: number };
+
+export interface AuthBackend {
+  isDemo: boolean;
+  status(): Promise<{ needsSetup: boolean }>;
+  session(): Promise<AuthSession | null>;
+  login(username: string, password: string): Promise<AuthResult>;
+  setup(username: string, password: string): Promise<AuthResult>;
+  logout(): Promise<void>;
+  changePassword(oldPassword: string, newPassword: string): Promise<AuthResult>;
+}
+
+type Bridge = { invoke: (channel: string, ...args: any[]) => Promise<any> };
+const getBridge = (): Bridge | undefined => (typeof window !== 'undefined' ? (window as any).ipcRenderer : undefined);
+
+export function createElectronBackend(bridge: Bridge): AuthBackend {
+  return {
+    isDemo: false,
+    status: () => bridge.invoke('auth-status'),
+    session: async () => (await bridge.invoke('auth-session')).session ?? null,
+    login: (username, password) => bridge.invoke('auth-login', { username, password }),
+    setup: (username, password) => bridge.invoke('auth-setup', { username, password }),
+    logout: async () => { await bridge.invoke('auth-logout'); },
+    changePassword: (oldPassword, newPassword) => bridge.invoke('auth-change-password', { oldPassword, newPassword }),
+  };
+}
+
+/** Used when neither the Electron bridge nor a plain web origin is available: refuses everything. */
+export function createBlockedBackend(): AuthBackend {
+  const fail = async (): Promise<AuthResult> => ({ ok: false, code: 'NO_BRIDGE', reason: 'تعذر الاتصال بالنواة الآمنة للتطبيق' });
+  return { isDemo: false, status: async () => ({ needsSetup: false }), session: async () => null, login: fail, setup: fail, logout: async () => {}, changePassword: fail };
+}
+
+// ---------------- DEMO MODE (browser only, insecure by design) ----------------
+const DEMO_KEY = 'demo_auth_v1';
+const ROLE_MAP: Record<string, UserRole> = {
+  'كاشير': 'cashier', 'محاسب': 'accountant', 'مدير': 'manager', 'شيف': 'chef', 'مدير النظام': 'admin',
+  cashier: 'cashier', accountant: 'accountant', manager: 'manager', chef: 'chef', admin: 'admin',
+};
+const toHex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+
+async function pbkdf2(password: string, saltHex: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/../g)!.map((h) => parseInt(h, 16)));
+  return toHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 120000 }, key, 256));
+}
+async function makeHash(password: string) {
+  const salt = toHex(crypto.getRandomValues(new Uint8Array(16)).buffer);
+  return `${salt}:${await pbkdf2(password, salt)}`;
+}
+async function checkHash(password: string, stored: string) {
+  const [salt, h] = stored.split(':');
+  return !!salt && (await pbkdf2(password, salt)) === h;
+}
+const readDemo = (): { admin?: { username: string; hash: string } } => {
+  try { return JSON.parse(localStorage.getItem(DEMO_KEY) || '{}'); } catch { return {}; }
+};
+
+export function createDemoBackend(): AuthBackend {
+  let session: AuthSession | null = null; // memory only: refresh = logged out
+  let fails = 0; let lockedUntil = 0;
+  return {
+    isDemo: true,
+    status: async () => ({ needsSetup: !readDemo().admin }),
+    session: async () => session,
+    async setup(username, password) {
+      if (readDemo().admin) return { ok: false, code: 'ALREADY_SETUP' };
+      if (password.length < 8) return { ok: false, code: 'WEAK_PASSWORD', reason: 'كلمة المرور يجب ألا تقل عن 8 أحرف' };
+      const u = username.trim().toLowerCase() || 'admin';
+      localStorage.setItem(DEMO_KEY, JSON.stringify({ admin: { username: u, hash: await makeHash(password) } }));
+      session = { username: u, role: 'admin', displayName: 'مدير النظام (تجريبي)', employee: null, mustChangePassword: false };
+      return { ok: true, session };
+    },
+    async login(username, password) {
+      const u = username.trim().toLowerCase();
+      if (Date.now() < lockedUntil) return { ok: false, code: 'LOCKED', retryAfterMs: lockedUntil - Date.now() };
+      const admin = readDemo().admin;
+      if (!admin) return { ok: false, code: 'SETUP_REQUIRED' };
+      let next: AuthSession | null = null;
+      if (u === admin.username && (await checkHash(password, admin.hash))) {
+        next = { username: u, role: 'admin', displayName: 'مدير النظام (تجريبي)', employee: null, mustChangePassword: false };
+      } else {
+        try {
+          const emps: Employee[] = JSON.parse(localStorage.getItem('employees') || '[]');
+          const e = emps.find((x) => x.username?.toLowerCase() === u && !!x.password && x.password === password);
+          if (e) next = { username: u, role: ROLE_MAP[e.role] || 'cashier', displayName: e.nameAr, employee: { ...e, password: '' }, mustChangePassword: false };
+        } catch { /* ignore */ }
+      }
+      if (!next) {
+        if (++fails >= 5) { lockedUntil = Date.now() + 5 * 60 * 1000; fails = 0; return { ok: false, code: 'LOCKED', retryAfterMs: 5 * 60 * 1000 }; }
+        return { ok: false, code: 'INVALID' };
+      }
+      fails = 0; session = next;
+      return { ok: true, session };
+    },
+    async logout() { session = null; },
+    async changePassword(oldPassword, newPassword) {
+      const d = readDemo();
+      if (!d.admin || session?.role !== 'admin' || !(await checkHash(oldPassword, d.admin.hash))) return { ok: false, code: 'INVALID' };
+      if (newPassword.length < 8) return { ok: false, code: 'WEAK_PASSWORD', reason: 'كلمة المرور يجب ألا تقل عن 8 أحرف' };
+      d.admin.hash = await makeHash(newPassword);
+      localStorage.setItem(DEMO_KEY, JSON.stringify(d));
+      return { ok: true };
+    },
+  };
+}
+
+export function selectBackend(): AuthBackend {
+  const bridge = getBridge();
+  if (bridge) return createElectronBackend(bridge);
+  // Demo mode only on a real web origin, never from file:// (packaged Electron without bridge).
+  if (typeof location !== 'undefined' && location.protocol !== 'file:') return createDemoBackend();
+  return createBlockedBackend();
+}
+
+export const AUTH_ERRORS: Record<string, string> = {
+  INVALID: 'خطأ في اسم المستخدم أو كلمة المرور',
+  LOCKED: 'تم قفل الحساب مؤقتاً بسبب محاولات فاشلة متكررة',
+  SETUP_REQUIRED: 'يجب إعداد حساب المدير أولاً',
+  ALREADY_SETUP: 'تم إعداد النظام مسبقاً',
+  NO_BRIDGE: 'تعذر الاتصال بالنواة الآمنة للتطبيق',
+};
