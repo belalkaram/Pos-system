@@ -5,7 +5,7 @@
  *     require('./database/ipc').registerDataIpc({ ipcMain, dialog, app, log: writeLog });
  *
  * Channels (all `ipcRenderer.invoke`):
- *   db-read                       -> loadAll() result ({initialized:false} for a never-saved DB)
+ *   db-read                       -> loadAll() result; null for a never-saved DB; REJECTS on error
  *   db-write(data)                -> true | false     (transactional diff-sync)
  *   db-next-counter(name)         -> number           (atomic sequential numbering)
  *   db-kv-bootstrap(localEntries) -> { entries, migrated }  (one-time import of localStorage, returns whole kv_store)
@@ -37,7 +37,7 @@ function registerDataIpc({ ipcMain, dialog, app, log = () => {}, service = dbSer
 
   function fallbackFor(channel, e) {
     if (channel === 'db-write') return false;
-    if (channel === 'db-read') return null;
+    if (channel === 'db-read') throw e; // renderer must NOT mistake a read failure for an empty DB (it would then overwrite it)
     return { success: false, ok: false, error: e && e.message ? e.message : String(e) };
   }
 

@@ -125,10 +125,10 @@ function createStore(db) {
     return stats;
   }
 
-  /** Returns { initialized:false } for a never-saved DB so the renderer keeps its own defaults/localStorage data. */
+  /** Returns null for a never-saved DB so the renderer keeps its own defaults/localStorage data (AuthContext also treats null as "fall back to localStorage"). */
   function loadAll() {
-    if (getMeta('data_initialized') !== '1') return { initialized: false };
-    const out = { initialized: true };
+    if (getMeta('data_initialized') !== '1') return null;
+    const out = {};
     for (const [key, spec] of Object.entries(ENTITIES)) {
       if (key === 'shifts') continue;
       out[key] = db.prepare(`SELECT * FROM ${quoteIdent(spec.table)} ORDER BY sort_order, rowid`).all().map(r => fromRow(spec, r));

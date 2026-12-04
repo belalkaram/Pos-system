@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useMemo } from 'react';
 import { MenuItem, Order, InventoryItem, Employee, AppSettings, AttendanceRecord, Loan, Purchase, Warehouse, Customer, Supplier, TreasuryTransaction, StockMovement, Notification, Category, Table, CartItem, Shift } from '../types';
 import {
   INITIAL_MENU, INITIAL_INVENTORY, INITIAL_EMPLOYEES, INITIAL_SETTINGS,
@@ -217,91 +217,117 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     console.log('✅ Settings synced to localStorage');
   }, [settings]);
 
-  // ==================== PERSISTENCE LAYER (HYBRID) ====================
-  // 1. Load authoritative data from Local File DB on startup
-  useEffect(() => {
-    const loadFromDb = async () => {
-      try {
-        // @ts-ignore - ipcRenderer is exposed by preload.js
-        if ((window as any).ipcRenderer) {
-          const dbData = await (window as any).ipcRenderer.invoke('db-read');
+  // ==================== PERSISTENCE LAYER (SQLite via IPC, diff-sync) ====================
+  // Source of truth in Electron = SQLite (main process). In a plain browser (dev / demo) the
+  // collections fall back to per-key localStorage.
+  // Rules:
+  //  * Never write to the DB before the initial read finished (otherwise default/empty state would wipe it).
+  //  * A read failure leaves the DB untouched (no writes) - see dbReady.
+  //  * A never-saved DB (db-read -> null) is seeded ONCE from localStorage / legacy pos_cache.
+  const [dbReady, setDbReady] = useState(() => !(window as any).ipcRenderer);
 
-          if (dbData) {
-            console.log('✅ Loaded data from Local SQLite DB');
-            if (dbData.categories) setCategories(dbData.categories);
-            if (dbData.menuItems) setMenuItems(dbData.menuItems);
-            if (dbData.orders) setOrders(dbData.orders);
-            if (dbData.tables) setTables(dbData.tables);
-            if (dbData.nextOrderNumber) setNextOrderNumber(dbData.nextOrderNumber);
-            if (dbData.inventory) setInventory(dbData.inventory);
-            if (dbData.warehouses) setWarehouses(dbData.warehouses);
-            if (dbData.stockMovements) setStockMovements(dbData.stockMovements);
-            if (dbData.customers) setCustomers(dbData.customers);
-            if (dbData.suppliers) setSuppliers(dbData.suppliers);
-            if (dbData.treasury) setTreasury(dbData.treasury);
-            if (dbData.employees) setEmployees(dbData.employees);
-            if (dbData.attendance) setAttendance(dbData.attendance);
-            if (dbData.loans) setLoans(dbData.loans);
-            if (dbData.purchases) setPurchases(dbData.purchases);
-            if (dbData.settings) setSettings(dbData.settings);
-            if (dbData.notifications) setNotifications(dbData.notifications);
-            if (dbData.activeShift) setActiveShift(dbData.activeShift);
-            if (dbData.shiftHistory) setShiftHistory(dbData.shiftHistory);
-          }
+  const applyPersisted = (d: any) => {
+    if (d.categories) setCategories(d.categories);
+    if (d.menuItems) setMenuItems(d.menuItems);
+    if (d.orders) setOrders(d.orders);
+    if (d.tables) setTables(d.tables);
+    if (d.nextOrderNumber) setNextOrderNumber(Number(d.nextOrderNumber) || 1);
+    if (d.inventory) setInventory(d.inventory);
+    if (d.warehouses) setWarehouses(d.warehouses);
+    if (d.stockMovements) setStockMovements(d.stockMovements);
+    if (d.customers) setCustomers(d.customers);
+    if (d.suppliers) setSuppliers(d.suppliers);
+    if (d.treasury) setTreasury(d.treasury);
+    if (d.employees) setEmployees(d.employees);
+    if (d.attendance) setAttendance(d.attendance);
+    if (d.loans) setLoans(d.loans);
+    if (d.purchases) setPurchases(d.purchases);
+    if (d.settings) setSettings({ ...INITIAL_SETTINGS, ...d.settings });
+    if (d.notifications) setNotifications(d.notifications);
+    if (d.activeShift !== undefined) setActiveShift(d.activeShift || null);
+    if (d.shiftHistory) setShiftHistory(d.shiftHistory);
+  };
+
+  // 1. Load authoritative data from SQLite on startup
+  useEffect(() => {
+    const ipc = (window as any).ipcRenderer;
+    if (!ipc) { console.log('ℹ️ Browser mode: no ipcRenderer, using localStorage fallback'); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const dbData = await ipc.invoke('db-read');
+        if (cancelled) return;
+        if (dbData) {
+          applyPersisted(dbData);
         } else {
-          console.log('ℹ️ Running in Browser Mode (no ipcRenderer)');
+          // Fresh DB: current state already came from localStorage/seed; also adopt the legacy fallback cache if present.
+          try {
+            const legacy = localStorage.getItem('pos_cache');
+            if (legacy) applyPersisted(JSON.parse(legacy));
+          } catch { /* ignore corrupt legacy cache */ }
         }
+        setDbReady(true); // triggers the first save => one-time localStorage -> SQLite migration for a fresh DB
       } catch (error) {
-        console.error('Failed to load from DB:', error);
+        console.error('❌ Failed to load from SQLite - persistence disabled this session to protect existing data:', error);
       }
-    };
-    loadFromDb();
+    })();
+    return () => { cancelled = true; };
   }, []);
 
-  // 2. Save to Local File DB on any change (Debounced to prevent lag)
-  useEffect(() => {
-    const saveData = async () => {
-      const fullData = {
-        categories, menuItems, orders, tables, nextOrderNumber, inventory,
-        warehouses, stockMovements, customers, suppliers, treasury, employees,
-        attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
-      };
-
-      try {
-        // @ts-ignore - ipcRenderer is exposed by preload.js
-        const ipc = (window as any).ipcRenderer;
-        if (ipc) {
-          console.log('📤 Attemping to save to SQLite via ipcRenderer...');
-          console.log('📊 Data to save - Employees count:', fullData.employees?.length || 0);
-
-          const success = await ipc.invoke('db-write', fullData);
-          console.log('📥 db-write result:', success);
-
-          if (success) {
-            console.log('✅ Successfully saved to SQLite Database');
-            return; // Stop here, don't save to localStorage
-          } else {
-            console.warn('⚠️ db-write returned false - check db-service logs');
-          }
-        } else {
-          console.log('ℹ️ No ipcRenderer found - running in browser mode');
-        }
-      } catch (error) {
-        console.error('❌ Failed to save to SQLite:', error);
-      }
-
-      // Fallback to LocalStorage only if SQLite failed or running in browser
-      console.warn('⚠️ Saving to LocalStorage (Fallback)');
-      localStorage.setItem('pos_cache', JSON.stringify(fullData));
-    };
-
-    const handler = setTimeout(saveData, 2000); // Save every 2 seconds of inactivity
-    return () => clearTimeout(handler);
-  }, [
+  // 2. Save to SQLite (debounced) on any change. Latest snapshot kept in a ref so it can also be flushed on unload.
+  const latestData = {
     categories, menuItems, orders, tables, nextOrderNumber, inventory,
     warehouses, stockMovements, customers, suppliers, treasury, employees,
     attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
+  };
+  const latestRef = useRef(latestData);
+  latestRef.current = latestData;
+
+  const persistNow = async (): Promise<boolean> => {
+    const ipc = (window as any).ipcRenderer;
+    const data = latestRef.current;
+    if (ipc) {
+      try {
+        const ok = await ipc.invoke('db-write', data);
+        if (!ok) console.error('❌ db-write returned false - data NOT saved (see main-process log)');
+        return !!ok;
+      } catch (error) {
+        console.error('❌ Failed to save to SQLite:', error);
+        return false;
+      }
+    }
+    // Browser fallback (dev / demo only): per-key localStorage so the useState initializers can read it back
+    try {
+      for (const [k, v] of Object.entries(data)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+      return true;
+    } catch (error) {
+      console.error('❌ localStorage fallback save failed:', error);
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (!dbReady) return;
+    const handler = setTimeout(() => { void persistNow(); }, 1000);
+    return () => clearTimeout(handler);
+  }, [
+    dbReady, categories, menuItems, orders, tables, nextOrderNumber, inventory,
+    warehouses, stockMovements, customers, suppliers, treasury, employees,
+    attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
   ]);
+
+  // Flush pending changes when the window is closing / hidden so the last second of work is not lost
+  useEffect(() => {
+    if (!dbReady) return;
+    const flush = () => { void persistNow(); };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [dbReady]);
 
   // تزامن بين الـ tabs - لما tab تانية تعدل في البيانات، الـ tab دي هتتحدث تلقائياً
   useEffect(() => {
@@ -566,12 +592,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
   };
 
-  const restoreData = (data: any) => {
-    if (data.categories) setCategories(data.categories);
-    if (data.menuItems) setMenuItems(data.menuItems);
-    if (data.orders) setOrders(data.orders);
-    if (data.settings) setSettings(data.settings);
-  };
+  // Restores every persisted collection (not just 4). The Electron restore flow replaces the SQLite data in the main
+  // process and reloads the window; this is used by browser-mode restores / in-memory refreshes.
+  const restoreData = (data: any) => applyPersisted(data || {});
 
   return (
     <DataContext.Provider value={{

@@ -168,10 +168,11 @@ describe('migrations (PRAGMA user_version)', () => {
 describe('diff-sync semantics', () => {
   const count = (t: string) => db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c;
 
-  it('never-saved DB reports initialized:false; after a save it is initialized', () => {
-    expect(store.loadAll()).toEqual({ initialized: false });
+  it('never-saved DB loads as null; after a save it is initialized (even if saved empty)', () => {
+    expect(store.loadAll()).toBeNull();
     store.saveAll({ categories: [] });
-    expect(store.loadAll().initialized).toBe(true);
+    expect(store.loadAll()).not.toBeNull();
+    expect(store.loadAll().categories).toEqual([]);
   });
 
   it('inserts, updates and deletes by id', () => {
