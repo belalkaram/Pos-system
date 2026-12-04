@@ -29,13 +29,13 @@ export const INITIAL_SETTINGS = {
   restaurantNameEn: "Smart Gourmet",
   restaurantNameAr: "سمارت جورميه",
   branchNameAr: "الفرع الرئيسي",
-  taxId: "123-456-789",
-  addressAr: "15 شارع الجمهورية، القاهرة",
-  phone: "02-12345678",
-  taxRate: 0.14,
-  serviceRate: 0.12,
-  currencyEn: "EGP",
-  currencyAr: "ج.م",
+  taxId: "300000000000003", // sample 15-digit VAT no.; replace with the real one in Settings
+  addressAr: "الرياض، المملكة العربية السعودية",
+  phone: "0110000000",
+  taxRate: 0.15, // KSA VAT 15%
+  serviceRate: 0, // no default service charge in KSA; configurable in Settings
+  currencyEn: "SAR",
+  currencyAr: "ر.س",
   printerName: "Default",
   printFormat: "thermal" as const,
   autoBackup: true,
