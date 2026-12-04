@@ -257,6 +257,8 @@ app.whenReady().then(() => {
   writeLog('App Ready Event Fired');
   // Setup IPC handlers
   setupIpcHandlers();
+  // Data layer (SQLite diff-sync, kv_store, backups). Supersedes the legacy db-*/backup-* handlers above.
+  require('./database/ipc').registerDataIpc({ ipcMain, dialog, app, log: writeLog });
 
   // Create window
   createWindow();
