@@ -94,7 +94,7 @@ const CashManagement: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'إدارة النقدية' : 'Cash Management'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -188,11 +188,11 @@ const CashManagement: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصف' : 'Description'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المرجع' : 'Reference'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصف' : 'Description'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المرجع' : 'Reference'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -256,7 +256,7 @@ const CashManagement: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المبلغ' : 'Amount'} *
                                 </label>
                                 <input
@@ -268,7 +268,7 @@ const CashManagement: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الوصف' : 'Description'} *
                                 </label>
                                 <input
@@ -279,7 +279,7 @@ const CashManagement: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المرجع' : 'Reference'}
                                 </label>
                                 <input

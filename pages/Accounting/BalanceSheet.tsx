@@ -30,7 +30,7 @@ const BalanceSheet: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div>
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}</h2>
                 <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'المركز المالي للمنشأة' : 'Financial position statement'}</p>
             </div>
 

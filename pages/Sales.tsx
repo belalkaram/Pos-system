@@ -129,12 +129,12 @@ const Sales: React.FC = () => {
     return (
         <div className="space-y-6 pb-12 font-cairo">
             {/* Header Area */}
-            <div className="flex justify-between items-center no-print">
+            <div className="flex flex-wrap gap-3 justify-between items-center no-print">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">{t('salesHistory')}</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('salesHistory')}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">تتبع وتحليل العمليات بدقة متناهية</p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                     <button
                         onClick={() => setShowFilters(!showFilters)}
                         className={`flex items-center gap-2 px-5 py-3 rounded-2xl border transition-all font-black text-sm ${showFilters ? 'bg-primary/20 border-primary text-primary' : 'bg-surface border-cardAccent text-secondary hover:text-textPrimary'}`}
@@ -155,7 +155,7 @@ const Sales: React.FC = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Search */}
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">رقم الطلب / المرجع</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">رقم الطلب / المرجع</label>
                             <div className="relative group">
                                 <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary group-focus-within:text-primary transition-colors" size={16} />
                                 <Input
@@ -169,7 +169,7 @@ const Sales: React.FC = () => {
 
                         {/* Dates */}
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
                             <Input
                                 type="date"
                                 className="h-12"
@@ -178,7 +178,7 @@ const Sales: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
                             <Input
                                 type="date"
                                 className="h-12"
@@ -207,7 +207,7 @@ const Sales: React.FC = () => {
                                 <button
                                     key={type}
                                     onClick={() => setTypeFilter(type)}
-                                    className={`px-4 py-1.5 rounded-lg text-[10px] font-black transition-all ${typeFilter === type ? 'bg-primary text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
+                                    className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all ${typeFilter === type ? 'bg-primary text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
                                 >
                                     {type === 'all' ? 'كل الأنواع' : t(type as any)}
                                 </button>
@@ -220,7 +220,7 @@ const Sales: React.FC = () => {
                                 <button
                                     key={pm}
                                     onClick={() => setPaymentFilter(pm)}
-                                    className={`px-4 py-1.5 rounded-lg text-[10px] font-black transition-all ${paymentFilter === pm ? 'bg-accentBlue text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
+                                    className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all ${paymentFilter === pm ? 'bg-accentBlue text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
                                 >
                                     {pm === 'all' ? 'كل الدفع' : t(pm as any)}
                                 </button>
@@ -233,7 +233,7 @@ const Sales: React.FC = () => {
                                 <button
                                     key={st}
                                     onClick={() => setStatusFilter(st)}
-                                    className={`px-4 py-1.5 rounded-lg text-[10px] font-black transition-all ${statusFilter === st ? 'bg-accentGreen text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
+                                    className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all ${statusFilter === st ? 'bg-accentGreen text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
                                 >
                                     {st === 'all' ? 'كل الحالات' : st === 'completed' ? 'مكتمل' : st === 'cancelled' ? 'ملغي' : 'معلق'}
                                 </button>
@@ -247,18 +247,18 @@ const Sales: React.FC = () => {
             {userRole !== 'cashier' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 no-print">
                     <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
-                        <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">إجمالي مبيعات الفلترة</p>
-                        <h3 className="text-3xl font-black text-accentGreen group-hover:scale-105 transition-transform duration-500">{totalGross.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
+                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي مبيعات الفلترة</p>
+                        <h3 className="text-xl sm:text-2xl font-black text-accentGreen group-hover:scale-105 transition-transform duration-500">{totalGross.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-accentGreen/10 rounded-full blur-2xl group-hover:bg-accentGreen/20 transition-all" />
                     </div>
                     <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
-                        <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">ضريبة القيمة المضافة</p>
-                        <h3 className="text-3xl font-black text-red-500 group-hover:scale-105 transition-transform duration-500">{totalTax.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
+                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">ضريبة القيمة المضافة</p>
+                        <h3 className="text-xl sm:text-2xl font-black text-red-500 group-hover:scale-105 transition-transform duration-500">{totalTax.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-red-500/10 rounded-full blur-2xl group-hover:bg-red-500/20 transition-all" />
                     </div>
                     <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
-                        <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">صافي الربح المفلتر</p>
-                        <h3 className="text-3xl font-black text-primary group-hover:scale-105 transition-transform duration-500">{totalNet.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
+                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي الربح المفلتر</p>
+                        <h3 className="text-xl sm:text-2xl font-black text-primary group-hover:scale-105 transition-transform duration-500">{totalNet.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all" />
                     </div>
                 </div>
@@ -268,7 +268,7 @@ const Sales: React.FC = () => {
             <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden shadow-2xl no-print relative">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-right">
-                        <thead className="text-[10px] text-secondary uppercase bg-background/50 border-b border-cardAccent">
+                        <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                             <tr>
                                 <th className="px-8 py-6 font-black tracking-widest">رقم الطلب</th>
                                 <th className="px-8 py-6 font-black tracking-widest text-center">المسؤول</th>
@@ -299,8 +299,8 @@ const Sales: React.FC = () => {
                                         </td>
                                         <td className="px-8 py-6 text-center">
                                             <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background/50 rounded-xl border border-cardAccent">
-                                                <User size={12} className="text-primary" />
-                                                <div className="text-[10px] text-textPrimary">
+                                                <User size={14} className="text-primary" />
+                                                <div className="text-xs text-textPrimary">
                                                     <p className="font-black">{order.performedBy?.name || 'Unknown'}</p>
                                                     <p className="text-secondary opacity-70 uppercase tracking-tighter">({order.performedBy?.role || 'Guest'})</p>
                                                 </div>
@@ -311,21 +311,21 @@ const Sales: React.FC = () => {
                                                 <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center text-secondary border border-cardAccent group-hover:border-primary/30 transition-all"><Calendar size={18} /></div>
                                                 <div>
                                                     <p className="font-black text-textPrimary">{new Date(order.createdAt).toLocaleDateString()}</p>
-                                                    <p className="text-[10px] text-secondary font-bold">{new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                                                    <p className="text-xs text-secondary font-bold">{new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-8 py-6 text-center">
                                             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-background/50 rounded-xl border border-cardAccent">
-                                                {order.type === 'dine-in' ? <Utensils size={12} className="text-accentBlue" /> : order.type === 'takeaway' ? <ShoppingBag size={12} className="text-primary" /> : <Bike size={12} className="text-accentGreen" />}
-                                                <span className="text-[10px] font-black text-textPrimary">{t(order.type)}</span>
+                                                {order.type === 'dine-in' ? <Utensils size={14} className="text-accentBlue" /> : order.type === 'takeaway' ? <ShoppingBag size={14} className="text-primary" /> : <Bike size={14} className="text-accentGreen" />}
+                                                <span className="text-xs font-black text-textPrimary">{t(order.type)}</span>
                                             </div>
                                         </td>
                                         <td className="px-8 py-6 text-left">
                                             <span className="text-lg font-black text-textPrimary">{order.total.toLocaleString()} <span className="text-xs opacity-40">{currency}</span></span>
                                         </td>
                                         <td className="px-8 py-6">
-                                            <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                 <button onClick={() => handleViewAction(order)} className="p-3 bg-background border border-cardAccent text-secondary hover:text-textPrimary rounded-xl transition-all shadow-sm" title="معاينة"><Eye size={18} /></button>
                                                 <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title="طباعة"><Printer size={18} /></button>
                                                 {order.status !== 'cancelled' && <button onClick={() => handleCancelOrder(order)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm" title="إلغاء الفاتورة"><XCircle size={18} /></button>}

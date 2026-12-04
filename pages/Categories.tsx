@@ -34,9 +34,9 @@ const Categories: React.FC = () => {
 
   return (
     <div className="space-y-8 pb-12 font-cairo">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-            <h2 className="text-3xl font-black text-white">{t('categories')}</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-white">{t('categories')}</h2>
             <p className="text-secondary text-xs mt-1 font-bold">إدارة الأقسام الرئيسية في قائمة الطعام</p>
         </div>
         <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-8 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
@@ -69,11 +69,11 @@ const Categories: React.FC = () => {
                 </div>
                 <div className="space-y-6">
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (عربي)</label>
+                        <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (عربي)</label>
                         <input className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={formData.nameAr} onChange={e => setFormData({...formData, nameAr: e.target.value})} />
                     </div>
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (إنجليزي)</label>
+                        <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (إنجليزي)</label>
                         <input className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold" value={formData.nameEn} onChange={e => setFormData({...formData, nameEn: e.target.value})} />
                     </div>
                     <button onClick={handleSave} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-all">

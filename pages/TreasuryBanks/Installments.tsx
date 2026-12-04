@@ -44,14 +44,14 @@ const Installments: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <div><h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'إدارة التقسيط' : 'Installments'}</h2></div>
+                <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'إدارة التقسيط' : 'Installments'}</h2></div>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary w-48" /></div>
                     <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'تقسيط جديد' : 'New Plan'}</button>
                 </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الخطط' : 'Total Plans'}</p><p className="text-2xl font-black text-textPrimary">{stats.total}</p></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'خطط نشطة' : 'Active'}</p><p className="text-2xl font-black text-primary">{stats.active}</p></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المبلغ المتبقي' : 'Total Due'}</p><p className="text-2xl font-black text-red-500">{stats.totalDue.toLocaleString()} {currency}</p></div>
@@ -60,12 +60,12 @@ const Installments: React.FC = () => {
             <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'العميل' : 'Customer'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Total'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'المدفوع' : 'Paid'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'القسط' : 'Monthly'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                        <th className="text-center p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'دفع' : 'Pay'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'العميل' : 'Customer'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Total'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المدفوع' : 'Paid'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'القسط' : 'Monthly'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'دفع' : 'Pay'}</th>
                     </tr></thead>
                     <tbody>
                         {filtered.length === 0 ? <tr><td colSpan={6} className="p-12 text-center text-secondary">{language === 'ar' ? 'لا توجد خطط' : 'No plans'}</td></tr> :

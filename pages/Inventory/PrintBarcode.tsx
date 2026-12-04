@@ -58,8 +58,8 @@ const PrintBarcode: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'طباعة الباركود' : 'Print Barcode'}</h2>
-                <div className="flex gap-3 items-center">
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'طباعة الباركود' : 'Print Barcode'}</h2>
+                <div className="flex flex-wrap gap-3 items-center">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary w-48" /></div>
                     <input type="number" min={1} value={copies} onChange={e => setCopies(Number(e.target.value))} className="w-20 p-3 bg-surface border border-cardAccent rounded-2xl text-textPrimary font-bold text-center" />
                     <span className="text-secondary text-sm">{language === 'ar' ? 'نسخة' : 'copies'}</span>

@@ -30,7 +30,7 @@ const Transfers: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <div><h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'التحويلات الداخلية' : 'Internal Transfers'}</h2></div>
+                <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'التحويلات الداخلية' : 'Internal Transfers'}</h2></div>
                 <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'تحويل جديد' : 'New Transfer'}</button>
             </div>
 
@@ -42,11 +42,11 @@ const Transfers: React.FC = () => {
             <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'من' : 'From'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'إلى' : 'To'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'ملاحظات' : 'Notes'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'من' : 'From'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'إلى' : 'To'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'ملاحظات' : 'Notes'}</th>
                     </tr></thead>
                     <tbody>
                         {transfers.length === 0 ? <tr><td colSpan={5} className="p-12 text-center"><ArrowLeftRight size={48} className="mx-auto text-secondary/30 mb-4" /><p className="text-secondary">{language === 'ar' ? 'لا توجد تحويلات' : 'No transfers'}</p></td></tr> :

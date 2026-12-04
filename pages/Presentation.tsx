@@ -80,7 +80,7 @@ const Presentation: React.FC = () => {
         <div className="space-y-8 animate-in fade-in slide-in-from-right duration-700">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 rounded-full border border-white/10">
             <Zap size={14} className="text-primary" />
-            <span className="text-[10px] font-black uppercase tracking-widest text-secondary">System Overview</span>
+            <span className="text-xs font-black uppercase tracking-widest text-secondary">System Overview</span>
           </div>
 
           <div className="space-y-4">

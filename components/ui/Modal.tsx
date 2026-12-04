@@ -35,7 +35,7 @@ Modal.Header = ({ title, subtitle }: { title: string; subtitle?: string }) => {
     <div className="p-6 border-b border-cardAccent flex justify-between items-center bg-background/20">
       <div>
         <h3 className="text-lg font-black text-textPrimary">{title}</h3>
-        {subtitle && <p className="text-[10px] text-secondary font-bold">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-secondary font-bold">{subtitle}</p>}
       </div>
       <button onClick={onClose} className="p-1.5 text-secondary hover:text-textPrimary transition-colors">
         <XCircle size={22} />

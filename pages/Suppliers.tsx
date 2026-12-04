@@ -153,7 +153,7 @@ const Suppliers: React.FC = () => {
       {/* Header & Tabs */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
         <div>
-            <h2 className="text-3xl font-black text-textPrimary">{t('suppliers')}</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('suppliers')}</h2>
             <p className="text-secondary text-xs mt-1 font-bold">إدارة الموردين والعمليات الحسابية المرتبطة بهم</p>
         </div>
         
@@ -185,8 +185,8 @@ const Suppliers: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="md:col-span-1 bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group">
                   <div className="relative z-10">
-                      <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">إجمالي المستحقات للموردين</p>
-                      <h3 className="text-3xl font-black text-red-500">{totalDebts.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
+                      <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي المستحقات للموردين</p>
+                      <h3 className="text-xl sm:text-2xl font-black text-red-500">{totalDebts.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
                   </div>
                   <Landmark size={80} className="absolute -bottom-4 -left-4 text-textPrimary opacity-[0.03] rotate-12" />
               </div>
@@ -221,12 +221,12 @@ const Suppliers: React.FC = () => {
                             </div>
                             <div className="min-w-0">
                                 <h3 className="font-black text-textPrimary text-lg truncate max-w-[150px]">{s.name}</h3>
-                                <p className="text-[10px] text-secondary font-black uppercase tracking-tighter flex items-center gap-1">
-                                    <Building size={10}/> {s.companyName || 'مورد مستقل'}
+                                <p className="text-xs text-secondary font-black uppercase tracking-tighter flex items-center gap-1">
+                                    <Building size={14}/> {s.companyName || 'مورد مستقل'}
                                 </p>
                             </div>
                         </div>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                             <button onClick={() => setPayModal({show: true, supplier: s})} title="سداد مديونية" className="p-2.5 bg-background border border-cardAccent text-accentGreen rounded-xl hover:bg-accentGreen hover:text-white transition-all"><CreditCard size={16}/></button>
                             <button onClick={() => handleOpenEdit(s)} title="تعديل" className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={16}/></button>
                             <button onClick={() => deleteSupplier(s.id)} title="حذف" className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16}/></button>
@@ -244,7 +244,7 @@ const Suppliers: React.FC = () => {
                         </div>
 
                         <div className="bg-background rounded-2xl p-4 border border-cardAccent mt-4 group-hover:border-primary/20 transition-all">
-                            <p className="text-[10px] text-secondary font-black uppercase tracking-widest mb-1">إجمالي المديونية</p>
+                            <p className="text-xs text-secondary font-black uppercase tracking-widest mb-1">إجمالي المديونية</p>
                             <div className="flex items-center justify-between">
                                 <span className={`text-xl font-black ${s.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
                                     {s.balance.toLocaleString()} <span className="text-xs">{currency}</span>
@@ -263,7 +263,7 @@ const Suppliers: React.FC = () => {
            <div className="bg-surface p-6 md:p-8 rounded-[32px] border border-cardAccent shadow-xl space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                   <div className="space-y-2">
-                      <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
+                      <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
                       <select 
                         className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold outline-none focus:border-primary/50 transition-all"
                         value={selectedSupplierId}
@@ -274,11 +274,11 @@ const Suppliers: React.FC = () => {
                       </select>
                   </div>
                   <div className="space-y-2">
-                      <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
+                      <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
                       <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-[56px]" />
                   </div>
                   <div className="space-y-2">
-                      <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
+                      <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
                       <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-[56px]" />
                   </div>
                   <div className="flex items-end">
@@ -292,17 +292,17 @@ const Suppliers: React.FC = () => {
            {/* Stats Row */}
            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden">
-                    <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">إجمالي فواتير الفترة</p>
-                    <h3 className="text-3xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
+                    <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي فواتير الفترة</p>
+                    <h3 className="text-xl sm:text-2xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
                     <TrendingDown size={80} className="absolute -bottom-4 -left-4 text-red-500 opacity-[0.03]" />
                 </div>
                 <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden">
-                    <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">إجمالي المدفوعات</p>
-                    <h3 className="text-3xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
+                    <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي المدفوعات</p>
+                    <h3 className="text-xl sm:text-2xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
                     <TrendingUp size={80} className="absolute -bottom-4 -left-4 text-accentGreen opacity-[0.03]" />
                 </div>
                 <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden">
-                    <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">صافي التغير</p>
+                    <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي التغير</p>
                     <h3 className={`text-3xl font-black ${stats.netBalance >= 0 ? 'text-primary' : 'text-accentGreen'}`}>{Math.abs(stats.netBalance).toLocaleString()} <span className="text-sm opacity-50">{currency}</span></h3>
                     <Landmark size={80} className="absolute -bottom-4 -left-4 text-primary opacity-[0.03]" />
                 </div>
@@ -312,7 +312,7 @@ const Suppliers: React.FC = () => {
            <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden shadow-2xl">
               <div className="overflow-x-auto">
                   <table className="w-full text-sm text-right">
-                      <thead className="text-[10px] text-secondary uppercase bg-background/50 border-b border-cardAccent">
+                      <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                           <tr>
                               <th className="px-8 py-6 font-black tracking-widest">التاريخ / المسؤول</th>
                               <th className="px-8 py-6 font-black tracking-widest">المورد / البيان</th>
@@ -331,16 +331,16 @@ const Suppliers: React.FC = () => {
                                           <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center text-secondary border border-cardAccent"><Calendar size={18} /></div>
                                           <div>
                                               <p className="font-black text-textPrimary">{entry.date}</p>
-                                              <p className="text-[10px] text-secondary flex items-center gap-1"><User size={10} className="text-primary"/> {entry.performedBy?.name || 'Sys'}</p>
+                                              <p className="text-xs text-secondary flex items-center gap-1"><User size={14} className="text-primary"/> {entry.performedBy?.name || 'Sys'}</p>
                                           </div>
                                       </div>
                                   </td>
                                   <td className="px-8 py-6">
                                       <p className="font-black text-textPrimary">{entry.supplierName}</p>
-                                      <p className="text-[10px] text-secondary italic opacity-70">{entry.description}</p>
+                                      <p className="text-xs text-secondary italic opacity-70">{entry.description}</p>
                                   </td>
                                   <td className="px-8 py-6 text-center">
-                                      <span className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase inline-flex items-center gap-2 ${entry.type === 'invoice' ? 'bg-red-500/10 text-red-500' : 'bg-accentGreen/10 text-accentGreen'}`}>
+                                      <span className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase inline-flex items-center gap-2 ${entry.type === 'invoice' ? 'bg-red-500/10 text-red-500' : 'bg-accentGreen/10 text-accentGreen'}`}>
                                           {entry.type === 'invoice' ? 'فاتورة' : 'سند سداد'}
                                       </span>
                                   </td>
@@ -368,28 +368,28 @@ const Suppliers: React.FC = () => {
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
                             <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formSupplier.name} onChange={e => setFormSupplier({...formSupplier, name: e.target.value})} placeholder="اسم المورد" />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">اسم الشركة</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم الشركة</label>
                             <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formSupplier.companyName} onChange={e => setFormSupplier({...formSupplier, companyName: e.target.value})} placeholder="اختياري" />
                         </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('phone')}</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('phone')}</label>
                             <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formSupplier.phone} onChange={e => setFormSupplier({...formSupplier, phone: e.target.value})} placeholder="01XXXXXXXXX" />
                         </div>
                         {!isEdit && (
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">رصيد افتتاحي</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">رصيد افتتاحي</label>
                                 <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formSupplier.balance} onChange={e => setFormSupplier({...formSupplier, balance: Number(e.target.value)})} />
                             </div>
                         )}
                     </div>
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'العنوان' : 'Address'}</label>
+                        <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'العنوان' : 'Address'}</label>
                         <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formSupplier.address} onChange={e => setFormSupplier({...formSupplier, address: e.target.value})} />
                     </div>
                     <button onClick={handleSave} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform">
@@ -414,7 +414,7 @@ const Suppliers: React.FC = () => {
                 </div>
                 <div className="space-y-6">
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">المبلغ المسدد</label>
+                        <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المبلغ المسدد</label>
                         <div className="relative">
                             <input type="number" autoFocus className="w-full p-6 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-3xl text-center" value={payAmount || ''} onChange={e => setPayAmount(Number(e.target.value))} />
                             <span className="absolute left-6 top-1/2 -translate-y-1/2 text-secondary font-black">{currency}</span>

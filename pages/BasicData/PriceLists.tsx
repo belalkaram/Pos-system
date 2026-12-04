@@ -150,7 +150,7 @@ const PriceLists: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'قوائم الأسعار' : 'Price Lists'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -242,7 +242,7 @@ const PriceLists: React.FC = () => {
                                     <p className="text-xs text-secondary">{list.description}</p>
                                 </div>
                             </div>
-                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                 <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                     <Edit3 size={14} />
                                 </button>
@@ -314,7 +314,7 @@ const PriceLists: React.FC = () => {
 
                         <div className="space-y-5">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم القائمة' : 'List Name'} *
                                 </label>
                                 <input
@@ -326,7 +326,7 @@ const PriceLists: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الوصف' : 'Description'}
                                 </label>
                                 <input
@@ -337,7 +337,7 @@ const PriceLists: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'نسبة الخصم (%)' : 'Discount Rate (%)'}
                                 </label>
                                 <input

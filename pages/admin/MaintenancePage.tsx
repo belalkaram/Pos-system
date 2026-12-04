@@ -235,7 +235,7 @@ const MaintenancePage: React.FC = () => {
                                             padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700,
                                             background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e'
                                         }}>
-                                            <CheckCircle2 size={12} /> مكتمل
+                                            <CheckCircle2 size={14} /> مكتمل
                                         </span>
                                     </td>
                                     <td style={{ textAlign: 'center' }}>

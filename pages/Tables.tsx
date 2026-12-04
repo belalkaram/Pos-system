@@ -34,9 +34,9 @@ const Tables: React.FC = () => {
 
   return (
     <div className="space-y-8 font-cairo pb-12">
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap gap-3 justify-between items-center">
             <div>
-                <h2 className="text-3xl font-black text-white">إدارة الطاولات</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-white">إدارة الطاولات</h2>
                 <p className="text-secondary text-xs mt-1 font-bold">متابعة حالة الصالة وحجز الطلبات</p>
             </div>
             <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 bg-primary text-background px-8 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
@@ -64,15 +64,15 @@ const Tables: React.FC = () => {
                     </div>
                     
                     <h3 className="text-lg font-black text-white mb-1">{table.name}</h3>
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-secondary">
-                        <Users size={12} /> {table.capacity} مقاعد
+                    <div className="flex items-center gap-1 text-xs font-bold text-secondary">
+                        <Users size={14} /> {table.capacity} مقاعد
                     </div>
 
                     <div className={`absolute top-4 right-4 w-3 h-3 rounded-full 
                         ${table.status === 'available' ? 'bg-accentGreen' : 'bg-red-500'}
                     `} />
                     
-                    <button onClick={(e) => {e.stopPropagation(); deleteTable(table.id)}} className="absolute top-4 left-4 p-1.5 bg-background rounded-lg text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><X size={14}/></button>
+                    <button onClick={(e) => {e.stopPropagation(); deleteTable(table.id)}} className="absolute top-4 left-4 p-1.5 bg-background rounded-lg text-red-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"><X size={14}/></button>
                 </div>
             ))}
         </div>

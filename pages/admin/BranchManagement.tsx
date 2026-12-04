@@ -238,7 +238,7 @@ const BranchManagement: React.FC = () => {
                                             <div>
                                                 <p style={{ fontWeight: 700, fontSize: '14px' }}>{branch.name}</p>
                                                 <p style={{ fontSize: '11px', color: 'var(--sa-text-secondary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                    <MapPin size={10} /> {branch.address.substring(0, 30)}...
+                                                    <MapPin size={14} /> {branch.address.substring(0, 30)}...
                                                 </p>
                                             </div>
                                         </div>

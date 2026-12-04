@@ -88,7 +88,7 @@ const SupplierAccounts: React.FC = () => {
     <div className="space-y-8 pb-12 font-cairo animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
         <div>
-            <h2 className="text-3xl font-black text-textPrimary">{t('supplierAccounts')}</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('supplierAccounts')}</h2>
             <p className="text-secondary text-xs mt-1 font-bold">متابعة دقيقة لجميع الفواتير والمدفوعات والمستحقات</p>
         </div>
         <div className="flex gap-3">
@@ -109,7 +109,7 @@ const SupplierAccounts: React.FC = () => {
         <div className="bg-surface p-6 md:p-8 rounded-[32px] border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <div className="space-y-2">
-                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
+                    <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
                     <select 
                       className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold outline-none focus:border-primary/50 transition-all"
                       value={selectedSupplierId}
@@ -121,12 +121,12 @@ const SupplierAccounts: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
+                    <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
                     <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-[56px]" />
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
+                    <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
                     <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-[56px]" />
                 </div>
 
@@ -146,7 +146,7 @@ const SupplierAccounts: React.FC = () => {
                   <button 
                     key={tab.id}
                     onClick={() => setTypeFilter(tab.id as any)}
-                    className={`px-6 py-2.5 rounded-xl text-[10px] font-black transition-all ${typeFilter === tab.id ? 'bg-primary text-white shadow-lg shadow-orange-900/10' : 'text-secondary hover:text-textPrimary'}`}
+                    className={`px-6 py-2.5 rounded-xl text-xs font-black transition-all ${typeFilter === tab.id ? 'bg-primary text-white shadow-lg shadow-orange-900/10' : 'text-secondary hover:text-textPrimary'}`}
                   >
                     {tab.label}
                   </button>
@@ -159,21 +159,21 @@ const SupplierAccounts: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
-                  <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">إجمالي فواتير الفترة</p>
-                  <h3 className="text-3xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
+                  <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي فواتير الفترة</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <TrendingDown size={80} className="absolute -bottom-4 -left-4 text-red-500 opacity-[0.03] rotate-12" />
           </div>
           <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
-                  <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">إجمالي المدفوعات (السداد)</p>
-                  <h3 className="text-3xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
+                  <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي المدفوعات (السداد)</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <TrendingUp size={80} className="absolute -bottom-4 -left-4 text-accentGreen opacity-[0.03] rotate-12" />
           </div>
           <div className="bg-surface p-8 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
-                  <p className="text-secondary text-[10px] font-black uppercase tracking-widest mb-2">صافي التغير في المديونية</p>
+                  <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي التغير في المديونية</p>
                   <h3 className={`text-3xl font-black ${stats.netBalance >= 0 ? 'text-primary' : 'text-accentGreen'}`}>{Math.abs(stats.netBalance).toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <Landmark size={80} className="absolute -bottom-4 -left-4 text-primary opacity-[0.03] rotate-12" />
@@ -184,7 +184,7 @@ const SupplierAccounts: React.FC = () => {
       <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden shadow-2xl relative">
           <div className="overflow-x-auto">
               <table className="w-full text-sm text-right">
-                  <thead className="text-[10px] text-secondary uppercase bg-background/50 border-b border-cardAccent">
+                  <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                       <tr>
                           <th className="px-8 py-6 font-black tracking-widest">التاريخ / الموظف</th>
                           <th className="px-8 py-6 font-black tracking-widest">المورد</th>
@@ -214,8 +214,8 @@ const SupplierAccounts: React.FC = () => {
                                           <div>
                                               <p className="font-black text-textPrimary">{new Date(entry.date).toLocaleDateString()}</p>
                                               <div className="flex items-center gap-1.5 mt-0.5">
-                                                  <User size={10} className="text-primary" />
-                                                  <span className="text-[10px] text-secondary font-bold truncate max-w-[100px]">{entry.performedBy?.name || 'النظام'}</span>
+                                                  <User size={14} className="text-primary" />
+                                                  <span className="text-xs text-secondary font-bold truncate max-w-[100px]">{entry.performedBy?.name || 'النظام'}</span>
                                               </div>
                                           </div>
                                       </div>
@@ -223,12 +223,12 @@ const SupplierAccounts: React.FC = () => {
                                   <td className="px-8 py-6">
                                       <div className="flex flex-col">
                                           <span className="font-black text-textPrimary">{entry.supplierName}</span>
-                                          <span className="text-[10px] text-secondary font-bold opacity-70 italic">{entry.description}</span>
+                                          <span className="text-xs text-secondary font-bold opacity-70 italic">{entry.description}</span>
                                       </div>
                                   </td>
                                   <td className="px-8 py-6 text-center">
-                                      <span className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase inline-flex items-center gap-2 ${entry.type === 'invoice' ? 'bg-red-500/10 text-red-500 border border-red-500/20' : 'bg-accentGreen/10 text-accentGreen border border-accentGreen/20'}`}>
-                                          {entry.type === 'invoice' ? <FileText size={12}/> : <CreditCard size={12}/>}
+                                      <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase inline-flex items-center gap-2 ${entry.type === 'invoice' ? 'bg-red-500/10 text-red-500 border border-red-500/20' : 'bg-accentGreen/10 text-accentGreen border border-accentGreen/20'}`}>
+                                          {entry.type === 'invoice' ? <FileText size={14}/> : <CreditCard size={14}/>}
                                           {entry.type === 'invoice' ? 'فاتورة مشتريات' : 'سند سداد'}
                                       </span>
                                   </td>
@@ -261,8 +261,8 @@ const SupplierAccounts: React.FC = () => {
           </div>
           <div className="flex items-center gap-8">
               <div className="text-center">
-                  <p className="text-[10px] text-secondary font-black uppercase mb-1">المستحقات الحالية</p>
-                  <p className="text-3xl font-black text-red-500">{(suppliers.reduce((s, sup) => s + sup.balance, 0)).toLocaleString()} <span className="text-sm">{currency}</span></p>
+                  <p className="text-xs text-secondary font-black uppercase mb-1">المستحقات الحالية</p>
+                  <p className="text-xl sm:text-2xl font-black text-red-500">{(suppliers.reduce((s, sup) => s + sup.balance, 0)).toLocaleString()} <span className="text-sm">{currency}</span></p>
               </div>
               <ChevronLeft size={32} className="text-cardAccent rotate-180 md:rotate-0" />
               <button 

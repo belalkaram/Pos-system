@@ -49,7 +49,7 @@ const DailyJournal: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'اليومية' : 'Daily Journal'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">

@@ -117,7 +117,7 @@ const Employees: React.FC = () => {
     <div className="space-y-8 font-cairo">
       <div className="flex flex-col md:flex-row justify-between items-center gap-6 no-print">
         <div>
-          <h2 className="text-3xl font-black text-textPrimary">{t('employees')}</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('employees')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">إدارة الكادر الوظيفي وبيانات الدخول</p>
         </div>
 
@@ -189,20 +189,20 @@ const Employees: React.FC = () => {
                         border: `1px solid ${roleInfo.color}30`
                       }}
                     >
-                      <RoleIcon size={12} />
+                      <RoleIcon size={14} />
                       {language === 'ar' ? roleInfo.labelAr : roleInfo.labelEn}
                     </div>
 
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-xl w-fit border border-cardAccent mt-3">
                       <div className={`w-2 h-2 rounded-full ${emp.status === 'active' ? 'bg-accentGreen glow-primary' : 'bg-red-500'}`} />
-                      <span className="text-[10px] font-black text-textPrimary uppercase">{emp.status === 'active' ? t('active') : t('inactive')}</span>
+                      <span className="text-xs font-black text-textPrimary uppercase">{emp.status === 'active' ? t('active') : t('inactive')}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-8 flex justify-between items-center text-secondary border-t border-cardAccent pt-6">
                   <div className="flex flex-col">
-                    <span className="text-[10px] uppercase font-black tracking-widest mb-1">الراتب الأساسي</span>
+                    <span className="text-xs uppercase font-black tracking-widest mb-1">الراتب الأساسي</span>
                     <span className="text-textPrimary font-black text-lg">{emp.baseSalary.toLocaleString()} <span className="text-xs text-secondary">{currency}</span></span>
                   </div>
                   <div className="flex gap-2">
@@ -221,12 +221,12 @@ const Employees: React.FC = () => {
           <table className="w-full">
             <thead>
               <tr className="border-b border-cardAccent bg-background/50">
-                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الموظف</th>
-                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الوظيفة</th>
-                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الراتب</th>
-                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الهاتف</th>
-                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الحالة</th>
-                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الموظف</th>
+                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الوظيفة</th>
+                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الراتب</th>
+                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الهاتف</th>
+                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الحالة</th>
+                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
               </tr>
             </thead>
             <tbody>
@@ -255,7 +255,7 @@ const Employees: React.FC = () => {
                           border: `1px solid ${roleInfo.color}30`
                         }}
                       >
-                        <RoleIcon size={12} />
+                        <RoleIcon size={14} />
                         {language === 'ar' ? roleInfo.labelAr : roleInfo.labelEn}
                       </div>
                     </td>
@@ -300,19 +300,19 @@ const Employees: React.FC = () => {
             <div className="space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('nameAr')}</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('nameAr')}</label>
                   <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameAr} onChange={e => setFormEmployee({ ...formEmployee, nameAr: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('nameEn')}</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('nameEn')}</label>
                   <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameEn} onChange={e => setFormEmployee({ ...formEmployee, nameEn: e.target.value })} placeholder="الاسم بالإنجليزي (اختياري)" />
                 </div>
               </div>
 
               {/* Role Selection */}
               <div className="space-y-3">
-                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2 flex items-center gap-2">
-                  <Shield size={12} /> نوع الصلاحية / الوظيفة
+                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 flex items-center gap-2">
+                  <Shield size={14} /> نوع الصلاحية / الوظيفة
                 </label>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {EMPLOYEE_ROLES.map(role => {
@@ -349,22 +349,22 @@ const Employees: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('salary')}</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('salary')}</label>
                   <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formEmployee.baseSalary} onChange={e => setFormEmployee({ ...formEmployee, baseSalary: Number(e.target.value) })} />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('phone')}</label>
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('phone')}</label>
                   <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.phone} onChange={e => setFormEmployee({ ...formEmployee, phone: e.target.value })} />
                 </div>
               </div>
 
               <div className="p-6 bg-primary/5 rounded-3xl border border-primary/20">
-                <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-6">
+                <h4 className="text-xs font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-6">
                   <Key size={14} /> بيانات الدخول للنظام (إلزامية)
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">اسم المستخدم</label>
+                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المستخدم</label>
                     <input
                       className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                       value={formEmployee.username}
@@ -373,7 +373,7 @@ const Employees: React.FC = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">كلمة المرور</label>
+                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">كلمة المرور</label>
                     <input
                       type="password"
                       className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
@@ -384,7 +384,7 @@ const Employees: React.FC = () => {
                     />
                   </div>
                 </div>
-                <p className="text-[10px] text-secondary mt-4 text-center">
+                <p className="text-xs text-secondary mt-4 text-center">
                   سيستخدم الموظف هذه البيانات لتسجيل الدخول للنظام بصلاحيات {getRoleInfo(formEmployee.role || 'cashier').labelAr}
                 </p>
               </div>

@@ -227,11 +227,11 @@ const ChartOfAccounts: React.FC = () => {
                         {language === 'ar' ? account.nameAr : account.nameEn}
                     </span>
 
-                    <span className={`px-2 py-1 rounded-lg text-[10px] font-black ${getTypeColor(account.type)}`}>
+                    <span className={`px-2 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
                         {getTypeName(account.type)}
                     </span>
 
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <button onClick={() => openEditModal(account)} className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors">
                             <Edit3 size={14} />
                         </button>
@@ -265,7 +265,7 @@ const ChartOfAccounts: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'شجرة الحسابات' : 'Chart of Accounts'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -305,27 +305,27 @@ const ChartOfAccounts: React.FC = () => {
             <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
                     <p className="text-2xl font-black text-textPrimary">{stats.total}</p>
-                    <p className="text-[10px] text-secondary font-bold">{language === 'ar' ? 'إجمالي' : 'Total'}</p>
+                    <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'إجمالي' : 'Total'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
                     <p className="text-2xl font-black text-accentBlue">{stats.assets}</p>
-                    <p className="text-[10px] text-secondary font-bold">{language === 'ar' ? 'أصول' : 'Assets'}</p>
+                    <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'أصول' : 'Assets'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
                     <p className="text-2xl font-black text-red-500">{stats.liabilities}</p>
-                    <p className="text-[10px] text-secondary font-bold">{language === 'ar' ? 'خصوم' : 'Liabilities'}</p>
+                    <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'خصوم' : 'Liabilities'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
                     <p className="text-2xl font-black text-purple-500">{stats.equity}</p>
-                    <p className="text-[10px] text-secondary font-bold">{language === 'ar' ? 'ملكية' : 'Equity'}</p>
+                    <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'ملكية' : 'Equity'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
                     <p className="text-2xl font-black text-accentGreen">{stats.revenue}</p>
-                    <p className="text-[10px] text-secondary font-bold">{language === 'ar' ? 'إيرادات' : 'Revenue'}</p>
+                    <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'إيرادات' : 'Revenue'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
                     <p className="text-2xl font-black text-primary">{stats.expenses}</p>
-                    <p className="text-[10px] text-secondary font-bold">{language === 'ar' ? 'مصروفات' : 'Expenses'}</p>
+                    <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'مصروفات' : 'Expenses'}</p>
                 </div>
             </div>
 
@@ -342,11 +342,11 @@ const ChartOfAccounts: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكود' : 'Code'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المستوى' : 'Level'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكود' : 'Code'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المستوى' : 'Level'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -389,7 +389,7 @@ const ChartOfAccounts: React.FC = () => {
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'كود الحساب' : 'Account Code'} *
                                     </label>
                                     <input
@@ -400,7 +400,7 @@ const ChartOfAccounts: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نوع الحساب' : 'Account Type'} *
                                     </label>
                                     <select
@@ -418,7 +418,7 @@ const ChartOfAccounts: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم الحساب (عربي)' : 'Account Name (Arabic)'} *
                                 </label>
                                 <input
@@ -429,7 +429,7 @@ const ChartOfAccounts: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم الحساب (إنجليزي)' : 'Account Name (English)'}
                                 </label>
                                 <input
@@ -440,7 +440,7 @@ const ChartOfAccounts: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الحساب الأب' : 'Parent Account'}
                                 </label>
                                 <select

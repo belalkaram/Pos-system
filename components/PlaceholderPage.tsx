@@ -25,7 +25,7 @@ const PlaceholderPage: React.FC<PlaceholderPageProps> = ({
             <div className="w-24 h-24 bg-primary/10 rounded-3xl flex items-center justify-center mb-6 border border-primary/20">
                 <Icon size={48} className="text-primary" />
             </div>
-            <h1 className="text-3xl font-black text-textPrimary mb-4">
+            <h1 className="text-xl sm:text-2xl font-black text-textPrimary mb-4">
                 {language === 'ar' ? titleAr : titleEn}
             </h1>
             <p className="text-secondary text-lg max-w-md mb-8">

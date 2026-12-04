@@ -36,10 +36,10 @@ const IncomeStatement: React.FC = () => {
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'الإيرادات والمصروفات' : 'Revenue and expenses'}</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <Calendar size={18} className="text-secondary" />
                     <input type="date" value={dateRange.from} onChange={e => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
@@ -47,7 +47,7 @@ const IncomeStatement: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</p><p className="text-2xl font-black text-accentGreen">{incomeData.salesRevenue.toLocaleString()}</p></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'تكلفة المبيعات' : 'COGS'}</p><p className="text-2xl font-black text-red-500">{incomeData.costOfSales.toLocaleString()}</p></div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الربح' : 'Gross Profit'}</p><p className="text-2xl font-black text-accentBlue">{incomeData.grossProfit.toLocaleString()}</p></div>

@@ -91,7 +91,7 @@ const SuppliersSetup: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'تعريف الموردين' : 'Suppliers Setup'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -189,12 +189,12 @@ const SuppliersSetup: React.FC = () => {
                                         <h3 className="font-black text-textPrimary text-lg">{s.name}</h3>
                                         {s.companyName && (
                                             <p className="text-xs text-secondary font-bold flex items-center gap-1">
-                                                <Building size={12} /> {s.companyName}
+                                                <Building size={14} /> {s.companyName}
                                             </p>
                                         )}
                                     </div>
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                     <button
                                         onClick={() => openEditModal(s)}
                                         className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all"
@@ -218,7 +218,7 @@ const SuppliersSetup: React.FC = () => {
                                     <MapPin size={14} /> <span className="font-bold">{s.address || '-'}</span>
                                 </div>
                                 <div className="bg-background rounded-2xl p-4 border border-cardAccent mt-4">
-                                    <p className="text-[10px] text-secondary font-black uppercase tracking-widest mb-1">
+                                    <p className="text-xs text-secondary font-black uppercase tracking-widest mb-1">
                                         {language === 'ar' ? 'الرصيد المستحق' : 'Balance Due'}
                                     </p>
                                     <span className={`text-xl font-black ${s.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
@@ -248,11 +248,11 @@ const SuppliersSetup: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الشركة' : 'Company'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهاتف' : 'Phone'}</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الشركة' : 'Company'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهاتف' : 'Phone'}</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -305,7 +305,7 @@ const SuppliersSetup: React.FC = () => {
 
                         <div className="space-y-5">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم المورد' : 'Supplier Name'} *
                                 </label>
                                 <input
@@ -315,7 +315,7 @@ const SuppliersSetup: React.FC = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'اسم الشركة' : 'Company Name'}
                                 </label>
                                 <input
@@ -325,7 +325,7 @@ const SuppliersSetup: React.FC = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'رقم الهاتف' : 'Phone'}
                                 </label>
                                 <input
@@ -335,7 +335,7 @@ const SuppliersSetup: React.FC = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'العنوان' : 'Address'}
                                 </label>
                                 <input
@@ -345,7 +345,7 @@ const SuppliersSetup: React.FC = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}
                                 </label>
                                 <input

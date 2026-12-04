@@ -117,7 +117,7 @@ const CostCenters: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'مراكز التكلفة' : 'Cost Centers'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -208,7 +208,7 @@ const CostCenters: React.FC = () => {
                                         <p className="text-xs text-secondary">{center.description}</p>
                                     </div>
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                     <button onClick={() => openEditModal(center)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={14} />
                                     </button>
@@ -236,7 +236,7 @@ const CostCenters: React.FC = () => {
                                 <p className="text-xs text-secondary mt-2 text-center">{usagePercent.toFixed(1)}% {language === 'ar' ? 'مستخدم' : 'used'}</p>
                             </div>
 
-                            <div className="flex justify-between items-center">
+                            <div className="flex flex-wrap gap-3 justify-between items-center">
                                 <span className="text-secondary text-sm">{language === 'ar' ? 'المتبقي' : 'Remaining'}</span>
                                 <span className="font-black text-accentGreen">{(center.budget - center.spent).toLocaleString()} {currency}</span>
                             </div>
@@ -267,7 +267,7 @@ const CostCenters: React.FC = () => {
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الكود' : 'Code'} *
                                     </label>
                                     <input
@@ -278,7 +278,7 @@ const CostCenters: React.FC = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الاسم' : 'Name'} *
                                     </label>
                                     <input
@@ -290,7 +290,7 @@ const CostCenters: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الوصف' : 'Description'}
                                 </label>
                                 <input
@@ -301,7 +301,7 @@ const CostCenters: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الميزانية' : 'Budget'}
                                 </label>
                                 <input

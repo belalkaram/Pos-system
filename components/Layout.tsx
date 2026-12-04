@@ -362,7 +362,7 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
               if (e.key === 'Escape') onClose();
             }}
           />
-          <div className="px-2 py-1 bg-cardAccent rounded-lg text-[10px] text-secondary font-black border border-cardAccent uppercase">Esc</div>
+          <div className="px-2 py-1 bg-cardAccent rounded-lg text-xs text-secondary font-black border border-cardAccent uppercase">Esc</div>
         </div>
         <div className="p-2 max-h-[60vh] overflow-y-auto custom-scrollbar">
           {filtered.slice(0, 10).map((r) => (
@@ -377,7 +377,7 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
                 </div>
                 <span className="font-black text-textPrimary">{language === 'ar' ? r.label : r.en}</span>
               </div>
-              <ChevronLeft size={16} className="text-secondary opacity-0 group-hover:opacity-100 transition-all rotate-180" />
+              <ChevronLeft size={16} className="text-secondary opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all rotate-180" />
             </button>
           ))}
         </div>
@@ -549,7 +549,7 @@ const Layout: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen bg-background text-textPrimary font-cairo overflow-hidden relative">
+    <div className="flex h-dvh bg-background text-textPrimary font-cairo overflow-hidden relative">
       <CommandMenu isOpen={isCommandOpen} onClose={() => setIsCommandOpen(false)} />
 
       {isSidebarOpen && <div className="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />}
@@ -585,7 +585,7 @@ const Layout: React.FC = () => {
               {/* عنوان المجموعة */}
               {!isCollapsed && group.labelAr && (
                 <div className="px-6 py-2 mt-4 mb-2">
-                  <h3 className="text-[10px] font-black uppercase tracking-widest text-secondary/60">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-secondary/60">
                     {language === 'ar' ? group.labelAr : group.labelEn}
                   </h3>
                 </div>
@@ -627,7 +627,7 @@ const Layout: React.FC = () => {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-dvh overflow-hidden">
         <header className="h-20 flex items-center justify-between px-4 md:px-8 bg-surface z-30 shrink-0 border-b border-cardAccent">
           <div className="flex items-center gap-4 flex-1">
             <button className="md:hidden p-2 text-textPrimary bg-background rounded-xl border border-cardAccent" onClick={() => setIsSidebarOpen(true)}>
@@ -646,7 +646,7 @@ const Layout: React.FC = () => {
                 className="hidden lg:flex items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"
               >
                 <Search size={14} className="group-hover:text-primary transition-colors" />
-                <span className="text-[10px] font-black uppercase tracking-widest">
+                <span className="text-xs font-black uppercase tracking-widest">
                   {language === 'ar' ? 'بحث (Ctrl+K)' : 'Search (Ctrl+K)'}
                 </span>
               </button>
@@ -654,7 +654,7 @@ const Layout: React.FC = () => {
           </div>
           <div className="flex items-center gap-2 md:gap-4 relative">
             {/* Role Badge */}
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-[10px] font-black text-primary">
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs font-black text-primary">
               <ShieldCheck size={14} />
               {userRole === 'admin' ? (language === 'ar' ? 'مدير النظام' : 'Admin') :
                 userRole === 'manager' ? (language === 'ar' ? 'مدير' : 'Manager') :
@@ -670,14 +670,14 @@ const Layout: React.FC = () => {
             </button>
 
             <button onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')} className="p-2 md:p-3 rounded-2xl bg-background text-secondary hover:text-primary transition-colors border border-cardAccent">
-              <span className="text-[10px] md:text-xs font-bold uppercase">{language === 'en' ? 'AR' : 'EN'}</span>
+              <span className="text-xs md:text-xs font-bold uppercase">{language === 'en' ? 'AR' : 'EN'}</span>
             </button>
 
             {/* User Info Card */}
             <div className="flex items-center gap-3 bg-background px-2 md:px-4 py-1.5 md:py-2 rounded-2xl border border-cardAccent">
               <div className="text-left rtl:text-right hidden sm:block">
                 <p className="text-xs font-black text-textPrimary">{user || 'Admin'}</p>
-                <p className="text-[10px] text-secondary font-bold">
+                <p className="text-xs text-secondary font-bold">
                   {userRole === 'admin' ? (language === 'ar' ? 'مدير النظام' : 'System Admin') :
                     userRole === 'manager' ? (language === 'ar' ? 'مدير' : 'Manager') :
                       userRole === 'accountant' ? (language === 'ar' ? 'محاسب' : 'Accountant') :

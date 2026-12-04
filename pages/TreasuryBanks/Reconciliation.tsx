@@ -22,7 +22,7 @@ const BankReconciliation: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
-            <div><h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
+            <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
 
             <div className="grid grid-cols-2 gap-6">
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent">

@@ -27,7 +27,7 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const sizes = {
-    sm: 'px-4 py-2 text-[10px]',
+    sm: 'px-4 py-2 text-xs',
     md: 'px-6 py-3.5 text-xs',
     lg: 'px-8 py-4 text-base'
   };
@@ -58,7 +58,7 @@ export const Badge: React.FC<{ children: React.ReactNode, variant?: 'primary' | 
     success: 'bg-accentGreen/10 text-accentGreen border-accentGreen/20'
   };
   return (
-    <span className={`px-2 py-1 rounded-lg text-[9px] font-black border ${styles[variant]}`}>
+    <span className={`px-2 py-1 rounded-lg text-xs font-black border ${styles[variant]}`}>
       {children}
     </span>
   );

@@ -39,9 +39,9 @@ const Warehouses: React.FC = () => {
 
   return (
     <div className="space-y-8 pb-12 font-cairo">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-          <h2 className="text-3xl font-black text-white">{t('warehouses')}</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-white">{t('warehouses')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">إدارة مواقع التخزين والتوزيع المكاني</p>
         </div>
         <Button onClick={handleOpenAdd} className="gap-2">
@@ -59,7 +59,7 @@ const Warehouses: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-black text-white text-lg">{w.name}</h3>
-                  <p className="text-xs text-secondary font-bold flex items-center gap-1"><MapPin size={12} /> {w.location || 'غير محدد'}</p>
+                  <p className="text-xs text-secondary font-bold flex items-center gap-1"><MapPin size={14} /> {w.location || 'غير محدد'}</p>
                 </div>
               </div>
             </div>
@@ -84,11 +84,11 @@ const Warehouses: React.FC = () => {
           <Modal.Body>
             <div className="space-y-4">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
+                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
                 <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="مثال: المخزن الرئيسي" autoFocus />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('location')}</label>
+                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('location')}</label>
                 <Input value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} placeholder="مثال: الطابق الأرضي - خلف المطبخ" />
               </div>
             </div>

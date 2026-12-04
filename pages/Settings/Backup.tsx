@@ -53,7 +53,7 @@ const Backup: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
-            <div><h2 className="text-3xl font-black text-textPrimary">{ar ? 'النسخ الاحتياطي' : 'Backup'}</h2><p className="text-secondary text-xs mt-1 font-bold">{ar ? 'حماية بياناتك' : 'Protect your data'}</p></div>
+            <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{ar ? 'النسخ الاحتياطي' : 'Backup'}</h2><p className="text-secondary text-xs mt-1 font-bold">{ar ? 'حماية بياناتك' : 'Protect your data'}</p></div>
 
             {lastAuto && <div className="bg-accentGreen/10 border border-accentGreen/20 rounded-2xl p-4 flex items-center gap-3"><Clock size={20} className="text-accentGreen" /><span className="text-accentGreen font-bold">{ar ? 'آخر نسخة تلقائية:' : 'Last automatic backup:'} {new Date(lastAuto.mtime).toLocaleString(ar ? 'ar-SA' : 'en-US')}</span></div>}
             {message && <div className={`rounded-2xl p-4 text-sm font-bold break-all ${message.type === 'ok' ? 'bg-accentGreen/10 text-accentGreen border border-accentGreen/20' : 'bg-red-500/10 text-red-500 border border-red-500/20'}`}>{message.text}</div>}

@@ -111,7 +111,7 @@ const SupplierPayments: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'مدفوعات الموردين' : 'Supplier Payments'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -201,11 +201,11 @@ const SupplierPayments: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'طباعة' : 'Print'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'طباعة' : 'Print'}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -271,7 +271,7 @@ const SupplierPayments: React.FC = () => {
                         <div className="space-y-6">
                             {/* اختيار المورد */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المورد' : 'Supplier'} *
                                 </label>
                                 <select
@@ -294,7 +294,7 @@ const SupplierPayments: React.FC = () => {
                             {/* الرصيد الحالي */}
                             {selectedSupplier && (
                                 <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4">
-                                    <p className="text-[10px] text-red-400 font-black uppercase mb-1">
+                                    <p className="text-xs text-red-400 font-black uppercase mb-1">
                                         {language === 'ar' ? 'المبلغ المستحق للمورد' : 'Amount Due'}
                                     </p>
                                     <p className="text-2xl font-black text-red-500">
@@ -305,7 +305,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* المبلغ */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid'} *
                                 </label>
                                 <input
@@ -319,7 +319,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* طريقة الدفع */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'طريقة الدفع' : 'Payment Method'}
                                 </label>
                                 <select
@@ -335,7 +335,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* التاريخ */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'التاريخ' : 'Date'}
                                 </label>
                                 <input
@@ -348,7 +348,7 @@ const SupplierPayments: React.FC = () => {
 
                             {/* البيان */}
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'البيان' : 'Description'}
                                 </label>
                                 <input

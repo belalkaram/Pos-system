@@ -53,7 +53,7 @@ const Subscriptions: React.FC = () => {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
                     {mockPlans.map(plan => (
                         <div key={plan.id} className="sa-glass-card" style={{ padding: '32px', position: 'relative', border: plan.isPopular ? '2px solid var(--sa-accent-primary)' : undefined }}>
-                            {plan.isPopular && <div style={{ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', background: 'var(--sa-accent-gradient)', padding: '4px 16px', borderRadius: '20px', fontSize: '11px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '6px' }}><Star size={12} /> Popular</div>}
+                            {plan.isPopular && <div style={{ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', background: 'var(--sa-accent-gradient)', padding: '4px 16px', borderRadius: '20px', fontSize: '11px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '6px' }}><Star size={14} /> Popular</div>}
                             <div style={{ textAlign: 'center', marginBottom: '24px' }}>
                                 <h3 style={{ fontSize: '24px', fontWeight: 800 }}>{plan.name}</h3>
                                 <p style={{ color: 'var(--sa-text-secondary)' }}>{plan.nameAr}</p>

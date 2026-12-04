@@ -227,7 +227,7 @@ const Reports: React.FC = () => {
               <button
                 key={r.id}
                 onClick={() => setQuickRange(r.id as any)}
-                className="flex-1 sm:px-4 py-2 text-[11px] font-black text-secondary hover:text-white rounded-xl transition-all hover:bg-white/5 active:scale-95"
+                className="flex-1 sm:px-4 py-2 text-xs font-black text-secondary hover:text-white rounded-xl transition-all hover:bg-white/5 active:scale-95"
               >
                 {r.label}
               </button>
@@ -236,7 +236,7 @@ const Reports: React.FC = () => {
 
           <div className="flex items-center gap-4 bg-background/80 px-6 py-3 rounded-2xl border border-white/10 shadow-inner group hover:border-primary/30 transition-all w-full sm:w-auto">
             <div className="flex flex-col">
-              <span className="text-[9px] font-black text-primary uppercase mb-1">من تاريخ</span>
+              <span className="text-xs font-black text-primary uppercase mb-1">من تاريخ</span>
               <input
                 type="date"
                 className="bg-transparent text-sm font-black text-white border-none outline-none focus:ring-0 p-0 cursor-pointer"
@@ -246,7 +246,7 @@ const Reports: React.FC = () => {
             </div>
             <div className="h-8 w-px bg-white/10 mx-2" />
             <div className="flex flex-col">
-              <span className="text-[9px] font-black text-primary uppercase mb-1">إلى تاريخ</span>
+              <span className="text-xs font-black text-primary uppercase mb-1">إلى تاريخ</span>
               <input
                 type="date"
                 className="bg-transparent text-sm font-black text-white border-none outline-none focus:ring-0 p-0 cursor-pointer"
@@ -291,7 +291,7 @@ const Reports: React.FC = () => {
       {/* Report Modal Viewer */}
       {isViewOpen && selectedReport && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/90 backdrop-blur-2xl p-4 md:p-10">
-          <div className="bg-surface w-full max-w-7xl h-full max-h-[92vh] rounded-[50px] border border-white/10 shadow-[0_0_100px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col animate-in zoom-in fade-in duration-500">
+          <div className="bg-surface w-full max-w-7xl h-full max-h-[92dvh] rounded-3xl border border-white/10 shadow-[0_0_100px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col animate-in zoom-in fade-in duration-500">
             {/* Modal Header */}
             <div className="p-10 border-b border-white/5 flex flex-col md:flex-row justify-between items-center gap-6 bg-background/30 backdrop-blur-md">
               <div className="flex items-center gap-6">
@@ -299,7 +299,7 @@ const Reports: React.FC = () => {
                   {reportTypes.find(r => r.id === selectedReport)?.icon && React.createElement(reportTypes.find(r => r.id === selectedReport)!.icon, { size: 32 })}
                 </div>
                 <div>
-                  <h3 className="text-3xl font-black text-white">{reportTypes.find(r => r.id === selectedReport)?.name}</h3>
+                  <h3 className="text-xl sm:text-2xl font-black text-white">{reportTypes.find(r => r.id === selectedReport)?.name}</h3>
                   <div className="flex items-center gap-3 mt-1">
                     <span className="text-xs text-secondary font-bold">تحليل الفترة من</span>
                     <span className="px-3 py-1 bg-white/5 rounded-lg text-xs font-black text-white">{dateRange.start}</span>
@@ -471,7 +471,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
                 <tr key={t.id} className={isPrint ? 'border-b' : 'hover:bg-white/5 transition-colors'}>
                   <td className="px-6 py-5 text-xs opacity-60">{new Date(t.date).toLocaleDateString()}</td>
                   <td className={`px-6 py-5 text-center font-black ${t.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
-                    <span className={`px-3 py-1 rounded-lg text-[10px] ${t.type === 'income' ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>
+                    <span className={`px-3 py-1 rounded-lg text-xs ${t.type === 'income' ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>
                       {t.type === 'income' ? 'إيداع' : 'صرف'}
                     </span>
                   </td>
@@ -553,7 +553,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
                 return (
                   <tr key={item.id} className={isPrint ? 'border-b' : 'hover:bg-white/5 transition-colors'}>
                     <td className="px-6 py-5 font-bold">{language === 'ar' ? item.nameAr : item.nameEn}</td>
-                    <td className="px-6 py-5 text-center font-black">{qty} <span className="text-[10px] text-secondary">{item.unit}</span></td>
+                    <td className="px-6 py-5 text-center font-black">{qty} <span className="text-xs text-secondary">{item.unit}</span></td>
                     <td className="px-6 py-5 text-center text-xs opacity-70">{item.costPerUnit}</td>
                     <td className="px-6 py-5 text-left font-black text-orange-400">{(qty * item.costPerUnit).toLocaleString()} {currency}</td>
                   </tr>
@@ -601,7 +601,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
 
 const SummaryCard = ({ title, value, currency, color }: any) => (
   <div className="bg-background/40 p-8 rounded-[32px] border border-white/5 shadow-inner">
-    <p className="text-[10px] font-black text-secondary uppercase tracking-widest mb-3">{title}</p>
+    <p className="text-xs font-black text-secondary uppercase tracking-widest mb-3">{title}</p>
     <h4 className={`text-3xl font-black ${color}`}>
       {typeof value === 'number' ? value.toLocaleString() : value}
       <span className="text-xs ml-1 opacity-50">{currency}</span>

@@ -63,7 +63,7 @@ const Inventory: React.FC = () => {
         <div className="space-y-8 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">{t('inventory')}</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('inventory')}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">إدارة المواد الخام والكميات المتوفرة</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -91,7 +91,7 @@ const Inventory: React.FC = () => {
                     <Filter size={14} className="text-secondary mr-3 shrink-0" />
                     <button
                         onClick={() => setWarehouseFilter('all')}
-                        className={`px-6 py-2 rounded-xl text-[10px] font-black transition-all whitespace-nowrap ${warehouseFilter === 'all' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
+                        className={`px-6 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap ${warehouseFilter === 'all' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
                     >
                         كل المخازن
                     </button>
@@ -99,7 +99,7 @@ const Inventory: React.FC = () => {
                         <button
                             key={w.id}
                             onClick={() => setWarehouseFilter(w.id)}
-                            className={`px-6 py-2 rounded-xl text-[10px] font-black transition-all whitespace-nowrap ${warehouseFilter === w.id ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
+                            className={`px-6 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap ${warehouseFilter === w.id ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
                         >
                             {w.name}
                         </button>
@@ -113,7 +113,7 @@ const Inventory: React.FC = () => {
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-right">
-                            <thead className="text-[10px] text-secondary uppercase bg-background/50 border-b border-cardAccent">
+                            <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                                 <tr>
                                     <th className="px-8 py-6 font-black">اسم المادة</th>
                                     <th className="px-8 py-6 font-black text-center">الكمية الإجمالية</th>
@@ -133,7 +133,7 @@ const Inventory: React.FC = () => {
                                                     <div className={`w-1.5 h-10 rounded-full ${isCritical ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)]' : 'bg-accentGreen'}`} />
                                                     <div>
                                                         <p className="font-black text-textPrimary text-base">{language === 'ar' ? item.nameAr : item.nameEn}</p>
-                                                        <p className="text-[10px] text-secondary font-bold uppercase mt-0.5">{item.unit}</p>
+                                                        <p className="text-xs text-secondary font-bold uppercase mt-0.5">{item.unit}</p>
                                                     </div>
                                                 </div>
                                             </td>
@@ -146,7 +146,7 @@ const Inventory: React.FC = () => {
                                             <td className="px-8 py-6 text-secondary font-bold">{item.minLevel} {item.unit}</td>
                                             <td className="px-8 py-6 font-black text-textPrimary">{item.costPerUnit} {currency}</td>
                                             <td className="px-8 py-6">
-                                                <div className="flex gap-2 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <div className="flex gap-2 justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                     <button onClick={(e) => handleOpenEdit(e, item)} className="p-3 bg-surface border border-cardAccent text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all"><Edit size={16} /></button>
                                                     <button onClick={(e) => { e.stopPropagation(); deleteInventoryItem(item.id); }} className="p-3 bg-surface border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
                                                 </div>
@@ -167,18 +167,18 @@ const Inventory: React.FC = () => {
                         <div className="space-y-6">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">اسم المادة (عربي)</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المادة (عربي)</label>
                                     <Input value={formItem.nameAr} onChange={e => setFormItem({ ...formItem, nameAr: e.target.value })} placeholder="مثال: طحين ابيض" />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">اسم المادة (إنجليزي)</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المادة (إنجليزي)</label>
                                     <Input value={formItem.nameEn} onChange={e => setFormItem({ ...formItem, nameEn: e.target.value })} placeholder="e.g. White Flour" />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">وحدة القياس</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">وحدة القياس</label>
                                     <select
                                         className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
                                         value={formItem.unit}
@@ -194,13 +194,13 @@ const Inventory: React.FC = () => {
                                     </select>
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">حد التنبيه (Low Stock Alert)</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">حد التنبيه (Low Stock Alert)</label>
                                     <Input type="number" value={formItem.minLevel} onChange={e => setFormItem({ ...formItem, minLevel: Number(e.target.value) })} />
                                 </div>
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">تكلفة الوحدة الواحدة</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">تكلفة الوحدة الواحدة</label>
                                 <Input type="number" value={formItem.costPerUnit} onChange={e => setFormItem({ ...formItem, costPerUnit: Number(e.target.value) })} />
                             </div>
 
@@ -210,7 +210,7 @@ const Inventory: React.FC = () => {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         {warehouses.map(w => (
                                             <div key={w.id} className="space-y-1">
-                                                <label className="text-[9px] font-bold text-secondary">{w.name}</label>
+                                                <label className="text-xs font-bold text-secondary">{w.name}</label>
                                                 <Input
                                                     type="number"
                                                     placeholder="0"
@@ -240,7 +240,7 @@ const Inventory: React.FC = () => {
                 <div className="fixed inset-0 z-[120] flex items-center justify-center bg-background/90 backdrop-blur-2xl p-6">
                     <div className="bg-surface rounded-[48px] border border-cardAccent w-full max-w-2xl shadow-2xl p-12 animate-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-10">
-                            <h3 className="text-3xl font-black text-textPrimary flex items-center gap-4">
+                            <h3 className="text-xl sm:text-2xl font-black text-textPrimary flex items-center gap-4">
                                 <ArrowRightLeft className="text-primary" size={32} /> نقل مخزون بين المواقع
                             </h3>
                             <button onClick={() => setShowTransferModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={32} /></button>
@@ -249,28 +249,28 @@ const Inventory: React.FC = () => {
                         <div className="space-y-8">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-3">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-3">المادة الخام</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">المادة الخام</label>
                                     <select className="w-full p-5 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
                                         <option value="">اختر المادة...</option>
                                         {inventory.map(i => <option key={i.id} value={i.id}>{i.nameAr}</option>)}
                                     </select>
                                 </div>
                                 <div className="space-y-3">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-3">الكمية</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">الكمية</label>
                                     <Input type="number" placeholder="0.00" className="p-5 h-auto text-xl font-black" onChange={e => setTransferData({ ...transferData, quantity: Number(e.target.value) })} />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="space-y-3">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-3">من موقع</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">من موقع</label>
                                     <select className="w-full p-5 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
                                         <option value="">المصدر</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                     </select>
                                 </div>
                                 <div className="space-y-3">
-                                    <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-3">إلى موقع</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">إلى موقع</label>
                                     <select className="w-full p-5 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
                                         <option value="">الوجهة</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}

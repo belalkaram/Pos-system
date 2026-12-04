@@ -211,7 +211,7 @@ const Menu: React.FC = () => {
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'إدارة المنيو' : 'Menu Management'}</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'إدارة المنيو' : 'Menu Management'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">تحكم في الأصناف، الأحجام، والإضافات</p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -252,7 +252,7 @@ const Menu: React.FC = () => {
                                     <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white bg-primary/20 shadow-lg">
                                         <UtensilsCrossed size={20} className="text-primary" />
                                     </div>
-                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                         <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-primary rounded-xl transition-all"><Edit3 size={16} /></button>
                                         <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-red-500 rounded-xl transition-all"><Trash2 size={16} /></button>
                                     </div>
@@ -260,14 +260,14 @@ const Menu: React.FC = () => {
                                 <div className="relative z-10">
                                     <h3 className="font-black text-textPrimary text-lg mb-1 truncate">{language === 'ar' ? item.nameAr : item.nameEn}</h3>
                                     <div className="flex items-center gap-2 mb-4">
-                                        <span className="text-[10px] font-black text-secondary uppercase tracking-widest bg-background px-2 py-1 rounded-md border border-cardAccent">
+                                        <span className="text-xs font-black text-secondary uppercase tracking-widest bg-background px-2 py-1 rounded-md border border-cardAccent">
                                             {category ? (language === 'ar' ? category.nameAr : category.nameEn) : 'بدون قسم'}
                                         </span>
                                     </div>
                                     <p className="text-2xl font-black text-primary">{item.basePrice} <span className="text-xs text-secondary font-bold">{currency}</span></p>
                                     <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar">
-                                        {item.variants.length > 0 && <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-[8px] font-black rounded-lg border border-accentBlue/20">+{item.variants.length} أحجام</span>}
-                                        {item.addons.length > 0 && <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-[8px] font-black rounded-lg border border-accentGreen/20">+{item.addons.length} إضافات</span>}
+                                        {item.variants.length > 0 && <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg border border-accentBlue/20">+{item.variants.length} أحجام</span>}
+                                        {item.addons.length > 0 && <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg border border-accentGreen/20">+{item.addons.length} إضافات</span>}
                                     </div>
                                 </div>
                                 <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-colors" />
@@ -283,12 +283,12 @@ const Menu: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الصنف</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">القسم</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">السعر</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الأحجام</th>
-                                <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">الإضافات</th>
-                                <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الصنف</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">القسم</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">السعر</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الأحجام</th>
+                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الإضافات</th>
+                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -365,9 +365,9 @@ const Menu: React.FC = () => {
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">2</div>
                                         <div>
                                             <p className="font-black text-textPrimary text-sm">رفع المنيو للقالب المثالي</p>
-                                            <p className="text-[10px] text-secondary mt-1">ادخل للرابط، ارفع (صورة المنيو) و (قالب الدمج) معاً</p>
-                                            <a href="https://ai.studio/apps/drive/1kJDFfJQCG0NuUFHyZ-k1d23KB9LjMm1m?fullscreenApplet=true" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 bg-primary text-background px-4 py-2 rounded-xl font-black text-[10px] hover:opacity-90 transition-all shadow-lg glow-primary">
-                                                فتح محول الذكاء الاصطناعي <ExternalLink size={12} />
+                                            <p className="text-xs text-secondary mt-1">ادخل للرابط، ارفع (صورة المنيو) و (قالب الدمج) معاً</p>
+                                            <a href="https://ai.studio/apps/drive/1kJDFfJQCG0NuUFHyZ-k1d23KB9LjMm1m?fullscreenApplet=true" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 bg-primary text-background px-4 py-2 rounded-xl font-black text-xs hover:opacity-90 transition-all shadow-lg glow-primary">
+                                                فتح محول الذكاء الاصطناعي <ExternalLink size={14} />
                                             </a>
                                         </div>
                                     </div>
@@ -375,14 +375,14 @@ const Menu: React.FC = () => {
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">3</div>
                                         <div>
                                             <p className="font-black text-textPrimary text-sm">توليد وتحميل الملف</p>
-                                            <p className="text-[10px] text-secondary mt-1">اضغط على زرار (توليد الملف) في الموقع الخارجي وحمّل النتيجة</p>
+                                            <p className="text-xs text-secondary mt-1">اضغط على زرار (توليد الملف) في الموقع الخارجي وحمّل النتيجة</p>
                                         </div>
                                     </div>
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">4</div>
                                         <div>
                                             <p className="font-black text-textPrimary text-sm">الرفع النهائي هنا</p>
-                                            <p className="text-[10px] text-secondary mt-1">استخدم زر الرفع على اليسار لرفع الملف الذي تم توليده</p>
+                                            <p className="text-xs text-secondary mt-1">استخدم زر الرفع على اليسار لرفع الملف الذي تم توليده</p>
                                         </div>
                                     </div>
                                 </div>
@@ -436,21 +436,21 @@ const Menu: React.FC = () => {
                             <div className="space-y-6">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('nameAr')}</label>
+                                        <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('nameAr')}</label>
                                         <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('nameEn')}</label>
+                                        <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('nameEn')}</label>
                                         <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
                                     </div>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
+                                        <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
                                         <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('category')}</label>
+                                        <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('category')}</label>
                                         <select className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
                                             {categories.map(c => <option key={c.id} value={c.id}>{language === 'ar' ? c.nameAr : c.nameEn}</option>)}
                                         </select>
@@ -509,7 +509,7 @@ const Menu: React.FC = () => {
                                                     value={item.quantity}
                                                     onChange={(e) => updateRecipeItem(idx, 'quantity', Number(e.target.value))}
                                                 />
-                                                <span className="text-[10px] text-secondary w-8">
+                                                <span className="text-xs text-secondary w-8">
                                                     {inventory.find(i => i.id === item.inventoryItemId)?.unit || '-'}
                                                 </span>
                                             </div>

@@ -61,7 +61,7 @@ const SalesTeamDashboard: React.FC = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                 <div>
-                    <h2 className="text-3xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
                         {language === 'ar' ? 'لوحة فريق المبيعات' : 'Sales Team Dashboard'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -181,11 +181,11 @@ const SalesTeamDashboard: React.FC = () => {
                                 <p className="text-secondary text-sm mb-3">{topAgent.phone}</p>
                                 <div className="flex gap-4">
                                     <div>
-                                        <p className="text-[10px] text-secondary font-bold uppercase">{language === 'ar' ? 'المحقق' : 'Achieved'}</p>
+                                        <p className="text-xs text-secondary font-bold uppercase">{language === 'ar' ? 'المحقق' : 'Achieved'}</p>
                                         <p className="text-lg font-black text-accentGreen">{topAgent.achieved.toLocaleString()} {currency}</p>
                                     </div>
                                     <div>
-                                        <p className="text-[10px] text-secondary font-bold uppercase">{language === 'ar' ? 'النسبة' : 'Rate'}</p>
+                                        <p className="text-xs text-secondary font-bold uppercase">{language === 'ar' ? 'النسبة' : 'Rate'}</p>
                                         <p className="text-lg font-black text-primary">{((topAgent.achieved / topAgent.target) * 100).toFixed(0)}%</p>
                                     </div>
                                 </div>
@@ -205,11 +205,11 @@ const SalesTeamDashboard: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المندوب' : 'Agent'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهدف' : 'Target'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المحقق' : 'Achieved'}</th>
-                            <th className="text-center p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النسبة' : 'Rate'}</th>
-                            <th className="text-right p-5 text-[10px] font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العمولة' : 'Commission'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المندوب' : 'Agent'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهدف' : 'Target'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المحقق' : 'Achieved'}</th>
+                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النسبة' : 'Rate'}</th>
+                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العمولة' : 'Commission'}</th>
                         </tr>
                     </thead>
                     <tbody>

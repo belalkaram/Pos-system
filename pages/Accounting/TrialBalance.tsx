@@ -21,11 +21,11 @@ const TrialBalance: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div>
-                <h2 className="text-3xl font-black text-textPrimary">{language === 'ar' ? 'ميزان المراجعة' : 'Trial Balance'}</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'ميزان المراجعة' : 'Trial Balance'}</h2>
                 <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'ملخص أرصدة الحسابات' : 'Summary of account balances'}</p>
             </div>
 
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
                         <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center"><TrendingUp className="text-accentBlue" size={24} /></div>
@@ -49,10 +49,10 @@ const TrialBalance: React.FC = () => {
             <div className="bg-surface rounded-[32px] border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'رقم الحساب' : 'Account No.'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'مدين' : 'Debit'}</th>
-                        <th className="text-right p-5 text-[10px] font-black text-secondary uppercase">{language === 'ar' ? 'دائن' : 'Credit'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'رقم الحساب' : 'Account No.'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'مدين' : 'Debit'}</th>
+                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'دائن' : 'Credit'}</th>
                     </tr></thead>
                     <tbody>
                         {trialBalanceData.items.length === 0 ? (

@@ -17,9 +17,9 @@ const StatCard = ({ title, value, icon: Icon, colorClass, subtitle }: any) => (
   <div className="bg-surface p-6 rounded-[32px] border border-cardAccent relative overflow-hidden group shadow-sm hover:shadow-md transition-all duration-300">
     <div className="flex justify-between items-start relative z-10">
       <div className="space-y-2">
-        <p className="text-secondary text-[10px] font-black uppercase tracking-widest">{title}</p>
+        <p className="text-secondary text-xs font-black uppercase tracking-widest">{title}</p>
         <h3 className={`text-2xl font-black ${colorClass}`}>{value}</h3>
-        {subtitle && <p className="text-[10px] text-secondary font-bold">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-secondary font-bold">{subtitle}</p>}
       </div>
       <div className={`p-4 rounded-2xl bg-background border border-cardAccent ${colorClass.replace('text-', 'text-opacity-20 ')} group-hover:scale-110 transition-transform`}>
         <Icon size={24} />
@@ -115,12 +115,12 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-700 font-cairo">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-          <h2 className="text-3xl font-black text-textPrimary">{t('dashboard')}</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('dashboard')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">تحليلات الأداء المالي والعمليات المباشرة</p>
         </div>
-        <div className="flex items-center gap-2 px-4 py-2 bg-accentGreen/10 border border-accentGreen/20 rounded-2xl text-accentGreen text-[10px] font-black uppercase">
+        <div className="flex items-center gap-2 px-4 py-2 bg-accentGreen/10 border border-accentGreen/20 rounded-2xl text-accentGreen text-xs font-black uppercase">
           <Zap size={14} className="animate-pulse" /> مباشر
         </div>
       </div>
@@ -177,12 +177,12 @@ const Dashboard: React.FC = () => {
                     </svg>
                     <div className="absolute flex flex-col items-center">
                         <span className="text-2xl font-black text-textPrimary">{categoryDistribution[0].percentage}%</span>
-                        <span className="text-[7px] font-black text-secondary uppercase tracking-tighter truncate max-w-[60px]">{categoryDistribution[0].name}</span>
+                        <span className="text-xs font-black text-secondary uppercase tracking-tighter truncate max-w-[60px]">{categoryDistribution[0].name}</span>
                     </div>
                 </div>
                 <div className="w-full space-y-2 max-h-[140px] overflow-y-auto no-scrollbar">
                     {categoryDistribution.map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-center text-[10px] font-bold bg-background/40 p-2.5 rounded-xl border border-white/5">
+                      <div key={idx} className="flex justify-between items-center text-xs font-bold bg-background/40 p-2.5 rounded-xl border border-white/5">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
                             <span className="text-textPrimary font-black truncate">{item.name}</span>
@@ -211,11 +211,11 @@ const Dashboard: React.FC = () => {
                   <div key={idx} className="space-y-2">
                       <div className="flex justify-between items-end">
                           <div className="flex items-center gap-3">
-                              <span className="text-[10px] font-black text-secondary bg-background w-6 h-6 flex items-center justify-center rounded-lg border border-cardAccent">#{idx+1}</span>
+                              <span className="text-xs font-black text-secondary bg-background w-6 h-6 flex items-center justify-center rounded-lg border border-cardAccent">#{idx+1}</span>
                               <span className="text-sm font-black text-textPrimary">{prod.name}</span>
                           </div>
                           <div className="text-right">
-                              <span className="text-xs font-black text-textPrimary">{prod.qty} <span className="text-[10px] text-secondary font-bold">طلب</span></span>
+                              <span className="text-xs font-black text-textPrimary">{prod.qty} <span className="text-xs text-secondary font-bold">طلب</span></span>
                           </div>
                       </div>
                       <div className="h-2 w-full bg-background rounded-full overflow-hidden border border-cardAccent">
@@ -240,8 +240,8 @@ const Dashboard: React.FC = () => {
                       <span className="text-sm font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</span>
                    </div>
                    <div className="text-left">
-                       <p className="text-[10px] font-black text-red-500">المتبقي: {Object.values(item.warehouseQuantities).reduce((a: number, b: number) => a + b, 0)} {item.unit}</p>
-                       <p className="text-[8px] text-secondary font-bold">حد الأمان: {item.minLevel}</p>
+                       <p className="text-xs font-black text-red-500">المتبقي: {Object.values(item.warehouseQuantities).reduce((a: number, b: number) => a + b, 0)} {item.unit}</p>
+                       <p className="text-xs text-secondary font-bold">حد الأمان: {item.minLevel}</p>
                    </div>
                 </div>
               ))}
@@ -266,13 +266,13 @@ const Dashboard: React.FC = () => {
                          <ShoppingBag size={18} />
                       </div>
                       <div>
-                         <p className="text-[10px] font-black text-secondary">فاتورة #{order.id.slice(-4)}</p>
+                         <p className="text-xs font-black text-secondary">فاتورة #{order.id.slice(-4)}</p>
                          <p className="text-xs font-black text-textPrimary">{new Date(order.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p>
                       </div>
                    </div>
                    <div className="text-left">
                        <p className="text-sm font-black text-accentGreen">{order.total.toLocaleString()} {currency}</p>
-                       <span className="text-[8px] px-2 py-0.5 bg-accentGreen/10 text-accentGreen rounded-md font-black">{t(order.paymentMethod as any)}</span>
+                       <span className="text-xs px-2 py-0.5 bg-accentGreen/10 text-accentGreen rounded-md font-black">{t(order.paymentMethod as any)}</span>
                    </div>
                 </div>
               ))}
