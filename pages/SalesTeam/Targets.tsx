@@ -1,8 +1,9 @@
 // فريق المبيعات - أهداف المندوبين
 // تعريف وإدارة الأهداف الشهرية للمندوبين
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import { agentMonthSales } from '../../services/salesTeam';
 import { useData } from '../../context/DataContext';
 import {
     Target, Search, Plus, XCircle, Trash2, Edit3,
@@ -21,7 +22,10 @@ interface SalesTarget {
 
 const SalesTargets: React.FC = () => {
     const { language } = useLanguage();
-    const { settings } = useData();
+    const { settings, orders } = useData();
+    const agentNames: string[] = useMemo(() => (JSON.parse(localStorage.getItem('sales_agents_list') || '[]') as any[]).filter(a => a.isActive !== false).map(a => a.name), []);
+    // achieved is computed from the agent's real orders in the target month, not typed
+    const achievedOf = (target: { agentName: string; month: string }) => agentMonthSales(orders as any, target.agentName, target.month);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [targets, setTargets] = useState<SalesTarget[]>(() => {
@@ -210,7 +214,8 @@ const SalesTargets: React.FC = () => {
                             </tr>
                         ) : (
                             filteredTargets.map(target => {
-                                const rate = target.targetAmount > 0 ? (target.achievedAmount / target.targetAmount) * 100 : 0;
+                                const achieved = achievedOf(target);
+                                const rate = target.targetAmount > 0 ? (achieved / target.targetAmount) * 100 : 0;
                                 return (
                                     <tr key={target.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
                                         <td className="p-5">
@@ -223,7 +228,7 @@ const SalesTargets: React.FC = () => {
                                         </td>
                                         <td className="p-5"><span className="text-secondary font-bold">{target.month}</span></td>
                                         <td className="p-5"><span className="font-black text-textPrimary">{target.targetAmount.toLocaleString()} {currency}</span></td>
-                                        <td className="p-5"><span className="font-black text-accentGreen">{target.achievedAmount.toLocaleString()} {currency}</span></td>
+                                        <td className="p-5"><span className="font-black text-accentGreen">{achieved.toLocaleString()} {currency}</span></td>
                                         <td className="p-5 text-center">
                                             <span className={`px-3 py-1 rounded-full text-xs font-black ${rate >= 100 ? 'bg-accentGreen/10 text-accentGreen' : rate >= 70 ? 'bg-primary/10 text-primary' : 'bg-red-500/10 text-red-500'}`}>
                                                 {rate.toFixed(0)}%
@@ -262,10 +267,12 @@ const SalesTargets: React.FC = () => {
                                     {language === 'ar' ? 'اسم المندوب' : 'Agent Name'} *
                                 </label>
                                 <input
+                                    list="agent-names"
                                     className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.agentName}
                                     onChange={e => setFormData({ ...formData, agentName: e.target.value })}
                                 />
+                                <datalist id="agent-names">{agentNames.map(n => <option key={n} value={n} />)}</datalist>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">

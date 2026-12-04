@@ -4,6 +4,7 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToastStore } from '../../store/toastStore';
 import {
     Percent, Search, Plus, XCircle, Trash2,
     User, DollarSign, Calendar
@@ -20,7 +21,8 @@ interface EarnedDiscount {
 }
 
 const SupplierDiscounts: React.FC = () => {
-    const { suppliers, settings } = useData();
+    const { suppliers, settings, postSupplierDiscount, undoSupplierDiscount } = useData();
+    const { addToast } = useToastStore();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -66,6 +68,9 @@ const SupplierDiscounts: React.FC = () => {
             type: formData.type
         };
 
+        // the discount is real money: it lowers the supplier's balance and posts Dr AP / Cr other income
+        const r = postSupplierDiscount({ id: `SD-${newDiscount.id}`, supplierId: supplier.id, amount: newDiscount.amount, reason: newDiscount.reason });
+        if (r && !r.ok) { addToast(r.message || 'تعذر تسجيل الخصم', 'error'); return; }
         saveDiscounts([...discounts, newDiscount]);
         closeModal();
     };
@@ -77,7 +82,9 @@ const SupplierDiscounts: React.FC = () => {
 
     const handleDelete = (id: string) => {
         if (confirm(language === 'ar' ? 'هل تريد حذف هذا الخصم؟' : 'Delete this discount?')) {
-            saveDiscounts(discounts.filter(d => d.id !== id));
+            const d = discounts.find(x => x.id === id);
+            if (d) undoSupplierDiscount(`SD-${d.id}`, d.amount, d.supplierId);
+            saveDiscounts(discounts.filter(x => x.id !== id));
         }
     };
 

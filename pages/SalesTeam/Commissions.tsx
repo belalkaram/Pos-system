@@ -3,6 +3,8 @@
 
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToastStore } from '../../store/toastStore';
+import { commissionRows, AgentLite, PaidCommission } from '../../services/salesTeam';
 import { useData } from '../../context/DataContext';
 import {
     DollarSign, Search, Calculator, User, Calendar,
@@ -25,37 +27,34 @@ const Commissions: React.FC = () => {
     const { settings } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    const [commissions, setCommissions] = useState<Commission[]>(() => {
-        const saved = localStorage.getItem('sales_commissions');
-        return saved ? JSON.parse(saved) : [
-            { id: '1', agentName: 'أحمد محمد', month: '2026-01', salesAmount: 35000, commissionRate: 5, commissionAmount: 1750, status: 'pending' },
-            { id: '2', agentName: 'سعيد علي', month: '2026-01', salesAmount: 42000, commissionRate: 5, commissionAmount: 2100, status: 'paid', paidDate: '2026-01-10' },
-            { id: '3', agentName: 'خالد عبدالله', month: '2026-01', salesAmount: 28000, commissionRate: 5, commissionAmount: 1400, status: 'pending' }
-        ];
-    });
-
+    const { orders, addTransaction } = useData();
+    const { addToast } = useToastStore();
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const [paidRecords, setPaidRecords] = useState<PaidCommission[]>(() => JSON.parse(localStorage.getItem('sales_commissions_paid') || '[]'));
 
-    const saveCommissions = (data: Commission[]) => {
-        localStorage.setItem('sales_commissions', JSON.stringify(data));
-        setCommissions(data);
-    };
+    // commissions are computed from real orders performed by each agent (BasicData > Agents); only payments are stored
+    const agents: AgentLite[] = useMemo(() => JSON.parse(localStorage.getItem('sales_agents_list') || '[]'), []);
+    const commissions: Commission[] = useMemo(
+        () => commissionRows(agents, orders as any, selectedMonth, paidRecords) as Commission[],
+        [agents, orders, selectedMonth, paidRecords]);
 
     const filteredCommissions = commissions.filter(c => {
         const matchesSearch = c.agentName.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesMonth = !selectedMonth || c.month === selectedMonth;
         const matchesStatus = filterStatus === 'all' || c.status === filterStatus;
-        return matchesSearch && matchesMonth && matchesStatus;
+        return matchesSearch && matchesStatus;
     });
 
     const markAsPaid = (id: string) => {
-        saveCommissions(commissions.map(c => c.id === id ? {
-            ...c,
-            status: 'paid' as const,
-            paidDate: new Date().toISOString().split('T')[0]
-        } : c));
+        const c = commissions.find(x => x.id === id);
+        if (!c || c.status === 'paid') return;
+        if (c.commissionAmount <= 0) { addToast('لا توجد عمولة مستحقة', 'error'); return; }
+        const day = new Date().toISOString();
+        addTransaction({ id: c.id, type: 'expense', category: 'salaries', amount: c.commissionAmount, date: day, description: `عمولة ${c.agentName} - ${c.month}` });
+        const next = [...paidRecords, { id: c.id, paidDate: day.slice(0, 10), amount: c.commissionAmount }];
+        localStorage.setItem('sales_commissions_paid', JSON.stringify(next));
+        setPaidRecords(next);
     };
 
     const stats = useMemo(() => ({

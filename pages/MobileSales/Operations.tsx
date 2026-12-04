@@ -4,9 +4,11 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToastStore } from '../../store/toastStore';
+import { buildVehicleOrder, vehicleWarehouseId } from '../../services/mobileSales';
 import {
     ShoppingCart, Search, Calendar, Car, User,
-    CheckCircle, Clock, XCircle, MapPin, DollarSign
+    CheckCircle, Clock, XCircle, MapPin, DollarSign, Plus
 } from 'lucide-react';
 
 interface SalesOperation {
@@ -17,6 +19,9 @@ interface SalesOperation {
     customerId: string;
     customerName: string;
     items: { name: string; qty: number; price: number }[];
+    lines?: { itemId: string; qty: number }[];
+    paymentMethod?: 'cash' | 'credit';
+    orderId?: string;
     total: number;
     status: 'pending' | 'delivered' | 'cancelled';
     date: string;
@@ -24,7 +29,8 @@ interface SalesOperation {
 }
 
 const Operations: React.FC = () => {
-    const { customers, settings } = useData();
+    const { customers, settings, menuItems, addVehicleSale, nextOrderNumber } = useData();
+    const { addToast } = useToastStore();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -50,7 +56,49 @@ const Operations: React.FC = () => {
         return matchesSearch && matchesStatus && matchesDate;
     });
 
+    const vehicles: any[] = useMemo(() => JSON.parse(localStorage.getItem('mobile_sales_vehicles') || '[]'), []);
+    const [showModal, setShowModal] = useState(false);
+    const [form, setForm] = useState({ vehicleId: '', customerId: '', paymentMethod: 'cash' as 'cash' | 'credit', lines: [{ itemId: '', qty: 1 }] });
+    const pricingCtx = (customerId?: string) => ({
+        customerId, customerPrices: JSON.parse(localStorage.getItem('customer_prices') || '[]'), priceLists: [], customerDiscounts: [],
+    });
+    const estimate = (customerId: string | undefined, lines: { itemId: string; qty: number }[], method: 'cash' | 'credit') =>
+        buildVehicleOrder({ id: 'x', lines, menuItems, settings, customerId, method, pricing: pricingCtx(customerId), now: new Date().toISOString() });
+
+    const handleCreate = () => {
+        const v = vehicles.find(x => x.id === form.vehicleId);
+        const c = customers.find(x => x.id === form.customerId);
+        const lines = form.lines.filter(l => l.itemId && l.qty > 0);
+        if (!v) { addToast('اختر السيارة', 'error'); return; }
+        if (form.paymentMethod === 'credit' && !c) { addToast('البيع الآجل يتطلب عميلاً', 'error'); return; }
+        const est = estimate(c?.id, lines, form.paymentMethod);
+        if (!est.ok) { addToast((est as { message: string }).message, 'error'); return; }
+        saveOperations([...operations, {
+            id: Date.now().toString(), vehicleId: v.id, vehiclePlate: v.plateNumber, driverName: v.driverName || '',
+            customerId: c?.id || '', customerName: c?.name || 'عميل نقدي',
+            items: est.order.items.map(i => ({ name: i.nameAr, qty: i.quantity, price: i.totalItemPrice })),
+            lines, paymentMethod: form.paymentMethod, total: est.order.total, status: 'pending', date: selectedDate,
+        }]);
+        setShowModal(false);
+        setForm({ vehicleId: '', customerId: '', paymentMethod: 'cash', lines: [{ itemId: '', qty: 1 }] });
+    };
+
     const updateStatus = (id: string, status: SalesOperation['status']) => {
+        const op = operations.find(o => o.id === id);
+        if (!op) return;
+        if (status === 'delivered') {
+            // delivery = a real sale from the van's own stock (inventory, VAT, revenue, COGS, customer balance)
+            const b = buildVehicleOrder({
+                id: nextOrderNumber.toString(), lines: op.lines || [], menuItems, settings, customerId: op.customerId || undefined,
+                method: op.paymentMethod || 'cash', pricing: pricingCtx(op.customerId || undefined), now: new Date().toISOString(),
+                by: { name: op.driverName || 'مندوب', role: 'driver' }, // attributes the sale to the driver for commissions
+            });
+            if (!b.ok) { addToast((b as { message: string }).message, 'error'); return; }
+            const r = addVehicleSale(b.order, vehicleWarehouseId(op.vehicleId));
+            if (r && !r.ok) { addToast(r.message || 'تعذر تسجيل البيع — تحقق من مخزون السيارة', 'error'); return; }
+            saveOperations(operations.map(o => o.id === id ? { ...o, status, orderId: b.order.id, total: b.order.total } : o));
+            return;
+        }
         saveOperations(operations.map(o => o.id === id ? { ...o, status } : o));
     };
 
@@ -93,6 +141,7 @@ const Operations: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
+                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'عملية جديدة' : 'New'}</button>
                     <div className="relative">
                         <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
                         <input
@@ -173,8 +222,8 @@ const Operations: React.FC = () => {
             </div>
 
             {/* Operations Table */}
-            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                <table className="w-full">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-x-auto">
+                <table className="w-full min-w-[640px]">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
                             <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'السيارة' : 'Vehicle'}</th>
@@ -248,6 +297,40 @@ const Operations: React.FC = () => {
                     </tbody>
                 </table>
             </div>
+            {showModal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-4 sm:p-6">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 max-h-[90vh] overflow-y-auto">
+                        <div className="flex justify-between items-center mb-6"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={28} /></button></div>
+                        <div className="space-y-4">
+                            <select aria-label="السيارة" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
+                                <option value="">اختر السيارة...</option>
+                                {vehicles.map(v => <option key={v.id} value={v.id}>{v.plateNumber} - {v.model}</option>)}
+                            </select>
+                            <select aria-label="العميل" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
+                                <option value="">عميل نقدي</option>
+                                {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                            <div className="flex gap-3">
+                                <button onClick={() => setForm({ ...form, paymentMethod: 'cash' })} className={`flex-1 py-3 rounded-xl font-black ${form.paymentMethod === 'cash' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>نقدي</button>
+                                <button onClick={() => setForm({ ...form, paymentMethod: 'credit' })} className={`flex-1 py-3 rounded-xl font-black ${form.paymentMethod === 'credit' ? 'bg-primary text-background' : 'bg-background border border-cardAccent text-secondary'}`}>آجل</button>
+                            </div>
+                            {form.lines.map((l, i) => (
+                                <div key={i} className="flex gap-2">
+                                    <select aria-label="الصنف" className="flex-1 p-3 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
+                                        <option value="">الصنف...</option>
+                                        {menuItems.map(m => <option key={m.id} value={m.id}>{m.nameAr}</option>)}
+                                    </select>
+                                    <input aria-label="الكمية" type="number" min={1} className="w-24 p-3 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
+                                    {form.lines.length > 1 && <button onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })} className="text-red-500 px-1"><XCircle size={20} /></button>}
+                                </div>
+                            ))}
+                            <button onClick={() => setForm({ ...form, lines: [...form.lines, { itemId: '', qty: 1 }] })} className="text-primary font-black text-sm">+ صنف آخر</button>
+                            {(() => { const e = estimate(form.customerId || undefined, form.lines.filter(l => l.itemId && l.qty > 0), form.paymentMethod); return e.ok ? <p className="text-center font-black text-primary">الإجمالي: {e.order.total.toLocaleString()} {currency}</p> : null; })()}
+                            <button onClick={handleCreate} className="w-full bg-primary text-background py-4 rounded-2xl font-black text-lg glow-primary">حفظ العملية</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

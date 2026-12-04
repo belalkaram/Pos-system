@@ -4,6 +4,9 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToastStore } from '../../store/toastStore';
+import { vehicleDayTotals } from '../../services/mobileSales';
+import { round2 } from '../../services/money';
 import {
     Calculator, Search, Car, Calendar, DollarSign,
     CheckCircle, Clock, FileText, Plus, XCircle
@@ -16,6 +19,7 @@ interface Settlement {
     driverName: string;
     date: string;
     salesTotal: number;
+    expectedCash?: number;
     cashCollected: number;
     debtsCollected: number;
     expenses: number;
@@ -25,7 +29,8 @@ interface Settlement {
 }
 
 const Settlements: React.FC = () => {
-    const { settings } = useData();
+    const { settings, addTransaction } = useData();
+    const { addToast } = useToastStore();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -57,6 +62,14 @@ const Settlements: React.FC = () => {
         setSettlements(data);
     };
 
+    const today = new Date().toISOString().split('T')[0];
+    // expected figures come from the delivered operations of the day, not from typed numbers
+    const dayTotals = (vehicleId: string) => {
+        const ops = JSON.parse(localStorage.getItem('mobile_sales_operations') || '[]');
+        return vehicleDayTotals(ops, vehicleId, today);
+    };
+    const expected = formData.vehicleId ? dayTotals(formData.vehicleId) : null;
+
     const filteredSettlements = settlements.filter(s => {
         const matchesSearch = s.vehiclePlate.includes(searchQuery) || s.driverName.includes(searchQuery);
         const matchesFilter = filterStatus === 'all' || s.status === filterStatus;
@@ -70,7 +83,8 @@ const Settlements: React.FC = () => {
         }
 
         const vehicle = vehicles.find((v: any) => v.id === formData.vehicleId);
-        const netAmount = formData.cashCollected + formData.debtsCollected - formData.expenses;
+        const day = dayTotals(formData.vehicleId);
+        const netAmount = round2(formData.cashCollected - formData.expenses);
 
         const newSettlement: Settlement = {
             id: Date.now().toString(),
@@ -78,9 +92,10 @@ const Settlements: React.FC = () => {
             vehiclePlate: vehicle?.plateNumber || '',
             driverName: vehicle?.driverName || '',
             date: new Date().toISOString().split('T')[0],
-            salesTotal: formData.salesTotal,
+            salesTotal: day.salesTotal,
+            expectedCash: day.cashSales,
             cashCollected: formData.cashCollected,
-            debtsCollected: formData.debtsCollected,
+            debtsCollected: 0,
             expenses: formData.expenses,
             netAmount,
             status: 'pending',
@@ -92,6 +107,16 @@ const Settlements: React.FC = () => {
     };
 
     const approveSettlement = (id: string) => {
+        const st = settlements.find(x => x.id === id);
+        if (!st || st.status === 'approved') return;
+        const now = new Date().toISOString();
+        // expenses paid by the driver out of the day's cash; shortage/surplus against the expected cash is booked too
+        if (st.expenses > 0) addTransaction({ id: `SET-${st.id}-EXP`, type: 'expense', category: 'general', amount: st.expenses, date: now, description: `مصروفات سيارة ${st.vehiclePlate}` });
+        const diff = round2((st.expectedCash ?? 0) - st.expenses - st.cashCollected);
+        if (st.expectedCash !== undefined && diff !== 0) {
+            addTransaction({ id: `SET-${st.id}-DIFF`, type: diff > 0 ? 'expense' : 'income', category: 'other', amount: Math.abs(diff), date: now, description: `${diff > 0 ? 'عجز' : 'زيادة'} تسوية سيارة ${st.vehiclePlate}` });
+            addToast(`${diff > 0 ? 'عجز' : 'زيادة'} في التسوية: ${Math.abs(diff).toLocaleString()}`, diff > 0 ? 'error' : 'info');
+        }
         saveSettlements(settlements.map(s => s.id === id ? { ...s, status: 'approved' as const } : s));
     };
 
@@ -305,14 +330,11 @@ const Settlements: React.FC = () => {
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
-                                        {language === 'ar' ? 'الديون المحصلة' : 'Debts Collected'}
+                                        {language === 'ar' ? 'النقدي المتوقع (من العمليات)' : 'Expected cash'}
                                     </label>
-                                    <input
-                                        type="number"
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
-                                        value={formData.debtsCollected || ''}
-                                        onChange={e => setFormData({ ...formData, debtsCollected: Number(e.target.value) })}
-                                    />
+                                    <div className="w-full p-4 bg-background/50 border border-cardAccent rounded-2xl text-textPrimary font-black">
+                                        {expected ? `${expected.cashSales.toLocaleString()} ${currency}` : '—'}
+                                    </div>
                                 </div>
                             </div>
 
@@ -332,7 +354,7 @@ const Settlements: React.FC = () => {
                             <div className="bg-accentGreen/10 border border-accentGreen/20 rounded-2xl p-4">
                                 <p className="text-xs text-accentGreen font-black uppercase mb-1">{language === 'ar' ? 'صافي التسوية' : 'Net Settlement'}</p>
                                 <p className="text-2xl font-black text-accentGreen">
-                                    {(formData.cashCollected + formData.debtsCollected - formData.expenses).toLocaleString()} {currency}
+                                    {(formData.cashCollected - formData.expenses).toLocaleString()} {currency}
                                 </p>
                             </div>
 

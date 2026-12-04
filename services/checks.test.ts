@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { processCheckStatus, processOpeningParty, BusinessState, Result } from './business';
+import { processCheckStatus, processOpeningParty, processSupplierDiscount, revertSupplierDiscount, BusinessState, Result } from './business';
 import { makeState, opts } from './testFixtures';
 import { accountBalance, trialBalance } from './accounting/reports';
 
@@ -44,5 +44,25 @@ describe('checks', () => {
     expect(s.suppliers.find(x => x.id === 's9')!.balance).toBe(500);
     expect(bal(s, '1120')).toBe(-500);
     expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+  });
+});
+
+describe('supplier earned discount', () => {
+  it('lowers the payable, posts Dr AP / Cr other income, and can be reversed', () => {
+    let s = ok(processOpeningParty(makeState(), 'supplier', { id: 's9', name: 'Sup', balance: 1000 }, opts()));
+    s = ok(processSupplierDiscount(s, { id: 'SD-1', supplierId: 's9', amount: 200, reason: 'كمية' }, opts()));
+    expect(s.suppliers.find(x => x.id === 's9')!.balance).toBe(800);
+    expect(bal(s, '4400')).toBe(200);
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+    s = ok(revertSupplierDiscount(s, 'SD-1', 200, 's9', opts()));
+    expect(s.suppliers.find(x => x.id === 's9')!.balance).toBe(1000);
+    expect(bal(s, '4400')).toBe(0);
+  });
+  it('rejects a discount larger than what is owed, a duplicate id and unknown suppliers', () => {
+    let s = ok(processOpeningParty(makeState(), 'supplier', { id: 's9', name: 'Sup', balance: 100 }, opts()));
+    expect(processSupplierDiscount(s, { id: 'SD-2', supplierId: 's9', amount: 500, reason: '' }, opts()).ok).toBe(false);
+    expect(processSupplierDiscount(s, { id: 'SD-2', supplierId: 'nope', amount: 5, reason: '' }, opts()).ok).toBe(false);
+    s = ok(processSupplierDiscount(s, { id: 'SD-3', supplierId: 's9', amount: 50, reason: '' }, opts()));
+    expect(processSupplierDiscount(s, { id: 'SD-3', supplierId: 's9', amount: 10, reason: '' }, opts()).ok).toBe(false);
   });
 });
