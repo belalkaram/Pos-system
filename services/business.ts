@@ -324,11 +324,31 @@ export const processTransfer = (
 };
 
 // ---------------------------------------------------------------- TREASURY
-/** Records a manual treasury transaction and its automatic journal entry (sales/purchases are posted by their documents). */
+/**
+ * Records a manual treasury transaction and its automatic journal entry.
+ * A transaction whose referenceId is a supplier (expense) / customer (income) is a debt settlement and moves AP/AR.
+ * Sale/purchase documents write their own treasury rows and journal entries and must NOT come through here.
+ */
 export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: BusinessOptions): Result => guard(() => {
+  const party: 'customer' | 'supplier' | undefined =
+    tx.type === 'expense' && st0.suppliers.some(x => x.id === tx.referenceId) ? 'supplier'
+      : tx.type === 'income' && st0.customers.some(x => x.id === tx.referenceId) ? 'customer' : undefined;
   let s: BusinessState = { ...st0, treasury: [tx, ...st0.treasury] };
-  const lines = treasuryLines(tx);
-  if (lines) s = post(s, { date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId: tx.id, now: o.now, lines });
+  s = post(s, {
+    date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId: tx.id, now: o.now,
+    partyType: party, partyId: party ? tx.referenceId : undefined, lines: treasuryLines(tx, { party }),
+  });
+  return { ok: true, state: s };
+});
+
+/** Remove a manual treasury row: the row goes away, its journal entry is reversed (never deleted). */
+export const removeTreasury = (st0: BusinessState, txId: string, o: BusinessOptions): Result => guard(() => {
+  const entry = st0.ledger.entries.find(e => e.sourceType === 'treasury' && e.sourceId === txId);
+  let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== txId) };
+  if (entry && !st0.ledger.entries.some(e => e.reversalOf === entry.id)) {
+    const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
+    s = { ...s, ledger: r.ledger, counters: r.counters };
+  }
   return { ok: true, state: s };
 });
 

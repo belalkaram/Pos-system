@@ -53,17 +53,25 @@ const EXPENSE_ACCOUNT: Record<string, string> = {
   general: ACC.GENERAL_EXP, other: ACC.GENERAL_EXP,
 };
 
-/** Treasury expense/income that is not already covered by sale/purchase postings. */
+/**
+ * Manual treasury transaction. Sales/purchase documents post their own entries and never go through here.
+ * party: set when the transaction settles a customer receivable / supplier payable.
+ */
 export const treasuryLines = (
-  t: { type: 'income' | 'expense'; category: string; amount: number }, cashAccount: string = ACC.CASH,
-): LineInput[] | null => {
-  if (t.category === 'sales' || t.category === 'purchases') return null; // posted by their own documents
+  t: { type: 'income' | 'expense'; category: string; amount: number },
+  opts: { cashAccount?: string; party?: 'customer' | 'supplier' } = {},
+): LineInput[] => {
+  const cash = opts.cashAccount ?? ACC.CASH;
   if (t.type === 'expense') {
-    const debit = t.category === 'debt_payment' ? ACC.AP : (EXPENSE_ACCOUNT[t.category] ?? ACC.GENERAL_EXP);
-    return [{ accountCode: debit, debit: t.amount }, { accountCode: cashAccount, credit: t.amount }];
+    let debit: string = EXPENSE_ACCOUNT[t.category] ?? ACC.GENERAL_EXP;
+    if (opts.party === 'supplier') debit = ACC.AP;
+    else if (t.category === 'purchases') debit = ACC.INVENTORY;
+    return [{ accountCode: debit, debit: t.amount }, { accountCode: cash, credit: t.amount }];
   }
-  const credit = t.category === 'debt_payment' ? ACC.AR : ACC.OTHER_INCOME;
-  return [{ accountCode: cashAccount, debit: t.amount }, { accountCode: credit, credit: t.amount }];
+  let credit: string = ACC.OTHER_INCOME;
+  if (opts.party === 'customer') credit = ACC.AR;
+  else if (t.category === 'sales') credit = ACC.SALES;
+  return [{ accountCode: cash, debit: t.amount }, { accountCode: credit, credit: t.amount }];
 };
 
 /** Payroll payment: Dr Salaries expense; Cr Cash (optionally part recovered from employee advances). */

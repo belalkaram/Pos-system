@@ -39,6 +39,15 @@ export const trialBalance = (accounts: Account[], entries: JournalEntry[], range
     td += debit; tc += credit;
     rows.push({ code: a.code, nameAr: a.nameAr, nameEn: a.nameEn, type: a.type, debit: fromMinor(debit), credit: fromMinor(credit) });
   }
+  // Manual entries may use codes missing from the chart: still count them so imbalance is never hidden.
+  for (const [code, mv] of m) {
+    if (accounts.some(a => a.code === code)) continue;
+    const net = mv.d - mv.c;
+    if (net === 0) continue;
+    const debit = net > 0 ? net : 0, credit = net < 0 ? -net : 0;
+    td += debit; tc += credit;
+    rows.push({ code, nameAr: 'حساب غير معرّف', nameEn: 'Unknown account', type: 'asset', debit: fromMinor(debit), credit: fromMinor(credit) });
+  }
   return { rows, totalDebit: fromMinor(td), totalCredit: fromMinor(tc), isBalanced: td === tc };
 };
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cancelPurchase, cancelSale, processPurchase, processSale, processTransfer, reconcileParties, recordTreasury, returnPurchaseItems, returnSaleItems, BusinessState, Result } from './business';
+import { cancelPurchase, cancelSale, processPurchase, processSale, processTransfer, reconcileParties, recordTreasury, removeTreasury, returnPurchaseItems, returnSaleItems, BusinessState, Result } from './business';
 import { makeOrder, makeState, opts } from './testFixtures';
 import { trialBalance, accountBalance, balanceSheet } from './accounting/reports';
 import { partyBalance } from './accounting/ledger';
@@ -180,12 +180,21 @@ describe('transfer & treasury', () => {
     expect(s.stockMovements.map(m => m.type)).toEqual(['transfer_out', 'transfer_in']);
     expect(processTransfer(makeState(), 'i-meat', 'w1', 'w2', 30, undefined, opts())).toMatchObject({ ok: false, error: 'insufficient_stock' });
   });
-  it('manual expense posts Dr expense / Cr cash; sales/purchases category is not double-posted', () => {
+  it('manual expense posts Dr expense / Cr cash; debt settlements move AR/AP; removal reverses', () => {
     let s = ok(recordTreasury(makeState(), { id: 't1', type: 'expense', category: 'rent', amount: 1000, date: '2026-03-02T09:00:00Z', description: 'rent' }, opts()));
     expect(bal(s, '5400')).toBe(1000);
     expect(bal(s, '1110')).toBe(-1000);
-    s = ok(recordTreasury(s, { id: 't2', type: 'income', category: 'sales', amount: 5, date: '2026-03-02', description: 'x' }, opts()));
-    expect(s.ledger.entries).toHaveLength(1);
+    let c = ok(processSale(s, makeOrder('1', [['m3', 5]], 'credit', { customerId: 'c1' }), opts()));
+    c = ok(recordTreasury(c, { id: 't2', type: 'income', category: 'debt_payment', amount: 4, date: '2026-03-02', description: 'x', referenceId: 'c1' }, opts()));
+    expect(bal(c, '1130')).toBe(6);
+    expect(partyBalance(c.ledger.entries, 'customer', 'c1')).toBe(6);
+    let p = ok(processPurchase(s, purchase('p9', 'credit'), opts()));
+    p = ok(recordTreasury(p, { id: 't3', type: 'expense', category: 'debt_payment', amount: 50, date: '2026-03-02', description: 'x', referenceId: 's1' }, opts()));
+    expect(partyBalance(p.ledger.entries, 'supplier', 's1')).toBe(200);
+    const removed = ok(removeTreasury(p, 't3', opts()));
+    expect(removed.treasury.find(t => t.id === 't3')).toBeUndefined();
+    expect(partyBalance(removed.ledger.entries, 'supplier', 's1')).toBe(250);
+    expect(trialBalance(removed.ledger.accounts, removed.ledger.entries).isBalanced).toBe(true);
   });
 });
 

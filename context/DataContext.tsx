@@ -1,11 +1,17 @@
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useMemo } from 'react';
 import { MenuItem, Order, InventoryItem, Employee, AppSettings, AttendanceRecord, Loan, Purchase, Warehouse, Customer, Supplier, TreasuryTransaction, StockMovement, Notification, Category, Table, CartItem, Shift } from '../types';
 import {
   INITIAL_MENU, INITIAL_INVENTORY, INITIAL_EMPLOYEES, INITIAL_SETTINGS,
   INITIAL_ATTENDANCE, INITIAL_WAREHOUSES, INITIAL_CUSTOMERS, INITIAL_SUPPLIERS,
   INITIAL_CATEGORIES, INITIAL_TREASURY
 } from '../constants';
+import {
+  BusinessState, BusinessOptions, Result as BizResult, SaleOrder, PurchaseDoc, processSale, cancelSale, processPurchase, cancelPurchase,
+  processTransfer, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
+} from '../services/business';
+import { round2 } from '../services/money';
+import { loadLedger, saveLedger, loadCounters, saveCounters, loadCancelled, saveCancelled } from '../services/store';
 import { SEED_ORDERS, SEED_PURCHASES, SEED_TABLES, SEED_STOCK_MOVEMENTS } from '../seedData';
 
 interface DataContextType {
@@ -22,8 +28,8 @@ interface DataContextType {
 
   orders: Order[];
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
-  addOrder: (order: Order) => void;
-  updateOrderStatus: (id: string, status: Order['status']) => void;
+  addOrder: (order: Order) => ActionResult;
+  updateOrderStatus: (id: string, status: Order['status'], reason?: string) => ActionResult;
   recallLastOrder: () => void;
   lastCompletedOrderId: string | null;
   nextOrderNumber: number;
@@ -38,7 +44,7 @@ interface DataContextType {
   addInventoryItem: (item: InventoryItem) => void;
   editInventoryItem: (item: InventoryItem) => void;
   deleteInventoryItem: (id: string) => void;
-  transferStock: (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string) => void;
+  transferStock: (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string) => ActionResult;
 
   warehouses: Warehouse[];
   addWarehouse: (w: Warehouse) => void;
@@ -63,8 +69,12 @@ interface DataContextType {
   deleteTransaction: (id: string) => void;
 
   purchases: Purchase[];
-  addPurchase: (purchase: Purchase) => void;
-  deletePurchase: (id: string) => void;
+  addPurchase: (purchase: Purchase) => ActionResult;
+  /** "Delete" = cancel with a reason (stock/treasury/balances reversed; the document is kept). */
+  deletePurchase: (id: string, reason?: string) => ActionResult;
+  /** Partial/full sales return of whole units: restores stock, refunds treasury / customer balance, posts reversal journal. */
+  returnSale: (orderId: string, items: { id: string; quantity: number }[], reason: string) => ActionResult;
+  returnPurchase: (purchaseId: string, items: { inventoryItemId: string; quantity: number }[], reason: string) => ActionResult;
 
   employees: Employee[];
   setEmployees: React.Dispatch<React.SetStateAction<Employee[]>>;
@@ -99,6 +109,9 @@ interface DataContextType {
 
   restoreData: (data: any) => void;
 }
+
+/** Result of a business action. `ok:false` means nothing was changed. */
+export interface ActionResult { ok: boolean; message?: string }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
@@ -412,64 +425,102 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const updateSupplier = (s: Supplier) => setSuppliers(prev => prev.map(sup => sup.id === s.id ? s : sup));
   const deleteSupplier = (id: string) => setSuppliers(prev => prev.filter(s => s.id !== id));
 
-  const addTransaction = (t: TreasuryTransaction) => setTreasury(prev => [t, ...prev]);
-  const updateTransaction = (t: TreasuryTransaction) => setTreasury(prev => prev.map(old => old.id === t.id ? t : old));
-  const deleteTransaction = (id: string) => setTreasury(prev => prev.filter(t => t.id !== id));
+  // Manual treasury rows also post a balanced journal entry (see services/business.recordTreasury).
+  const addTransaction = (t: TreasuryTransaction) => { run(recordTreasury(currentBiz(), t, bizOptions(t.performedBy))); };
+  const updateTransaction = (t: TreasuryTransaction) => {
+    const old = treasury.find(x => x.id === t.id);
+    if (!old) return;
+    if (old.amount === t.amount && old.type === t.type && old.category === t.category && old.referenceId === t.referenceId) {
+      setTreasury(prev => prev.map(x => x.id === t.id ? t : x)); // description/date only: no accounting impact
+      return;
+    }
+    // amount/type/category changed: reverse the old posting and post the new one (history stays auditable)
+    const removed = removeTreasury(currentBiz(), t.id, bizOptions());
+    if (!removed.ok) { run(removed); return; }
+    bizRef.current = removed.state;
+    run(recordTreasury(removed.state, t, bizOptions(t.performedBy)));
+  };
+  const deleteTransaction = (id: string) => { run(removeTreasury(currentBiz(), id, bizOptions())); };
 
   const addInventoryItem = (item: InventoryItem) => setInventory(prev => [...prev, item]);
   const editInventoryItem = (item: InventoryItem) => setInventory(prev => prev.map(i => i.id === item.id ? item : i));
   const deleteInventoryItem = (id: string) => setInventory(prev => prev.filter(i => i.id !== id));
 
-  const transferStock = (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string) => {
-    setInventory(prev => prev.map(item => {
-      if (item.id === itemId) {
-        const fromQty = item.warehouseQuantities[fromWarehouseId] || 0;
-        const toQty = item.warehouseQuantities[toWarehouseId] || 0;
-        if (fromQty < quantity) return item;
-        return { ...item, warehouseQuantities: { ...item.warehouseQuantities, [fromWarehouseId]: fromQty - quantity, [toWarehouseId]: toQty + quantity } };
-      }
-      return item;
-    }));
+  // ==================== BUSINESS ACTIONS (delegate to pure, tested services/) ====================
+  // Latest slices are mirrored in a ref so two actions in the same tick see each other's result.
+  const bizRef = useRef<BusinessState | null>(null);
+  const snapshot = (): BusinessState => ({
+    inventory, stockMovements, treasury, customers, suppliers,
+    orders: orders as SaleOrder[], purchases: purchases as PurchaseDoc[],
+    counters: loadCounters(), ledger: loadLedger(), cancelled: loadCancelled(),
+  });
+  const currentBiz = (): BusinessState => bizRef.current ?? snapshot();
+  // Reset the mirror after every render: React state is the source of truth between actions.
+  bizRef.current = null;
+
+  const bizOptions = (by?: { name: string; role: string }): BusinessOptions => ({
+    menuItems,
+    warehouseId: (settings as any).salesWarehouseId || warehouses[0]?.id || '',
+    allowNegativeStock: (settings as any).allowNegativeStock === true,
+    now: new Date().toISOString(),
+    by,
+  });
+
+  const commitBiz = (st: BusinessState): void => {
+    bizRef.current = st;
+    setInventory(st.inventory); setStockMovements(st.stockMovements); setTreasury(st.treasury);
+    setCustomers(st.customers); setSuppliers(st.suppliers);
+    setOrders(st.orders); setPurchases(st.purchases);
+    saveLedger(st.ledger); saveCounters(st.counters); saveCancelled(st.cancelled);
   };
 
-  const addOrder = (order: Order) => {
-    // تعيين معرف الوردية إذا كانت موجودة، أو تسجيله كطلب مباشر (للأدمن)
-    const finalOrder = { ...order, shiftId: activeShift ? activeShift.id : undefined };
-    setOrders(prev => [finalOrder, ...prev]);
+  const run = (r: BizResult): ActionResult => {
+    if (r.ok) { commitBiz(r.state); return { ok: true }; }
+    const f = r as { error: string; message: string };
+    addNotification({ titleAr: 'تعذر تنفيذ العملية', titleEn: 'Action rejected', messageAr: arabicReason(f.error, f.message), messageEn: f.message, type: 'error' });
+    return { ok: false, message: arabicReason(f.error, f.message) };
+  };
+
+  const arabicReason = (code: string, fallback: string): string => ({
+    insufficient_stock: 'الكمية غير كافية في المخزن',
+    customer_required: 'يجب اختيار عميل للبيع الآجل',
+    customer_not_found: 'العميل غير موجود',
+    supplier_required: 'يجب اختيار مورد للشراء الآجل',
+    total_mismatch: 'إجمالي الفاتورة لا يساوي مجموع الأصناف',
+    reason_required: 'سبب الإلغاء مطلوب',
+    already_cancelled: 'الفاتورة ملغاة مسبقاً',
+    duplicate: 'رقم مكرر',
+    not_found: 'المستند غير موجود',
+  } as Record<string, string>)[code] ?? fallback;
+
+  const transferStock = (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string): ActionResult =>
+    run(processTransfer(currentBiz(), itemId, fromWarehouseId, toWarehouseId, quantity, notes, bizOptions()));
+
+  const addOrder = (order: Order): ActionResult => {
+    const res = run(processSale(currentBiz(), { ...order, shiftId: activeShift ? activeShift.id : undefined }, bizOptions(order.performedBy)));
+    if (!res.ok) return res;
     setNextOrderNumber(prev => prev + 1);
-
-    // تحديث مبيعات الوردية النشطة فقط إذا كانت موجودة
-    if (activeShift) {
-      setActiveShift({
-        ...activeShift,
-        totalSales: activeShift.totalSales + order.total
-      });
-    }
-
+    if (activeShift) setActiveShift({ ...activeShift, totalSales: round2(activeShift.totalSales + order.total) });
     if (order.type === 'dine-in' && order.tableId) {
       setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'occupied', currentOrderId: order.id } : t));
     }
-
-    // تسجيل في الخزينة بشكل طبيعي كإيراد مبيعات
-    addTransaction({
-      id: Date.now().toString(),
-      type: 'income',
-      category: 'sales',
-      amount: order.total,
-      date: new Date().toISOString(),
-      description: `Order #${order.id}`,
-      referenceId: order.id,
-      performedBy: order.performedBy
-    });
+    return res;
   };
 
-  const updateOrderStatus = (id: string, status: Order['status']) => {
-    if (status === 'completed') setLastCompletedOrderId(id);
-    setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
-    if (status === 'completed' || status === 'cancelled') {
-      const order = orders.find(o => o.id === id);
-      if (order && order.tableId) setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'available', currentOrderId: undefined } : t));
+  const updateOrderStatus = (id: string, status: Order['status'], reason?: string): ActionResult => {
+    const order = orders.find(o => o.id === id);
+    if (status === 'cancelled' && order && order.status !== 'cancelled') {
+      const res = run(cancelSale(currentBiz(), id, reason || 'إلغاء الطلب', bizOptions()));
+      if (!res.ok) return res;
+      if (activeShift && order.shiftId === activeShift.id) setActiveShift({ ...activeShift, totalSales: round2(activeShift.totalSales - order.total) });
+    } else {
+      if (status === 'completed') setLastCompletedOrderId(id);
+      setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
     }
+    if ((status === 'completed' || status === 'cancelled') && order && order.tableId) {
+      setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'available', currentOrderId: undefined } : t));
+    }
+    return { ok: true };
   };
 
   const recallLastOrder = () => {
@@ -478,42 +529,68 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setLastCompletedOrderId(null);
   };
 
-  const addPurchase = (purchase: Purchase) => {
-    setPurchases(prev => [purchase, ...prev]);
-    purchase.items.forEach(pItem => {
-      setInventory(prev => prev.map(inv => {
-        if (inv.id === pItem.inventoryItemId) {
-          const currentQty = inv.warehouseQuantities[purchase.warehouseId] || 0;
-          return { ...inv, warehouseQuantities: { ...inv.warehouseQuantities, [purchase.warehouseId]: currentQty + pItem.quantity } };
-        }
-        return inv;
-      }));
-    });
-    addTransaction({
-      id: Date.now().toString(),
-      type: 'expense',
-      category: 'purchases',
-      amount: purchase.totalAmount,
-      date: new Date().toISOString(),
-      description: `Purchase Inv #${purchase.invoiceNumber}`,
-      referenceId: purchase.id,
-      performedBy: purchase.performedBy
-    });
+  const addPurchase = (purchase: Purchase): ActionResult =>
+    run(processPurchase(currentBiz(), purchase, bizOptions(purchase.performedBy)));
+
+  const deletePurchase = (id: string, reason?: string): ActionResult =>
+    run(cancelPurchase(currentBiz(), id, reason || 'إلغاء فاتورة شراء', bizOptions()));
+
+  // Returns are logged (display only) under the key the Returns pages read; the accounting source of truth is the journal.
+  const logReturn = (key: 'sales_returns' | 'purchase_returns', row: Record<string, unknown>) => {
+    try { localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key) || '[]'), row])); } catch { /* ignore */ }
   };
 
-  const deletePurchase = (id: string) => setPurchases(prev => prev.filter(p => p.id !== id));
+  const returnSale = (orderId: string, items: { id: string; quantity: number }[], reason: string): ActionResult => {
+    const before = currentBiz();
+    const order = before.orders.find(o => o.id === orderId);
+    const res = returnSaleItems(before, orderId, items, reason, bizOptions());
+    const out = run(res);
+    if (out.ok && order && res.ok) {
+      const after = res.state.orders.find(o => o.id === orderId);
+      const refund = round2((after?.refunded?.total ?? 0) - (order.refunded?.total ?? 0));
+      logReturn('sales_returns', {
+        id: `${Date.now()}`, date: new Date().toISOString().split('T')[0], originalInvoice: order.invoiceNumber ?? order.id, orderId,
+        customerId: order.customerId ?? '', customerName: customers.find(c => c.id === order.customerId)?.name ?? '-',
+        items: items.filter(i => i.quantity > 0).map(i => { const it = order.items.find(x => x.id === i.id); return { itemId: i.id, name: it?.nameAr ?? i.id, qty: i.quantity, price: it?.totalItemPrice ?? 0 }; }),
+        total: refund, reason,
+      });
+    }
+    return out;
+  };
+
+  const returnPurchase = (purchaseId: string, items: { inventoryItemId: string; quantity: number }[], reason: string): ActionResult => {
+    const before = currentBiz();
+    const p = before.purchases.find(x => x.id === purchaseId);
+    const res = returnPurchaseItems(before, purchaseId, items, reason, bizOptions());
+    const out = run(res);
+    if (out.ok && p && res.ok) {
+      const after = res.state.purchases.find(x => x.id === purchaseId);
+      logReturn('purchase_returns', {
+        id: `${Date.now()}`, date: new Date().toISOString().split('T')[0], originalInvoice: p.docNumber ?? p.invoiceNumber, purchaseId,
+        supplierId: p.supplierId ?? '', supplierName: p.supplierName ?? '-',
+        items: items.filter(i => i.quantity > 0).map(i => ({ itemId: i.inventoryItemId, name: p.items.find(x => x.inventoryItemId === i.inventoryItemId)?.itemName ?? i.inventoryItemId, qty: i.quantity })),
+        total: round2((after?.refunded ?? 0) - (p.refunded ?? 0)), reason,
+      });
+    }
+    return out;
+  };
 
   const addEmployee = (e: Employee) => setEmployees(prev => [...prev, e]);
   const updateEmployee = (e: Employee) => setEmployees(prev => prev.map(emp => emp.id === e.id ? e : emp));
   const deleteEmployee = (id: string) => setEmployees(prev => prev.filter(emp => emp.id !== id));
 
+  // Local calendar date (toISOString() is UTC and shifts the day for KSA between 00:00-03:00).
+  const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
   const checkIn = (employeeId: string) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate();
+    // no second open check-in for the same employee on the same day
+    if (attendance.some(r => r.employeeId === employeeId && r.date === today && !r.checkOut)) return;
     setAttendance(prev => [{ id: Date.now().toString(), employeeId, date: today, checkIn: new Date().toISOString(), hoursWorked: 0, status: 'present' }, ...prev]);
   };
 
   const checkOut = (employeeId: string) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate();
     setAttendance(prev => prev.map(record => {
       if (record.employeeId === employeeId && record.date === today && !record.checkOut) {
         const checkOutTime = new Date();
@@ -550,11 +627,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const closeShift = (endBalance: number) => {
     if (!activeShift) return;
+    // Expected drawer cash = opening float + cash sales - cash refunds (card/credit sales never enter the drawer).
+    const cashNet = (orders as SaleOrder[])
+      .filter(o => o.shiftId === activeShift.id && o.paymentMethod === 'cash')
+      .reduce((sum, o) => sum + Math.round((o.total - (o.status === 'cancelled' ? o.total : (o.refunded?.total ?? 0))) * 100), 0) / 100;
     const closedShift: Shift = {
       ...activeShift,
       endTime: new Date().toISOString(),
       endBalance,
-      expectedBalance: activeShift.startBalance + activeShift.totalSales,
+      expectedBalance: round2(activeShift.startBalance + cashNet),
       status: 'closed'
     };
     setShiftHistory(prev => [closedShift, ...prev]);
@@ -585,7 +666,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       customers, addCustomer, updateCustomer, deleteCustomer,
       suppliers, addSupplier, updateSupplier, deleteSupplier,
       treasury, addTransaction, updateTransaction, deleteTransaction,
-      purchases, addPurchase, deletePurchase,
+      purchases, addPurchase, deletePurchase, returnSale, returnPurchase,
       employees, setEmployees, addEmployee, updateEmployee, deleteEmployee,
       attendance, setAttendance, checkIn, checkOut, addManualAttendance,
       loans, addLoan, deleteLoan,
