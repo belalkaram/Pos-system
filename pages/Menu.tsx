@@ -453,7 +453,7 @@ const Menu: React.FC = () => {
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{t('price')} (الأساسي)</label>
+                                        <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
                                         <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
                                     </div>
                                     <div className="space-y-2">

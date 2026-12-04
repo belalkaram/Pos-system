@@ -11,16 +11,16 @@ const SystemSettings: React.FC = () => {
     const [formData, setFormData] = useState({
         restaurantNameAr: settings.restaurantNameAr || '',
         restaurantNameEn: settings.restaurantNameEn || '',
-        currencyAr: settings.currencyAr || 'ج.م',
-        currencyEn: settings.currencyEn || 'EGP',
-        taxRate: settings.taxRate || 14,
+        currencyAr: settings.currencyAr || 'ر.س',
+        currencyEn: settings.currencyEn || 'SAR',
+        taxRate: Math.round((settings.taxRate ?? 0.15) * 10000) / 100,
         phone: settings.phone || '',
-        address: settings.address || '',
+        addressAr: settings.addressAr || '',
         receiptFooter: settings.receiptFooter || ''
     });
 
     const handleSave = () => {
-        updateSettings(formData);
+        updateSettings({ ...settings, ...formData, taxRate: formData.taxRate / 100 });
         alert(language === 'ar' ? 'تم حفظ الإعدادات' : 'Settings saved');
     };
 
@@ -38,7 +38,7 @@ const SystemSettings: React.FC = () => {
                         <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'اسم المنشأة (عربي)' : 'Business Name (AR)'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameAr} onChange={e => setFormData({ ...formData, restaurantNameAr: e.target.value })} /></div>
                         <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'اسم المنشأة (إنجليزي)' : 'Business Name (EN)'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameEn} onChange={e => setFormData({ ...formData, restaurantNameEn: e.target.value })} /></div>
                         <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رقم الهاتف' : 'Phone'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} /></div>
-                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العنوان' : 'Address'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} /></div>
+                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العنوان' : 'Address'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.addressAr} onChange={e => setFormData({ ...formData, addressAr: e.target.value })} /></div>
                     </div>
                 </div>
 

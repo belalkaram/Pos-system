@@ -14,7 +14,7 @@ const CheckManagement: React.FC = () => {
     const [checks, setChecks] = useState<Check[]>(() => JSON.parse(localStorage.getItem('checks') || '[]'));
     const [showModal, setShowModal] = useState(false);
     const [filterType, setFilterType] = useState<string>('all');
-    const [formData, setFormData] = useState({ number: '', bank: '', amount: 0, dueDate: '', type: 'received' as const, party: '' });
+    const [formData, setFormData] = useState({ number: '', bank: '', amount: 0, dueDate: '', type: 'received' as 'received' | 'issued', party: '' });
 
     const save = (data: Check[]) => { localStorage.setItem('checks', JSON.stringify(data)); setChecks(data); };
 

@@ -54,12 +54,12 @@ const Payroll: React.FC = () => {
             .map(e => ({
                 id: `${e.id}-${selectedMonth}`,
                 employeeId: e.id,
-                employeeName: e.name,
+                employeeName: e.nameAr,
                 month: selectedMonth,
-                baseSalary: e.salary || 3000,
+                baseSalary: e.baseSalary || 3000,
                 allowances: 500,
                 deductions: 0,
-                netSalary: (e.salary || 3000) + 500,
+                netSalary: (e.baseSalary || 3000) + 500,
                 status: 'pending' as const
             }));
 

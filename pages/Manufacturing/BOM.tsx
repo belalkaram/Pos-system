@@ -161,14 +161,14 @@ const BOM: React.FC = () => {
         const menuItem = menuItems.find(m => m.id === itemId);
         if (menuItem) return language === 'ar' ? menuItem.nameAr : menuItem.nameEn;
         const invItem = inventory.find(i => i.id === itemId);
-        return invItem?.name || '-';
+        return invItem?.nameAr || '-';
     };
 
     // حساب تكلفة الوصفة
     const calculateRecipeCost = (recipe: BOMItem) => {
         return recipe.ingredients.reduce((sum, ing) => {
             const item = inventory.find(i => i.id === ing.itemId);
-            return sum + (item ? item.price * ing.quantity : 0);
+            return sum + (item ? item.costPerUnit * ing.quantity : 0);
         }, 0);
     };
 
@@ -443,7 +443,7 @@ const BOM: React.FC = () => {
                                         >
                                             <option value="">{language === 'ar' ? 'اختر المكون...' : 'Select...'}</option>
                                             {inventory.map(item => (
-                                                <option key={item.id} value={item.id}>{item.name}</option>
+                                                <option key={item.id} value={item.id}>{item.nameAr}</option>
                                             ))}
                                         </select>
                                         <input

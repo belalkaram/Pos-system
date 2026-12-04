@@ -35,7 +35,7 @@ const CustomerDiscounts: React.FC = () => {
     const [editingDiscount, setEditingDiscount] = useState<CustomerDiscount | null>(null);
     const [formData, setFormData] = useState({
         customerId: '',
-        discountType: 'percentage' as const,
+        discountType: 'percentage' as 'percentage' | 'fixed',
         discountValue: 0,
         minPurchase: 0,
         maxDiscount: 0

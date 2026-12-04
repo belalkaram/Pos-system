@@ -15,9 +15,9 @@ const ItemProfits: React.FC = () => {
         return inventory.map(item => {
             const itemName = language === 'ar' ? item.nameAr : item.nameEn;
             // البحث في الطلبات عن هذا الصنف
-            const soldItems = allOrders.flatMap(o => o.items || []).filter(i => i.id === item.id || i.itemId === item.id);
+            const soldItems = allOrders.flatMap(o => o.items || []).filter(i => i.id === item.id);
             const totalSold = soldItems.reduce((sum, i) => sum + (i.quantity || 0), 0);
-            const totalRevenue = soldItems.reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 0)), 0);
+            const totalRevenue = soldItems.reduce((sum, i) => sum + ((i.totalItemPrice || 0) * (i.quantity || 0)), 0);
             const totalCost = totalSold * (item.costPerUnit || 0);
             const profit = totalRevenue - totalCost;
             const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;

@@ -33,7 +33,7 @@ const CashManagement: React.FC = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState<string>('all');
     const [formData, setFormData] = useState({
-        type: 'in' as const,
+        type: 'in' as 'in' | 'out',
         amount: 0,
         description: '',
         category: '',

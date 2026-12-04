@@ -63,7 +63,7 @@ const Loans: React.FC = () => {
         const newLoan: Loan = {
             id: Date.now().toString(),
             employeeId: formData.employeeId,
-            employeeName: employee.name,
+            employeeName: employee.nameAr,
             amount: formData.amount,
             remainingAmount: formData.amount,
             monthlyInstallment: formData.monthlyInstallment,
@@ -290,7 +290,7 @@ const Loans: React.FC = () => {
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الموظف...' : 'Select Employee...'}</option>
                                     {employees.map(e => (
-                                        <option key={e.id} value={e.id}>{e.name}</option>
+                                        <option key={e.id} value={e.id}>{e.nameAr}</option>
                                     ))}
                                 </select>
                             </div>

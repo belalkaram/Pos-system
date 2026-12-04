@@ -120,6 +120,7 @@ export interface AppSettings {
   defaultCompactView?: boolean;
   adminUsername?: string;
   adminPassword?: string;
+  receiptFooter?: string;
 }
 
 export interface Notification {
