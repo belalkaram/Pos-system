@@ -3,9 +3,12 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { TrendingUp, TrendingDown, DollarSign, Calendar } from 'lucide-react';
+import { useLedger } from '../../services/useLedger';
+import { incomeStatement } from '../../services/accounting/reports';
+import { ACC } from '../../services/accounting/chart';
 
 const IncomeStatement: React.FC = () => {
-    const { orders, purchases, inventory, settings } = useData();
+    const { settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -14,50 +17,20 @@ const IncomeStatement: React.FC = () => {
         to: new Date().toISOString().split('T')[0]
     });
 
+    // قائمة الدخل من القيود المرحّلة فقط
+    const ledger = useLedger();
     const incomeData = useMemo(() => {
-        const allOrders = orders || [];
-        const allPurchases = purchases || [];
-
-        // الإيرادات
-        const salesRevenue = allOrders
-            .filter(o => {
-                const date = o.createdAt?.split('T')[0] || '';
-                return date >= dateRange.from && date <= dateRange.to;
-            })
-            .reduce((sum, o) => sum + (o.total || 0), 0);
-
-        // تكلفة المبيعات
-        const costOfSales = allOrders
-            .filter(o => {
-                const date = o.createdAt?.split('T')[0] || '';
-                return date >= dateRange.from && date <= dateRange.to;
-            })
-            .reduce((sum, o) => {
-                return sum + (o.items || []).reduce((itemSum, item) => {
-                    const inv = inventory.find(i => i.id === item.id);
-                    return itemSum + ((inv?.costPerUnit || 0) * (item.quantity || 0));
-                }, 0);
-            }, 0);
-
-        // إجمالي الربح
-        const grossProfit = salesRevenue - costOfSales;
-        const grossMargin = salesRevenue > 0 ? (grossProfit / salesRevenue) * 100 : 0;
-
-        // المصروفات
-        const expenses = JSON.parse(localStorage.getItem('expenses') || '[]')
-            .filter((e: any) => e.date >= dateRange.from && e.date <= dateRange.to);
-
-        const operatingExpenses = expenses.reduce((sum: number, e: any) => sum + (e.amount || 0), 0);
-
-        // صافي الربح
-        const netProfit = grossProfit - operatingExpenses;
-        const netMargin = salesRevenue > 0 ? (netProfit / salesRevenue) * 100 : 0;
-
+        const r = incomeStatement(ledger.accounts, ledger.entries, dateRange);
+        const salesRevenue = r.totalRevenue;
+        const costOfSales = r.expenses.filter(l => l.code === ACC.COGS).reduce((s, l) => s + l.amount, 0);
+        const grossProfit = r.grossProfit;
+        const operatingExpenses = Math.round((r.totalExpenses - costOfSales) * 100) / 100;
+        const netProfit = r.netIncome;
         return {
-            salesRevenue, costOfSales, grossProfit, grossMargin,
-            operatingExpenses, netProfit, netMargin
+            salesRevenue, costOfSales, grossProfit, grossMargin: salesRevenue > 0 ? (grossProfit / salesRevenue) * 100 : 0,
+            operatingExpenses, netProfit, netMargin: salesRevenue > 0 ? (netProfit / salesRevenue) * 100 : 0,
         };
-    }, [orders, purchases, inventory, dateRange]);
+    }, [ledger, dateRange]);
 
     return (
         <div className="space-y-8 pb-12 font-cairo">

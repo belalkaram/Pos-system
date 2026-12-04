@@ -53,7 +53,10 @@ export interface BusinessState {
 
 export interface BusinessOptions {
   menuItems: MenuItem[];
+  /** Preferred sales warehouse (settings.salesWarehouseId or the first one). */
   warehouseId: string;
+  /** All warehouses, used to find one that can fulfil the whole recipe when the preferred one cannot. */
+  warehouseIds?: string[];
   allowNegativeStock: boolean;
   now: string; // ISO
   by?: { name: string; role: string };
@@ -89,13 +92,16 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
   if (order.paymentMethod === 'credit' && !st0.customers.some(c => c.id === order.customerId)) return fail('customer_not_found', 'Customer not found');
 
   const lines = stock.recipeRequirements(order.items.map(i => ({ id: i.id, quantity: i.quantity })), o.menuItems.length ? o.menuItems : order.items);
-  const ded = stock.deductForSale(st0.inventory, lines, o.warehouseId, { allowNegative: o.allowNegativeStock, refId: order.id, date: o.now });
+  // One warehouse per sale: the preferred one if it can serve every ingredient, else the first that can.
+  const candidates = [o.warehouseId, ...(o.warehouseIds ?? [])];
+  const saleWh = candidates.find(w => stock.findShortages(st0.inventory, lines, w).length === 0) ?? o.warehouseId;
+  const ded = stock.deductForSale(st0.inventory, lines, saleWh, { allowNegative: o.allowNegativeStock, refId: order.id, date: o.now });
   if (!ded.ok) return fail('insufficient_stock', `Insufficient stock for: ${ded.shortages.map(s => s.itemId).join(', ')}`);
 
   let st = alloc(st0, 'sale');
   const invoiceNumber = st.number;
   const cogs = fromMinor(unitCost(st0.inventory, lines));
-  const saved: SaleOrder = { ...order, invoiceNumber, warehouseId: o.warehouseId, cogs };
+  const saved: SaleOrder = { ...order, invoiceNumber, warehouseId: saleWh, cogs };
   let s: BusinessState = {
     ...st.state,
     orders: [saved, ...st.state.orders],
@@ -146,15 +152,20 @@ const remainingForSale = (o: SaleOrder): Refunded => {
   const sub = (a: number, b: number) => fromMinor(toMinor(a) - toMinor(b));
   return { subtotal: sub(o.subtotal, r.subtotal), serviceCharge: sub(o.serviceCharge, r.serviceCharge), tax: sub(o.tax, r.tax), total: sub(o.total, r.total), cogs: sub(o.cogs ?? 0, r.cogs) };
 };
-const fullQty = (o: SaleOrder): Record<string, number> =>
-  Object.fromEntries(o.items.map(i => [i.id, i.quantity]));
+const fullQty = (o: SaleOrder): Record<string, number> => {
+  const m: Record<string, number> = {};
+  for (const i of o.items) m[i.id] = (m[i.id] ?? 0) + i.quantity;
+  return m;
+};
 
 /** Shared by cancel and partial return: restores stock for `items`, treasury, customer balance and journal. */
 const reverseSaleParts = (
   st0: BusinessState, order: SaleOrder, amounts: Refunded, items: { id: string; quantity: number }[] | undefined,
   desc: string, tag: string, o: BusinessOptions,
 ): Result => {
-  const sold = items ?? order.items.map(i => ({ id: i.id, quantity: i.quantity - (order.returnedQty?.[i.id] ?? 0) })).filter(i => i.quantity > 0);
+  const pooled = new Map<string, number>();
+  for (const i of order.items) pooled.set(i.id, (pooled.get(i.id) ?? 0) + i.quantity);
+  const sold = items ?? [...pooled].map(([id, q]) => ({ id, quantity: q - (order.returnedQty?.[id] ?? 0) })).filter(i => i.quantity > 0);
   const lines = stock.recipeRequirements(sold, order.items);
   const wh = order.warehouseId ?? o.warehouseId;
   const res = stock.restoreForSaleReturn(st0.inventory, lines, wh, { refId: `${order.id}-${tag}${st0.counters.sale_return ?? 0}`, date: o.now });
@@ -187,15 +198,24 @@ export const returnSaleItems = (
   if (order.status === 'cancelled') return fail('already_cancelled', 'Order cancelled');
   if (!reason.trim()) return fail('reason_required', 'Return reason is required');
   const prior = order.returnedQty ?? {};
-  let retGross = 0, totGross = 0, finalReturn = true;
+  // Lines of the same menu item (different variants/add-ons) are pooled and valued at their average unit price.
+  const byId = new Map<string, { qty: number; gross: number }>();
   for (const it of order.items) {
-    const want = items.find(x => x.id === it.id)?.quantity ?? 0;
-    const left = it.quantity - (prior[it.id] ?? 0);
-    if (want < 0 || want > left) return fail('invalid_quantity', `Invalid return quantity for ${it.id}`);
-    retGross += toMinor(it.totalItemPrice) * want;
-    totGross += toMinor(it.totalItemPrice) * it.quantity;
+    const g = byId.get(it.id) ?? { qty: 0, gross: 0 };
+    g.qty += it.quantity; g.gross += toMinor(it.totalItemPrice) * it.quantity;
+    byId.set(it.id, g);
+  }
+  let retGross = 0, totGross = 0, finalReturn = true;
+  for (const [id, g] of byId) {
+    const want = items.find(x => x.id === id)?.quantity ?? 0;
+    const left = g.qty - (prior[id] ?? 0);
+    if (want < 0 || want > left || !Number.isFinite(want)) return fail('invalid_quantity', `Invalid return quantity for ${id}`);
+    retGross += (g.gross * want) / g.qty;
+    totGross += g.gross;
     if (want < left) finalReturn = false;
   }
+  for (const w of items) if (w.quantity > 0 && !byId.has(w.id)) return fail('invalid_quantity', `Unknown item ${w.id}`);
+  retGross = Math.round(retGross);
   if (retGross === 0) return fail('nothing_to_return', 'No items to return');
   const rem = remainingForSale(order);
   let amounts: Refunded;

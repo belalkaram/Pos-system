@@ -17,7 +17,7 @@ import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
 
 const Sales: React.FC = () => {
-    const { orders, settings } = useData();
+    const { orders, settings, updateOrderStatus } = useData();
     const { t, language } = useLanguage();
     const { userRole } = useAuth();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -74,6 +74,14 @@ const Sales: React.FC = () => {
     const handleViewAction = (order: Order) => {
         setPrintOrder(order);
         setIsPreviewMode(true);
+    };
+
+    // إلغاء فاتورة = حالة ملغاة بسبب + عكس المخزون والخزينة والقيد (لا حذف فعلي)
+    const handleCancelOrder = (order: Order) => {
+        const reason = window.prompt('سبب إلغاء الفاتورة (مطلوب):');
+        if (!reason || !reason.trim()) return;
+        const res = updateOrderStatus(order.id, 'cancelled', reason.trim());
+        if (!res.ok) alert(res.message || 'تعذر إلغاء الفاتورة');
     };
 
     const resetFilters = () => {
@@ -343,6 +351,7 @@ const Sales: React.FC = () => {
                                             <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <button onClick={() => handleViewAction(order)} className="p-3 bg-background border border-cardAccent text-secondary hover:text-textPrimary rounded-xl transition-all shadow-sm" title="معاينة"><Eye size={18} /></button>
                                                 <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title="طباعة"><Printer size={18} /></button>
+                                                {order.status !== 'cancelled' && <button onClick={() => handleCancelOrder(order)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm" title="إلغاء الفاتورة"><XCircle size={18} /></button>}
                                             </div>
                                         </td>
                                     </tr>

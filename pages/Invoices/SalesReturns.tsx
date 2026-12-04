@@ -24,6 +24,8 @@ const SalesReturns: React.FC = () => {
     const eligible = useMemo(() => (orders as SaleOrder[]).filter(o => o.status !== 'cancelled'), [orders]);
     const order = eligible.find(o => o.id === orderId);
     const remaining = (o: SaleOrder, itemId: string, q: number) => q - (o.returnedQty?.[itemId] ?? 0);
+    // pool cart lines of the same menu item (different variants) into one returnable row
+    const pooled = (o: SaleOrder) => [...o.items.reduce((m, it) => m.set(it.id, { id: it.id, nameAr: it.nameAr, quantity: (m.get(it.id)?.quantity ?? 0) + it.quantity }), new Map<string, { id: string; nameAr: string; quantity: number }>()).values()];
 
     const reset = () => { setShowModal(false); setOrderId(''); setQtys({}); setReason(''); setError(''); };
 
@@ -85,7 +87,7 @@ const SalesReturns: React.FC = () => {
                             <option value="">{ar ? 'اختر الفاتورة' : 'Select invoice'}</option>
                             {eligible.map(o => <option key={o.id} value={o.id}>{o.invoiceNumber ?? `#${o.id}`} — {o.total.toLocaleString()} {currency}</option>)}
                         </select>
-                        {order && order.items.map(it => {
+                        {order && pooled(order).map(it => {
                             const left = remaining(order, it.id, it.quantity);
                             return (
                                 <div key={it.id} className="flex items-center justify-between gap-3 bg-background p-3 rounded-2xl border border-cardAccent">

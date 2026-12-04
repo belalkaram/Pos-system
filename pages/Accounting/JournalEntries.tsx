@@ -4,6 +4,12 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
+import { loadLedger, saveLedger, loadCounters, saveCounters } from '../../services/store';
+import { allocateNumber } from '../../services/numbering';
+import { buildClosingEntry } from '../../services/accounting/periods';
+import { buildLines, isBalanced } from '../../services/accounting/journal';
+import { assertDateOpen } from '../../services/accounting/periods';
+import { isPostable } from '../../services/accounting/chart';
 import {
     FileText, Search, Plus, XCircle, Trash2, Edit3,
     Calendar, DollarSign, CheckCircle, Eye
@@ -11,10 +17,12 @@ import {
 
 interface JournalEntry {
     id: string;
+    sourceType?: string;
     entryNumber: string;
     date: string;
     description: string;
     lines: {
+        accountId?: string;
         accountCode: string;
         accountName: string;
         debit: number;
@@ -47,10 +55,7 @@ const JournalEntries: React.FC = () => {
     });
 
     // الحسابات من localStorage
-    const accounts = useMemo(() => {
-        const saved = localStorage.getItem('chart_of_accounts');
-        return saved ? JSON.parse(saved) : [];
-    }, []);
+    const accounts = useMemo(() => loadLedger().accounts, []);
 
     const saveEntries = (data: JournalEntry[]) => {
         localStorage.setItem('journal_entries', JSON.stringify(data));
@@ -64,17 +69,16 @@ const JournalEntries: React.FC = () => {
     });
 
     const handleAdd = () => {
-        const validLines = formData.lines.filter(l => l.accountName && (l.debit > 0 || l.credit > 0));
-        if (validLines.length < 2) {
-            alert(language === 'ar' ? 'يجب إضافة سطرين على الأقل' : 'At least 2 lines required');
-            return;
-        }
-
-        const totalDebit = validLines.reduce((sum, l) => sum + l.debit, 0);
-        const totalCredit = validLines.reduce((sum, l) => sum + l.credit, 0);
-
-        if (totalDebit !== totalCredit) {
-            alert(language === 'ar' ? 'القيد غير متوازن! المدين يجب أن يساوي الدائن' : 'Entry not balanced! Debit must equal Credit');
+        // قيد مزدوج مفروض بالخدمة: مدين = دائن بالهللة، حسابات صحيحة وقابلة للترحيل، فترة مفتوحة
+        let validLines: JournalEntry['lines'];
+        try {
+            validLines = buildLines(
+                formData.lines.filter(l => l.accountCode).map(l => ({ accountCode: l.accountCode, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0 })),
+                accounts,
+            );
+            assertDateOpen(loadLedger().lock, formData.date);
+        } catch (err) {
+            alert((language === 'ar' ? 'القيد مرفوض: ' : 'Entry rejected: ') + (err as Error).message);
             return;
         }
 
@@ -93,7 +97,28 @@ const JournalEntries: React.FC = () => {
     };
 
     const postEntry = (id: string) => {
+        const entry = entries.find(e => e.id === id);
+        if (!entry) return;
+        try {
+            if (!isBalanced(entry.lines)) throw new Error(language === 'ar' ? 'القيد غير متوازن' : 'Unbalanced');
+            assertDateOpen(loadLedger().lock, entry.date);
+        } catch (err) { alert((err as Error).message); return; }
         saveEntries(entries.map(e => e.id === id ? { ...e, status: 'posted' as const } : e));
+    };
+
+    // إقفال فترة: قيد إقفال يرحّل الإيرادات/المصروفات للأرباح المحتجزة ثم يُقفل التاريخ فلا يُقبل أي قيد بتاريخ أقدم
+    const closePeriod = () => {
+        const lg = loadLedger();
+        const through = window.prompt(language === 'ar' ? 'إقفال الفترة حتى تاريخ (YYYY-MM-DD):' : 'Close period through (YYYY-MM-DD):', new Date().toISOString().slice(0, 10));
+        if (!through || !/^\d{4}-\d{2}-\d{2}$/.test(through)) return;
+        if (lg.lock.closedThrough && through <= lg.lock.closedThrough) { alert(language === 'ar' ? 'الفترة مقفلة مسبقاً' : 'Already closed'); return; }
+        if (!window.confirm((language === 'ar' ? 'سيتم إقفال كل القيود حتى ' : 'All entries will be locked through ') + through)) return;
+        const alloc = allocateNumber(loadCounters(), 'journal');
+        const closing = buildClosingEntry(lg.accounts, lg.entries, through, { id: `je-${alloc.seq}`, entryNumber: alloc.number });
+        const nextEntries = closing ? [...lg.entries, closing] : lg.entries;
+        if (closing) saveCounters(alloc.counters);
+        saveLedger({ ...lg, entries: nextEntries, lock: { closedThrough: through } });
+        setEntries(nextEntries as unknown as JournalEntry[]);
     };
 
     const closeModal = () => {
@@ -181,6 +206,7 @@ const JournalEntries: React.FC = () => {
                         <option value="posted">{language === 'ar' ? 'مرحّل' : 'Posted'}</option>
                     </select>
 
+                    <button onClick={closePeriod} className="flex items-center gap-2 bg-surface border border-cardAccent text-textPrimary px-6 py-3 rounded-2xl font-black text-sm">{language === 'ar' ? 'إقفال فترة' : 'Close period'}</button>
                     <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'قيد جديد' : 'New Entry'}
@@ -350,12 +376,17 @@ const JournalEntries: React.FC = () => {
                                                     <td className="p-2">
                                                         <select
                                                             className="w-full p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-sm"
-                                                            value={line.accountName}
-                                                            onChange={e => updateLine(index, 'accountName', e.target.value)}
+                                                            value={line.accountCode}
+                                                            onChange={e => {
+                                                                const acc = accounts.find((a: any) => a.code === e.target.value);
+                                                                const newLines = [...formData.lines];
+                                                                newLines[index] = { ...newLines[index], accountCode: e.target.value, accountName: acc ? acc.nameAr : '' };
+                                                                setFormData({ ...formData, lines: newLines });
+                                                            }}
                                                         >
                                                             <option value="">{language === 'ar' ? 'اختر الحساب...' : 'Select...'}</option>
-                                                            {accounts.filter((a: any) => a.level > 0).map((a: any) => (
-                                                                <option key={a.id} value={language === 'ar' ? a.nameAr : a.nameEn}>
+                                                            {accounts.filter((a: any) => isPostable(a, accounts)).map((a: any) => (
+                                                                <option key={a.id} value={a.code}>
                                                                     {a.code} - {language === 'ar' ? a.nameAr : a.nameEn}
                                                                 </option>
                                                             ))}

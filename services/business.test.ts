@@ -38,6 +38,16 @@ describe('sale', () => {
     const s = ok(processSale(st, makeOrder('1', [['m1', 100]], 'cash'), opts({ allowNegativeStock: true })));
     expect(qty(s, 'i-meat')).toBe(-10);
   });
+  it('falls back to another warehouse that can serve the whole recipe; reversal restores the same warehouse', () => {
+    const st = makeState();
+    st.inventory = st.inventory.map(i => ({ ...i, warehouseQuantities: { w1: 0, w2: i.warehouseQuantities.w1 } }));
+    let s = ok(processSale(st, makeOrder('1', [['m1', 2]], 'cash'), opts({ warehouseIds: ['w1', 'w2'] })));
+    expect(s.orders[0].warehouseId).toBe('w2');
+    expect(qty(s, 'i-meat', 'w2')).toBe(9.6);
+    expect(qty(s, 'i-meat', 'w1')).toBe(0);
+    s = ok(cancelSale(s, '1', 'r', opts()));
+    expect(qty(s, 'i-meat', 'w2')).toBe(10);
+  });
   it('credit sale raises customer balance, no treasury, AR from journal matches', () => {
     const s = ok(processSale(makeState(), makeOrder('1', [['m1', 1]], 'credit', { customerId: 'c1' }), opts()));
     expect(s.customers[0].balance).toBe(23);
@@ -107,6 +117,18 @@ describe('sale cancellation & returns', () => {
     expect(bal(s, '5100')).toBe(0);
     expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
     expect(returnSaleItems(s, '1', [{ id: 'm1', quantity: 1 }], 'x', opts())).toMatchObject({ ok: false, error: 'invalid_quantity' });
+  });
+  it('same menu item on two cart lines (variants) is pooled for returns', () => {
+    const a = makeOrder('1', [['m1', 1]], 'cash');
+    const big = { ...a.items[0], quantity: 1, totalItemPrice: 33 }; // large variant
+    const ord = { ...a, items: [a.items[0], big], total: 56, subtotal: 48.7, tax: 7.3 };
+    let s = ok(processSale(makeState(), ord, opts()));
+    s = ok(returnSaleItems(s, '1', [{ id: 'm1', quantity: 1 }], 'r', opts()));
+    expect(s.treasury[0].amount).toBeCloseTo(28, 2); // average unit 28
+    s = ok(returnSaleItems(s, '1', [{ id: 'm1', quantity: 1 }], 'r', opts()));
+    expect(s.orders[0].refunded?.total).toBe(56);
+    expect(returnSaleItems(s, '1', [{ id: 'm1', quantity: 1 }], 'r', opts())).toMatchObject({ error: 'invalid_quantity' });
+    expect(qty(s, 'i-meat')).toBe(10);
   });
   it('credit-sale return reduces customer balance', () => {
     let s = ok(processSale(makeState(), makeOrder('1', [['m1', 2]], 'credit', { customerId: 'c1' }), opts()));

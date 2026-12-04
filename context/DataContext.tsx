@@ -461,6 +461,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const bizOptions = (by?: { name: string; role: string }): BusinessOptions => ({
     menuItems,
     warehouseId: (settings as any).salesWarehouseId || warehouses[0]?.id || '',
+    warehouseIds: warehouses.map(w => w.id),
     allowNegativeStock: (settings as any).allowNegativeStock === true,
     now: new Date().toISOString(),
     by,

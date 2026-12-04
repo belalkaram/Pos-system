@@ -1,6 +1,7 @@
 // المحاسبة - الأستاذ العام
 // عرض حركة جميع الحسابات
 
+import { useLedger } from '../../services/useLedger';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -26,16 +27,11 @@ const GeneralLedger: React.FC = () => {
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     // الحسابات من localStorage
-    const accounts = useMemo(() => {
-        const saved = localStorage.getItem('chart_of_accounts');
-        return saved ? JSON.parse(saved) : [];
-    }, []);
+    const ledgerState = useLedger();
+    const accounts = ledgerState.accounts;
 
     // القيود اليومية من localStorage
-    const journalEntries = useMemo(() => {
-        const saved = localStorage.getItem('journal_entries');
-        return saved ? JSON.parse(saved) : [];
-    }, []);
+    const journalEntries = ledgerState.entries;
 
     // بناء الأستاذ العام
     const ledgerEntries = useMemo(() => {
@@ -46,7 +42,7 @@ const GeneralLedger: React.FC = () => {
             .forEach((je: any) => {
                 je.lines?.forEach((line: any) => {
                     entries.push({
-                        id: `${je.id}-${line.accountId}`,
+                        id: `${je.id}-${line.accountCode}-${entries.length}`,
                         date: je.date,
                         accountCode: line.accountCode || '',
                         accountName: line.accountName,
@@ -76,11 +72,12 @@ const GeneralLedger: React.FC = () => {
             return matchesSearch && matchesAccount && matchesDateFrom && matchesDateTo;
         });
 
-        // حساب الرصيد التراكمي
-        let runningBalance = 0;
+        // الرصيد التراكمي لكل حساب على حدة (مدين - دائن)
+        const running: Record<string, number> = {};
         return filtered.map(e => {
-            runningBalance += e.debit - e.credit;
-            return { ...e, balance: runningBalance };
+            const key = e.accountCode || e.accountName;
+            running[key] = Math.round(((running[key] ?? 0) + e.debit - e.credit) * 100) / 100;
+            return { ...e, balance: running[key] };
         });
     }, [ledgerEntries, searchQuery, selectedAccount, dateFrom, dateTo]);
 
