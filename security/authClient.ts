@@ -134,3 +134,29 @@ export const AUTH_ERRORS: Record<string, string> = {
   ALREADY_SETUP: 'تم إعداد النظام مسبقاً',
   NO_BRIDGE: 'تعذر الاتصال بالنواة الآمنة للتطبيق',
 };
+
+/**
+ * Admin action: store a (hashed) employee credential in the main process.
+ * Returns keepPlain=true only in the insecure browser demo, where no main process exists.
+ */
+export async function saveEmployeeCredentials(args: { username: string; password?: string; previousUsername?: string }): Promise<{ ok: boolean; keepPlain?: boolean; reason?: string }> {
+  const bridge = getBridge();
+  if (!bridge) return { ok: true, keepPlain: true };
+  if (args.previousUsername && args.previousUsername !== args.username) {
+    const r = await bridge.invoke('auth-rename-user', { from: args.previousUsername, to: args.username });
+    if (!r.ok) return { ok: false, reason: r.code === 'USERNAME_TAKEN' ? 'اسم المستخدم مستخدم مسبقاً' : 'تعذر تغيير اسم المستخدم' };
+  }
+  if (args.password) {
+    const r = await bridge.invoke('auth-set-user-password', { username: args.username, password: args.password });
+    if (!r.ok) return { ok: false, reason: r.reason || 'تعذر حفظ كلمة المرور' };
+  }
+  return { ok: true };
+}
+
+export async function saveAdminCredentials(args: { currentPassword: string; username: string; newPassword?: string }): Promise<{ ok: boolean; reason?: string }> {
+  const bridge = getBridge();
+  if (!bridge) return { ok: false, reason: 'غير متاح في الوضع التجريبي' };
+  const r = await bridge.invoke('auth-set-admin-credentials', args);
+  if (r.ok) return { ok: true };
+  return { ok: false, reason: r.reason || (r.code === 'INVALID' ? 'كلمة المرور الحالية غير صحيحة' : r.code === 'USERNAME_TAKEN' ? 'اسم المستخدم مستخدم مسبقاً' : 'تعذر حفظ البيانات') };
+}

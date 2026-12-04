@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { saveAdminCredentials } from '../security/authClient';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useToastStore } from '../store/toastStore';
@@ -15,6 +16,7 @@ const Settings: React.FC = () => {
     const [isBackingUp, setIsBackingUp] = useState(false);
     const [isRestoring, setIsRestoring] = useState(false);
     const [securityForm, setSecurityForm] = useState({
+        currentPassword: '',
         newUsername: settings.adminUsername || 'admin',
         newPassword: '',
         confirmPassword: ''
@@ -31,22 +33,32 @@ const Settings: React.FC = () => {
         setSecurityForm({ ...securityForm, [e.target.name]: e.target.value });
     };
 
-    const handleSaveSecurity = () => {
+    const handleSaveSecurity = async () => {
         if (securityForm.newPassword !== securityForm.confirmPassword) {
             addToast('كلمات المرور غير متطابقة', 'error');
             return;
         }
+        if (!securityForm.currentPassword) {
+            addToast('أدخل كلمة المرور الحالية', 'error');
+            return;
+        }
 
-        const updatedSettings = {
-            ...formData,
-            adminUsername: securityForm.newUsername,
-            adminPassword: securityForm.newPassword || formData.adminPassword
-        };
+        // Verified and hashed in the main process; the password is never stored in settings.
+        const r = await saveAdminCredentials({
+            currentPassword: securityForm.currentPassword,
+            username: securityForm.newUsername,
+            newPassword: securityForm.newPassword || undefined,
+        });
+        if (!r.ok) {
+            addToast(r.reason || 'تعذر تحديث بيانات الأمان', 'error');
+            return;
+        }
 
+        const updatedSettings = { ...formData, adminUsername: securityForm.newUsername, adminPassword: '' };
         updateSettings(updatedSettings);
         setFormData(updatedSettings);
         addToast('تم تحديث بيانات الأمان بنجاح', 'success');
-        setSecurityForm({ ...securityForm, newPassword: '', confirmPassword: '' });
+        setSecurityForm({ ...securityForm, currentPassword: '', newPassword: '', confirmPassword: '' });
     };
 
     const handleSaveGeneral = () => {
@@ -176,6 +188,19 @@ const Settings: React.FC = () => {
                         <ShieldCheck /> إعدادات الأمان والدخول
                     </h3>
                     <div className="space-y-4 relative z-10">
+                        <div className="space-y-2">
+                            <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                <Lock size={12} /> كلمة المرور الحالية
+                            </label>
+                            <input
+                                type="password"
+                                name="currentPassword"
+                                autoComplete="current-password"
+                                value={securityForm.currentPassword}
+                                onChange={handleSecurityChange}
+                                className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                            />
+                        </div>
                         <div className="space-y-2">
                             <label className="text-[10px] font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
                                 <UserCog size={12} /> اسم مستخدم المدير الجديد
