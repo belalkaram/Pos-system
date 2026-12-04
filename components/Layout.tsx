@@ -16,6 +16,7 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { UserRole } from '../types';
+import { ErrorBoundary } from './ErrorBoundary';
 
 // تعريف هيكل القائمة الجانبية - 13 قسم رئيسي
 interface SubMenuItem {
@@ -579,7 +580,7 @@ const Layout: React.FC = () => {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 py-4 overflow-y-auto no-scrollbar">
+        <nav className="flex-1 min-h-0 py-4 overflow-y-auto overscroll-contain custom-scrollbar">
           {MENU_GROUPS.map((group, groupIndex) => (
             <div key={group.id}>
               {/* عنوان المجموعة */}
@@ -691,7 +692,7 @@ const Layout: React.FC = () => {
           </div>
         </header>
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-8 custom-scrollbar relative">
-          <Outlet />
+          <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
         </main>
       </div>
     </div>

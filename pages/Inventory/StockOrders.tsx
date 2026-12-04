@@ -7,7 +7,7 @@ import { ClipboardList, Plus, Search, XCircle, CheckCircle } from 'lucide-react'
 interface StockOrder { id: string; date: string; type: 'add' | 'issue' | 'transfer'; items: { itemId: string; itemName: string; qty: number }[]; status: 'pending' | 'approved'; notes?: string; }
 
 const StockOrders: React.FC = () => {
-    const { inventory } = useData();
+    const { inventory, adjustStock } = useData();
     const { language } = useLanguage();
 
     const [orders, setOrders] = useState<StockOrder[]>(() => JSON.parse(localStorage.getItem('stock_orders') || '[]'));
@@ -24,7 +24,18 @@ const StockOrders: React.FC = () => {
         setShowModal(false); setFormData({ type: 'add', itemId: '', qty: 0, notes: '' });
     };
 
-    const approve = (id: string) => save(orders.map(o => o.id === id ? { ...o, status: 'approved' } : o));
+    // approving moves stock (and posts the valuation to the journal); transfer vouchers are done from the stock-transfer screen
+    const approve = (id: string) => {
+        const order = orders.find(o => o.id === id);
+        if (!order || order.status === 'approved') return;
+        if (order.type === 'transfer') { alert(language === 'ar' ? 'استخدم "نقل مخزون" من شاشة أرصدة المخزن لتحويل الكميات بين المخازن' : 'Use stock transfer from the balances screen'); return; }
+        const res = adjustStock(order.items.map(it => ({
+            id: order.id, itemId: it.itemId, delta: order.type === 'add' ? it.qty : -it.qty,
+            reason: order.type === 'add' ? 'إذن إضافة مخزون' : 'إذن صرف مخزون',
+        })));
+        if (!res.ok) { alert(res.message || 'تعذر اعتماد الإذن'); return; }
+        save(orders.map(o => o.id === id ? { ...o, status: 'approved' } : o));
+    };
 
     const stats = useMemo(() => ({ total: orders.length, pending: orders.filter(o => o.status === 'pending').length }), [orders]);
 

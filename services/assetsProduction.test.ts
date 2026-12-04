@@ -48,3 +48,24 @@ describe('manufacturing', () => {
     void ing;
   });
 });
+
+import { processStockAdjustment, processCashTransfer } from './business';
+describe('stock adjustment and cash transfer', () => {
+  it('count gain: Dr Inventory / Cr Other income; loss: Dr Expense / Cr Inventory; rejects over-issue', () => {
+    const st = makeState();
+    const raw = st.inventory[0];
+    const up = ok(processStockAdjustment(st, { id: 'c1', itemId: raw.id, delta: 5, reason: 'جرد' }, opts()));
+    expect(bal(up, '1140')).toBeCloseTo(5 * raw.costPerUnit, 2);
+    expect(bal(up, '4400')).toBeCloseTo(5 * raw.costPerUnit, 2);
+    const down = ok(processStockAdjustment(up, { id: 'c2', itemId: raw.id, delta: -2, reason: 'جرد' }, opts()));
+    expect(bal(down, '5600')).toBeCloseTo(2 * raw.costPerUnit, 2);
+    expect(processStockAdjustment(st, { id: 'c3', itemId: raw.id, delta: -1e6, reason: 'x' }, opts()).ok).toBe(false);
+    expect(trialBalance(down.ledger.accounts, down.ledger.entries).isBalanced).toBe(true);
+  });
+  it('cash to bank transfer moves balance between 1110 and 1120', () => {
+    const s = ok(processCashTransfer(makeState(), { id: 't1', from: 'cash', to: 'bank', amount: 300 }, opts()));
+    expect(bal(s, '1120')).toBe(300);
+    expect(bal(s, '1110')).toBe(-300);
+    expect(processCashTransfer(s, { id: 't2', from: 'bank', to: 'bank', amount: 1 }, opts()).ok).toBe(false);
+  });
+});

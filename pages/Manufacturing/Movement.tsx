@@ -22,6 +22,7 @@ interface ManufacturingMovement {
 
 const ManufacturingMovement: React.FC = () => {
     const { language } = useLanguage();
+    const { inventory } = useData();
 
     // أوامر التصنيع
     const orders = useMemo(() => {
@@ -51,8 +52,8 @@ const ManufacturingMovement: React.FC = () => {
                         orderId: order.id,
                         orderNumber: order.orderNumber,
                         type: 'consumption',
-                        itemName: ing.itemName,
-                        quantity: ing.quantity * order.quantity,
+                        itemName: inventory.find(i => i.id === ing.itemId)?.nameAr || ing.itemName || ing.itemId || '-',
+                        quantity: Math.round(ing.quantity * (order.quantity / (recipe.outputQuantity || 1)) * 1000) / 1000,
                         unit: ing.unit
                     });
                 });
@@ -72,15 +73,15 @@ const ManufacturingMovement: React.FC = () => {
         });
 
         return allMovements.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [orders, recipes]);
+    }, [orders, recipes, inventory]);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState<string>('all');
     const [selectedDate, setSelectedDate] = useState('');
 
     const filteredMovements = movements.filter(m => {
-        const matchesSearch = m.itemName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            m.orderNumber.includes(searchQuery);
+        const matchesSearch = (m.itemName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (m.orderNumber || '').includes(searchQuery);
         const matchesType = filterType === 'all' || m.type === filterType;
         const matchesDate = !selectedDate || m.date.startsWith(selectedDate);
         return matchesSearch && matchesType && matchesDate;

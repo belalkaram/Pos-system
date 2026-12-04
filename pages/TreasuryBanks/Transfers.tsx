@@ -8,20 +8,26 @@ interface Transfer { id: string; date: string; fromAccount: string; toAccount: s
 
 const Transfers: React.FC = () => {
     const { language } = useLanguage();
-    const { settings } = useData();
+    const { settings, postCashTransfer } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [transfers, setTransfers] = useState<Transfer[]>(() => JSON.parse(localStorage.getItem('internal_transfers') || '[]'));
     const [showModal, setShowModal] = useState(false);
     const [formData, setFormData] = useState({ fromAccount: '', toAccount: '', amount: 0, notes: '' });
 
-    const accounts = ['الصندوق', 'البنك الأهلي', 'بنك مصر', 'البنك التجاري'];
+    // the ledger has two liquid accounts: cash on hand (1110) and bank/card settlements (1120)
+    const accounts = ['الصندوق', 'البنك'];
+    const kindOf = (name: string): 'cash' | 'bank' => (name === 'الصندوق' ? 'cash' : 'bank');
 
     const save = (data: Transfer[]) => { localStorage.setItem('internal_transfers', JSON.stringify(data)); setTransfers(data); };
 
     const handleAdd = () => {
         if (!formData.fromAccount || !formData.toAccount || formData.amount <= 0) return;
-        save([...transfers, { id: Date.now().toString(), date: new Date().toISOString().split('T')[0], ...formData }]);
+        if (formData.fromAccount === formData.toAccount) { alert(language === 'ar' ? 'اختر حسابين مختلفين' : 'Choose two different accounts'); return; }
+        const id = Date.now().toString();
+        const res = postCashTransfer({ id, from: kindOf(formData.fromAccount), to: kindOf(formData.toAccount), amount: formData.amount, notes: formData.notes });
+        if (!res.ok) { alert(res.message || 'تعذر تنفيذ التحويل'); return; }
+        save([...transfers, { id, date: new Date().toISOString().split('T')[0], ...formData }]);
         setShowModal(false); setFormData({ fromAccount: '', toAccount: '', amount: 0, notes: '' });
     };
 

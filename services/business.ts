@@ -567,5 +567,51 @@ export const processProduction = (st0: BusinessState, p: ProductionInput, o: Bus
   return { ok: true, state: { ...st0, inventory: inv, stockMovements: [...moves, ...st0.stockMovements] } };
 });
 
+// ---------------------------------------------------------------- STOCK ADJUSTMENT (count / add / issue vouchers)
+export interface StockAdjustmentInput { id: string; itemId: string; delta: number; reason: string; warehouseId?: string }
+
+/**
+ * Changes on-hand quantity by a signed delta (stock count difference, add voucher, issue voucher) at the item's cost.
+ * gain: Dr Inventory / Cr Other income; loss: Dr General expense / Cr Inventory. Idempotent per id.
+ */
+export const processStockAdjustment = (st0: BusinessState, a: StockAdjustmentInput, o: BusinessOptions): Result => guard(() => {
+  const wh = a.warehouseId || o.warehouseId;
+  const item = st0.inventory.find(i => i.id === a.itemId);
+  if (!item) return fail('unknown_item', 'Inventory item not found');
+  if (!a.delta) return fail('invalid_amount', 'Zero adjustment');
+  if (a.delta < 0 && !o.allowNegativeStock && stock.getQty(item, wh) + 1e-9 < -a.delta) return fail('insufficient_stock', 'Not enough stock');
+  const value = toMinor(Math.abs(a.delta) * item.costPerUnit);
+  let s: BusinessState = {
+    ...st0,
+    inventory: stock.applyDeltas(st0.inventory, [{ itemId: a.itemId, warehouseId: wh, delta: a.delta }]),
+    stockMovements: [{ id: `ADJ-${a.id}-${a.itemId}-${wh}`, itemId: a.itemId, warehouseId: wh, type: 'adjustment', quantity: a.delta, date: o.now, notes: a.reason }, ...st0.stockMovements],
+  };
+  if (value > 0) {
+    const v = fromMinor(value);
+    s = post(s, {
+      date: dayOf(o.now), description: `${a.reason} - ${item.nameAr}`, sourceType: 'stock_adjustment', sourceId: `${a.id}-${a.itemId}`, now: o.now,
+      lines: a.delta > 0
+        ? [{ accountCode: ACC.INVENTORY, debit: v }, { accountCode: ACC.OTHER_INCOME, credit: v }]
+        : [{ accountCode: ACC.GENERAL_EXP, debit: v }, { accountCode: ACC.INVENTORY, credit: v }],
+    });
+  }
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- CASH <-> BANK TRANSFER
+/** Moves money between cash on hand (1110) and bank (1120). Journal only: both sides are assets. Idempotent per id. */
+export const processCashTransfer = (
+  st0: BusinessState, t: { id: string; from: 'cash' | 'bank'; to: 'cash' | 'bank'; amount: number; notes?: string; date?: string }, o: BusinessOptions,
+): Result => guard(() => {
+  if (t.amount <= 0 || t.from === t.to) return fail('invalid_transfer', 'Invalid transfer');
+  const code = (k: 'cash' | 'bank') => (k === 'cash' ? ACC.CASH : ACC.BANK);
+  const s = post(st0, {
+    date: dayOf(t.date || o.now), description: t.notes ? `تحويل داخلي - ${t.notes}` : 'تحويل داخلي بين الصندوق والبنك',
+    sourceType: 'cash_transfer', sourceId: t.id, now: o.now,
+    lines: [{ accountCode: code(t.to), debit: t.amount }, { accountCode: code(t.from), credit: t.amount }],
+  });
+  return { ok: true, state: s };
+});
+
 export type { JournalEntry };
 export { ACC, reverseEntry };
