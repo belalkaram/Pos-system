@@ -12,7 +12,7 @@ import { Order } from '../types';
 import { ReceiptTemplate } from '../components/ReceiptTemplate';
 import { Input, Button } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
-import * as XLSX from 'xlsx';
+import { downloadXlsx, recordsToRows } from '../utils/spreadsheet';
 import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
 
@@ -103,29 +103,6 @@ const Sales: React.FC = () => {
             'الأصناف': order.items.map(i => `${i.nameAr || i.nameEn} x${i.quantity}`).join(' | ')
         }));
 
-        const ws = XLSX.utils.json_to_sheet(exportData);
-
-        // Set column widths
-        ws['!cols'] = [
-            { wch: 15 }, // رقم الطلب
-            { wch: 12 }, // التاريخ
-            { wch: 10 }, // الوقت
-            { wch: 15 }, // نوع الخدمة
-            { wch: 12 }, // طريقة الدفع
-            { wch: 10 }, // الحالة
-            { wch: 12 }, // المجموع الفرعي
-            { wch: 10 }, // الضريبة
-            { wch: 12 }, // رسوم الخدمة
-            { wch: 12 }, // الإجمالي
-            { wch: 15 }, // المسؤول
-            { wch: 12 }, // عدد الأصناف
-            { wch: 50 }, // الأصناف
-        ];
-
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'المبيعات');
-
-        // Add summary sheet
         const summaryData = [
             { 'البيان': 'إجمالي المبيعات', 'القيمة': totalGross },
             { 'البيان': 'إجمالي الضريبة', 'القيمة': totalTax },
@@ -133,12 +110,12 @@ const Sales: React.FC = () => {
             { 'البيان': 'عدد الطلبات', 'القيمة': filteredOrders.length },
             { 'البيان': 'تاريخ التصدير', 'القيمة': new Date().toLocaleString('ar-EG') }
         ];
-        const summaryWs = XLSX.utils.json_to_sheet(summaryData);
-        summaryWs['!cols'] = [{ wch: 20 }, { wch: 25 }];
-        XLSX.utils.book_append_sheet(wb, summaryWs, 'ملخص');
 
         const timestamp = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(wb, `sales_report_${timestamp}.xlsx`);
+        void downloadXlsx(`sales_report_${timestamp}.xlsx`, [
+            { name: 'المبيعات', rows: recordsToRows(exportData), widths: [15, 12, 10, 15, 12, 10, 12, 10, 12, 12, 15, 12, 50] },
+            { name: 'ملخص', rows: recordsToRows(summaryData), widths: [20, 25] },
+        ]);
     };
 
     return (

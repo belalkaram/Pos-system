@@ -8,6 +8,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastContainer } from './components/ui/ToastContainer';
 import Layout from './components/Layout';
 import { UserRole } from './types';
+import { ROUTE_GROUPS, ROLE_HOME, isRoleAllowed } from './security/routeGuard';
 
 // صفحة الدخول
 import Login from './pages/Login';
@@ -156,24 +157,30 @@ import NotificationCenter from './pages/admin/NotificationCenter';
 import MaintenancePage from './pages/admin/MaintenancePage';
 
 interface ProtectedRouteProps {
-  allowedRoles?: UserRole[];
+  allowedRoles?: readonly UserRole[];
+  /** Outermost guard only: mounts DataProvider after login (db IPC requires a session). */
+  withData?: boolean;
 }
 
-const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
-  const { isAuthenticated, userRole } = useAuth();
+const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
+  const { isAuthenticated, userRole, isLoading, mustChangePassword } = useAuth();
 
-  if (!isAuthenticated) {
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center bg-background text-secondary font-cairo">...</div>;
+  }
+
+  if (!isAuthenticated || mustChangePassword) {
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles && userRole && !allowedRoles.includes(userRole)) {
-    if (userRole === 'cashier') return <Navigate to="/pos" replace />;
-    if (userRole === 'manager') return <Navigate to="/inventory/balances" replace />;
-    if (userRole === 'chef') return <Navigate to="/pos/kitchen" replace />;
-    return <Navigate to="/" replace />;
+  if (!isRoleAllowed(userRole, allowedRoles)) {
+    const home = userRole ? ROLE_HOME[userRole] : '/login';
+    return <Navigate to={home} replace />;
   }
 
-  return <Outlet />;
+  // DataProvider loads/saves via IPC, which the main process only allows for a logged-in session.
+  // Mounting it here (and not above the router) prevents a pre-login load/save of stale data.
+  return withData ? <DataProvider><Outlet /></DataProvider> : <Outlet />;
 };
 
 const App: React.FC = () => {
@@ -181,16 +188,16 @@ const App: React.FC = () => {
     <ThemeProvider>
       <AuthProvider>
         <LanguageProvider>
-          <DataProvider>
+          <>
             <Router>
               <Routes>
                 <Route path="/login" element={<Login />} />
 
-                <Route element={<ProtectedRoute />}>
+                <Route element={<ProtectedRoute withData />}>
                   <Route path="/" element={<Layout />}>
 
                     {/* Dashboard الرئيسي */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.dashboard} />}>
                       <Route index element={<Dashboard />} />
                     </Route>
 
@@ -200,7 +207,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 1. البيانات الأساسية (Basic Data) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant', 'manager']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.basicData} />}>
                       <Route path="basic-data/customers" element={<CustomersSetup />} />
                       <Route path="basic-data/suppliers" element={<SuppliersSetup />} />
                       <Route path="basic-data/branches" element={<BranchesWarehouses />} />
@@ -214,7 +221,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 2. إدارة العملاء (Customer Management) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant', 'cashier']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.customers} />}>
                       <Route path="customers/receipts" element={<CustomerReceipts />} />
                       <Route path="customers/accounts" element={<CustomerAccounts />} />
                       <Route path="customers/pricing" element={<CustomerPricing />} />
@@ -224,7 +231,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 3. إدارة الموردين (Supplier Management) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant', 'manager']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.suppliers} />}>
                       <Route path="suppliers/payments" element={<SupplierPayments />} />
                       <Route path="suppliers/accounts" element={<SupplierAccountsNew />} />
                       <Route path="suppliers/discounts" element={<EarnedDiscounts />} />
@@ -233,7 +240,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 4. الفواتير (Invoices) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant', 'cashier']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.invoices} />}>
                       <Route path="invoices/sales" element={<Sales />} />
                       <Route path="invoices/purchases" element={<Purchases />} />
                       <Route path="invoices/sales-returns" element={<SalesReturns />} />
@@ -245,7 +252,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 5. المخزون (Inventory) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant', 'manager', 'chef']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.inventory} />}>
                       <Route path="inventory/balances" element={<Inventory />} />
                       <Route path="inventory/movement" element={<StockMovement />} />
                       <Route path="inventory/orders" element={<StockOrders />} />
@@ -258,7 +265,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 6. التصنيع (Manufacturing) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'manager', 'chef']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.manufacturing} />}>
                       <Route path="manufacturing/bom" element={<BOM />} />
                       <Route path="manufacturing/orders" element={<ManufacturingOrders />} />
                       <Route path="manufacturing/movement" element={<ManufacturingMovement />} />
@@ -267,7 +274,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 7. فريق المبيعات (Sales Team) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'manager']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.salesTeam} />}>
                       <Route path="sales-team/dashboard" element={<SalesTeamDashboard />} />
                       <Route path="sales-team/targets" element={<AgentTargets />} />
                       <Route path="sales-team/commissions" element={<Commissions />} />
@@ -276,7 +283,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 8. الخزينة والبنوك (Treasury & Banks) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant', 'cashier']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.treasury} />}>
                       <Route path="treasury/cash" element={<CashManagement />} />
                       <Route path="treasury/daily" element={<DailyJournal />} />
                       <Route path="treasury/monthly-profits" element={<MonthlyProfits />} />
@@ -290,7 +297,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 9. الحسابات العامة (Accounting) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'accountant']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.accounting} />}>
                       <Route path="accounting/chart" element={<ChartOfAccounts />} />
                       <Route path="accounting/journal" element={<JournalEntries />} />
                       <Route path="accounting/ledger" element={<GeneralLedger />} />
@@ -304,7 +311,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 10. الموارد البشرية (Human Resources) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.hr} />}>
                       <Route path="hr/employees" element={<Employees />} />
                       <Route path="hr/attendance" element={<Attendance />} />
                       <Route path="hr/payroll" element={<Payroll />} />
@@ -314,7 +321,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 11. المبيعات المتنقلة (Mobile Sales) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'manager']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.mobileSales} />}>
                       <Route path="mobile-sales/vehicles" element={<Vehicles />} />
                       <Route path="mobile-sales/inventory" element={<VehicleInventory />} />
                       <Route path="mobile-sales/operations" element={<Operations />} />
@@ -325,18 +332,22 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     {/* 12. نقطة البيع (POS) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin', 'cashier']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
                       <Route path="pos" element={<POS />} />
-                      <Route path="pos/kitchen" element={<Kitchen />} />
                       <Route path="pos/tables" element={<Tables />} />
                       <Route path="pos/shifts" element={<Shifts />} />
                       <Route path="pos/reports" element={<Reports />} />
                     </Route>
 
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.kitchen} />}>
+                      <Route path="pos/kitchen" element={<Kitchen />} />
+                      <Route path="kitchen" element={<Kitchen />} />
+                    </Route>
+
                     {/* ======================================== */}
                     {/* 13. الإعدادات (Settings) */}
                     {/* ======================================== */}
-                    <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.settings} />}>
                       <Route path="settings/users" element={<UserManagement />} />
                       <Route path="settings/system" element={<SystemSettings />} />
                       <Route path="settings/import" element={<ImportData />} />
@@ -344,25 +355,41 @@ const App: React.FC = () => {
                       <Route path="settings/backup" element={<Backup />} />
                     </Route>
 
-                    {/* المسارات القديمة للتوافق */}
-                    <Route path="menu" element={<Menu />} />
-                    <Route path="categories" element={<Categories />} />
-                    <Route path="inventory" element={<Inventory />} />
-                    <Route path="warehouses" element={<Warehouses />} />
-                    <Route path="sales" element={<Sales />} />
-                    <Route path="purchases" element={<Purchases />} />
-                    <Route path="treasury" element={<Treasury />} />
-                    <Route path="employees" element={<Employees />} />
-                    <Route path="reports" element={<Reports />} />
-                    <Route path="settings" element={<Settings />} />
-                    <Route path="kitchen" element={<Kitchen />} />
-                    <Route path="tables" element={<Tables />} />
-                    <Route path="shifts" element={<Shifts />} />
+                    {/* المسارات القديمة للتوافق — كلها محمية بنفس صلاحيات نظيراتها */}
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.basicData} />}>
+                      <Route path="menu" element={<Menu />} />
+                      <Route path="categories" element={<Categories />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.inventory} />}>
+                      <Route path="inventory" element={<Inventory />} />
+                      <Route path="warehouses" element={<Warehouses />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.invoices} />}>
+                      <Route path="sales" element={<Sales />} />
+                      <Route path="purchases" element={<Purchases />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.treasury} />}>
+                      <Route path="treasury" element={<Treasury />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.hr} />}>
+                      <Route path="employees" element={<Employees />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.reports} />}>
+                      <Route path="reports" element={<Reports />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.settings} />}>
+                      <Route path="settings" element={<Settings />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
+                      <Route path="tables" element={<Tables />} />
+                      <Route path="shifts" element={<Shifts />} />
+                    </Route>
 
                   </Route>
                 </Route>
 
                 {/* Super Admin Routes */}
+                <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.superAdmin} withData />}>
                 <Route path="/super-admin" element={<AdminLayout />}>
                   <Route index element={<AdminDashboard />} />
                   <Route path="tenants" element={<TenantManagement />} />
@@ -374,12 +401,13 @@ const App: React.FC = () => {
                   <Route path="notifications" element={<NotificationCenter />} />
                   <Route path="maintenance" element={<MaintenancePage />} />
                 </Route>
+                </Route>
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Router>
             <ToastContainer />
-          </DataProvider>
+          </>
         </LanguageProvider>
       </AuthProvider>
     </ThemeProvider>

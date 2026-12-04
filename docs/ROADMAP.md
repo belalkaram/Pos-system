@@ -10,12 +10,19 @@
 - حذف `GEMINI_API_KEY` من vite، حذف `database/database.ts` الميت، حذف `console.log` الحساسة.
 - **بوابة الخروج:** `tsc` = 0 أخطاء، CI أخضر.
 
-## المرحلة 1 — الأمان 🔴 ⬜ (4-5 أيام)
+## المرحلة 1 — الأمان ✅ (منفّذة في فرع claude/phase1-security-582ff0، بانتظار الدمج)
 1. Electron: `contextIsolation:true`, `nodeIntegration:false`, `sandbox:true`، preload يكشف API محدد عبر `contextBridge` (لا `ipcRenderer` كامل)، إغلاق DevTools في الإنتاج، CSP، منع `window.open`/التنقل الخارجي.
 2. المصادقة في الـ main process: hash كلمات المرور (scrypt/argon2)، إجبار تغيير كلمة مرور الأدمن في أول تشغيل، حذف `123456`، قفل بعد محاولات فاشلة، جلسة في الذاكرة (لا `isAuthenticated` في localStorage).
 3. صلاحيات حقيقية: فرض الدور في الـ IPC handlers (وليس الواجهة فقط)، تغليف كل الـ routes القديمة بـ `ProtectedRoute`، حماية `/super-admin` أو إخفاؤه من نسخة العميل.
 4. تهريب HTML (escape) في الطباعة، استبدال `xlsx`، تحديث `react-router`.
 - **بوابة الخروج:** اختبارات تثبت أن كاشير لا يصل لـ `/settings` ولا يستدعي IPC إداري؛ تعديل localStorage لا يمنح دخولاً؛ `npm audit --omit=dev` بدون high.
+
+**ما تم التحقق منه فعلياً (2026-12-04):**
+- `npx tsc --noEmit` = 0 أخطاء · `npm test` = 34 اختبار ناجح · `npm run build` ناجح · `npm audit --omit=dev` = 0 ثغرات.
+- اختبارات وحدة: scrypt، القفل، سياسة IPC (كاشير مرفوض من backup/إدارة المستخدمين)، `canAccessPath` (كاشير لا يصل لـ /settings,/employees,/super-admin…)، ترحيل كلمات المرور القديمة، `escapeHtml`، جولة exceljs.
+- تشغيل حقيقي لـ Electron 31 (CDP على نسخة الإنتاج المبنية): `require/process` غير معرّفة في الصفحة، الجسر موجود، `db-read`/`backup-restore` بدون جلسة ← UNAUTHENTICATED، قناة غير مسموحة ← مرفوضة، إعداد بكلمة 123456 ← WEAK_PASSWORD، دخول admin/123456 ← SETUP_REQUIRED، قفل الحساب بعد 5 محاولات دخول فاشلة في الاختبار الحي، `auth.json` يحوي hash فقط.
+- **غير متحقق منه:** (1) سيناريو "موظف كاشير بعد الدخول يُرفض من IPC الإداري" على Electron حي — `better-sqlite3` لم يُحمَّل داخل ملف Electron المتاح (عدم توافق ABI) فلا توجد سجلات موظفين في الاختبار الحي؛ مغطّى بالاختبارات الوحدوية فقط. (2) CSP لم تُختبر مع Tailwind CDN في Electron بصرياً؛ تسمح بـ `unsafe-inline` للسكربت بسبب إعداد Tailwind المضمّن — تُشدَّد عند بناء Tailwind محلياً. (3) `npm run build:exe` ومسار `resourcesPath` للـ preload في النسخة المُثبَّتة. (4) تصدير/استيراد Excel عبر الواجهة (اختُبر الـ util فقط). (5) القفل في الذاكرة فيُصفَّر عند إعادة تشغيل التطبيق.
+- متبقٍ مقصود: `UserManagement` (settings/users) ما زالت قائمة localStorage ولا تنشئ حسابات دخول فعلية (لا تخزّن كلمة مرور)؛ تُربط بنموذج المستخدمين عند إعادة تصميمه في مرحلة لاحقة. `console.log` الحساسة في `context/DataContext.tsx` (سطر 212 و275) خارج ملكية هذه المرحلة.
 
 ## المرحلة 2 — طبقة البيانات (SQLite حقيقي) 🔴 ⬜ (1-1.5 أسبوع)
 - نظام migrations مرقّم (`PRAGMA user_version`) وإعادة كتابة `schema.sql` بحيث يطابق الأنواع في `types.ts`.

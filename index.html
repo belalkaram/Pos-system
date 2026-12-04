@@ -3,6 +3,7 @@
 <html lang="ar" dir="rtl" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' ws://localhost:* http://localhost:* https://esm.sh https://cdn.tailwindcss.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#141416" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -134,7 +135,6 @@
     "zod": "https://esm.sh/zod@^3.24.1",
     "@hookform/resolvers/zod": "https://esm.sh/@hookform/resolvers@^3.10.0/zod",
     "qrcode.react": "https://esm.sh/qrcode.react@^4.0.1",
-    "xlsx": "https://esm.sh/xlsx@0.18.5",
     "zustand/": "https://esm.sh/zustand@^5.0.9/"
   }
 }

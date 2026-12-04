@@ -1,7 +1,14 @@
 
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { createAuthService } = require('./security/auth-service');
+const { installIpcGuard } = require('./security/ipc-guard');
+const { registerAuthIpc } = require('./security/auth-ipc');
+
+// Production = packaged app. Dev tooling is only available when NOT packaged.
+const isDev = !app.isPackaged && (process.env.NODE_ENV === 'development' || process.argv.includes('--dev'));
+let authService = null;
 
 // Setup Logging
 const logPath = path.join(app.getPath('userData'), 'startup_log.txt');
@@ -52,14 +59,15 @@ function autoBackup() {
   }
 }
 
+let mainWebContents = null;
+
 function createWindow() {
   writeLog('Creating Window...');
 
   // Determine preload path - in production it's in resources folder, in dev it's in project root
-  const isDev = process.env.NODE_ENV === 'development' || process.argv.includes('--dev');
-  const preloadPath = isDev
-    ? path.join(__dirname, 'preload.js')
-    : path.join(process.resourcesPath, 'preload.js');
+  const preloadPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'preload.js')
+    : path.join(__dirname, 'preload.js');
 
   writeLog(`Preload path: ${preloadPath}`);
 
@@ -70,8 +78,12 @@ function createWindow() {
     minHeight: 768,
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      devTools: isDev,
       preload: preloadPath
     },
     backgroundColor: '#141416',
@@ -84,7 +96,7 @@ function createWindow() {
 
   // In production, load the built files
   // In development, load from vite dev server
-  if (process.env.NODE_ENV === 'development' || process.argv.includes('--dev')) {
+  if (isDev) {
     win.loadURL('http://localhost:3000');
   } else {
     // In production, load the built file from dist folder
@@ -97,8 +109,32 @@ function createWindow() {
       writeLog(`FAILED to load file: ${e.message} `);
     });
   }
-  // Open the DevTools.
-  win.webContents.openDevTools();
+  if (isDev) win.webContents.openDevTools();
+
+  // Block navigation away from the app and deny all popups except blank print windows.
+  const appOrigin = isDev ? 'http://localhost:3000' : 'file://';
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(appOrigin)) {
+      event.preventDefault();
+      writeLog(`Blocked navigation to: ${url}`);
+    }
+  });
+  win.webContents.on('will-attach-webview', (event) => event.preventDefault());
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    // Print flows open an empty window and document.write into it; nothing else may open.
+    if (url === '' || url === 'about:blank') {
+      return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, devTools: false } } };
+    }
+    writeLog(`Blocked window.open: ${url}`);
+    return { action: 'deny' };
+  });
+  win.webContents.session.setPermissionRequestHandler((wc, permission, cb) => cb(false));
+  if (!isDev) {
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.key === 'F12' || (input.control && input.shift && ['I', 'i', 'J', 'j', 'C', 'c'].includes(input.key))) event.preventDefault();
+    });
+  }
+  mainWebContents = win.webContents;
 
   win.once('ready-to-show', () => {
     writeLog('Window Ready to Show');
@@ -118,6 +154,21 @@ function createWindow() {
 // IPC handlers for backup operations
 function setupIpcHandlers() {
   writeLog('Setting up IPC Handlers...');
+
+  // Security: every handler registered below (and in other modules) goes through role checks.
+  authService = createAuthService({
+    storePath: path.join(app.getPath('userData'), 'auth.json'),
+    // Read-only snapshot used once to migrate legacy plaintext credentials into hashes.
+    loadLegacy: () => require('./database/db-service').loadAllData(),
+    log: writeLog,
+  });
+  installIpcGuard(ipcMain, {
+    getSession: () => authService.getSession(),
+    isDev,
+    log: writeLog,
+    trustedWebContents: (sender) => !!mainWebContents && sender === mainWebContents,
+  });
+  registerAuthIpc(ipcMain, authService);
   ipcMain.handle('backup-create', async (event, data) => {
     try {
       const userDataPath = app.getPath('userData');

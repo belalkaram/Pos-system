@@ -2,6 +2,7 @@
 // Print Service - يوفر وظائف طباعة متنوعة لجميع أنواع التقارير والمستندات
 
 import { AppSettings, Order } from '../types';
+import { escapeHtml as esc } from '../security/escapeHtml';
 
 // أنماط الطباعة المضغوطة (للطباعة في صفحة واحدة)
 const compactPrintStyles = `
@@ -465,21 +466,21 @@ export function printDocument(options: PrintOptions) {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>${title}</title>
+      <title>${esc(title)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
       <style>${compactPrintStyles}</style>
     </head>
     <body>
       <div class="print-container">
         <div class="print-header">
-          <h1>${settings.restaurantNameAr}</h1>
-          <h2>${settings.branchNameAr}</h2>
-          <p>الرقم الضريبي: ${settings.taxId} | هاتف: ${settings.phone}</p>
-          <p>${settings.addressAr}</p>
+          <h1>${esc(settings.restaurantNameAr)}</h1>
+          <h2>${esc(settings.branchNameAr)}</h2>
+          <p>الرقم الضريبي: ${esc(settings.taxId)} | هاتف: ${esc(settings.phone)}</p>
+          <p>${esc(settings.addressAr)}</p>
         </div>
         
         <div class="print-info">
-          <span><strong>${title}</strong>${subtitle ? ` - ${subtitle}` : ''}</span>
+          <span><strong>${esc(title)}</strong>${subtitle ? ` - ${esc(subtitle)}` : ''}</span>
           <span>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')} ${new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
         </div>
         
@@ -494,7 +495,7 @@ export function printDocument(options: PrintOptions) {
         ` : ''}
         
         <div class="print-footer">
-          <p>${footerNote || 'Smart Gourmet POS System'} © ${new Date().getFullYear()}</p>
+          <p>${esc(footerNote || 'Smart Gourmet POS System')} © ${new Date().getFullYear()}</p>
         </div>
       </div>
       
@@ -530,24 +531,24 @@ export function printVoucher(options: {
       <div class="voucher-title">${type === 'receipt' ? 'سند قبض' : 'سند صرف'}</div>
       
       <div class="voucher-row">
-        <span><strong>رقم السند:</strong> ${voucherNumber}</span>
-        <span><strong>التاريخ:</strong> ${date}</span>
+        <span><strong>رقم السند:</strong> ${esc(voucherNumber)}</span>
+        <span><strong>التاريخ:</strong> ${esc(date)}</span>
       </div>
       
       <div class="voucher-party">
         ${type === 'receipt' ? 'استلمنا من:' : 'صرفنا إلى:'}
-        <strong style="font-size: 14px; margin-right: 8px;">${partyName}</strong>
+        <strong style="font-size: 14px; margin-right: 8px;">${esc(partyName)}</strong>
       </div>
       
       <div class="voucher-amount" style="color: ${type === 'receipt' ? '#22c55e' : '#ef4444'};">
-        ${amount.toLocaleString()} ${currency}
+        ${amount.toLocaleString()} ${esc(currency)}
       </div>
       <div style="text-align: center; font-size: 10px; color: #666;">
-        (${numberToArabicWords(amount)} ${currency} فقط لا غير)
+        (${numberToArabicWords(amount)} ${esc(currency)} فقط لا غير)
       </div>
       
       <div style="margin-top: 8px;">
-        <strong>البيان:</strong> ${description}
+        <strong>البيان:</strong> ${esc(description)}
       </div>
     </div>
   `;
@@ -577,9 +578,9 @@ export function printPurchaseInvoice(options: {
 
   const content = `
     <div style="display: flex; justify-content: space-between; background: #f5f5f5; padding: 8px; border-radius: 4px; margin-bottom: 8px; font-size: 10px;">
-      <span><strong>فاتورة:</strong> ${invoiceNumber}</span>
-      <span><strong>التاريخ:</strong> ${date}</span>
-      <span><strong>المورد:</strong> ${supplierName}</span>
+      <span><strong>فاتورة:</strong> ${esc(invoiceNumber)}</span>
+      <span><strong>التاريخ:</strong> ${esc(date)}</span>
+      <span><strong>المورد:</strong> ${esc(supplierName)}</span>
     </div>
     
     <table class="print-table">
@@ -596,7 +597,7 @@ export function printPurchaseInvoice(options: {
         ${items.map((item, i) => `
           <tr>
             <td>${i + 1}</td>
-            <td>${item.name}</td>
+            <td>${esc(item.name)}</td>
             <td>${item.quantity}</td>
             <td>${item.price.toLocaleString()}</td>
             <td>${item.total.toLocaleString()}</td>
@@ -608,13 +609,13 @@ export function printPurchaseInvoice(options: {
     <div class="print-summary">
       <div class="print-summary-row print-summary-total">
         <span>الإجمالي</span>
-        <span>${totalAmount.toLocaleString()} ${currency}</span>
+        <span>${totalAmount.toLocaleString()} ${esc(currency)}</span>
       </div>
       <div class="print-summary-row">
         <span>طريقة الدفع</span>
         <span>${paymentMethod === 'cash' ? 'نقداً' : paymentMethod === 'credit' ? 'آجل' : 'تحويل'}</span>
       </div>
-      ${notes ? `<div style="font-size: 9px; margin-top: 5px;"><strong>ملاحظات:</strong> ${notes}</div>` : ''}
+      ${notes ? `<div style="font-size: 9px; margin-top: 5px;"><strong>ملاحظات:</strong> ${esc(notes)}</div>` : ''}
     </div>
   `;
 
@@ -643,13 +644,13 @@ export function printTable(options: {
     <table class="print-table">
       <thead>
         <tr>
-          ${headers.map(h => `<th>${h}</th>`).join('')}
+          ${headers.map(h => `<th>${esc(h)}</th>`).join('')}
         </tr>
       </thead>
       <tbody>
         ${rows.map(row => `
           <tr>
-            ${row.map(cell => `<td>${cell}</td>`).join('')}
+            ${row.map(cell => `<td>${esc(cell)}</td>`).join('')}
           </tr>
         `).join('')}
       </tbody>
@@ -659,8 +660,8 @@ export function printTable(options: {
       <div class="print-summary">
         ${summary.map(s => `
           <div class="print-summary-row ${s.label.includes('إجمالي') ? 'print-summary-total' : ''}">
-            <span>${s.label}</span>
-            <span>${s.value}</span>
+            <span>${esc(s.label)}</span>
+            <span>${esc(s.value)}</span>
           </div>
         `).join('')}
       </div>
@@ -696,18 +697,18 @@ export function printTaxInvoiceA4(options: {
     <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
-      <title>فاتورة ضريبية #${order.id}</title>
+      <title>فاتورة ضريبية #${esc(order.id)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
       <style>${a4InvoiceStyles}</style>
     </head>
     <body>
       <div class="invoice-header">
         <div class="invoice-logo">
-          <h1>${settings.restaurantNameAr}</h1>
-          <p>${settings.branchNameAr}</p>
-          <p>الرقم الضريبي: ${settings.taxId}</p>
-          <p>${settings.addressAr}</p>
-          <p>هاتف: ${settings.phone}</p>
+          <h1>${esc(settings.restaurantNameAr)}</h1>
+          <p>${esc(settings.branchNameAr)}</p>
+          <p>الرقم الضريبي: ${esc(settings.taxId)}</p>
+          <p>${esc(settings.addressAr)}</p>
+          <p>هاتف: ${esc(settings.phone)}</p>
         </div>
         <div class="invoice-title">فاتورة ضريبية</div>
       </div>
@@ -715,7 +716,7 @@ export function printTaxInvoiceA4(options: {
       <div class="invoice-info">
         <div class="invoice-info-group">
           <h4>معلومات الفاتورة</h4>
-          <p>رقم الفاتورة: #${order.id}</p>
+          <p>رقم الفاتورة: #${esc(order.id)}</p>
           <p>التاريخ: ${new Date(order.createdAt).toLocaleDateString('ar-EG')}</p>
           <p>الوقت: ${new Date(order.createdAt).toLocaleTimeString('ar-EG')}</p>
         </div>
@@ -723,7 +724,7 @@ export function printTaxInvoiceA4(options: {
           <h4>معلومات إضافية</h4>
           <p>نوع الخدمة: ${order.type === 'dine-in' ? 'داخل المطعم' : order.type === 'takeaway' ? 'تيك أواي' : 'توصيل'}</p>
           <p>طريقة الدفع: ${order.paymentMethod === 'cash' ? 'نقداً' : order.paymentMethod === 'card' ? 'بطاقة' : 'آجل'}</p>
-          <p>الموظف: ${order.performedBy?.name || 'غير محدد'}</p>
+          <p>الموظف: ${esc(order.performedBy?.name || 'غير محدد')}</p>
         </div>
       </div>
       
@@ -741,7 +742,7 @@ export function printTaxInvoiceA4(options: {
           ${order.items.map((item: any, i: number) => `
             <tr>
               <td>${i + 1}</td>
-              <td>${language === 'ar' ? item.nameAr : item.nameEn}${item.selectedVariant ? ` (${item.selectedVariant.nameAr})` : ''}</td>
+              <td>${esc(language === 'ar' ? item.nameAr : item.nameEn)}${item.selectedVariant ? ` (${esc(item.selectedVariant.nameAr)})` : ''}</td>
               <td>${item.quantity}</td>
               <td>${item.totalItemPrice.toFixed(2)}</td>
               <td>${(item.totalItemPrice * item.quantity).toFixed(2)}</td>
@@ -753,27 +754,27 @@ export function printTaxInvoiceA4(options: {
       <div class="invoice-totals">
         <div class="invoice-total-row">
           <span>المجموع الفرعي:</span>
-          <span>${order.subtotal.toFixed(2)} ${currency}</span>
+          <span>${order.subtotal.toFixed(2)} ${esc(currency)}</span>
         </div>
         ${order.serviceCharge > 0 ? `
           <div class="invoice-total-row">
             <span>رسوم الخدمة:</span>
-            <span>${order.serviceCharge.toFixed(2)} ${currency}</span>
+            <span>${order.serviceCharge.toFixed(2)} ${esc(currency)}</span>
           </div>
         ` : ''}
         <div class="invoice-total-row">
           <span>ضريبة القيمة المضافة (${(settings.taxRate * 100)}%):</span>
-          <span>${order.tax.toFixed(2)} ${currency}</span>
+          <span>${order.tax.toFixed(2)} ${esc(currency)}</span>
         </div>
         ${order.discount > 0 ? `
           <div class="invoice-total-row">
             <span>الخصم:</span>
-            <span>-${order.discount.toFixed(2)} ${currency}</span>
+            <span>-${order.discount.toFixed(2)} ${esc(currency)}</span>
           </div>
         ` : ''}
         <div class="invoice-total-row invoice-grand-total">
           <span>الإجمالي النهائي:</span>
-          <span>${order.total.toFixed(2)} ${currency}</span>
+          <span>${order.total.toFixed(2)} ${esc(currency)}</span>
         </div>
       </div>
       
@@ -818,22 +819,22 @@ export function printThermalReceipt(options: {
     <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
-      <title>إيصال #${order.id}</title>
+      <title>إيصال #${esc(order.id)}</title>
       <style>${thermalReceiptStyles}</style>
     </head>
     <body>
       <div class="receipt">
         <div class="receipt-header">
-          <h1>${settings.restaurantNameAr}</h1>
-          <p>${settings.branchNameAr}</p>
-          <p>ض.ر: ${settings.taxId}</p>
-          <p>${settings.phone}</p>
+          <h1>${esc(settings.restaurantNameAr)}</h1>
+          <p>${esc(settings.branchNameAr)}</p>
+          <p>ض.ر: ${esc(settings.taxId)}</p>
+          <p>${esc(settings.phone)}</p>
         </div>
         
         <div class="receipt-info">
           <div class="receipt-info-row">
             <span>رقم الفاتورة:</span>
-            <span style="font-weight: bold; font-size: 12px;">#${order.id}</span>
+            <span style="font-weight: bold; font-size: 12px;">#${esc(order.id)}</span>
           </div>
           <div class="receipt-info-row">
             <span>التاريخ:</span>
@@ -845,14 +846,14 @@ export function printThermalReceipt(options: {
           </div>
           <div class="receipt-info-row">
             <span>الكاشير:</span>
-            <span>${order.performedBy?.name || '-'}</span>
+            <span>${esc(order.performedBy?.name || '-')}</span>
           </div>
         </div>
         
         <div class="receipt-items">
           ${order.items.map((item: any) => `
             <div class="receipt-item">
-              <span>${language === 'ar' ? item.nameAr : item.nameEn} x${item.quantity}</span>
+              <span>${esc(language === 'ar' ? item.nameAr : item.nameEn)} x${item.quantity}</span>
               <span>${(item.totalItemPrice * item.quantity).toFixed(2)}</span>
             </div>
           `).join('')}
@@ -876,7 +877,7 @@ export function printThermalReceipt(options: {
         </div>
         
         <div class="receipt-grand-total">
-          ${order.total.toFixed(2)} ${currency}
+          ${order.total.toFixed(2)} ${esc(currency)}
         </div>
         
         <div class="receipt-footer">
@@ -918,11 +919,11 @@ export function printInventoryReport(options: {
       item.name,
       item.quantity,
       item.unit,
-      `${item.value.toLocaleString()} ${currency}`
+      `${item.value.toLocaleString()} ${esc(currency)}`
     ]),
     summary: [
       { label: 'عدد الأصناف', value: items.length },
-      { label: 'إجمالي قيمة المخزون', value: `${totalValue.toLocaleString()} ${currency}` }
+      { label: 'إجمالي قيمة المخزون', value: `${totalValue.toLocaleString()} ${esc(currency)}` }
     ],
     showSignature: true
   });
@@ -946,7 +947,7 @@ export function printFinancialReport(options: {
 
   const content = `
     <div style="text-align: center; padding: 6px; background: #f5f5f5; border-radius: 4px; margin-bottom: 8px; font-size: 10px;">
-      <strong>الفترة: ${dateFrom} - ${dateTo}</strong>
+      <strong>الفترة: ${esc(dateFrom)} - ${esc(dateTo)}</strong>
     </div>
     
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
@@ -954,7 +955,7 @@ export function printFinancialReport(options: {
         <h4 style="color: #22c55e; border-bottom: 1px solid #22c55e; padding-bottom: 4px; font-size: 11px;">الإيرادات</h4>
         ${income.map(i => `
           <div style="display: flex; justify-content: space-between; padding: 3px 0; font-size: 10px; border-bottom: 1px solid #eee;">
-            <span>${i.label}</span>
+            <span>${esc(i.label)}</span>
             <span style="color: #22c55e; font-weight: bold;">${i.value.toLocaleString()}</span>
           </div>
         `).join('')}
@@ -968,7 +969,7 @@ export function printFinancialReport(options: {
         <h4 style="color: #ef4444; border-bottom: 1px solid #ef4444; padding-bottom: 4px; font-size: 11px;">المصروفات</h4>
         ${expenses.map(e => `
           <div style="display: flex; justify-content: space-between; padding: 3px 0; font-size: 10px; border-bottom: 1px solid #eee;">
-            <span>${e.label}</span>
+            <span>${esc(e.label)}</span>
             <span style="color: #ef4444; font-weight: bold;">${e.value.toLocaleString()}</span>
           </div>
         `).join('')}
@@ -981,7 +982,7 @@ export function printFinancialReport(options: {
     
     <div class="print-summary" style="margin-top: 12px; text-align: center;">
       <h3 style="margin: 0; font-size: 14px; color: ${netProfit >= 0 ? '#22c55e' : '#ef4444'};">
-        صافي ${netProfit >= 0 ? 'الربح' : 'الخسارة'}: ${Math.abs(netProfit).toLocaleString()} ${currency}
+        صافي ${netProfit >= 0 ? 'الربح' : 'الخسارة'}: ${Math.abs(netProfit).toLocaleString()} ${esc(currency)}
       </h3>
     </div>
   `;
@@ -1011,10 +1012,10 @@ export function printAccountStatement(options: {
   const content = `
     <div style="background: #f5f5f5; padding: 8px; border-radius: 4px; margin-bottom: 8px; font-size: 10px;">
       <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-        <span><strong>${accountType === 'customer' ? 'العميل' : 'المورد'}:</strong> ${accountName}</span>
-        <span><strong>الفترة:</strong> ${dateFrom} - ${dateTo}</span>
+        <span><strong>${accountType === 'customer' ? 'العميل' : 'المورد'}:</strong> ${esc(accountName)}</span>
+        <span><strong>الفترة:</strong> ${esc(dateFrom)} - ${esc(dateTo)}</span>
       </div>
-      <div><strong>الرصيد الافتتاحي:</strong> ${openingBalance.toLocaleString()} ${currency}</div>
+      <div><strong>الرصيد الافتتاحي:</strong> ${openingBalance.toLocaleString()} ${esc(currency)}</div>
     </div>
     
     <table class="print-table">
@@ -1030,8 +1031,8 @@ export function printAccountStatement(options: {
       <tbody>
         ${transactions.map(t => `
           <tr>
-            <td>${t.date}</td>
-            <td>${t.description}</td>
+            <td>${esc(t.date)}</td>
+            <td>${esc(t.description)}</td>
             <td style="color: #ef4444;">${t.debit > 0 ? t.debit.toLocaleString() : '-'}</td>
             <td style="color: #22c55e;">${t.credit > 0 ? t.credit.toLocaleString() : '-'}</td>
             <td style="font-weight: bold;">${t.balance.toLocaleString()}</td>
@@ -1043,7 +1044,7 @@ export function printAccountStatement(options: {
     <div class="print-summary">
       <div class="print-summary-row print-summary-total">
         <span>الرصيد الختامي</span>
-        <span style="color: ${closingBalance >= 0 ? '#22c55e' : '#ef4444'};">${closingBalance.toLocaleString()} ${currency}</span>
+        <span style="color: ${closingBalance >= 0 ? '#22c55e' : '#ef4444'};">${closingBalance.toLocaleString()} ${esc(currency)}</span>
       </div>
     </div>
   `;

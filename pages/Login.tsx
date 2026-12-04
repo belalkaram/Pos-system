@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate } from 'react-router-dom';
+import { AUTH_ERRORS } from '../security/authClient';
 import { Lock, User, Terminal } from 'lucide-react';
 
 const Login: React.FC = () => {
@@ -10,7 +11,10 @@ const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [confirm, setConfirm] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const { login, setupAdmin, changePassword, needsSetup, isAuthenticated, mustChangePassword, isDemoMode, isLoading } = useAuth();
+  const mode: 'setup' | 'change' | 'login' = needsSetup ? 'setup' : (isAuthenticated && mustChangePassword) ? 'change' : 'login';
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -20,11 +24,22 @@ const Login: React.FC = () => {
     setError('');
 
     try {
-      const success = await login(username, password);
-      if (success) {
-        navigate('/');
+      let r;
+      if (mode === 'setup') {
+        if (password !== confirm) { setError('كلمتا المرور غير متطابقتين'); return; }
+        r = await setupAdmin(username, password);
+      } else if (mode === 'change') {
+        if (newPassword !== confirm) { setError('كلمتا المرور غير متطابقتين'); return; }
+        r = await changePassword(password, newPassword);
       } else {
-        setError('خطأ في اسم المستخدم أو كلمة المرور');
+        r = await login(username, password);
+      }
+      if (r.ok) {
+        setPassword(''); setConfirm(''); setNewPassword('');
+        if (mode !== 'change' || !mustChangePassword) navigate('/');
+      } else {
+        const wait = r.code === 'LOCKED' && r.retryAfterMs ? ` (${Math.ceil(r.retryAfterMs / 60000)} دقيقة)` : '';
+        setError((r.reason || AUTH_ERRORS[r.code] || 'تعذر إكمال العملية') + wait);
       }
     } catch (err) {
       setError('حدث خطأ أثناء تسجيل الدخول');
@@ -45,7 +60,14 @@ const Login: React.FC = () => {
             <Terminal size={40} />
           </div>
           <h2 className="text-4xl font-black text-white mb-2 tracking-tight">برنامج المحاسب</h2>
-          <p className="text-secondary font-bold text-sm uppercase tracking-widest">{t('signInMsg')}</p>
+          <p className="text-secondary font-bold text-sm uppercase tracking-widest">
+            {mode === 'setup' ? 'الإعداد الأول: أنشئ حساب المدير' : mode === 'change' ? 'يجب تغيير كلمة المرور قبل المتابعة' : t('signInMsg')}
+          </p>
+          {isDemoMode && (
+            <p className="mt-3 text-[11px] font-black text-yellow-500 bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-2">
+              وضع تجريبي (متصفح) — غير آمن ولا يصلح للإنتاج. استخدم تطبيق سطح المكتب.
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleLogin} className="px-12 pb-12 space-y-6">
@@ -55,7 +77,7 @@ const Login: React.FC = () => {
             </div>
           )}
 
-          <div className="space-y-2">
+          {mode !== 'change' && (<div className="space-y-2">
             <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('username')}</label>
             <div className="relative">
               <User className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={20} />
@@ -65,12 +87,13 @@ const Login: React.FC = () => {
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full pr-12 pl-4 py-4 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50"
                 placeholder="أدخل اسم المستخدم"
+                autoComplete="username"
               />
             </div>
-          </div>
+          </div>)}
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{t('password')}</label>
+            <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">{mode === 'change' ? 'كلمة المرور الحالية' : mode === 'setup' ? 'كلمة المرور الجديدة (8 أحرف على الأقل)' : t('password')}</label>
             <div className="relative">
               <Lock className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={20} />
               <input
@@ -79,28 +102,37 @@ const Login: React.FC = () => {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full pr-12 pl-4 py-4 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50"
                 placeholder="••••••••"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               />
             </div>
           </div>
 
+          {mode === 'change' && (
+            <div className="space-y-2">
+              <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password"
+                className="w-full px-4 py-4 bg-background border border-white/5 rounded-2xl font-bold text-white" />
+            </div>
+          )}
+          {mode !== 'login' && (
+            <div className="space-y-2">
+              <label className="text-[10px] font-black text-secondary uppercase tracking-widest block mr-2">تأكيد كلمة المرور</label>
+              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password"
+                className="w-full px-4 py-4 bg-background border border-white/5 rounded-2xl font-bold text-white" />
+            </div>
+          )}
+
           <button
-            disabled={loading}
+            disabled={loading || isLoading}
             className={`w-full bg-primary text-background py-5 rounded-2xl font-black text-lg shadow-xl glow-primary hover:scale-[1.02] transition-all active:scale-95 mt-6 ${loading ? 'opacity-70 cursor-wait' : ''}`}
           >
-            {loading ? '...' : t('signIn')}
+            {loading ? '...' : mode === 'setup' ? 'إنشاء الحساب والدخول' : mode === 'change' ? 'تغيير كلمة المرور' : t('signIn')}
           </button>
 
           <p className="text-center text-[10px] font-black text-secondary pt-8 opacity-30">
             V 2.5 PREMIUM ACCOUNTING SYSTEM
           </p>
 
-          <button
-            type='button'
-            onClick={() => (window as any).ipcRenderer?.invoke('open-data-folder')}
-            className="w-full text-[10px] text-blue-500 hover:text-blue-400 mt-2 opacity-50 hover:opacity-100 transition-opacity"
-          >
-            فتح مجلد البيانات (للصيانة)
-          </button>
         </form>
       </div>
     </div>
