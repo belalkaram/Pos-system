@@ -3,6 +3,7 @@
 
 import { AppSettings, Order } from '../types';
 import { escapeHtml as esc } from '../security/escapeHtml';
+import { presentDocument } from './documentViewer';
 
 // أنماط الطباعة المضغوطة (للطباعة في صفحة واحدة)
 const compactPrintStyles = `
@@ -454,12 +455,6 @@ interface PrintOptions {
 export function printDocument(options: PrintOptions) {
   const { title, subtitle, settings, content, showSignature = false, footerNote } = options;
 
-  const printWindow = window.open('', '_blank', 'width=800,height=600');
-  if (!printWindow) {
-    alert('يرجى السماح بالنوافذ المنبثقة لاستخدام خاصية الطباعة');
-    return;
-  }
-
   const html = `
     <!DOCTYPE html>
     <html lang="ar" dir="rtl">
@@ -498,18 +493,11 @@ export function printDocument(options: PrintOptions) {
         </div>
       </div>
       
-      <script>
-        window.onload = function() {
-          window.print();
-          setTimeout(function() { window.close(); }, 500);
-        };
-      </script>
     </body>
     </html>
   `;
 
-  printWindow.document.write(html);
-  printWindow.document.close();
+  presentDocument(html, title, 'a4');
 }
 
 // طباعة سند قبض/صرف (مضغوط)
@@ -685,12 +673,6 @@ export function printTaxInvoiceA4(options: {
 }) {
   const { order, settings, currency, language, qrValue } = options;
 
-  const printWindow = window.open('', '_blank', 'width=800,height=600');
-  if (!printWindow) {
-    alert('يرجى السماح بالنوافذ المنبثقة لاستخدام خاصية الطباعة');
-    return;
-  }
-
   const html = `
     <!DOCTYPE html>
     <html lang="ar" dir="rtl">
@@ -782,18 +764,11 @@ export function printTaxInvoiceA4(options: {
         <div class="invoice-powered">Smart Gourmet POS System © ${new Date().getFullYear()}</div>
       </div>
       
-      <script>
-        window.onload = function() {
-          window.print();
-          setTimeout(function() { window.close(); }, 500);
-        };
-      </script>
     </body>
     </html>
   `;
 
-  printWindow.document.write(html);
-  printWindow.document.close();
+  presentDocument(html, `فاتورة ضريبية #${esc(order.id)}`, 'a4');
 }
 
 // طباعة فاتورة حرارية (80mm)
@@ -805,12 +780,6 @@ export function printThermalReceipt(options: {
   qrValue: string;
 }) {
   const { order, settings, currency, language, qrValue } = options;
-
-  const printWindow = window.open('', '_blank', 'width=320,height=600');
-  if (!printWindow) {
-    alert('يرجى السماح بالنوافذ المنبثقة لاستخدام خاصية الطباعة');
-    return;
-  }
 
   const html = `
     <!DOCTYPE html>
@@ -884,18 +853,11 @@ export function printThermalReceipt(options: {
         </div>
       </div>
       
-      <script>
-        window.onload = function() {
-          window.print();
-          setTimeout(function() { window.close(); }, 500);
-        };
-      </script>
     </body>
     </html>
   `;
 
-  printWindow.document.write(html);
-  printWindow.document.close();
+  presentDocument(html, `إيصال #${esc(order.id)}`, 'thermal');
 }
 
 // طباعة تقرير مخزون

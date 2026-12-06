@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { UserRole } from '../types';
 import { ErrorBoundary } from './ErrorBoundary';
+import { DocumentViewer } from './DocumentViewer';
 
 // تعريف هيكل القائمة الجانبية - 13 قسم رئيسي
 interface SubMenuItem {
@@ -693,6 +694,7 @@ const Layout: React.FC = () => {
         </header>
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-8 custom-scrollbar relative">
           <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
+          <DocumentViewer />
         </main>
       </div>
     </div>

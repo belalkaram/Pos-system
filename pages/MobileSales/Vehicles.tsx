@@ -3,6 +3,9 @@
 
 import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useData } from '../../context/DataContext';
+import { useToastStore } from '../../store/toastStore';
+import { vehicleWarehouseId } from '../../services/mobileSales';
 import {
     Car, Search, Plus, XCircle, Trash2, Edit3,
     LayoutGrid, List, User, MapPin, Package
@@ -20,6 +23,8 @@ interface Vehicle {
 
 const Vehicles: React.FC = () => {
     const { language } = useLanguage();
+    const { inventory, warehouses, addWarehouse, updateWarehouse, deleteWarehouse } = useData();
+    const { addToast } = useToastStore();
 
     const [vehicles, setVehicles] = useState<Vehicle[]>(() => {
         const saved = localStorage.getItem('mobile_sales_vehicles');
@@ -65,6 +70,8 @@ const Vehicles: React.FC = () => {
             notes: formData.notes
         };
 
+        // each van owns a warehouse: its stock, loading and sales are real inventory movements
+        addWarehouse({ id: vehicleWarehouseId(newVehicle.id), name: `سيارة ${newVehicle.plateNumber}`, location: newVehicle.driverName });
         saveVehicles([...vehicles, newVehicle]);
         closeModal();
     };
@@ -81,6 +88,9 @@ const Vehicles: React.FC = () => {
             notes: formData.notes
         };
 
+        const wh = warehouses.find(w => w.id === vehicleWarehouseId(editingVehicle.id));
+        if (wh) updateWarehouse({ ...wh, name: `سيارة ${updatedVehicle.plateNumber}`, location: updatedVehicle.driverName });
+        else addWarehouse({ id: vehicleWarehouseId(editingVehicle.id), name: `سيارة ${updatedVehicle.plateNumber}`, location: updatedVehicle.driverName });
         saveVehicles(vehicles.map(v => v.id === editingVehicle.id ? updatedVehicle : v));
         closeModal();
     };
@@ -104,7 +114,13 @@ const Vehicles: React.FC = () => {
     };
 
     const handleDelete = (id: string) => {
+        const wh = vehicleWarehouseId(id);
+        if (inventory.some(i => (i.warehouseQuantities?.[wh] ?? 0) > 0)) {
+            addToast('لا يمكن حذف سيارة بها مخزون — أرجع الكميات للمخزن الرئيسي أولاً', 'error');
+            return;
+        }
         if (confirm(language === 'ar' ? 'هل تريد حذف هذه السيارة؟' : 'Delete this vehicle?')) {
+            deleteWarehouse(wh);
             saveVehicles(vehicles.filter(v => v.id !== id));
         }
     };

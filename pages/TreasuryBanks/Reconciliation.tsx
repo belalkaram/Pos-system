@@ -2,6 +2,9 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
+import { useLedger } from '../../services/useLedger';
+import { accountBalance } from '../../services/accounting/reports';
+import { ACC } from '../../services/accounting/chart';
 import { Calculator, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 
 const BankReconciliation: React.FC = () => {
@@ -10,7 +13,9 @@ const BankReconciliation: React.FC = () => {
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [bankBalance, setBankBalance] = useState(0);
-    const [bookBalance, setBookBalance] = useState(0);
+    const ledger = useLedger();
+    // book balance is the ledger balance of the bank account (not typed by hand)
+    const bookBalance = accountBalance(ledger.accounts, ledger.entries, ACC.BANK);
     const [adjustments, setAdjustments] = useState<{ id: string; desc: string; amount: number }[]>([]);
 
     const difference = bankBalance - bookBalance - adjustments.reduce((s, a) => s + a.amount, 0);
@@ -31,7 +36,7 @@ const BankReconciliation: React.FC = () => {
                 </div>
                 <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
                     <label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رصيد الدفاتر' : 'Book Balance'}</label>
-                    <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl" value={bookBalance || ''} onChange={e => setBookBalance(Number(e.target.value))} />
+                    <input type="number" readOnly className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl opacity-80" value={bookBalance} />
                 </div>
             </div>
 

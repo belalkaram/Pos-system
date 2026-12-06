@@ -4,121 +4,68 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToastStore } from '../../store/toastStore';
+import { vehicleWarehouseId, isVehicleWarehouse } from '../../services/mobileSales';
 import {
     Package, Search, Car, Plus, XCircle, Minus,
     TrendingUp, AlertTriangle
 } from 'lucide-react';
 
-interface VehicleInventory {
-    vehicleId: string;
-    vehiclePlate: string;
-    items: {
-        itemId: string;
-        itemName: string;
-        quantity: number;
-        unit: string;
-    }[];
-    lastUpdated: string;
-}
-
 const VehicleInventoryPage: React.FC = () => {
-    const { inventory, settings } = useData();
+    const { inventory, settings, warehouses, transferStock } = useData();
     const { language } = useLanguage();
+    const { addToast } = useToastStore();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    // السيارات من localStorage
     const vehicles = useMemo(() => {
         const saved = localStorage.getItem('mobile_sales_vehicles');
         return saved ? JSON.parse(saved) : [];
     }, []);
 
-    const [vehicleInventories, setVehicleInventories] = useState<VehicleInventory[]>(() => {
-        const saved = localStorage.getItem('vehicle_inventories');
-        return saved ? JSON.parse(saved) : [];
-    });
-
     const [selectedVehicle, setSelectedVehicle] = useState<string>('');
     const [showModal, setShowModal] = useState(false);
-    const [formData, setFormData] = useState({
-        itemId: '',
-        quantity: 0
-    });
+    const [formData, setFormData] = useState({ itemId: '', quantity: 0 });
 
-    const saveInventories = (data: VehicleInventory[]) => {
-        localStorage.setItem('vehicle_inventories', JSON.stringify(data));
-        setVehicleInventories(data);
+    // van stock is real warehouse stock: loading = a stock transfer from the main warehouse (journal-neutral, auditable)
+    const mainWarehouse = (settings as any).salesWarehouseId || warehouses.find(w => !isVehicleWarehouse(w.id))?.id || '';
+    const vehicleItems = (vehicleId: string) => {
+        const wh = vehicleWarehouseId(vehicleId);
+        return inventory
+            .filter(i => (i.warehouseQuantities?.[wh] ?? 0) > 0)
+            .map(i => ({ itemId: i.id, itemName: i.nameAr, quantity: i.warehouseQuantities[wh], unit: i.unit }));
     };
-
-    const currentVehicleInventory = vehicleInventories.find(v => v.vehicleId === selectedVehicle);
+    const currentItems = selectedVehicle ? vehicleItems(selectedVehicle) : [];
+    const currentVehicleInventory = selectedVehicle ? { items: currentItems } : undefined;
 
     const addItemToVehicle = () => {
         if (!selectedVehicle || !formData.itemId || formData.quantity <= 0) {
-            alert(language === 'ar' ? 'يرجى اختيار الصنف والكمية' : 'Please select item and quantity');
+            addToast(language === 'ar' ? 'يرجى اختيار الصنف والكمية' : 'Please select item and quantity', 'error');
             return;
         }
-
-        const item = inventory.find(i => i.id === formData.itemId);
-        if (!item) return;
-
-        const vehicle = vehicles.find((v: any) => v.id === selectedVehicle);
-        if (!vehicle) return;
-
-        const existingInventory = vehicleInventories.find(v => v.vehicleId === selectedVehicle);
-
-        if (existingInventory) {
-            const existingItem = existingInventory.items.find(i => i.itemId === formData.itemId);
-            if (existingItem) {
-                existingItem.quantity += formData.quantity;
-            } else {
-                existingInventory.items.push({
-                    itemId: formData.itemId,
-                    itemName: item.nameAr,
-                    quantity: formData.quantity,
-                    unit: item.unit
-                });
-            }
-            existingInventory.lastUpdated = new Date().toISOString();
-            saveInventories([...vehicleInventories]);
-        } else {
-            const newInventory: VehicleInventory = {
-                vehicleId: selectedVehicle,
-                vehiclePlate: vehicle.plateNumber,
-                items: [{
-                    itemId: formData.itemId,
-                    itemName: item.nameAr,
-                    quantity: formData.quantity,
-                    unit: item.unit
-                }],
-                lastUpdated: new Date().toISOString()
-            };
-            saveInventories([...vehicleInventories, newInventory]);
+        if (!warehouses.some(w => w.id === vehicleWarehouseId(selectedVehicle))) {
+            addToast('مخزن السيارة غير موجود — أعد حفظ السيارة من صفحة السيارات', 'error');
+            return;
         }
-
+        const r = transferStock(formData.itemId, mainWarehouse, vehicleWarehouseId(selectedVehicle), formData.quantity, 'تحميل سيارة');
+        if (r && !r.ok) { addToast(r.message || 'تعذر التحميل', 'error'); return; }
         setShowModal(false);
         setFormData({ itemId: '', quantity: 0 });
     };
 
+    // "remove" returns the whole quantity of that item to the main warehouse
     const removeItem = (itemId: string) => {
-        if (!selectedVehicle) return;
-
-        saveInventories(vehicleInventories.map(v => {
-            if (v.vehicleId === selectedVehicle) {
-                return {
-                    ...v,
-                    items: v.items.filter(i => i.itemId !== itemId),
-                    lastUpdated: new Date().toISOString()
-                };
-            }
-            return v;
-        }));
+        const it = currentItems.find(i => i.itemId === itemId);
+        if (!it || !selectedVehicle) return;
+        const r = transferStock(itemId, vehicleWarehouseId(selectedVehicle), mainWarehouse, it.quantity, 'إرجاع من السيارة');
+        if (r && !r.ok) addToast(r.message || 'تعذر الإرجاع', 'error');
     };
 
     const stats = useMemo(() => {
-        const totalItems = vehicleInventories.reduce((sum, v) => sum + v.items.length, 0);
-        const totalQuantity = vehicleInventories.reduce((sum, v) =>
-            sum + v.items.reduce((s, i) => s + i.quantity, 0), 0);
-        return { totalItems, totalQuantity, vehiclesWithStock: vehicleInventories.length };
-    }, [vehicleInventories]);
+        const rows = vehicles.flatMap((v: any) => inventory.filter(i => (i.warehouseQuantities?.[vehicleWarehouseId(v.id)] ?? 0) > 0)
+            .map(i => i.warehouseQuantities[vehicleWarehouseId(v.id)]));
+        const withStock = vehicles.filter((v: any) => inventory.some(i => (i.warehouseQuantities?.[vehicleWarehouseId(v.id)] ?? 0) > 0)).length;
+        return { totalItems: rows.length, totalQuantity: rows.reduce((a: number, b: number) => a + b, 0), vehiclesWithStock: withStock };
+    }, [vehicles, inventory]);
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
@@ -208,11 +155,6 @@ const VehicleInventoryPage: React.FC = () => {
                                 </p>
                             </div>
                         </div>
-                        {currentVehicleInventory && (
-                            <span className="text-xs text-secondary">
-                                {language === 'ar' ? 'آخر تحديث:' : 'Updated:'} {new Date(currentVehicleInventory.lastUpdated).toLocaleString('ar-EG')}
-                            </span>
-                        )}
                     </div>
                     <table className="w-full">
                         <thead>
@@ -294,7 +236,7 @@ const VehicleInventoryPage: React.FC = () => {
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الصنف...' : 'Select Item...'}</option>
                                     {inventory.map(item => (
-                                        <option key={item.id} value={item.id}>{item.nameAr}</option>
+                                        <option key={item.id} value={item.id}>{item.nameAr} (المتاح: {item.warehouseQuantities?.[mainWarehouse] ?? 0})</option>
                                     ))}
                                 </select>
                             </div>

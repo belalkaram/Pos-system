@@ -2,13 +2,15 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
+import { useToastStore } from '../../store/toastStore';
 import { CreditCard, Plus, Search, XCircle, CheckCircle } from 'lucide-react';
 
 interface Check { id: string; number: string; bank: string; amount: number; date: string; dueDate: string; type: 'received' | 'issued'; status: 'pending' | 'collected' | 'bounced'; party: string; }
 
 const CheckManagement: React.FC = () => {
     const { language } = useLanguage();
-    const { settings } = useData();
+    const { settings, customers, suppliers, setCheckStatus } = useData();
+    const { addToast } = useToastStore();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [checks, setChecks] = useState<Check[]>(() => JSON.parse(localStorage.getItem('checks') || '[]'));
@@ -25,7 +27,12 @@ const CheckManagement: React.FC = () => {
     };
 
     const updateStatus = (id: string, status: Check['status']) => {
-        save(checks.map(c => c.id === id ? { ...c, status } : c));
+        const c = checks.find(x => x.id === id);
+        if (!c) return;
+        // collecting / bouncing a collected check moves money in the ledger; pending has no accounting effect
+        const r = setCheckStatus({ id: c.id, number: c.number, type: c.type, amount: c.amount, party: c.party }, status);
+        if (r && !r.ok) { addToast(r.message || 'تعذر تسجيل حالة الشيك', 'error'); return; }
+        save(checks.map(x => x.id === id ? { ...x, status } : x));
     };
 
     const filtered = checks.filter(c => filterType === 'all' || c.type === filterType);
@@ -80,7 +87,7 @@ const CheckManagement: React.FC = () => {
                                     <td className="p-5 text-secondary">{new Date(c.dueDate).toLocaleDateString('ar-EG')}</td>
                                     <td className="p-5 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${c.type === 'received' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{c.type === 'received' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
                                     <td className="p-5 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${c.status === 'collected' ? 'bg-accentGreen/10 text-accentGreen' : c.status === 'bounced' ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary'}`}>{c.status === 'collected' ? (language === 'ar' ? 'محصل' : 'Collected') : c.status === 'bounced' ? (language === 'ar' ? 'مرتد' : 'Bounced') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
-                                    <td className="p-5 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center"><button onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}</td>
+                                    <td className="p-5 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center"><button title="تحصيل / صرف" onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title="مرتد" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title="ارتداد الشيك" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
                                 </tr>
                             ))}
                     </tbody>
@@ -93,7 +100,8 @@ const CheckManagement: React.FC = () => {
                     <div className="space-y-4">
                         <div className="flex gap-4"><button onClick={() => setFormData({ ...formData, type: 'received' })} className={`flex-1 py-3 rounded-xl font-black ${formData.type === 'received' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'وارد' : 'Received'}</button><button onClick={() => setFormData({ ...formData, type: 'issued' })} className={`flex-1 py-3 rounded-xl font-black ${formData.type === 'issued' ? 'bg-red-500 text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'صادر' : 'Issued'}</button></div>
                         <input placeholder={language === 'ar' ? 'رقم الشيك' : 'Check Number'} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.number} onChange={e => setFormData({ ...formData, number: e.target.value })} />
-                        <input placeholder={language === 'ar' ? 'اسم الطرف' : 'Party Name'} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.party} onChange={e => setFormData({ ...formData, party: e.target.value })} />
+                        <input list="check-parties" placeholder={language === 'ar' ? 'اسم الطرف (اختر عميلاً/مورداً لربط الرصيد)' : 'Party Name'} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.party} onChange={e => setFormData({ ...formData, party: e.target.value })} />
+                        <datalist id="check-parties">{(formData.type === 'received' ? customers : suppliers).map(p => <option key={p.id} value={p.name} />)}</datalist>
                         <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
                         <input type="date" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>

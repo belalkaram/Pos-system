@@ -71,7 +71,11 @@ const readDemo = (): { admin?: { username: string; hash: string } } => {
 };
 
 export function createDemoBackend(): AuthBackend {
-  let session: AuthSession | null = null; // memory only: refresh = logged out
+  // web mode: the session survives a page refresh within the tab (sessionStorage), and ends when the tab closes
+  const SESSION_KEY = 'web_session_v1';
+  const load = (): AuthSession | null => { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; } };
+  const store = (s: AuthSession | null) => { try { if (s) sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)); else sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } };
+  let session: AuthSession | null = load();
   let fails = 0; let lockedUntil = 0;
   return {
     isDemo: true,
@@ -82,7 +86,8 @@ export function createDemoBackend(): AuthBackend {
       if (password.length < 8) return { ok: false, code: 'WEAK_PASSWORD', reason: 'كلمة المرور يجب ألا تقل عن 8 أحرف' };
       const u = username.trim().toLowerCase() || 'admin';
       localStorage.setItem(DEMO_KEY, JSON.stringify({ admin: { username: u, hash: await makeHash(password) } }));
-      session = { username: u, role: 'admin', displayName: 'مدير النظام (تجريبي)', employee: null, mustChangePassword: false };
+      session = { username: u, role: 'admin', displayName: 'مدير النظام', employee: null, mustChangePassword: false };
+      store(session);
       return { ok: true, session };
     },
     async login(username, password) {
@@ -92,7 +97,7 @@ export function createDemoBackend(): AuthBackend {
       if (!admin) return { ok: false, code: 'SETUP_REQUIRED' };
       let next: AuthSession | null = null;
       if (u === admin.username && (await checkHash(password, admin.hash))) {
-        next = { username: u, role: 'admin', displayName: 'مدير النظام (تجريبي)', employee: null, mustChangePassword: false };
+        next = { username: u, role: 'admin', displayName: 'مدير النظام', employee: null, mustChangePassword: false };
       } else {
         try {
           const emps: Employee[] = JSON.parse(localStorage.getItem('employees') || '[]');
@@ -104,10 +109,10 @@ export function createDemoBackend(): AuthBackend {
         if (++fails >= 5) { lockedUntil = Date.now() + 5 * 60 * 1000; fails = 0; return { ok: false, code: 'LOCKED', retryAfterMs: 5 * 60 * 1000 }; }
         return { ok: false, code: 'INVALID' };
       }
-      fails = 0; session = next;
+      fails = 0; session = next; store(session);
       return { ok: true, session };
     },
-    async logout() { session = null; },
+    async logout() { session = null; store(null); },
     async changePassword(oldPassword, newPassword) {
       const d = readDemo();
       if (!d.admin || session?.role !== 'admin' || !(await checkHash(oldPassword, d.admin.hash))) return { ok: false, code: 'INVALID' };
