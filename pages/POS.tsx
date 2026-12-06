@@ -185,8 +185,8 @@ const POS: React.FC = () => {
         }
         setLastOrder(order);
         if (isAutoPrint) {
-            // persist BEFORE the blocking print dialog (a crash/close during print must not lose the sale)
-            setTimeout(async () => { await flushNow(); window.print(); resetPOS(); }, 300);
+            // show the receipt as a PDF-style preview (handlePrintOrder persists first); printing stays an explicit button
+            setTimeout(() => { void handlePrintOrder(order, 'thermal'); }, 300);
         } else {
             setShowSuccessModal(true);
         }
