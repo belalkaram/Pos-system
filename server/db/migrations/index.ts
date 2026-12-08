@@ -287,4 +287,53 @@ CREATE UNIQUE INDEX items_barcode_uq ON items (barcode) WHERE barcode IS NOT NUL
 CREATE INDEX items_name_idx ON items (lower(name_ar)) WHERE deleted_at IS NULL;
 `,
   },
+  {
+    // ADR-0008: transitional store for the legacy screens (DataContext collections + localStorage modules)
+    id: '0003_bridge',
+    sql: `
+CREATE SEQUENCE bridge_rev;
+
+CREATE TABLE bridge_records (
+  collection TEXT NOT NULL,
+  id TEXT NOT NULL,
+  seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  data JSONB NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  client_id TEXT,
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (collection, id)
+);
+CREATE INDEX bridge_records_rev_idx ON bridge_records (rev);
+CREATE INDEX bridge_records_updated_idx ON bridge_records (updated_at);
+
+CREATE TABLE bridge_tombstones (
+  collection TEXT NOT NULL,
+  id TEXT NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  client_id TEXT,
+  deleted_by UUID,
+  deleted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (collection, id)
+);
+CREATE INDEX bridge_tombstones_rev_idx ON bridge_tombstones (rev);
+
+CREATE TABLE bridge_values (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  client_id TEXT,
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE bridge_kv (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
 ];

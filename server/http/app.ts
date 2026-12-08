@@ -14,6 +14,7 @@ import {
   updateBranch, updateRole, updateUser,
 } from '../tenant/admin';
 import { findTenantVertical, listTenants, loadPlans, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
+import { changes as bridgeChanges, clientIdOf, getState as bridgeState, kvAll, kvRemove, kvSet, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -40,7 +41,10 @@ export function createApp(deps: AppDeps) {
   app.set('trust proxy', 1); // behind one reverse proxy (nginx / platform LB)
   app.use(requestId());
   app.use(helmet({ contentSecurityPolicy: false })); // API only; the web app sets its own CSP
-  app.use(express.json({ limit: '256kb' }));
+  // 256 KB everywhere; the bridge sync carries record batches and gets 8 MB (each record is still capped at 256 KB)
+  const smallJson = express.json({ limit: '256kb' });
+  const bridgeJson = express.json({ limit: '8mb' });
+  app.use((req, res, next) => (req.path.startsWith('/api/bridge/') ? bridgeJson : smallJson)(req, res, next));
   app.use(originGuard(deps.allowedOrigins));
 
   const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: deps.loginRateLimit ?? 20 });
@@ -64,7 +68,7 @@ export function createApp(deps: AppDeps) {
 
   const tenantApi = express.Router();
   // scoped to tenant paths so /api/platform/* never hits tenant authentication
-  tenantApi.use(['/me', '/data', '/admin'], requireTenant(topo, tokens));
+  tenantApi.use(['/me', '/data', '/admin', '/bridge'], requireTenant(topo, tokens));
   // an admin-set (temporary) password only allows reading /me and changing the password
   tenantApi.use(['/data', '/admin', '/bridge'], (_req, res, next) => {
     if (res.locals.principal?.mustChangePassword) return next(new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'يجب تغيير كلمة المرور أولاً'));
@@ -120,6 +124,14 @@ export function createApp(deps: AppDeps) {
   tenantApi.post('/admin/branches', ah(async (req, res) => { res.status(201).json({ data: await createBranch(P(res), req.body, ip(req)) }); }));
   tenantApi.patch('/admin/branches/:id', ah(async (req, res) => { res.json({ data: await updateBranch(P(res), id(req), req.body, ip(req)) }); }));
   tenantApi.get('/admin/audit', ah(async (req, res) => { res.json({ data: await listAudit(P(res), req.query) }); }));
+  // ---- web bridge for the legacy screens (ADR-0008) ----
+  const cid = (req: Request) => clientIdOf(req.headers['x-client-id']);
+  tenantApi.get('/bridge/state', ah(async (_req, res) => { res.json(await bridgeState(P(res))); }));
+  tenantApi.post('/bridge/sync', ah(async (req, res) => { res.json(await bridgeSync(P(res), req.body, cid(req), ip(req))); }));
+  tenantApi.get('/bridge/changes', ah(async (req, res) => { res.json(await bridgeChanges(P(res), req.query.since, cid(req))); }));
+  tenantApi.get('/bridge/kv', ah(async (_req, res) => { res.json({ data: await kvAll(P(res)) }); }));
+  tenantApi.put('/bridge/kv/:key', ah(async (req, res) => { await kvSet(P(res), String(req.params.key), req.body?.value); res.json({ ok: true }); }));
+  tenantApi.delete('/bridge/kv/:key', ah(async (req, res) => { await kvRemove(P(res), String(req.params.key)); res.status(204).end(); }));
   app.use('/api', tenantApi);
 
   // ---------------- platform (super admin) ----------------
