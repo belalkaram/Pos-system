@@ -1,6 +1,8 @@
 # خطة إعادة الهيكلة الكبرى — من POS إلى منصّة ERP ديناميكية متعددة المستأجرين
 
 > تاريخ: 2026-12-08 · الفرع الحالي: `restructure/r1-platform-core`
+> **تحديث 2026-12-08 (قرارات المالك):** الويب أولاً ثم Hybrid · 3 طبقات قواعد (دليل ← قاعدة مركزية لكل فئة ← قاعدة لكل عميل) · Neon مؤقتاً ثم VPS · المالك يحدد الخطط والموديولات لكل عميل. التفاصيل في [adr/](adr/README.md) و[architecture/database-topology.md](architecture/database-topology.md). الحالة الحية في [STATUS.md](STATUS.md).
+>
 > المصادر: هذا المشروع (POS للمطاعم، Electron + SQLite) + مشروع **Market-Flow** (`G:\projects\Market-Flow`، SaaS سوبرماركت: Express + Postgres + Drizzle).
 
 ## 1. الهدف بجملة واحدة
@@ -44,9 +46,9 @@
   Desktop (Electron, SQLite محلي + outbox للعمل بدون إنترنت)   Web (المتصفح)   Mobile (لاحقاً)
 ```
 
-### القرارات المقترحة (تحتاج تأكيدك — راجع §8)
+### القرارات (أُكّدت من المالك 2026-12-08 — انظر ADR-0002..0006)
 - **D-04 Hybrid**: سيرفر مركزي (Postgres) هو مصدر الحقيقة، والنسخة المكتبية تبقى تعمل **offline** بـ SQLite محلي كـ cache + طابور مزامنة. (البيع لا يتوقف لو النت فصل.)
-- **D-05 Database-per-tenant** في Postgres: عزل قوي، نسخ احتياطي/استعادة/حذف لكل عميل منفصل، وإمكانية نقل عميل كبير لسيرفر مستقل. مع **Control Plane** منفصل يحفظ مكان قاعدة كل عميل. (البديل: schema-per-tenant لو عدد العملاء ضخم جداً.)
+- **D-05 Database-per-tenant + قاعدة مركزية لكل فئة (Vertical Hub)** في Postgres — [ADR-0003](adr/0003-vertical-hub-databases.md): عزل قوي، نسخ احتياطي/استعادة/حذف لكل عميل منفصل، وإمكانية نقل عميل كبير لسيرفر مستقل. مع **Control Plane** منفصل يحفظ مكان قاعدة كل عميل. (البديل: schema-per-tenant لو عدد العملاء ضخم جداً.)
 - **D-06 Permission engine واحد** مشترك بين الواجهة والسيرفر والـ main process: `resource:action` + **scope** (own/branch/all) + **field access** (hidden/read/write). الواجهة تُخفي، والخادم **يفرض**.
 - **D-07 Module Registry**: كل موديول manifest (صفحات، موارد، حقول، فئات مستهدفة، اعتماديات). القائمة الجانبية والـ routes وشاشة الصلاحيات تُولَّد منه — لا قوائم مكررة يدوياً.
 - **D-08 Verticals**: سوبرماركت / مطعم / كافيه = حزمة موديولات افتراضية + قوالب أدوار + وضع POS (retail / table-service / quick-service). السوبر أدمن يقدر يضيف/يشيل موديول لأي عميل.
@@ -75,7 +77,7 @@
 - الجلسة في الـ main تحمل `PermissionSet` مُجمَّع؛ `App.tsx` يحمي كل route بـ `resource` بدل الأدوار؛ أزرار الحذف/التعديل/التصدير وحقول التكلفة تظهر حسب الإذن.
 - **بوابة:** كاشير بدور مخصّص "بدون حذف" لا يرى زر الحذف **ولا يستطيع** الحذف عبر IPC (اختبار).
 
-### R3 — Monorepo + سيرفر API ⬜
+### R3 — سيرفر API 🟦 (الأساس منفّذ في `server/`؛ نقل الـ monorepo مؤجَّل)
 - إعادة التنظيم: `apps/desktop` (الحالي)، `apps/web`، `apps/server`، `packages/core` (من `core/`)، `packages/db`، `packages/ui`.
 - سيرفر Node/TypeScript (Express 5 أو Fastify) + Drizzle + Postgres، Zod على كل مدخل، error handler موحّد، logging (pino)، rate limiting، health.
 - نقل أفضل ما في Market-Flow API: `requirePermission`، `safeUpdate`، `money.ts`، `stock.service`، `sales.service` (idempotency، أسعار من القاعدة لا من العميل)، اختبارات IDOR.
@@ -85,7 +87,7 @@
 - Generic CRUD من تعريفات الكيانات (ترقيم صفحات، فلترة، ترتيب، بحث)، soft delete، `version` للتعارض، `idempotencyKey`.
 - نفس الواجهة البرمجية محلياً (IPC → SQLite) وسحابياً (HTTP → Postgres) عبر **Repository adapter**.
 
-### R5 — تعدد المستأجرين وتعدد القواعد ⬜
+### R5 — تعدد المستأجرين وتعدد القواعد 🟦 (الطوبولوجيا الثلاثية + provisioning + عزل مختبر؛ متبقٍ: نسخ احتياطي لكل عميل، حدود الخطة عند الإضافة)
 - Control plane DB + provisioning: إنشاء قاعدة العميل، تشغيل migrations، seed (دليل حسابات سعودي، أدوار الفئة، إعدادات SAR/15%).
 - Migration runner لكل قواعد العملاء (مع تقرير فشل لكل عميل)، pool اتصالات لكل tenant (LRU + حد أقصى)، تحديد الـ tenant من رمز المتجر/النطاق عند الدخول.
 - نسخ احتياطي/استعادة لكل عميل، تعليق/تفعيل فوري، حدود الخطة (مستخدمين/فروع/أجهزة/أصناف).
@@ -148,7 +150,13 @@ Owner     = superuser داخل الـ tenant فقط. Super Admin = مستوى ا
 - **تعارض offline/multi-tenant**: المزامنة أصعب جزء تقنياً؛ لذلك R9 بعد استقرار الـ API.
 - **ZATCA المرحلة الثانية** تحتاج بيانات Sandbox لكل عميل (CSID لكل جهاز/فرع).
 
-## 8. قرارات مطلوبة منك
+## 8. قرارات المالك (محسومة)
+- التشغيل: **ويب أولاً** ثم ويب + Electron.
+- القواعد: **قاعدة مركزية لكل فئة + قاعدة لكل عميل** (قابلة للفصل).
+- الاستضافة: **Neon مؤقتاً ثم VPS**.
+- الخطط والموديولات: **يحددها المالك** من لوحة السوبر أدمن لكل عميل.
+
+### الأسئلة الأصلية (للأرشيف)
 1. **نموذج التشغيل**: Hybrid (سحابة + ديسكتوب يعمل offline) — موصى به؟ أم سحابة فقط مثل Market-Flow؟
 2. **قاعدة لكل عميل** (موصى به) أم schema لكل عميل؟
 3. **الاستضافة**: VPS خاص (Postgres عليه) أم خدمة مُدارة (Neon/Supabase/RDS)؟

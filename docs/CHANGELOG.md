@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-08 — R3/R5: سيرفر API متعدد العملاء بقاعدة مركزية لكل فئة (فرع `restructure/r1-platform-core`)
+**لماذا:** قرار المالك: الموقع أولاً (Neon مؤقتاً ثم VPS)، تعدد عملاء وقواعد، و**قاعدة مركزية مستقلة لكل فئة** (سوبرماركت/مطعم/كافيه) يُنشأ منها عملاؤها، بحيث يمكن فصل كل فئة كمنتج مستقل لاحقاً. القرارات: [ADR-0002](adr/0002-web-first-then-hybrid.md) · [ADR-0003](adr/0003-vertical-hub-databases.md) · [ADR-0004](adr/0004-sql-and-migration-runner.md) · [ADR-0005](adr/0005-auth-sessions.md) · [ADR-0006](adr/0006-hosting-neon-then-vps.md) · [ADR-0007](adr/0007-shared-permission-engine.md).
+
+**قواعد البيانات (`server/db/`)**
+- 3 طبقات: `pos_platform_directory` (مشرفو المنصة، الـ hubs، دليل slug ← فئة، تدقيق المنصة) ← `pos_hub_<vertical>` (الخطط، العملاء، أماكن قواعدهم، تخصيص الموديولات، تدقيق) ← `pos_t_<sm|rs|cf>_<12hex>` لكل عميل.
+- أسماء القواعد مشتقة من UUID ثابت وليست من مدخلات المستخدم (`identifiers.ts`)، وكل معرّف SQL يمر بقائمة بيضاء.
+- `server_key` يحدد خادم Postgres لكل hub/عميل (`DATABASE_URL` / `DATABASE_URL_<KEY>`) — لا أسرار داخل القاعدة. يسمح بنقل فئة كاملة أو عميل كبير لخادم آخر.
+- مُشغّل migrations خاص: checksum يمنع تعديل migration مطبّقة، transaction لكل migration، قفل advisory ضد التشغيل المتزامن.
+- `Topology`: pool لكل قاعدة عميل مع LRU (افتراضي 50)، ويتحقق قبل الاستخدام أن القاعدة `ready` وأن `tenant_info` بداخلها يطابق العميل (يمنع خلط القواعد).
+- المال `BIGINT` بالهللة، `version` للتزامن المتفائل، حذف ناعم.
+
+**المنصة (`server/platform/`)**: `bootstrap` (الدليل + 3 hubs + الخطط)، إنشاء عميل كامل آلياً (حجز slug ← سجل في الـ hub ← `CREATE DATABASE` ← migrations ← أدوار الفئة + فرع رئيسي + إعدادات السعودية + المالك) مع إعادة محاولة آمنة عند الفشل؛ الحالة/الموديولات/الخطة يتحكم فيها السوبر أدمن فقط.
+
+**الأمان والدخول (`server/auth/`, `server/http/`)**: Express 5 + helmet؛ JWT (HS256) بمفاتيح مشتقة منفصلة للعميل وللمنصة؛ كوكي httpOnly + SameSite=Strict؛ إبطال الجلسات بـ `session_version` (تغيير كلمة المرور يطرد كل الجلسات)؛ قفل بعد 5 محاولات؛ رسالة خطأ موحّدة + hash وهمي ضد كشف أسماء المستخدمين؛ فحص حالة العميل في كل طلب؛ حد معدل لتسجيل الدخول؛ JSON ≤ 256KB؛ أخطاء موحّدة بـ `requestId` بدون تفاصيل داخلية.
+- **CSRF (إصلاح أثناء التحقق):** اختبار الدخان أظهر أن طلباً معدِّلاً يحمل كوكي الجلسة وبلا `Origin` كان يمر. الآن يُقبل `Origin` أو `Referer` مسموح فقط، والطلب بلا أيهما يُرفض إن حمل كوكي جلسة (العملاء غير المتصفحات يستخدمون `Bearer`). أضيف اختبار.
+
+**CRUD ديناميكي (`server/entities/crud.ts`)**: `/api/data/:resource` للعملاء والأصناف والفئات، مبني من تعريفات `core/forms/entities.ts`: صلاحية الفعل + النطاق (own/branch/all، خارج النطاق = 404) + إخفاء الحقول (الكاشير لا يرى التكلفة) + منع كتابة الحقول المحظورة/غير المعروفة/`__proto__` + تحقق برسائل عربية + فرز/بحث بقائمة بيضاء + تدقيق بالتغييرات.
+
+**التشغيل**: `npm run server:dev`، `server:build`، `server:start`، `platform -- bootstrap|migrate-all|create-admin|list-databases`، `test:server`. كلمة مرور السوبر أدمن من `PLATFORM_ADMIN_PASSWORD` فقط (لا افتراضيات). Vite يمرر `/api` للسيرفر في التطوير.
+
+**الـ Pipeline** (`.github/workflows/ci.yml`): (1) tsc + كل الاختبارات + build الواجهة + bundle السيرفر، (2) اختبارات السيرفر على Postgres 16 حقيقي، (3) `npm audit --omit=dev --audit-level=high`.
+
+**الاعتماديات**: express, helmet, jose, pg (+ dev: @electric-sql/pglite, tsx, @types/express, @types/pg). override `unzipper ^0.12.5` يحل ثغرة Zip-Slip العالية داخل `exceljs` (اختبارات xlsx تمر).
+
+**التوثيق**: `docs/README.md` (فهرس)، `STATUS.md`، `architecture/` (نظرة عامة، طوبولوجيا القواعد، الصلاحيات)، `adr/0001…0007`، `api/README.md`، `runbooks/` (تطوير محلي، نشر Neon/VPS، تشغيل)، `engineering/` (pipeline، أمان)، `.env.example`.
+
+**التحقق (فعلياً):**
+- `npx tsc --noEmit` ← 0 أخطاء.
+- `npm test` ← 29 ملف، **346 اختبار ناجح** (منها 35 للسيرفر على PGlite).
+- `TEST_PG_ADMIN_URL=… npx vitest run server/` على **Postgres 18 حقيقي** ← 63 ناجح (نفس السيناريوهات على PGlite وPostgres)، ولا قواعد متبقية بعد الاختبار.
+- `npm run build` ← ناجح (تحذير حجم chunk قديم). `npm run server:build` ← `dist-server/index.cjs` (2.7MB).
+- اختبار دخان للـ bundle على Postgres حقيقي: bootstrap ← create-admin ← دخول السوبر أدمن ← إنشاء كافيه (أُنشئت قاعدة `t_cf_…`) ← دخول المالك ← إنشاء صنف وقراءته.
+- `npm audit --omit=dev --audit-level=high` ← 0 عالية (5 متوسطة في `glob@7` داخل exceljs — انظر STATUS).
+
+**لم يتغير بعد:** الواجهة ما زالت تعمل على Electron/SQLite؛ ربطها بالـ API هو الخطوة التالية.
+
 ## 2026-12-08 — R0/R1: خطة إعادة الهيكلة ونواة المنصة (فرع `restructure/r1-platform-core`)
 **لماذا:** التحول من POS لمطعم واحد إلى منصة ERP تُباع لثلاث فئات، بصلاحيات ديناميكية حتى مستوى الحقل، وتعدد مستأجرين بقاعدة لكل عميل، ولوحة Super Admin.
 - `docs/RESTRUCTURE_PLAN.md`: تحليل المشروعين (هذا + Market-Flow)، المعمارية المستهدفة، المراحل R0–R11، المخاطر، القرارات المطلوبة.
