@@ -116,9 +116,9 @@ export function effectiveModules(tenant: TenantConfig, plans: readonly PlanDef[]
   return set;
 }
 
-export type AccessState =
-  | { allowed: true; readOnly: false; trialDaysLeft?: number }
-  | { allowed: false; reason: 'SUSPENDED' | 'CANCELLED' | 'TRIAL_EXPIRED' | 'PAST_DUE' };
+export type AccessDeniedReason = 'SUSPENDED' | 'CANCELLED' | 'TRIAL_EXPIRED' | 'PAST_DUE';
+/** allowed=false always carries a reason (flat shape: the project is compiled without strictNullChecks). */
+export interface AccessState { allowed: boolean; readOnly?: boolean; trialDaysLeft?: number; reason?: AccessDeniedReason }
 
 /** Whether the tenant may operate right now. */
 export function tenantAccess(tenant: Pick<TenantConfig, 'status' | 'trialEndsAt'>, now: Date = new Date()): AccessState {

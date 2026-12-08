@@ -40,7 +40,18 @@ export const ITEM_ENTITY: EntityDef = {
   ],
 };
 
+export const CATEGORY_ENTITY: EntityDef = {
+  resource: 'categories', labelAr: 'فئات الأصناف', labelEn: 'Categories',
+  fields: [
+    { name: 'id', type: 'text', labelAr: 'المعرّف', labelEn: 'ID', readOnly: true },
+    { name: 'nameAr', type: 'text', labelAr: 'اسم الفئة', labelEn: 'Arabic name', required: true, maxLength: 100, showInTable: true },
+    { name: 'nameEn', type: 'text', labelAr: 'الاسم بالإنجليزية', labelEn: 'English name', maxLength: 100, showInTable: true },
+    { name: 'sortOrder', type: 'integer', labelAr: 'الترتيب', labelEn: 'Sort order', min: 0, max: 100000, defaultValue: 0 },
+  ],
+};
+
 export const ENTITIES: Record<string, EntityDef> = {
   [CUSTOMER_ENTITY.resource]: CUSTOMER_ENTITY,
   [ITEM_ENTITY.resource]: ITEM_ENTITY,
+  [CATEGORY_ENTITY.resource]: CATEGORY_ENTITY,
 };
