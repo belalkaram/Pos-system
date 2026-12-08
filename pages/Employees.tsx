@@ -114,7 +114,7 @@ const Employees: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 font-cairo">
+    <div className="space-y-4 font-cairo">
       <div className="flex flex-col md:flex-row justify-between items-center gap-3 no-print">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('employees')}</h2>
@@ -288,7 +288,7 @@ const Employees: React.FC = () => {
 
       {showAddModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-3 sm:p-5 md:p-12 animate-in fade-in zoom-in duration-300">
+          <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-xl shadow-2xl p-4 sm:p-5 animate-in fade-in zoom-in duration-300">
             <div className="flex justify-between items-center mb-5">
               <div>
                 <h3 className="text-xl font-black text-textPrimary">{isEdit ? 'تعديل بيانات الموظف' : t('addEmployee')}</h3>
@@ -297,7 +297,7 @@ const Employees: React.FC = () => {
               <button onClick={() => setShowAddModal(false)} className="text-secondary hover:text-textPrimary transition-colors bg-background/50 p-2 rounded-xl"><XCircle size={22} /></button>
             </div>
 
-            <div className="space-y-8">
+            <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('nameAr')}</label>
@@ -314,7 +314,7 @@ const Employees: React.FC = () => {
                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 flex items-center gap-2">
                   <Shield size={14} /> نوع الصلاحية / الوظيفة
                 </label>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {EMPLOYEE_ROLES.map(role => {
                     const RoleIcon = role.icon;
                     const isSelected = formEmployee.role === role.value;
@@ -323,14 +323,14 @@ const Employees: React.FC = () => {
                         key={role.value}
                         type="button"
                         onClick={() => setFormEmployee({ ...formEmployee, role: role.value })}
-                        className={`p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${isSelected
-                          ? 'border-primary bg-primary/10 shadow-lg scale-105'
+                        className={`relative p-2 rounded-xl border transition-all flex flex-col items-center gap-1 ${isSelected
+                          ? 'border-primary bg-primary/10 '
                           : 'border-cardAccent hover:border-primary/50 bg-background'
                           }`}
                         style={isSelected ? { borderColor: role.color, backgroundColor: `${role.color}15` } : {}}
                       >
                         <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center"
                           style={{ backgroundColor: `${role.color}20`, color: role.color }}
                         >
                           <RoleIcon size={20} />
@@ -359,7 +359,7 @@ const Employees: React.FC = () => {
               </div>
 
               <div className="p-4 bg-primary/5 rounded-3xl border border-primary/20">
-                <h4 className="text-xs font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-6">
+                <h4 className="text-xs font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-4">
                   <Key size={14} /> بيانات الدخول للنظام (إلزامية)
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

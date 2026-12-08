@@ -28,7 +28,7 @@ const BankStatements: React.FC = () => {
     }, [ledger]);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'كشف حساب البنك' : 'Bank Statement'}</h2>
                 <p className="text-secondary text-xs font-bold mt-1">{language === 'ar' ? 'من دفتر الأستاذ — حساب البنوك وشبكة المدفوعات (1120)' : 'From the general ledger — account 1120'}</p></div>
 

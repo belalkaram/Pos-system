@@ -144,7 +144,7 @@ const Vehicles: React.FC = () => {
     };
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             {/* Header */}
             <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
@@ -226,7 +226,7 @@ const Vehicles: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                     {filteredVehicles.map(vehicle => (
                         <div key={vehicle.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden">
-                            <div className="flex items-start justify-between relative z-10 mb-6">
+                            <div className="flex items-start justify-between relative z-10 mb-4">
                                 <div className="flex items-center gap-4">
                                     <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                                         <Car className="text-primary" size={28} />

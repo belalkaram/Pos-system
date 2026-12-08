@@ -40,7 +40,7 @@ const Customers: React.FC = () => {
     };
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div className="flex flex-wrap gap-3 justify-between items-center">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-white">{t('customers')}</h2>
@@ -75,7 +75,7 @@ const Customers: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                     {customers.map(c => (
                         <div key={c.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group relative overflow-hidden">
-                            <div className="flex items-start justify-between relative z-10 mb-6">
+                            <div className="flex items-start justify-between relative z-10 mb-4">
                                 <div className="flex items-center gap-4">
                                     <div className="w-12 h-12 rounded-2xl bg-background flex items-center justify-center font-black text-xl text-primary border border-white/5">
                                         {c.name.charAt(0)}
@@ -164,7 +164,7 @@ const Customers: React.FC = () => {
                             <button onClick={() => setShowModal(false)} className="text-secondary hover:text-white transition-colors"><XCircle size={22} /></button>
                         </div>
 
-                        <div className="space-y-6">
+                        <div className="space-y-4">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
                                 <input
@@ -207,7 +207,7 @@ const Customers: React.FC = () => {
                     <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-md shadow-2xl p-3 sm:p-5">
                         <h3 className="text-xl font-black text-white mb-2">{t('payDebt')}</h3>
                         <p className="text-secondary text-xs mb-4">{payModal.customer?.name}</p>
-                        <div className="space-y-6">
+                        <div className="space-y-4">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('amount')}</label>
                                 <input type="number" className="w-full p-3 bg-background border border-white/5 rounded-2xl text-white font-black text-xl" value={payAmount} onChange={e => setPayAmount(Number(e.target.value))} />

@@ -33,7 +33,7 @@ const Tables: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 font-cairo pb-12">
+    <div className="space-y-4 font-cairo pb-6">
         <div className="flex flex-wrap gap-3 justify-between items-center">
             <div>
                 <h2 className="text-xl sm:text-xl font-black text-white">إدارة الطاولات</h2>
@@ -80,7 +80,7 @@ const Tables: React.FC = () => {
         {showAdd && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
                 <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-sm shadow-2xl p-3 sm:p-5">
-                    <h3 className="text-xl font-black text-white mb-6">إضافة طاولة جديدة</h3>
+                    <h3 className="text-xl font-black text-white mb-4">إضافة طاولة جديدة</h3>
                     <div className="space-y-4">
                         <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" placeholder="اسم الطاولة (مثلاً: T-10)" value={newTableName} onChange={e => setNewTableName(e.target.value)} />
                         <div className="flex items-center gap-4 bg-background p-4 rounded-2xl border border-white/5">

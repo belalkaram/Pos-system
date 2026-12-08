@@ -85,7 +85,7 @@ const SupplierAccounts: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 pb-12 font-cairo animate-in fade-in duration-500">
+    <div className="space-y-4 pb-6 font-cairo animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
         <div>
             <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('supplierAccounts')}</h2>
@@ -106,7 +106,7 @@ const SupplierAccounts: React.FC = () => {
 
       {/* Filter Panel */}
       {showFilters && (
-        <div className="bg-surface p-4 md:p-5 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
+        <div className="bg-surface p-4 md:p-5 rounded-3xl border border-cardAccent shadow-2xl space-y-4 no-print animate-in slide-in-from-top-4 duration-500">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="space-y-2">
                     <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
@@ -196,7 +196,7 @@ const SupplierAccounts: React.FC = () => {
                   <tbody className="divide-y divide-cardAccent">
                       {ledgerEntries.length === 0 ? (
                           <tr>
-                              <td colSpan={5} className="text-center py-32">
+                              <td colSpan={5} className="text-center py-12">
                                   <div className="flex flex-col items-center opacity-30">
                                       <Building size={64} className="mb-4 text-secondary" />
                                       <p className="font-black text-lg italic text-textPrimary">لا توجد عمليات مسجلة مطابقة لهذه الفلاتر</p>

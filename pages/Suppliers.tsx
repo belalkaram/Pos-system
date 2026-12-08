@@ -147,7 +147,7 @@ const Suppliers: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 pb-12 font-cairo animate-in fade-in duration-500">
+    <div className="space-y-4 pb-6 font-cairo animate-in fade-in duration-500">
       {/* Header & Tabs */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3">
         <div>
@@ -212,7 +212,7 @@ const Suppliers: React.FC = () => {
               </div>
             ) : filteredSuppliers.map(s => (
                 <div key={s.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden flex flex-col justify-between">
-                    <div className="flex items-start justify-between relative z-10 mb-6">
+                    <div className="flex items-start justify-between relative z-10 mb-4">
                         <div className="flex items-center gap-4">
                             <div className="w-12 h-12 rounded-2xl bg-background flex items-center justify-center text-primary border border-cardAccent shadow-inner">
                                 <Truck size={28} />
@@ -256,9 +256,9 @@ const Suppliers: React.FC = () => {
           </div>
         </>
       ) : (
-        <div className="space-y-8 animate-in slide-in-from-left duration-500">
+        <div className="space-y-4 animate-in slide-in-from-left duration-500">
            {/* Ledger View Content */}
-           <div className="bg-surface p-4 md:p-5 rounded-3xl border border-cardAccent shadow-xl space-y-6">
+           <div className="bg-surface p-4 md:p-5 rounded-3xl border border-cardAccent shadow-xl space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="space-y-2">
                       <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
@@ -363,7 +363,7 @@ const Suppliers: React.FC = () => {
                     <h3 className="text-xl font-black text-textPrimary">{isEdit ? 'تعديل بيانات المورد' : 'إضافة مورد جديد'}</h3>
                     <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22}/></button>
                 </div>
-                <div className="space-y-6">
+                <div className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div className="space-y-2">
                             <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
@@ -410,7 +410,7 @@ const Suppliers: React.FC = () => {
                     <p className="text-lg font-black text-textPrimary">{payModal.supplier?.name}</p>
                     <div className="mt-2 text-xs font-black text-red-500">الرصيد المستحق: {payModal.supplier?.balance.toLocaleString()} {currency}</div>
                 </div>
-                <div className="space-y-6">
+                <div className="space-y-4">
                     <div className="space-y-2">
                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المبلغ المسدد</label>
                         <div className="relative">

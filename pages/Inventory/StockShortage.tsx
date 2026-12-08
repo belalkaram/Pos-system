@@ -29,7 +29,7 @@ const StockShortage: React.FC = () => {
     const lowStock = lowStockItems.filter(i => i.quantity > 0);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'نواقص المخزون' : 'Stock Shortage'}</h2><p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'الأصناف التي تحتاج إعادة طلب' : 'Items that need reordering'}</p></div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -54,7 +54,7 @@ const CustomerAccounts: React.FC = () => {
     const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             {/* Header */}
             <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
@@ -218,7 +218,7 @@ const CustomerAccounts: React.FC = () => {
                 </div>
             ) : (
                 // Single Customer Statement
-                <div className="space-y-6">
+                <div className="space-y-4">
                     {/* Customer Info Card */}
                     {selectedCustomer && (
                         <div className="bg-surface p-4 rounded-3xl border border-cardAccent flex items-center justify-between">

@@ -29,7 +29,7 @@ const BalanceSheet: React.FC = () => {
     }, [ledger]);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div>
                 <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}</h2>
                 <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'المركز المالي للمنشأة' : 'Financial position statement'}</p>
@@ -38,9 +38,9 @@ const BalanceSheet: React.FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {/* الأصول */}
                 <div className="bg-surface rounded-3xl border border-cardAccent p-3 sm:p-5">
-                    <h3 className="text-xl font-black text-accentGreen mb-6 flex items-center gap-3"><TrendingUp size={24} />{language === 'ar' ? 'الأصول' : 'Assets'}</h3>
+                    <h3 className="text-xl font-black text-accentGreen mb-4 flex items-center gap-3"><TrendingUp size={24} />{language === 'ar' ? 'الأصول' : 'Assets'}</h3>
 
-                    <div className="space-y-6">
+                    <div className="space-y-4">
                         <div>
                             <h4 className="text-sm font-bold text-secondary mb-3">{language === 'ar' ? 'الأصول المتداولة' : 'Current Assets'}</h4>
                             <div className="space-y-3 bg-background rounded-2xl p-4">
@@ -76,7 +76,7 @@ const BalanceSheet: React.FC = () => {
 
                 {/* الالتزامات وحقوق الملكية */}
                 <div className="bg-surface rounded-3xl border border-cardAccent p-3 sm:p-5">
-                    <div className="space-y-6">
+                    <div className="space-y-4">
                         {/* الالتزامات */}
                         <div>
                             <h3 className="text-xl font-black text-red-500 mb-4 flex items-center gap-3"><TrendingDown size={24} />{language === 'ar' ? 'الالتزامات' : 'Liabilities'}</h3>

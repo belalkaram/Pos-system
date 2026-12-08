@@ -56,7 +56,7 @@ const Installments: React.FC = () => {
     const stats = useMemo(() => ({ total: installments.length, active: installments.filter(i => i.status === 'active').length, totalDue: installments.reduce((s, i) => s + (i.totalAmount - i.paidAmount), 0) }), [installments]);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
                 <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة التقسيط' : 'Installments'}</h2></div>
                 <div className="flex gap-3">

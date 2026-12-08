@@ -127,7 +127,7 @@ const Sales: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             {/* Header Area */}
             <div className="flex flex-wrap gap-3 justify-between items-center no-print">
                 <div>
@@ -151,7 +151,7 @@ const Sales: React.FC = () => {
 
             {/* Advanced Filter Panel */}
             {showFilters && (
-                <div className="bg-surface p-4 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent shadow-2xl space-y-4 no-print animate-in slide-in-from-top-4 duration-500">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Search */}
                         <div className="space-y-2">
@@ -281,7 +281,7 @@ const Sales: React.FC = () => {
                         <tbody className="divide-y divide-cardAccent">
                             {filteredOrders.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="text-center py-32">
+                                    <td colSpan={6} className="text-center py-12">
                                         <div className="flex flex-col items-center opacity-30">
                                             <ShoppingBag size={64} className="mb-4" />
                                             <p className="font-black text-lg italic text-textPrimary">لا توجد مبيعات مطابقة لهذه الفلاتر</p>

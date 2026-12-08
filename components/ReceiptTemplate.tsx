@@ -25,7 +25,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
         <div className="receipt-template font-sans !text-black bg-white text-right p-4 w-full max-w-[400px] mx-auto border border-gray-100" dir="rtl">
             {/* Header */}
             <div className="text-center space-y-1 mb-6 border-b-2 border-dashed border-black pb-4">
-                <h1 className="text-xl sm:text-2xl font-black !text-black mb-1">{settings.restaurantNameAr}</h1>
+                <h1 className="text-lg font-black !text-black mb-1">{settings.restaurantNameAr}</h1>
                 <p className="text-sm font-black !text-gray-700 bg-gray-100 py-1 rounded-md">{settings.branchNameAr}</p>
                 
                 <div className="flex flex-col text-xs !text-black font-bold pt-2 space-y-0.5">
@@ -39,7 +39,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
             <div className="space-y-1.5 text-xs mb-4 border-b border-gray-200 pb-3">
                 <div className="flex justify-between items-center py-1">
                     <span className="text-sm font-black !text-black">رقم الفاتورة:</span>
-                    <span className="text-4xl font-black !text-black tracking-tighter">#{order.id}</span>
+                    <span className="text-lg font-black !text-black">#{order.id}</span>
                 </div>
                 <div className="flex justify-between">
                     <span className="!text-gray-600">الموظف المسؤول:</span>
@@ -79,7 +79,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                 {order.serviceCharge > 0 && <div className="flex justify-between"><span className="!text-gray-600 text-xs">رسوم الخدمة (12%):</span><span className="!text-black">{order.serviceCharge.toFixed(2)}</span></div>}
                 <div className="flex justify-between font-bold"><span className="!text-gray-600 text-xs">ضريبة القيمة المضافة (شاملة):</span><span className="!text-black">{order.tax.toFixed(2)}</span></div>
                 
-                <div className="flex justify-between text-2xl font-black pt-3 border-t-2 border-black mt-2">
+                <div className="flex justify-between text-lg font-black pt-3 border-t-2 border-black mt-2">
                     <span className="!text-black">الصافي النهائي:</span>
                     <span className="!text-black">{order.total.toFixed(2)} <span className="text-xs">{currency}</span></span>
                 </div>

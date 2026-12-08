@@ -76,7 +76,7 @@ const Purchases: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 pb-12 font-cairo">
+    <div className="space-y-4 pb-6 font-cairo">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-white">{t('purchases')}</h2>
@@ -131,7 +131,7 @@ const Purchases: React.FC = () => {
               <h3 className="text-xl font-black text-white">{t('addPurchase')}</h3>
               <button onClick={() => setShowModal(false)} className="text-secondary hover:text-white transition-colors"><XCircle size={22} /></button>
             </div>
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('supplier')}</label>

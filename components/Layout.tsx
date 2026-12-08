@@ -547,6 +547,15 @@ const Layout: React.FC = () => {
         return language === 'ar' ? menu.labelAr : menu.labelEn;
       }
     }
+    // routes that have no sidebar entry of their own
+    const extra: Record<string, [string, string]> = {
+      '/settings': ['الإعدادات', 'Settings'], '/treasury': ['الخزينة', 'Treasury'], '/reports': ['التقارير', 'Reports'],
+      '/inventory': ['المخزون', 'Inventory'], '/warehouses': ['المخازن', 'Warehouses'], '/sales': ['المبيعات', 'Sales'],
+      '/purchases': ['المشتريات', 'Purchases'], '/employees': ['الموظفون', 'Employees'], '/menu': ['قائمة الأصناف', 'Menu'],
+      '/kitchen': ['المطبخ', 'Kitchen'], '/tables': ['الطاولات', 'Tables'],
+    };
+    const t = extra[location.pathname];
+    if (t) return language === 'ar' ? t[0] : t[1];
     return language === 'ar' ? 'لوحة التحكم' : 'Dashboard';
   };
 

@@ -205,7 +205,7 @@ const Reports: React.FC = () => {
   };
 
   return (
-    <div className="space-y-10 pb-12 font-cairo no-print animate-in fade-in duration-700">
+    <div className="space-y-5 pb-6 font-cairo no-print animate-in fade-in duration-700">
       {/* Modern Filter Header */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-surface/40 p-4 md:p-5 rounded-3xl border border-white/5 backdrop-blur-md shadow-2xl relative overflow-hidden">
         <div className="relative z-10">
@@ -376,7 +376,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
     const totalQty = filteredOrders.reduce((s: number, o: any) => s + o.items.reduce((iq: number, i: any) => iq + i.quantity, 0), 0);
 
     return (
-      <div className="space-y-12">
+      <div className="space-y-5">
         {!isPrint && (
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             <SummaryCard title="إجمالي المبيعات" value={totalSales} currency={currency} color="text-primary" />
@@ -416,7 +416,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
   if (type === 'purchases') {
     const totalPurchases = filteredPurchases.reduce((s: number, p: any) => s + p.totalAmount, 0);
     return (
-      <div className="space-y-12">
+      <div className="space-y-5">
         {!isPrint && <SummaryCard title="إجمالي المشتريات" value={totalPurchases} currency={currency} color="text-accentBlue" />}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-white/5 bg-surface/20'}`}>
           <table className="w-full text-sm text-right">
@@ -448,7 +448,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
     const income = filteredTreasury.filter((t: any) => t.type === 'income').reduce((s: number, t: any) => s + t.amount, 0);
     const expense = filteredTreasury.filter((t: any) => t.type === 'expense').reduce((s: number, t: any) => s + t.amount, 0);
     return (
-      <div className="space-y-12">
+      <div className="space-y-5">
         {!isPrint && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <SummaryCard title="إجمالي المقبوضات" value={income} currency={currency} color="text-accentGreen" />
@@ -497,18 +497,18 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className={`p-3 sm:p-5 rounded-3xl border ${isPrint ? 'border-black' : 'bg-background/40 border-white/5'}`}>
             <h4 className="text-xs font-black text-secondary uppercase tracking-[0.2em] mb-5 border-b border-white/5 pb-4">الإيرادات (Incomes)</h4>
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex justify-between items-center mb-4">
               <span className="font-bold text-white/80">إجمالي المبيعات (+)</span>
               <span className="text-xl font-black text-accentGreen">{sales.toLocaleString()} <span className="text-xs">{currency}</span></span>
             </div>
           </div>
           <div className={`p-3 sm:p-5 rounded-3xl border ${isPrint ? 'border-black' : 'bg-background/40 border-white/5'}`}>
             <h4 className="text-xs font-black text-secondary uppercase tracking-[0.2em] mb-5 border-b border-white/5 pb-4">المصروفات (Expenses)</h4>
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex justify-between items-center mb-4">
               <span className="font-bold text-white/80">تكلفة المشتريات (-)</span>
               <span className="text-xl font-black text-red-400">{purchasesVal.toLocaleString()} <span className="text-xs">{currency}</span></span>
             </div>
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex justify-between items-center mb-4">
               <span className="font-bold text-white/80">المصاريف التشغيلية (-)</span>
               <span className="text-xl font-black text-red-400">{generalExpenses.toLocaleString()} <span className="text-xs">{currency}</span></span>
             </div>
@@ -535,7 +535,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
       return s + (qty as number * item.costPerUnit);
     }, 0);
     return (
-      <div className="space-y-12">
+      <div className="space-y-5">
         {!isPrint && <SummaryCard title="إجمالي القيمة المالية للمخزون" value={totalInventoryValue} currency={currency} color="text-orange-400" />}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-white/5 bg-surface/20'}`}>
           <table className="w-full text-sm text-right">
@@ -570,7 +570,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
     const expenses = filteredTreasury.filter((t: any) => t.type === 'expense');
     const totalExpenses = expenses.reduce((s: number, t: any) => s + t.amount, 0);
     return (
-      <div className="space-y-12">
+      <div className="space-y-5">
         {!isPrint && <SummaryCard title="إجمالي المصاريف" value={totalExpenses} currency={currency} color="text-red-500" />}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-white/5 bg-surface/20'}`}>
           <table className="w-full text-sm text-right">
@@ -596,7 +596,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
     );
   }
 
-  return <div className="p-20 text-center text-secondary italic font-bold">لا توجد بيانات متاحة لهذا التقرير في هذه الفترة.</div>;
+  return <div className="p-8 text-center text-secondary italic font-bold">لا توجد بيانات متاحة لهذا التقرير في هذه الفترة.</div>;
 };
 
 const SummaryCard = ({ title, value, currency, color }: any) => (

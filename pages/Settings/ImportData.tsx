@@ -37,7 +37,7 @@ const ImportData: React.FC = () => {
     };
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'استيراد البيانات' : 'Import Data'}</h2><p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'استيراد البيانات من ملفات Excel أو CSV' : 'Import data from Excel or CSV files'}</p></div>
 
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
