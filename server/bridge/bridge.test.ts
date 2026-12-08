@@ -146,6 +146,14 @@ for (const backend of backends) {
       expect(del.collections.orders.delete).toContain('o2');
     });
 
+    it('keeps the open shift per user, not per store', async () => {
+      const a = await staff('cashier', 'shift-a');
+      const b = await staff('cashier', 'shift-b');
+      await a.request('POST', '/api/bridge/sync', { values: { activeShift: { id: 'S-A', cashier: 'shift-a' } } }, H('shift-a-tab-1'));
+      expect((await a.request('GET', '/api/bridge/state')).body.values.activeShift).toEqual({ id: 'S-A', cashier: 'shift-a' });
+      expect((await b.request('GET', '/api/bridge/state')).body.values.activeShift).toBeUndefined();
+    });
+
     it('rejects malformed, unknown and oversized input', async () => {
       expect((await owner.request('POST', '/api/bridge/sync', { collections: { secrets: { upsert: [] } } })).status).toBe(422);
       expect((await owner.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: '', seq: 1, data: {} }] } } })).status).toBe(422);

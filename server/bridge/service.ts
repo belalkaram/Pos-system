@@ -34,6 +34,11 @@ function outRecord(p: TenantPrincipal, collection: string, data: Record<string, 
   return collection === 'employees' ? projectEmployee(p.permissions, data) : stripSecrets(data);
 }
 
+/** Values stored per user rather than per store (each cashier runs their own shift). */
+const PER_USER_VALUES = new Set(['activeShift']);
+const storedKey = (p: TenantPrincipal, k: string) => (PER_USER_VALUES.has(k) ? `${k}:${p.userId}` : k);
+const publicKey = (k: string) => k.split(':')[0];
+
 async function currentRev(db: Queryable): Promise<number> {
   const r = await db.query<{ v: string | number }>('SELECT last_value AS v FROM bridge_rev');
   return Number(r.rows[0].v);
@@ -60,8 +65,8 @@ export async function getState(p: TenantPrincipal) {
   for (const r of recs.rows) (collections[r.collection] ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
 
   const vals = Object.keys(BRIDGE_VALUES).filter((v) => access.read.has(v));
-  const vr = await p.db.query<{ key: string; value: unknown }>('SELECT key, value FROM bridge_values WHERE key = ANY($1::text[])', [vals]);
-  const values: Record<string, unknown> = Object.fromEntries(vr.rows.map((r) => [r.key, r.key === 'settings' ? stripSecrets(r.value) : r.value]));
+  const vr = await p.db.query<{ key: string; value: unknown }>('SELECT key, value FROM bridge_values WHERE key = ANY($1::text[])', [vals.map((k) => storedKey(p, k))]);
+  const values: Record<string, unknown> = Object.fromEntries(vr.rows.map((r) => [publicKey(r.key), r.key === 'settings' ? stripSecrets(r.value) : r.value]));
   if (access.read.has('settings') && values.settings === undefined) values.settings = await defaultSettings(p.db);
   return { rev, collections, values, access: { read: [...access.read].sort(), write: [...access.write].sort() } };
 }
@@ -157,7 +162,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         `INSERT INTO bridge_values (key, value, client_id, updated_by) VALUES ($1, $2::jsonb, $3, $4)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id,
            updated_by = EXCLUDED.updated_by, updated_at = now()`,
-        [k, JSON.stringify(v ?? null), clientId, p.userId]);
+        [storedKey(p, k), JSON.stringify(v ?? null), clientId, p.userId]);
     }
     // audit what matters without logging every sale twice: deletions, staff and settings changes
     const notable = Object.fromEntries(Object.entries(summary).filter(([n, s]) => s.deleted > 0 || n === 'employees'));
@@ -185,11 +190,11 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
     [cols, since, clientId]);
   const vals = Object.keys(BRIDGE_VALUES).filter((v) => access.read.has(v));
   const vr = await p.db.query<{ key: string; value: unknown }>(
-    `SELECT key, value FROM bridge_values WHERE key = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')}`, [vals, since, clientId]);
+    `SELECT key, value FROM bridge_values WHERE key = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')}`, [vals.map((k) => storedKey(p, k)), since, clientId]);
   const collections: Record<string, CollectionChange> = {};
   for (const r of recs.rows) ((collections[r.collection] ??= {}).upsert ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
   for (const t of tombs.rows) ((collections[t.collection] ??= {}).delete ??= []).push(t.id);
-  const values = Object.fromEntries(vr.rows.map((r) => [r.key, r.key === 'settings' ? stripSecrets(r.value) : r.value]));
+  const values = Object.fromEntries(vr.rows.map((r) => [publicKey(r.key), r.key === 'settings' ? stripSecrets(r.value) : r.value]));
   return { rev, collections, values };
 }
 
