@@ -21,17 +21,17 @@ const PlaceholderPage: React.FC<PlaceholderPageProps> = ({
     const { language } = useLanguage();
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-5 sm:p-8">
-            <div className="w-24 h-24 bg-primary/10 rounded-3xl flex items-center justify-center mb-6 border border-primary/20">
+        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-3 sm:p-5">
+            <div className="w-16 h-16 bg-primary/10 rounded-3xl flex items-center justify-center mb-6 border border-primary/20">
                 <Icon size={48} className="text-primary" />
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-textPrimary mb-4">
+            <h1 className="text-xl sm:text-xl font-black text-textPrimary mb-4">
                 {language === 'ar' ? titleAr : titleEn}
             </h1>
-            <p className="text-secondary text-lg max-w-md mb-8">
+            <p className="text-secondary text-lg max-w-md mb-4">
                 {language === 'ar' ? descriptionAr : descriptionEn}
             </p>
-            <div className="flex items-center gap-2 px-6 py-3 bg-primary/10 text-primary rounded-2xl font-bold border border-primary/20">
+            <div className="flex items-center gap-2 px-6 py-2.5 bg-primary/10 text-primary rounded-2xl font-bold border border-primary/20">
                 <Construction size={20} />
                 <span>{language === 'ar' ? 'قيد التطوير' : 'Under Development'}</span>
             </div>

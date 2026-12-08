@@ -115,9 +115,9 @@ const CostCenters: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'مراكز التكلفة' : 'Cost Centers'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -133,11 +133,11 @@ const CostCenters: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
                         />
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'مركز جديد' : 'New Center'}
                     </button>
@@ -145,59 +145,59 @@ const CostCenters: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <Target className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'عدد المراكز' : 'Total Centers'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{stats.total}</p>
+                            <p className="text-xl font-black text-textPrimary">{stats.total}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <Building className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'مراكز نشطة' : 'Active'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.active}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.active}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <DollarSign className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الميزانية' : 'Total Budget'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{stats.totalBudget.toLocaleString()}</p>
+                            <p className="text-xl font-black text-accentBlue">{stats.totalBudget.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <TrendingUp className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المصروف' : 'Total Spent'}</p>
-                            <p className="text-2xl font-black text-red-500">{stats.totalSpent.toLocaleString()}</p>
+                            <p className="text-xl font-black text-red-500">{stats.totalSpent.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
             </div>
 
             {/* Cost Centers Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {filteredCenters.map(center => {
                     const usagePercent = center.budget > 0 ? (center.spent / center.budget) * 100 : 0;
                     return (
-                        <div key={center.id} className="bg-surface p-6 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group">
+                        <div key={center.id} className="bg-surface p-4 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group">
                             <div className="flex items-start justify-between mb-4">
                                 <div className="flex items-center gap-3">
                                     <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center font-black text-primary">
@@ -244,7 +244,7 @@ const CostCenters: React.FC = () => {
                     );
                 })}
                 {filteredCenters.length === 0 && (
-                    <div className="col-span-full text-center py-20">
+                    <div className="col-span-full text-center py-10">
                         <Target size={48} className="mx-auto text-secondary/30 mb-4" />
                         <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد مراكز تكلفة' : 'No cost centers found'}</p>
                     </div>
@@ -253,14 +253,14 @@ const CostCenters: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {editingCenter ? (language === 'ar' ? 'تعديل المركز' : 'Edit Center') : (language === 'ar' ? 'مركز تكلفة جديد' : 'New Cost Center')}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -271,7 +271,7 @@ const CostCenters: React.FC = () => {
                                         {language === 'ar' ? 'الكود' : 'Code'} *
                                     </label>
                                     <input
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.code}
                                         onChange={e => setFormData({ ...formData, code: e.target.value })}
                                         placeholder="CC001"
@@ -282,7 +282,7 @@ const CostCenters: React.FC = () => {
                                         {language === 'ar' ? 'الاسم' : 'Name'} *
                                     </label>
                                     <input
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.name}
                                         onChange={e => setFormData({ ...formData, name: e.target.value })}
                                     />
@@ -294,7 +294,7 @@ const CostCenters: React.FC = () => {
                                     {language === 'ar' ? 'الوصف' : 'Description'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
                                 />
@@ -306,7 +306,7 @@ const CostCenters: React.FC = () => {
                                 </label>
                                 <input
                                     type="number"
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.budget || ''}
                                     onChange={e => setFormData({ ...formData, budget: Number(e.target.value) })}
                                 />
@@ -314,7 +314,7 @@ const CostCenters: React.FC = () => {
 
                             <button
                                 onClick={editingCenter ? handleEdit : handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {editingCenter ? (language === 'ar' ? 'حفظ التعديلات' : 'Save Changes') : (language === 'ar' ? 'إضافة المركز' : 'Add Center')}
                             </button>

@@ -53,33 +53,33 @@ const Backup: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
-            <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{ar ? 'النسخ الاحتياطي' : 'Backup'}</h2><p className="text-secondary text-xs mt-1 font-bold">{ar ? 'حماية بياناتك' : 'Protect your data'}</p></div>
+            <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{ar ? 'النسخ الاحتياطي' : 'Backup'}</h2><p className="text-secondary text-xs mt-1 font-bold">{ar ? 'حماية بياناتك' : 'Protect your data'}</p></div>
 
             {lastAuto && <div className="bg-accentGreen/10 border border-accentGreen/20 rounded-2xl p-4 flex items-center gap-3"><Clock size={20} className="text-accentGreen" /><span className="text-accentGreen font-bold">{ar ? 'آخر نسخة تلقائية:' : 'Last automatic backup:'} {new Date(lastAuto.mtime).toLocaleString(ar ? 'ar-SA' : 'en-US')}</span></div>}
             {message && <div className={`rounded-2xl p-4 text-sm font-bold break-all ${message.type === 'ok' ? 'bg-accentGreen/10 text-accentGreen border border-accentGreen/20' : 'bg-red-500/10 text-red-500 border border-red-500/20'}`}>{message.text}</div>}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent text-center">
-                    <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4"><Download size={32} className="text-primary" /></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent text-center">
+                    <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4"><Download size={32} className="text-primary" /></div>
                     <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'إنشاء نسخة احتياطية' : 'Create Backup'}</h3>
                     <p className="text-secondary text-sm mb-6">{ar ? 'ملف يحتوي على جميع الجداول والبيانات' : 'A file with all tables and data'}</p>
-                    <button onClick={handleBackup} disabled={backing} className="w-full bg-primary text-background py-4 rounded-2xl font-black glow-primary disabled:opacity-50 flex items-center justify-center gap-2">
+                    <button onClick={handleBackup} disabled={backing} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black glow-primary disabled:opacity-50 flex items-center justify-center gap-2">
                         {backing ? <><div className="w-5 h-5 border-2 border-background border-t-transparent rounded-full animate-spin" />{ar ? 'جاري...' : 'Creating...'}</> : <><Download size={20} />{ar ? 'حفظ النسخة' : 'Save Backup'}</>}
                     </button>
                 </div>
 
-                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent text-center">
-                    <div className="w-20 h-20 bg-accentBlue/10 rounded-full flex items-center justify-center mx-auto mb-4"><Upload size={32} className="text-accentBlue" /></div>
+                <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent text-center">
+                    <div className="w-14 h-14 bg-accentBlue/10 rounded-full flex items-center justify-center mx-auto mb-4"><Upload size={32} className="text-accentBlue" /></div>
                     <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'استعادة البيانات' : 'Restore Data'}</h3>
                     <p className="text-secondary text-sm mb-6">{ar ? 'استعادة من نسخة سابقة (يتم التحقق من الملف أولاً)' : 'Restore from a previous backup (validated first)'}</p>
-                    <button onClick={handleRestore} disabled={restoring} className={`w-full bg-accentBlue text-white py-4 rounded-2xl font-black flex items-center justify-center gap-2 ${restoring ? 'opacity-50' : ''}`}>
+                    <button onClick={handleRestore} disabled={restoring} className={`w-full bg-accentBlue text-white py-2.5 rounded-2xl font-black flex items-center justify-center gap-2 ${restoring ? 'opacity-50' : ''}`}>
                         {restoring ? <><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />{ar ? 'جاري...' : 'Restoring...'}</> : <><Upload size={20} />{ar ? 'اختر ملف النسخة' : 'Select Backup File'}</>}
                     </button>
                 </div>
             </div>
 
             {isDesktop && (
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent space-y-4">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent space-y-4">
                     <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3"><ShieldCheck size={22} className="text-accentGreen" /><div><h3 className="font-black text-textPrimary">{ar ? 'النسخ التلقائي' : 'Automatic backups'}</h3><p className="text-secondary text-xs">{ar ? 'عند التشغيل، كل 6 ساعات، وعند الإغلاق - يتم الاحتفاظ بآخر 10 نسخ' : 'On start, every 6 h and on quit - the last 10 are kept'}</p></div></div>
                         <button onClick={handleAutoNow} disabled={autoRunning} className="px-4 py-2 rounded-xl bg-primary/10 text-primary font-black text-sm flex items-center gap-2 disabled:opacity-50"><RefreshCw size={16} className={autoRunning ? 'animate-spin' : ''} />{ar ? 'نسخ الآن' : 'Run now'}</button>

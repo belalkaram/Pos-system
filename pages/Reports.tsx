@@ -207,15 +207,15 @@ const Reports: React.FC = () => {
   return (
     <div className="space-y-10 pb-12 font-cairo no-print animate-in fade-in duration-700">
       {/* Modern Filter Header */}
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8 bg-surface/40 p-6 md:p-8 rounded-3xl border border-white/5 backdrop-blur-md shadow-2xl relative overflow-hidden">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-surface/40 p-4 md:p-5 rounded-3xl border border-white/5 backdrop-blur-md shadow-2xl relative overflow-hidden">
         <div className="relative z-10">
-          <h2 className="text-4xl font-black text-white tracking-tight">{t('reports')}</h2>
+          <h2 className="text-2xl font-black text-white tracking-tight">{t('reports')}</h2>
           <p className="text-secondary text-sm mt-2 font-bold flex items-center gap-2">
             <Zap size={14} className="text-primary" /> تحليلات ذكية لأداء منشأتك المالية
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-6 w-full xl:w-auto relative z-10">
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full xl:w-auto relative z-10">
           {/* Quick Range Selector */}
           <div className="flex bg-background/60 p-1.5 rounded-2xl border border-white/5 w-full sm:w-auto">
             {[
@@ -234,7 +234,7 @@ const Reports: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-4 bg-background/80 px-6 py-3 rounded-2xl border border-white/10 shadow-inner group hover:border-primary/30 transition-all w-full sm:w-auto">
+          <div className="flex items-center gap-4 bg-background/80 px-6 py-2.5 rounded-2xl border border-white/10 shadow-inner group hover:border-primary/30 transition-all w-full sm:w-auto">
             <div className="flex flex-col">
               <span className="text-xs font-black text-primary uppercase mb-1">من تاريخ</span>
               <input
@@ -261,18 +261,18 @@ const Reports: React.FC = () => {
       </div>
 
       {/* Reports Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {reportTypes.map(report => (
           <div
             key={report.id}
             onClick={() => handleOpenReport(report.id)}
-            className="bg-surface p-5 sm:p-8 rounded-[44px] border border-white/5 hover:border-primary/40 transition-all group cursor-pointer relative overflow-hidden active:scale-95 shadow-xl hover:shadow-primary/5"
+            className="bg-surface p-3 sm:p-5 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group cursor-pointer relative overflow-hidden active:scale-95 shadow-xl hover:shadow-primary/5"
           >
-            <div className={`w-20 h-20 rounded-3xl ${report.bg} ${report.color} flex items-center justify-center mb-8 group-hover:scale-110 group-hover:rotate-3 transition-all duration-500 shadow-lg`}>
+            <div className={`w-14 h-14 rounded-3xl ${report.bg} ${report.color} flex items-center justify-center mb-4 group-hover:scale-110 group-hover:rotate-3 transition-all duration-500 shadow-lg`}>
               <report.icon size={36} />
             </div>
-            <h3 className="text-2xl font-black text-white mb-3">{report.name}</h3>
-            <p className="text-sm text-secondary font-bold leading-relaxed mb-8 opacity-80">{report.desc}</p>
+            <h3 className="text-xl font-black text-white mb-3">{report.name}</h3>
+            <p className="text-sm text-secondary font-bold leading-relaxed mb-4 opacity-80">{report.desc}</p>
 
             <div className="flex items-center justify-between pt-6 border-t border-white/5">
               <div className="flex items-center gap-3 text-primary text-xs font-black uppercase tracking-widest">
@@ -290,16 +290,16 @@ const Reports: React.FC = () => {
 
       {/* Report Modal Viewer */}
       {isViewOpen && selectedReport && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/90 backdrop-blur-2xl p-4 md:p-10">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 md:p-6">
           <div className="bg-surface w-full max-w-7xl h-full max-h-[92dvh] rounded-3xl border border-white/10 shadow-[0_0_100px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col animate-in zoom-in fade-in duration-500">
             {/* Modal Header */}
-            <div className="p-5 sm:p-8 border-b border-white/5 flex flex-col md:flex-row justify-between items-center gap-6 bg-background/30 backdrop-blur-md">
-              <div className="flex items-center gap-6">
-                <div className="p-5 bg-primary/10 text-primary rounded-2xl shadow-inner">
+            <div className="p-3 sm:p-5 border-b border-white/5 flex flex-col md:flex-row justify-between items-center gap-3 bg-background/30 backdrop-blur-md">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-inner">
                   {reportTypes.find(r => r.id === selectedReport)?.icon && React.createElement(reportTypes.find(r => r.id === selectedReport)!.icon, { size: 32 })}
                 </div>
                 <div>
-                  <h3 className="text-xl sm:text-2xl font-black text-white">{reportTypes.find(r => r.id === selectedReport)?.name}</h3>
+                  <h3 className="text-xl sm:text-xl font-black text-white">{reportTypes.find(r => r.id === selectedReport)?.name}</h3>
                   <div className="flex items-center gap-3 mt-1">
                     <span className="text-xs text-secondary font-bold">تحليل الفترة من</span>
                     <span className="px-3 py-1 bg-white/5 rounded-lg text-xs font-black text-white">{dateRange.start}</span>
@@ -309,13 +309,13 @@ const Reports: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <button onClick={handlePrintReport} className="flex items-center gap-3 bg-surface text-white border border-white/10 px-8 py-4 rounded-2xl font-black text-sm hover:bg-white/5 active:scale-95 transition-all"><Printer size={18} /> {t('print')}</button>
+                <button onClick={handlePrintReport} className="flex items-center gap-3 bg-surface text-white border border-white/10 px-5 py-2.5 rounded-2xl font-black text-sm hover:bg-white/5 active:scale-95 transition-all"><Printer size={18} /> {t('print')}</button>
                 <button
                   onClick={() => {
                     const data = generateReportData(selectedReport, orders, purchases, treasury, inventory, filterByDate);
                     exportToCSV(data, selectedReport);
                   }}
-                  className="flex items-center gap-3 bg-primary text-background px-8 py-4 rounded-2xl font-black text-sm glow-primary active:scale-95 transition-all"
+                  className="flex items-center gap-3 bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm glow-primary active:scale-95 transition-all"
                 >
                   <Download size={18} /> {t('export')} CSV
                 </button>
@@ -324,7 +324,7 @@ const Reports: React.FC = () => {
             </div>
 
             {/* Modal Content */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar bg-background/20">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5 custom-scrollbar bg-background/20">
               <ReportContent
                 type={selectedReport}
                 orders={orders}
@@ -341,10 +341,10 @@ const Reports: React.FC = () => {
       )}
 
       {/* Hidden Print Area */}
-      <div className="hidden print:block bg-white text-black p-6 sm:p-10">
-        <div className="text-center mb-10 border-b-2 border-black pb-8">
-          <h1 className="text-4xl font-black mb-2">{settings.restaurantNameAr}</h1>
-          <h2 className="text-2xl font-bold text-gray-700">{reportTypes.find(r => r.id === selectedReport)?.name}</h2>
+      <div className="hidden print:block bg-white text-black p-4 sm:p-6">
+        <div className="text-center mb-5 border-b-2 border-black pb-8">
+          <h1 className="text-2xl font-black mb-2">{settings.restaurantNameAr}</h1>
+          <h2 className="text-xl font-bold text-gray-700">{reportTypes.find(r => r.id === selectedReport)?.name}</h2>
           <p className="text-lg mt-2">نطاق التقرير: من {dateRange.start} إلى {dateRange.end}</p>
         </div>
         {selectedReport && (
@@ -378,7 +378,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
     return (
       <div className="space-y-12">
         {!isPrint && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             <SummaryCard title="إجمالي المبيعات" value={totalSales} currency={currency} color="text-primary" />
             <SummaryCard title="عدد الطلبات" value={filteredOrders.length} currency="" color="text-accentBlue" />
             <SummaryCard title="كمية الأصناف المباعة" value={totalQty} currency="" color="text-accentGreen" />
@@ -389,21 +389,21 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
           <table className={`w-full text-sm text-right border-collapse ${isPrint ? 'text-black' : 'text-white'}`}>
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-white/5'}>
               <tr>
-                <th className="px-6 py-5">رقم الطلب</th>
-                <th className="px-6 py-5 text-center">التاريخ</th>
-                <th className="px-6 py-5 text-center">النوع</th>
-                <th className="px-6 py-5 text-center">الدفع</th>
-                <th className="px-6 py-5 text-left">الإجمالي</th>
+                <th className="px-6 py-3">رقم الطلب</th>
+                <th className="px-6 py-3 text-center">التاريخ</th>
+                <th className="px-6 py-3 text-center">النوع</th>
+                <th className="px-6 py-3 text-center">الدفع</th>
+                <th className="px-6 py-3 text-left">الإجمالي</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-white/5'}>
               {filteredOrders.map((o: any) => (
                 <tr key={o.id} className={isPrint ? 'border-b border-gray-200' : 'hover:bg-white/5 transition-colors'}>
-                  <td className="px-6 py-5 font-bold">#{o.id}</td>
-                  <td className="px-6 py-5 text-center text-xs opacity-70">{new Date(o.createdAt).toLocaleString()}</td>
-                  <td className="px-6 py-5 text-center text-xs font-black">{o.type}</td>
-                  <td className="px-6 py-5 text-center text-xs">{o.paymentMethod}</td>
-                  <td className="px-6 py-5 text-left font-black text-primary">{o.total.toLocaleString()} {currency}</td>
+                  <td className="px-6 py-3 font-bold">#{o.id}</td>
+                  <td className="px-6 py-3 text-center text-xs opacity-70">{new Date(o.createdAt).toLocaleString()}</td>
+                  <td className="px-6 py-3 text-center text-xs font-black">{o.type}</td>
+                  <td className="px-6 py-3 text-center text-xs">{o.paymentMethod}</td>
+                  <td className="px-6 py-3 text-left font-black text-primary">{o.total.toLocaleString()} {currency}</td>
                 </tr>
               ))}
             </tbody>
@@ -422,19 +422,19 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-white/5'}>
               <tr>
-                <th className="px-6 py-5">تاريخ الفاتورة</th>
-                <th className="px-6 py-5 text-center">المورد</th>
-                <th className="px-6 py-5 text-center">رقم المرجع</th>
-                <th className="px-6 py-5 text-left">القيمة</th>
+                <th className="px-6 py-3">تاريخ الفاتورة</th>
+                <th className="px-6 py-3 text-center">المورد</th>
+                <th className="px-6 py-3 text-center">رقم المرجع</th>
+                <th className="px-6 py-3 text-left">القيمة</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-white/5'}>
               {filteredPurchases.map((p: any) => (
                 <tr key={p.id} className={isPrint ? 'border-b' : 'hover:bg-white/5 transition-colors'}>
-                  <td className="px-6 py-5">{p.date}</td>
-                  <td className="px-6 py-5 text-center font-bold text-accentBlue">{p.supplierName}</td>
-                  <td className="px-6 py-5 text-center opacity-60">#{p.invoiceNumber}</td>
-                  <td className="px-6 py-5 text-left font-black text-red-400">{p.totalAmount.toLocaleString()} {currency}</td>
+                  <td className="px-6 py-3">{p.date}</td>
+                  <td className="px-6 py-3 text-center font-bold text-accentBlue">{p.supplierName}</td>
+                  <td className="px-6 py-3 text-center opacity-60">#{p.invoiceNumber}</td>
+                  <td className="px-6 py-3 text-left font-black text-red-400">{p.totalAmount.toLocaleString()} {currency}</td>
                 </tr>
               ))}
             </tbody>
@@ -450,7 +450,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
     return (
       <div className="space-y-12">
         {!isPrint && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <SummaryCard title="إجمالي المقبوضات" value={income} currency={currency} color="text-accentGreen" />
             <SummaryCard title="إجمالي المدفوعات" value={expense} currency={currency} color="text-red-500" />
             <SummaryCard title="صافي حركة الصندوق" value={income - expense} currency={currency} color="text-primary" />
@@ -460,23 +460,23 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-white/5'}>
               <tr>
-                <th className="px-6 py-5">التاريخ</th>
-                <th className="px-6 py-5 text-center">النوع</th>
-                <th className="px-6 py-5">البيان</th>
-                <th className="px-6 py-5 text-left">المبلغ</th>
+                <th className="px-6 py-3">التاريخ</th>
+                <th className="px-6 py-3 text-center">النوع</th>
+                <th className="px-6 py-3">البيان</th>
+                <th className="px-6 py-3 text-left">المبلغ</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-white/5'}>
               {filteredTreasury.map((t: any) => (
                 <tr key={t.id} className={isPrint ? 'border-b' : 'hover:bg-white/5 transition-colors'}>
-                  <td className="px-6 py-5 text-xs opacity-60">{new Date(t.date).toLocaleDateString()}</td>
-                  <td className={`px-6 py-5 text-center font-black ${t.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
+                  <td className="px-6 py-3 text-xs opacity-60">{new Date(t.date).toLocaleDateString()}</td>
+                  <td className={`px-6 py-3 text-center font-black ${t.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
                     <span className={`px-3 py-1 rounded-lg text-xs ${t.type === 'income' ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>
                       {t.type === 'income' ? 'إيداع' : 'صرف'}
                     </span>
                   </td>
-                  <td className="px-6 py-5 text-xs font-bold">{t.description}</td>
-                  <td className={`px-6 py-5 text-left font-black ${t.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>{t.amount.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-xs font-bold">{t.description}</td>
+                  <td className={`px-6 py-3 text-left font-black ${t.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>{t.amount.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -494,30 +494,30 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
 
     return (
       <div className="space-y-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-          <div className={`p-5 sm:p-8 rounded-3xl border ${isPrint ? 'border-black' : 'bg-background/40 border-white/5'}`}>
-            <h4 className="text-xs font-black text-secondary uppercase tracking-[0.2em] mb-10 border-b border-white/5 pb-4">الإيرادات (Incomes)</h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={`p-3 sm:p-5 rounded-3xl border ${isPrint ? 'border-black' : 'bg-background/40 border-white/5'}`}>
+            <h4 className="text-xs font-black text-secondary uppercase tracking-[0.2em] mb-5 border-b border-white/5 pb-4">الإيرادات (Incomes)</h4>
             <div className="flex justify-between items-center mb-6">
               <span className="font-bold text-white/80">إجمالي المبيعات (+)</span>
-              <span className="text-2xl font-black text-accentGreen">{sales.toLocaleString()} <span className="text-xs">{currency}</span></span>
+              <span className="text-xl font-black text-accentGreen">{sales.toLocaleString()} <span className="text-xs">{currency}</span></span>
             </div>
           </div>
-          <div className={`p-5 sm:p-8 rounded-3xl border ${isPrint ? 'border-black' : 'bg-background/40 border-white/5'}`}>
-            <h4 className="text-xs font-black text-secondary uppercase tracking-[0.2em] mb-10 border-b border-white/5 pb-4">المصروفات (Expenses)</h4>
+          <div className={`p-3 sm:p-5 rounded-3xl border ${isPrint ? 'border-black' : 'bg-background/40 border-white/5'}`}>
+            <h4 className="text-xs font-black text-secondary uppercase tracking-[0.2em] mb-5 border-b border-white/5 pb-4">المصروفات (Expenses)</h4>
             <div className="flex justify-between items-center mb-6">
               <span className="font-bold text-white/80">تكلفة المشتريات (-)</span>
-              <span className="text-2xl font-black text-red-400">{purchasesVal.toLocaleString()} <span className="text-xs">{currency}</span></span>
+              <span className="text-xl font-black text-red-400">{purchasesVal.toLocaleString()} <span className="text-xs">{currency}</span></span>
             </div>
             <div className="flex justify-between items-center mb-6">
               <span className="font-bold text-white/80">المصاريف التشغيلية (-)</span>
-              <span className="text-2xl font-black text-red-400">{generalExpenses.toLocaleString()} <span className="text-xs">{currency}</span></span>
+              <span className="text-xl font-black text-red-400">{generalExpenses.toLocaleString()} <span className="text-xs">{currency}</span></span>
             </div>
           </div>
         </div>
-        <div className={`p-16 rounded-[60px] text-center border-4 relative overflow-hidden ${netProfit >= 0 ? 'border-accentGreen/30 bg-accentGreen/5' : 'border-red-500/30 bg-red-500/5'}`}>
+        <div className={`p-8 rounded-3xl text-center border-2 relative overflow-hidden ${netProfit >= 0 ? 'border-accentGreen/30 bg-accentGreen/5' : 'border-red-500/30 bg-red-500/5'}`}>
           <h3 className="text-xl font-black text-secondary mb-4 relative z-10">صافي الربح / الخسارة للفترة المختارة</h3>
           <div className={`text-7xl font-black relative z-10 ${netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'} ${netProfit >= 0 ? 'glow-primary' : ''}`}>
-            {netProfit.toLocaleString()} <span className="text-3xl font-bold">{currency}</span>
+            {netProfit.toLocaleString()} <span className="text-2xl font-bold">{currency}</span>
           </div>
           {netProfit >= 0 ? (
             <TrendingUp size={120} className="absolute -bottom-4 -left-4 text-accentGreen opacity-[0.05] -rotate-12" />
@@ -541,10 +541,10 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-white/5'}>
               <tr>
-                <th className="px-6 py-5">الصنف</th>
-                <th className="px-6 py-5 text-center">الكمية الحالية</th>
-                <th className="px-6 py-5 text-center">سعر التكلفة</th>
-                <th className="px-6 py-5 text-left">قيمة المخزون</th>
+                <th className="px-6 py-3">الصنف</th>
+                <th className="px-6 py-3 text-center">الكمية الحالية</th>
+                <th className="px-6 py-3 text-center">سعر التكلفة</th>
+                <th className="px-6 py-3 text-left">قيمة المخزون</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-white/5'}>
@@ -552,10 +552,10 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
                 const qty = Object.values(item.warehouseQuantities).reduce((a: any, b: any) => a + b, 0) as number;
                 return (
                   <tr key={item.id} className={isPrint ? 'border-b' : 'hover:bg-white/5 transition-colors'}>
-                    <td className="px-6 py-5 font-bold">{language === 'ar' ? item.nameAr : item.nameEn}</td>
-                    <td className="px-6 py-5 text-center font-black">{qty} <span className="text-xs text-secondary">{item.unit}</span></td>
-                    <td className="px-6 py-5 text-center text-xs opacity-70">{item.costPerUnit}</td>
-                    <td className="px-6 py-5 text-left font-black text-orange-400">{(qty * item.costPerUnit).toLocaleString()} {currency}</td>
+                    <td className="px-6 py-3 font-bold">{language === 'ar' ? item.nameAr : item.nameEn}</td>
+                    <td className="px-6 py-3 text-center font-black">{qty} <span className="text-xs text-secondary">{item.unit}</span></td>
+                    <td className="px-6 py-3 text-center text-xs opacity-70">{item.costPerUnit}</td>
+                    <td className="px-6 py-3 text-left font-black text-orange-400">{(qty * item.costPerUnit).toLocaleString()} {currency}</td>
                   </tr>
                 );
               })}
@@ -576,17 +576,17 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-white/5'}>
               <tr>
-                <th className="px-6 py-5">التاريخ</th>
-                <th className="px-6 py-5">البند / البيان</th>
-                <th className="px-6 py-5 text-left">المبلغ</th>
+                <th className="px-6 py-3">التاريخ</th>
+                <th className="px-6 py-3">البند / البيان</th>
+                <th className="px-6 py-3 text-left">المبلغ</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-white/5'}>
               {expenses.map((e: any) => (
                 <tr key={e.id} className={isPrint ? 'border-b' : 'hover:bg-white/5 transition-colors'}>
-                  <td className="px-6 py-5 text-xs opacity-60">{new Date(e.date).toLocaleDateString()}</td>
-                  <td className="px-6 py-5 font-bold text-white/90">{e.description}</td>
-                  <td className="px-6 py-5 text-left font-black text-red-500">{e.amount.toLocaleString()} {currency}</td>
+                  <td className="px-6 py-3 text-xs opacity-60">{new Date(e.date).toLocaleDateString()}</td>
+                  <td className="px-6 py-3 font-bold text-white/90">{e.description}</td>
+                  <td className="px-6 py-3 text-left font-black text-red-500">{e.amount.toLocaleString()} {currency}</td>
                 </tr>
               ))}
             </tbody>
@@ -600,9 +600,9 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, filterByD
 };
 
 const SummaryCard = ({ title, value, currency, color }: any) => (
-  <div className="bg-background/40 p-5 sm:p-8 rounded-3xl border border-white/5 shadow-inner">
+  <div className="bg-background/40 p-3 sm:p-5 rounded-3xl border border-white/5 shadow-inner">
     <p className="text-xs font-black text-secondary uppercase tracking-widest mb-3">{title}</p>
-    <h4 className={`text-3xl font-black ${color}`}>
+    <h4 className={`text-2xl font-black ${color}`}>
       {typeof value === 'number' ? value.toLocaleString() : value}
       <span className="text-xs ml-1 opacity-50">{currency}</span>
     </h4>

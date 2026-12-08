@@ -230,8 +230,8 @@ const POS: React.FC = () => {
             {/* Overlay if shift is closed */}
             {!activeShift && userRole === 'cashier' && (
                 <div className="absolute inset-0 z-[45] bg-background/60 backdrop-blur-md flex items-center justify-center p-4">
-                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-primary/20 shadow-2xl text-center max-w-md animate-in zoom-in duration-500">
-                        <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-primary/20">
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-primary/20 shadow-2xl text-center max-w-md animate-in zoom-in duration-500">
+                        <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-primary/20">
                             <DoorOpen size={32} className="text-primary" />
                         </div>
                         <h3 className="text-xl font-black text-textPrimary mb-2 text-center">الوردية مغلقة</h3>
@@ -337,7 +337,7 @@ const POS: React.FC = () => {
 
             {/* Right side: Sidebar Cart (Compact 300px) */}
             <div className={`w-full lg:w-[300px] min-h-0 flex-1 lg:flex-none bg-surface border-l border-cardAccent flex-col no-print shadow-2xl overflow-hidden shrink-0 rounded-3xl lg:rounded-none ${mobileView === 'items' ? 'hidden lg:flex' : 'flex'}`}>
-                <button onClick={() => setMobileView('items')} className="lg:hidden flex items-center gap-2 px-4 py-3 text-sm font-black text-primary border-b border-cardAccent">→ الرجوع للأصناف</button>
+                <button onClick={() => setMobileView('items')} className="lg:hidden flex items-center gap-2 px-4 py-2.5 text-sm font-black text-primary border-b border-cardAccent">→ الرجوع للأصناف</button>
 
                 {/* Cart Header */}
                 <div className="p-3 border-b border-cardAccent flex items-center justify-between bg-background/20">
@@ -597,28 +597,28 @@ const POS: React.FC = () => {
             {/* Success Modal */}
             {showSuccessModal && lastOrder && (
                 <div className="fixed inset-0 z-[200] flex items-center justify-center bg-background/95 backdrop-blur-md p-4 no-print text-center">
-                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-sm shadow-2xl p-5 sm:p-8 animate-in zoom-in duration-500">
-                        <div className="w-16 h-16 bg-accentGreen/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-accentGreen/20">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-sm shadow-2xl p-3 sm:p-5 animate-in zoom-in duration-500">
+                        <div className="w-12 h-12 bg-accentGreen/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-accentGreen/20">
                             <CheckCircle2 size={36} className="text-accentGreen" />
                         </div>
-                        <h3 className="text-2xl font-black text-textPrimary mb-1">تم بنجاح!</h3>
-                        <p className="text-secondary font-bold text-xs mb-8">رقم الفاتورة: <span className="text-primary font-black">#{lastOrder.id}</span></p>
+                        <h3 className="text-xl font-black text-textPrimary mb-1">تم بنجاح!</h3>
+                        <p className="text-secondary font-bold text-xs mb-4">رقم الفاتورة: <span className="text-primary font-black">#{lastOrder.id}</span></p>
                         <div className="grid grid-cols-3 gap-2">
                             <button
                                 onClick={() => handlePrintOrder(lastOrder, 'thermal')}
-                                className="flex flex-col items-center justify-center py-3 bg-primary text-background rounded-2xl font-black text-xs"
+                                className="flex flex-col items-center justify-center py-2.5 bg-primary text-background rounded-2xl font-black text-xs"
                             >
                                 <Printer size={18} />
                                 <span className="mt-1">حراري</span>
                             </button>
                             <button
                                 onClick={() => handlePrintOrder(lastOrder, 'a4')}
-                                className="flex flex-col items-center justify-center py-3 bg-accentBlue text-background rounded-2xl font-black text-xs"
+                                className="flex flex-col items-center justify-center py-2.5 bg-accentBlue text-background rounded-2xl font-black text-xs"
                             >
                                 <FileText size={18} />
                                 <span className="mt-1">A4</span>
                             </button>
-                            <button onClick={resetPOS} className="flex flex-col items-center justify-center py-3 bg-cardAccent text-textPrimary rounded-2xl font-black text-xs border border-cardAccent">
+                            <button onClick={resetPOS} className="flex flex-col items-center justify-center py-2.5 bg-cardAccent text-textPrimary rounded-2xl font-black text-xs border border-cardAccent">
                                 <Plus size={18} />
                                 <span className="mt-1">جديد</span>
                             </button>
@@ -634,7 +634,7 @@ const POS: React.FC = () => {
                     <Modal.Body>
                         <div className="space-y-4">
                             <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">عهدة البداية</label>
-                            <input type="number" autoFocus className="w-full p-4 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-2xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
+                            <input type="number" autoFocus className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
                         </div>
                     </Modal.Body>
                     <Modal.Footer>

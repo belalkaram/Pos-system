@@ -175,9 +175,9 @@ const BOM: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'قوائم المواد (BOM)' : 'Bill of Materials'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -193,7 +193,7 @@ const BOM: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
                         />
                     </div>
 
@@ -206,7 +206,7 @@ const BOM: React.FC = () => {
                         </button>
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'إضافة وصفة' : 'Add Recipe'}
                     </button>
@@ -214,37 +214,37 @@ const BOM: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <ClipboardList className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'عدد الوصفات' : 'Total Recipes'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{recipes.length}</p>
+                            <p className="text-xl font-black text-textPrimary">{recipes.length}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <Package className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المواد الخام' : 'Raw Materials'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{inventory.length}</p>
+                            <p className="text-xl font-black text-accentGreen">{inventory.length}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <ChefHat className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المنتجات النهائية' : 'Final Products'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{menuItems.length}</p>
+                            <p className="text-xl font-black text-accentBlue">{menuItems.length}</p>
                         </div>
                     </div>
                 </div>
@@ -252,12 +252,12 @@ const BOM: React.FC = () => {
 
             {/* Grid View */}
             {viewMode === 'grid' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                     {filteredRecipes.map(recipe => (
-                        <div key={recipe.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden">
+                        <div key={recipe.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent hover:border-primary/40 transition-all group relative overflow-hidden">
                             <div className="flex items-start justify-between relative z-10 mb-6">
                                 <div className="flex items-center gap-4">
-                                    <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
+                                    <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
                                         <ChefHat className="text-primary" size={28} />
                                     </div>
                                     <div>
@@ -307,12 +307,12 @@ const BOM: React.FC = () => {
                                 </p>
                             </div>
 
-                            <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none group-hover:bg-primary/10 transition-colors" />
+                            <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none group-hover:bg-primary/10 transition-colors" />
                         </div>
                     ))}
 
                     {filteredRecipes.length === 0 && (
-                        <div className="col-span-full text-center py-20">
+                        <div className="col-span-full text-center py-10">
                             <ClipboardList size={48} className="mx-auto text-secondary/30 mb-4" />
                             <p className="text-secondary font-bold">
                                 {language === 'ar' ? 'لا توجد وصفات' : 'No recipes found'}
@@ -331,17 +331,17 @@ const BOM: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المنتج النهائي' : 'Output'}</th>
-                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المكونات' : 'Ingredients'}</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التكلفة' : 'Cost'}</th>
-                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المنتج النهائي' : 'Output'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المكونات' : 'Ingredients'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التكلفة' : 'Cost'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {filteredRecipes.map(recipe => (
                                 <tr key={recipe.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20">
                                                 <ChefHat className="text-primary" size={20} />
@@ -349,10 +349,10 @@ const BOM: React.FC = () => {
                                             <span className="font-black text-textPrimary">{recipe.name}</span>
                                         </div>
                                     </td>
-                                    <td className="p-5"><span className="text-secondary font-bold">{recipe.outputQuantity} × {getItemName(recipe.outputItemId)}</span></td>
-                                    <td className="p-5 text-center"><span className="font-black text-textPrimary">{recipe.ingredients.length}</span></td>
-                                    <td className="p-5"><span className="font-black text-accentGreen">{calculateRecipeCost(recipe).toLocaleString()} {currency}</span></td>
-                                    <td className="p-5">
+                                    <td className="p-3"><span className="text-secondary font-bold">{recipe.outputQuantity} × {getItemName(recipe.outputItemId)}</span></td>
+                                    <td className="p-3 text-center"><span className="font-black text-textPrimary">{recipe.ingredients.length}</span></td>
+                                    <td className="p-3"><span className="font-black text-accentGreen">{calculateRecipeCost(recipe).toLocaleString()} {currency}</span></td>
+                                    <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             <button onClick={() => openEditModal(recipe)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
                                             <button onClick={() => handleDelete(recipe.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
@@ -367,14 +367,14 @@ const BOM: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300 max-h-[90dvh] overflow-y-auto">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300 max-h-[90dvh] overflow-y-auto">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {editingRecipe ? (language === 'ar' ? 'تعديل الوصفة' : 'Edit Recipe') : (language === 'ar' ? 'إضافة وصفة جديدة' : 'Add New Recipe')}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -385,7 +385,7 @@ const BOM: React.FC = () => {
                                     {language === 'ar' ? 'اسم الوصفة' : 'Recipe Name'} *
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.name}
                                     onChange={e => setFormData({ ...formData, name: e.target.value })}
                                     placeholder={language === 'ar' ? 'مثال: وصفة برجر لحم' : 'e.g., Beef Burger Recipe'}
@@ -399,7 +399,7 @@ const BOM: React.FC = () => {
                                         {language === 'ar' ? 'المنتج النهائي' : 'Output Product'} *
                                     </label>
                                     <select
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                         value={formData.outputItemId}
                                         onChange={e => setFormData({ ...formData, outputItemId: e.target.value })}
                                     >
@@ -415,7 +415,7 @@ const BOM: React.FC = () => {
                                     </label>
                                     <input
                                         type="number"
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                         value={formData.outputQuantity}
                                         onChange={e => setFormData({ ...formData, outputQuantity: Number(e.target.value) })}
                                         min={1}
@@ -477,7 +477,7 @@ const BOM: React.FC = () => {
                                     {language === 'ar' ? 'ملاحظات' : 'Notes'}
                                 </label>
                                 <textarea
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors resize-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors resize-none"
                                     rows={3}
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
@@ -487,7 +487,7 @@ const BOM: React.FC = () => {
 
                             <button
                                 onClick={editingRecipe ? handleEdit : handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {editingRecipe ? (language === 'ar' ? 'حفظ التعديلات' : 'Save Changes') : (language === 'ar' ? 'حفظ الوصفة' : 'Save Recipe')}
                             </button>

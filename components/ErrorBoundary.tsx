@@ -20,11 +20,11 @@ export class ErrorBoundary extends React.Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="flex flex-col items-center justify-center text-center gap-4 p-10 font-cairo" role="alert">
-        <div className="text-5xl">⚠️</div>
+      <div className="flex flex-col items-center justify-center text-center gap-4 p-6 font-cairo" role="alert">
+        <div className="text-3xl">⚠️</div>
         <h3 className="text-xl font-black text-textPrimary">حدث خطأ في هذه الصفحة</h3>
         <p className="text-secondary text-sm max-w-md break-words">{this.state.error.message}</p>
-        <button onClick={() => this.setState({ error: null })} className="bg-primary text-background px-6 py-3 rounded-2xl font-black text-sm">
+        <button onClick={() => this.setState({ error: null })} className="bg-primary text-background px-6 py-2.5 rounded-2xl font-black text-sm">
           إعادة المحاولة
         </button>
       </div>

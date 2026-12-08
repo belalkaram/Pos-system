@@ -85,9 +85,9 @@ const CashManagement: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'إدارة النقدية' : 'Cash Management'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -103,12 +103,12 @@ const CashManagement: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
                         />
                     </div>
 
                     <select
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterType}
                         onChange={(e) => setFilterType(e.target.value)}
                     >
@@ -117,7 +117,7 @@ const CashManagement: React.FC = () => {
                         <option value="out">{language === 'ar' ? 'صادر' : 'Out'}</option>
                     </select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'حركة جديدة' : 'New Transaction'}
                     </button>
@@ -125,43 +125,43 @@ const CashManagement: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <Wallet className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'رصيد الصندوق' : 'Cash Balance'}</p>
-                            <p className="text-2xl font-black text-primary">{stats.balance.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-primary">{stats.balance.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <TrendingUp className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الوارد' : 'Total In'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.totalIn.toLocaleString()}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.totalIn.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <TrendingDown className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الصادر' : 'Total Out'}</p>
-                            <p className="text-2xl font-black text-red-500">{stats.totalOut.toLocaleString()}</p>
+                            <p className="text-xl font-black text-red-500">{stats.totalOut.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <Calendar className="text-accentBlue" size={24} />
                         </div>
                         <div>
@@ -181,17 +181,17 @@ const CashManagement: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصف' : 'Description'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المرجع' : 'Reference'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصف' : 'Description'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المرجع' : 'Reference'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredTransactions.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="p-6 sm:p-10 text-center">
+                                <td colSpan={5} className="p-4 sm:p-6 text-center">
                                     <Banknote size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد حركات' : 'No transactions'}</p>
                                 </td>
@@ -199,15 +199,15 @@ const CashManagement: React.FC = () => {
                         ) : (
                             filteredTransactions.map(t => (
                                 <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString('ar-EG')}</span></td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-full text-xs font-black ${t.type === 'in' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
                                             {t.type === 'in' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}
                                         </span>
                                     </td>
-                                    <td className="p-5"><span className="font-bold text-textPrimary">{t.description}</span></td>
-                                    <td className="p-5"><span className="text-secondary">{t.reference || '-'}</span></td>
-                                    <td className="p-5">
+                                    <td className="p-3"><span className="font-bold text-textPrimary">{t.description}</span></td>
+                                    <td className="p-3"><span className="text-secondary">{t.reference || '-'}</span></td>
+                                    <td className="p-3">
                                         <span className={`font-black text-lg ${t.type === 'in' ? 'text-accentGreen' : 'text-red-500'}`}>
                                             {t.type === 'in' ? '+' : '-'}{t.amount.toLocaleString()} {currency}
                                         </span>
@@ -221,14 +221,14 @@ const CashManagement: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {language === 'ar' ? 'حركة نقدية جديدة' : 'New Cash Transaction'}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -236,13 +236,13 @@ const CashManagement: React.FC = () => {
                             <div className="flex gap-4">
                                 <button
                                     onClick={() => setFormData({ ...formData, type: 'in' })}
-                                    className={`flex-1 py-4 rounded-2xl font-black text-lg transition-all ${formData.type === 'in' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}
+                                    className={`flex-1 py-2.5 rounded-2xl font-black text-lg transition-all ${formData.type === 'in' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}
                                 >
                                     {language === 'ar' ? 'وارد' : 'Cash In'}
                                 </button>
                                 <button
                                     onClick={() => setFormData({ ...formData, type: 'out' })}
-                                    className={`flex-1 py-4 rounded-2xl font-black text-lg transition-all ${formData.type === 'out' ? 'bg-red-500 text-white' : 'bg-background border border-cardAccent text-secondary'}`}
+                                    className={`flex-1 py-2.5 rounded-2xl font-black text-lg transition-all ${formData.type === 'out' ? 'bg-red-500 text-white' : 'bg-background border border-cardAccent text-secondary'}`}
                                 >
                                     {language === 'ar' ? 'صادر' : 'Cash Out'}
                                 </button>
@@ -254,7 +254,7 @@ const CashManagement: React.FC = () => {
                                 </label>
                                 <input
                                     type="number"
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.amount || ''}
                                     onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })}
                                 />
@@ -265,7 +265,7 @@ const CashManagement: React.FC = () => {
                                     {language === 'ar' ? 'الوصف' : 'Description'} *
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
                                 />
@@ -276,7 +276,7 @@ const CashManagement: React.FC = () => {
                                     {language === 'ar' ? 'المرجع' : 'Reference'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.reference}
                                     onChange={e => setFormData({ ...formData, reference: e.target.value })}
                                     placeholder={language === 'ar' ? 'رقم الفاتورة أو السند...' : 'Invoice or receipt number...'}
@@ -285,7 +285,7 @@ const CashManagement: React.FC = () => {
 
                             <button
                                 onClick={handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {language === 'ar' ? 'إضافة الحركة' : 'Add Transaction'}
                             </button>

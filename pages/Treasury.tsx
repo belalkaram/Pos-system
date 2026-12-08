@@ -90,34 +90,34 @@ const Treasury: React.FC = () => {
         return (
             <div className="max-w-2xl mx-auto space-y-8 font-cairo animate-in fade-in duration-500 pb-20">
                 <div className="text-center">
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary mb-2">محاسبة الوردية اليومية</h2>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary mb-2">محاسبة الوردية اليومية</h2>
                     <p className="text-secondary text-sm">مراجعة النقدية وإغلاق الصندوق للمستخدم: {user}</p>
                 </div>
 
                 {!activeShift ? (
-                    <div className="bg-surface p-6 sm:p-10 rounded-3xl border border-cardAccent text-center shadow-2xl">
-                        <div className="w-20 h-20 bg-accentGreen/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-accentGreen border border-accentGreen/20">
+                    <div className="bg-surface p-4 sm:p-6 rounded-3xl border border-cardAccent text-center shadow-2xl">
+                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-accentGreen border border-accentGreen/20">
                             <CheckCircle2 size={40} />
                         </div>
-                        <h3 className="text-2xl font-black text-textPrimary mb-2">الوردية مغلقة حالياً</h3>
+                        <h3 className="text-xl font-black text-textPrimary mb-2">الوردية مغلقة حالياً</h3>
                         <p className="text-secondary font-bold text-sm">يمكنك فتح وردية جديدة من شاشة نقطة البيع (POS)</p>
                     </div>
                 ) : (
-                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent space-y-8 shadow-2xl relative overflow-hidden">
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent space-y-8 shadow-2xl relative overflow-hidden">
                         <div className="flex justify-between items-center relative z-10">
                             <div className="space-y-1">
                                 <p className="text-xs font-black text-secondary uppercase tracking-[0.2em]">إجمالي مبيعاتك في هذه الوردية</p>
-                                <h3 className="text-4xl font-black text-primary">{activeShift.totalSales.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
+                                <h3 className="text-2xl font-black text-primary">{activeShift.totalSales.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
                             </div>
                             <Calculator size={48} className="text-primary opacity-20" />
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="bg-background/40 p-6 rounded-3xl border border-cardAccent">
+                            <div className="bg-background/40 p-4 rounded-3xl border border-cardAccent">
                                 <p className="text-xs font-black text-secondary mb-1">رصيد البداية</p>
                                 <p className="text-lg font-black text-textPrimary">{activeShift.startBalance.toLocaleString()}</p>
                             </div>
-                            <div className="bg-background/40 p-6 rounded-3xl border border-cardAccent">
+                            <div className="bg-background/40 p-4 rounded-3xl border border-cardAccent">
                                 <p className="text-xs font-black text-secondary mb-1">المتوقع في الصندوق</p>
                                 <p className="text-lg font-black text-accentGreen">{(activeShift.startBalance + activeShift.totalSales).toLocaleString()}</p>
                             </div>
@@ -126,7 +126,7 @@ const Treasury: React.FC = () => {
                         <div className="pt-8 border-t border-cardAccent">
                             <button
                                 onClick={() => setShowCloseModal(true)}
-                                className="w-full flex items-center justify-center gap-3 py-6 bg-red-500 text-white rounded-2xl font-black text-xl hover:bg-red-600 transition-all shadow-xl active:scale-95"
+                                className="w-full flex items-center justify-center gap-3 py-3 bg-red-500 text-white rounded-2xl font-black text-xl hover:bg-red-600 transition-all shadow-xl active:scale-95"
                             >
                                 <Lock size={20} /> إغلاق الوردية (التقفيل)
                             </button>
@@ -150,7 +150,7 @@ const Treasury: React.FC = () => {
                                         <Banknote className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={24} />
                                         <input
                                             type="number"
-                                            className="w-full pr-14 p-5 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-3xl outline-none"
+                                            className="w-full pr-14 p-3 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-2xl outline-none"
                                             value={actualBalance || ''}
                                             onChange={e => setActualBalance(Number(e.target.value))}
                                             autoFocus
@@ -172,7 +172,7 @@ const Treasury: React.FC = () => {
         <div className="space-y-8 font-cairo pb-20">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('treasury')}</h2>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('treasury')}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">إدارة التدفقات النقدية والعهدة المالية</p>
                 </div>
                 <div className="flex gap-3">
@@ -186,35 +186,35 @@ const Treasury: React.FC = () => {
                     <table className="w-full text-sm text-right">
                         <thead className="text-xs text-secondary uppercase bg-background/30 border-b border-cardAccent">
                             <tr>
-                                <th className="px-8 py-6 font-black">التاريخ</th>
-                                <th className="px-8 py-6 font-black text-center">تم بواسطة</th>
-                                <th className="px-8 py-6 font-black text-center">{t('type')}</th>
-                                <th className="px-8 py-6 font-black">التصنيف</th>
-                                <th className="px-8 py-6 font-black">{t('description')}</th>
-                                <th className="px-8 py-6 font-black text-left">{t('amount')}</th>
+                                <th className="px-5 py-3 font-black">التاريخ</th>
+                                <th className="px-5 py-3 font-black text-center">تم بواسطة</th>
+                                <th className="px-5 py-3 font-black text-center">{t('type')}</th>
+                                <th className="px-5 py-3 font-black">التصنيف</th>
+                                <th className="px-5 py-3 font-black">{t('description')}</th>
+                                <th className="px-5 py-3 font-black text-left">{t('amount')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-cardAccent">
                             {treasury.map(trx => (
                                 <tr key={trx.id} className="hover:bg-background/40 transition-colors group">
-                                    <td className="px-8 py-6 whitespace-nowrap text-secondary font-bold">{new Date(trx.date).toLocaleDateString()}</td>
-                                    <td className="px-8 py-6">
+                                    <td className="px-5 py-3 whitespace-nowrap text-secondary font-bold">{new Date(trx.date).toLocaleDateString()}</td>
+                                    <td className="px-5 py-3">
                                         <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs text-textPrimary">
                                             <User size={14} className="text-primary" />
                                             <span className="font-black">{trx.performedBy?.name || (language === 'ar' ? 'النظام' : 'System')}</span>
                                             {trx.performedBy?.role && <span className="opacity-40">({trx.performedBy.role})</span>}
                                         </div>
                                     </td>
-                                    <td className="px-8 py-6 text-center">
+                                    <td className="px-5 py-3 text-center">
                                         <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${trx.type === 'income' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
                                             {trx.type === 'income' ? t('receiptVoucher') : t('paymentVoucher')}
                                         </span>
                                     </td>
-                                    <td className="px-8 py-6 text-textPrimary font-bold">
+                                    <td className="px-5 py-3 text-textPrimary font-bold">
                                         {categories.find(c => c.id === trx.category)?.label || trx.category}
                                     </td>
-                                    <td className="px-8 py-6 text-textPrimary font-bold">{trx.description}</td>
-                                    <td className={`px-8 py-6 font-black text-lg text-left ${trx.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
+                                    <td className="px-5 py-3 text-textPrimary font-bold">{trx.description}</td>
+                                    <td className={`px-5 py-3 font-black text-lg text-left ${trx.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
                                         {trx.type === 'income' ? '+' : '-'}{trx.amount.toLocaleString()}
                                     </td>
                                 </tr>
@@ -231,13 +231,13 @@ const Treasury: React.FC = () => {
                         <div className="space-y-4">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('amount')}</label>
-                                <Input type="number" value={amount || ''} onChange={e => setAmount(Number(e.target.value))} placeholder="0.00" className="text-2xl font-black h-16" autoFocus />
+                                <Input type="number" value={amount || ''} onChange={e => setAmount(Number(e.target.value))} placeholder="0.00" className="text-xl font-black h-16" autoFocus />
                             </div>
 
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">التصنيف</label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
                                     value={category}
                                     onChange={e => setCategory(e.target.value)}
                                 >

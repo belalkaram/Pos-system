@@ -261,3 +261,15 @@ select:focus-visible {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* ===== OVERLAYS / MODALS ===== */
+/* A fixed overlay rendered inside a "space-y-*" page used to inherit a top margin, leaving the header area undimmed. */
+.fixed.inset-0 {
+  margin: 0 !important;
+}
+
+/* every modal card fits the viewport and scrolls inside instead of overflowing */
+.fixed.inset-0 > .bg-surface {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}

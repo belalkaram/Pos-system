@@ -56,9 +56,9 @@ const CustomerAccounts: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'حسابات العملاء' : 'Customer Accounts'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -66,62 +66,62 @@ const CustomerAccounts: React.FC = () => {
                     </p>
                 </div>
 
-                <button className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all font-black text-sm">
+                <button className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm">
                     <Printer size={20} />
                     {language === 'ar' ? 'طباعة كشف الحساب' : 'Print Statement'}
                 </button>
             </div>
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <User className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي العملاء' : 'Total Customers'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{customers.length}</p>
+                            <p className="text-xl font-black text-textPrimary">{customers.length}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <TrendingUp className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المديونيات' : 'Total Receivables'}</p>
-                            <p className="text-2xl font-black text-red-500">{stats.totalDebt.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-red-500">{stats.totalDebt.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <TrendingDown className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'أرصدة دائنة' : 'Credit Balances'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.totalCredit.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.totalCredit.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <FileSpreadsheet className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'لديهم مديونية' : 'With Balance'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{stats.customersWithDebt}</p>
+                            <p className="text-xl font-black text-accentBlue">{stats.customersWithDebt}</p>
                         </div>
                     </div>
                 </div>
             </div>
 
             {/* Filters */}
-            <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                 <div className="flex flex-wrap items-center gap-4">
                     <div className="relative flex-1 min-w-[200px]">
                         <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
@@ -130,12 +130,12 @@ const CustomerAccounts: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث عن عميل...' : 'Search customer...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full bg-background border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50"
+                            className="w-full bg-background border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50"
                         />
                     </div>
 
                     <select
-                        className="bg-background border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary min-w-[200px]"
+                        className="bg-background border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary min-w-[200px]"
                         value={selectedCustomerId}
                         onChange={(e) => setSelectedCustomerId(e.target.value)}
                     >
@@ -150,14 +150,14 @@ const CustomerAccounts: React.FC = () => {
                         placeholder={language === 'ar' ? 'من تاريخ' : 'From'}
                         value={dateFrom}
                         onChange={(e) => setDateFrom(e.target.value)}
-                        className="bg-background border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-background border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
                     <input
                         type="date"
                         placeholder={language === 'ar' ? 'إلى تاريخ' : 'To'}
                         value={dateTo}
                         onChange={(e) => setDateTo(e.target.value)}
-                        className="bg-background border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-background border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
                 </div>
             </div>
@@ -166,7 +166,7 @@ const CustomerAccounts: React.FC = () => {
             {selectedCustomerId === 'all' ? (
                 // All Customers Summary
                 <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                    <div className="p-6 border-b border-cardAccent bg-background/30">
+                    <div className="p-4 border-b border-cardAccent bg-background/30">
                         <h3 className="font-black text-textPrimary text-lg">
                             {language === 'ar' ? 'ملخص أرصدة العملاء' : 'Customer Balances Summary'}
                         </h3>
@@ -174,10 +174,10 @@ const CustomerAccounts: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العميل' : 'Customer'}</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهاتف' : 'Phone'}</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
-                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العميل' : 'Customer'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهاتف' : 'Phone'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -187,7 +187,7 @@ const CustomerAccounts: React.FC = () => {
                                     className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors cursor-pointer"
                                     onClick={() => setSelectedCustomerId(c.id)}
                                 >
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center font-black text-lg text-primary border border-cardAccent">
                                                 {c.name.charAt(0)}
@@ -195,13 +195,13 @@ const CustomerAccounts: React.FC = () => {
                                             <span className="font-black text-textPrimary">{c.name}</span>
                                         </div>
                                     </td>
-                                    <td className="p-5"><span className="text-secondary font-bold">{c.phone || '-'}</span></td>
-                                    <td className="p-5">
+                                    <td className="p-3"><span className="text-secondary font-bold">{c.phone || '-'}</span></td>
+                                    <td className="p-3">
                                         <span className={`font-black text-lg ${c.balance > 0 ? 'text-red-500' : c.balance < 0 ? 'text-accentGreen' : 'text-secondary'}`}>
                                             {c.balance.toLocaleString()} {currency}
                                         </span>
                                     </td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-full text-xs font-black ${c.balance > 0 ? 'bg-red-500/10 text-red-500' :
                                                 c.balance < 0 ? 'bg-accentGreen/10 text-accentGreen' :
                                                     'bg-secondary/10 text-secondary'
@@ -221,9 +221,9 @@ const CustomerAccounts: React.FC = () => {
                 <div className="space-y-6">
                     {/* Customer Info Card */}
                     {selectedCustomer && (
-                        <div className="bg-surface p-6 rounded-3xl border border-cardAccent flex items-center justify-between">
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent flex items-center justify-between">
                             <div className="flex items-center gap-4">
-                                <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-2xl text-primary border border-primary/20">
+                                <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-xl text-primary border border-primary/20">
                                     {selectedCustomer.name.charAt(0)}
                                 </div>
                                 <div>
@@ -233,7 +233,7 @@ const CustomerAccounts: React.FC = () => {
                             </div>
                             <div className="text-left">
                                 <p className="text-xs text-secondary font-black uppercase">{language === 'ar' ? 'الرصيد الحالي' : 'Current Balance'}</p>
-                                <p className={`text-3xl font-black ${selectedCustomer.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
+                                <p className={`text-2xl font-black ${selectedCustomer.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
                                     {selectedCustomer.balance.toLocaleString()} {currency}
                                 </p>
                             </div>
@@ -242,7 +242,7 @@ const CustomerAccounts: React.FC = () => {
 
                     {/* Statement Table */}
                     <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                        <div className="p-6 border-b border-cardAccent bg-background/30 flex justify-between items-center">
+                        <div className="p-4 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                             <h3 className="font-black text-textPrimary text-lg">
                                 {language === 'ar' ? 'كشف الحساب التفصيلي' : 'Detailed Statement'}
                             </h3>
@@ -256,17 +256,17 @@ const CustomerAccounts: React.FC = () => {
                         <table className="w-full">
                             <thead>
                                 <tr className="border-b border-cardAccent bg-background/50">
-                                    <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                                    <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
-                                    <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'مدين' : 'Debit'}</th>
-                                    <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'دائن' : 'Credit'}</th>
-                                    <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                                    <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                                    <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
+                                    <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'مدين' : 'Debit'}</th>
+                                    <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'دائن' : 'Credit'}</th>
+                                    <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {transactionsWithBalance.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="p-6 sm:p-10 text-center">
+                                        <td colSpan={5} className="p-4 sm:p-6 text-center">
                                             <FileSpreadsheet size={48} className="mx-auto text-secondary/30 mb-4" />
                                             <p className="text-secondary font-bold">
                                                 {language === 'ar' ? 'لا توجد حركات' : 'No transactions found'}
@@ -276,25 +276,25 @@ const CustomerAccounts: React.FC = () => {
                                 ) : (
                                     transactionsWithBalance.map(t => (
                                         <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                            <td className="p-5">
+                                            <td className="p-3">
                                                 <span className="text-secondary font-bold">
                                                     {new Date(t.date).toLocaleDateString('ar-EG')}
                                                 </span>
                                             </td>
-                                            <td className="p-5">
+                                            <td className="p-3">
                                                 <span className="font-bold text-textPrimary">{t.description}</span>
                                             </td>
-                                            <td className="p-5">
+                                            <td className="p-3">
                                                 <span className={`font-black ${t.debit > 0 ? 'text-red-500' : 'text-secondary/30'}`}>
                                                     {t.debit > 0 ? t.debit.toLocaleString() : '-'}
                                                 </span>
                                             </td>
-                                            <td className="p-5">
+                                            <td className="p-3">
                                                 <span className={`font-black ${t.credit > 0 ? 'text-accentGreen' : 'text-secondary/30'}`}>
                                                     {t.credit > 0 ? t.credit.toLocaleString() : '-'}
                                                 </span>
                                             </td>
-                                            <td className="p-5">
+                                            <td className="p-3">
                                                 <span className={`font-black ${t.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
                                                     {t.balance.toLocaleString()} {currency}
                                                 </span>

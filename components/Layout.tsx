@@ -348,7 +348,7 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
     <div className="fixed inset-0 z-[200] flex items-start justify-center pt-[15vh] p-4 animate-in fade-in duration-200">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="bg-surface w-full max-w-xl rounded-3xl border border-cardAccent shadow-2xl relative z-10 overflow-hidden animate-in zoom-in slide-in-from-top-4 duration-300">
-        <div className="p-6 border-b border-cardAccent flex items-center gap-4 bg-background/20">
+        <div className="p-4 border-b border-cardAccent flex items-center gap-4 bg-background/20">
           <Search className="text-secondary" size={20} />
           <input
             ref={inputRef}
@@ -431,7 +431,7 @@ const CollapsibleMenuItem = ({
     <div className="mx-3 mb-1">
       <button
         onClick={handleClick}
-        className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-300 group relative
+        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-300 group relative
           ${isActive ? 'bg-primary/10 text-primary glow-primary' : 'text-secondary hover:text-textPrimary hover:bg-cardAccent'}
           ${isCollapsed ? 'justify-center px-0' : ''}`}
         title={isCollapsed ? (language === 'ar' ? menu.labelAr : menu.labelEn) : ''}
@@ -559,7 +559,7 @@ const Layout: React.FC = () => {
       <aside
         className={`fixed inset-y-0 right-0 z-50 bg-surface border-l border-cardAccent flex flex-col shadow-2xl transition-all duration-300 md:static md:translate-x-0 
           ${isSidebarOpen ? 'translate-x-0' : 'translate-x-full'} 
-          ${isCollapsed ? 'w-20' : 'w-72'}`}
+          ${isCollapsed ? 'w-20' : 'w-60'}`}
       >
         {/* Header */}
         <div className={`h-20 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between px-6'}`}>
@@ -581,7 +581,7 @@ const Layout: React.FC = () => {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 min-h-0 py-4 overflow-y-auto overscroll-contain custom-scrollbar">
+        <nav className="flex-1 min-h-0 py-2.5 overflow-y-auto overscroll-contain custom-scrollbar">
           {MENU_GROUPS.map((group, groupIndex) => (
             <div key={group.id}>
               {/* عنوان المجموعة */}
@@ -608,7 +608,7 @@ const Layout: React.FC = () => {
 
               {/* فاصل بين المجموعات */}
               {groupIndex < MENU_GROUPS.length - 1 && (
-                <div className="mx-6 my-3">
+                <div className="mx-4 my-2">
                   <div className="h-px bg-gradient-to-r from-transparent via-cardAccent to-transparent" />
                 </div>
               )}
@@ -620,7 +620,7 @@ const Layout: React.FC = () => {
         <div className={`p-4 bg-background/30 mt-auto ${isCollapsed ? 'flex justify-center' : ''}`}>
           <button
             onClick={logout}
-            className={`flex items-center justify-center gap-3 px-4 py-3 w-full bg-surface text-red-500 hover:bg-red-500/10 rounded-2xl transition-all text-sm font-black border border-cardAccent ${isCollapsed ? 'px-0 w-12 h-12' : ''}`}
+            className={`flex items-center justify-center gap-3 px-4 py-2.5 w-full bg-surface text-red-500 hover:bg-red-500/10 rounded-2xl transition-all text-sm font-black border border-cardAccent ${isCollapsed ? 'px-0 w-12 h-12' : ''}`}
           >
             <LogOut size={18} />
             {!isCollapsed && <span>{language === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>}
@@ -630,7 +630,7 @@ const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-dvh overflow-hidden">
-        <header className="h-20 flex items-center justify-between px-4 md:px-8 bg-surface z-30 shrink-0 border-b border-cardAccent">
+        <header className="h-16 flex items-center justify-between px-4 md:px-5 bg-surface z-30 shrink-0 border-b border-cardAccent">
           <div className="flex items-center gap-4 flex-1">
             <button className="md:hidden p-2 text-textPrimary bg-background rounded-xl border border-cardAccent" onClick={() => setIsSidebarOpen(true)}>
               <MenuIcon size={24} />
@@ -642,10 +642,10 @@ const Layout: React.FC = () => {
               {isCollapsed ? <PanelLeft size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div className="flex items-center gap-4">
-              <h2 className="text-xl md:text-2xl font-black text-textPrimary truncate max-w-[200px] md:max-w-none">{getPageTitle()}</h2>
+              <h2 className="text-lg font-black text-textPrimary truncate max-w-[200px] md:max-w-none">{getPageTitle()}</h2>
               <button
                 onClick={() => setIsCommandOpen(true)}
-                className="hidden lg:flex items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"
+                className="hidden xl:flex items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"
               >
                 <Search size={14} className="group-hover:text-primary transition-colors" />
                 <span className="text-xs font-black uppercase tracking-widest">
@@ -656,7 +656,7 @@ const Layout: React.FC = () => {
           </div>
           <div className="flex items-center gap-2 md:gap-4 relative">
             {/* Role Badge */}
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs font-black text-primary">
+            <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs font-black text-primary whitespace-nowrap">
               <ShieldCheck size={14} />
               {userRole === 'admin' ? (language === 'ar' ? 'مدير النظام' : 'Admin') :
                 userRole === 'manager' ? (language === 'ar' ? 'مدير' : 'Manager') :
@@ -667,17 +667,17 @@ const Layout: React.FC = () => {
             </div>
 
             {/* Theme Toggle Button */}
-            <button onClick={toggleTheme} className="p-2 md:p-3 rounded-2xl bg-background text-secondary hover:text-primary transition-colors border border-cardAccent">
+            <button onClick={toggleTheme} className="p-2 rounded-xl bg-background text-secondary hover:text-primary transition-colors border border-cardAccent">
               {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
 
-            <button onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')} className="p-2 md:p-3 rounded-2xl bg-background text-secondary hover:text-primary transition-colors border border-cardAccent">
+            <button onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')} className="p-2 rounded-xl bg-background text-secondary hover:text-primary transition-colors border border-cardAccent">
               <span className="text-xs md:text-xs font-bold uppercase">{language === 'en' ? 'AR' : 'EN'}</span>
             </button>
 
             {/* User Info Card */}
             <div className="flex items-center gap-3 bg-background px-2 md:px-4 py-1.5 md:py-2 rounded-2xl border border-cardAccent">
-              <div className="text-left rtl:text-right hidden sm:block">
+              <div className="text-left rtl:text-right hidden lg:block whitespace-nowrap">
                 <p className="text-xs font-black text-textPrimary">{user || 'Admin'}</p>
                 <p className="text-xs text-secondary font-bold">
                   {userRole === 'admin' ? (language === 'ar' ? 'مدير النظام' : 'System Admin') :
@@ -688,11 +688,11 @@ const Layout: React.FC = () => {
                             userRole || (language === 'ar' ? 'موظف' : 'Employee')}
                 </p>
               </div>
-              <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary font-black border border-primary/20 shrink-0">{user ? user.charAt(0) : 'A'}</div>
+              <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-primary/20 flex items-center justify-center text-primary font-black border border-primary/20 shrink-0">{user ? user.charAt(0) : 'A'}</div>
             </div>
           </div>
         </header>
-        <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-8 custom-scrollbar relative">
+        <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-5 custom-scrollbar relative">
           <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
           <DocumentViewer />
         </main>

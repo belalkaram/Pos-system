@@ -49,17 +49,17 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-background flex items-center justify-center p-4 sm:p-6 font-cairo relative overflow-x-hidden">
+    <div className="min-h-dvh bg-background flex items-center justify-center p-4 sm:p-4 font-cairo relative overflow-x-hidden">
       {/* Decorative Background Elements */}
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-accentBlue/5 rounded-full blur-[100px] pointer-events-none" />
 
       <div className="bg-surface rounded-3xl border border-white/5 w-full max-w-[480px] overflow-hidden shadow-2xl relative z-10">
-        <div className="p-6 sm:p-12 text-center">
-          <div className="w-20 h-20 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-8 text-primary shadow-xl border border-primary/20 glow-primary">
+        <div className="p-4 sm:p-12 text-center">
+          <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-primary shadow-xl border border-primary/20 glow-primary">
             <Terminal size={40} />
           </div>
-          <h2 className="text-4xl font-black text-white mb-2 tracking-tight">برنامج المحاسب</h2>
+          <h2 className="text-2xl font-black text-white mb-2 tracking-tight">برنامج المحاسب</h2>
           <p className="text-secondary font-bold text-sm uppercase tracking-widest">
             {mode === 'setup' ? 'الإعداد الأول: أنشئ حساب المدير' : mode === 'change' ? 'يجب تغيير كلمة المرور قبل المتابعة' : t('signInMsg')}
           </p>
@@ -85,7 +85,7 @@ const Login: React.FC = () => {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full pr-12 pl-4 py-4 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50"
+                className="w-full pr-12 pl-4 py-2.5 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50"
                 placeholder="أدخل اسم المستخدم"
                 autoComplete="username"
               />
@@ -100,7 +100,7 @@ const Login: React.FC = () => {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pr-12 pl-4 py-4 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50"
+                className="w-full pr-12 pl-4 py-2.5 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50"
                 placeholder="••••••••"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               />
@@ -111,20 +111,20 @@ const Login: React.FC = () => {
             <div className="space-y-2">
               <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
               <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password"
-                className="w-full px-4 py-4 bg-background border border-white/5 rounded-2xl font-bold text-white" />
+                className="w-full px-4 py-2.5 bg-background border border-white/5 rounded-2xl font-bold text-white" />
             </div>
           )}
           {mode !== 'login' && (
             <div className="space-y-2">
               <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">تأكيد كلمة المرور</label>
               <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password"
-                className="w-full px-4 py-4 bg-background border border-white/5 rounded-2xl font-bold text-white" />
+                className="w-full px-4 py-2.5 bg-background border border-white/5 rounded-2xl font-bold text-white" />
             </div>
           )}
 
           <button
             disabled={loading || isLoading}
-            className={`w-full bg-primary text-background py-5 rounded-2xl font-black text-lg shadow-xl glow-primary hover:scale-[1.02] transition-all active:scale-95 mt-6 ${loading ? 'opacity-70 cursor-wait' : ''}`}
+            className={`w-full bg-primary text-background py-3 rounded-2xl font-black text-lg shadow-xl glow-primary hover:scale-[1.02] transition-all active:scale-95 mt-6 ${loading ? 'opacity-70 cursor-wait' : ''}`}
           >
             {loading ? '...' : mode === 'setup' ? 'إنشاء الحساب والدخول' : mode === 'change' ? 'تغيير كلمة المرور' : t('signIn')}
           </button>

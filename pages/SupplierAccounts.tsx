@@ -88,17 +88,17 @@ const SupplierAccounts: React.FC = () => {
     <div className="space-y-8 pb-12 font-cairo animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
         <div>
-            <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('supplierAccounts')}</h2>
+            <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('supplierAccounts')}</h2>
             <p className="text-secondary text-xs mt-1 font-bold">متابعة دقيقة لجميع الفواتير والمدفوعات والمستحقات</p>
         </div>
         <div className="flex gap-3">
           <button 
             onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl border transition-all font-black text-sm ${showFilters ? 'bg-primary/20 border-primary text-primary' : 'bg-surface border-cardAccent text-secondary hover:text-textPrimary'}`}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl border transition-all font-black text-sm ${showFilters ? 'bg-primary/20 border-primary text-primary' : 'bg-surface border-cardAccent text-secondary hover:text-textPrimary'}`}
           >
              <Filter size={18} /> {showFilters ? 'إخفاء الفلاتر' : 'تفعيل الفلترة'}
           </button>
-          <button className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-3 rounded-2xl hover:text-textPrimary transition-all font-black text-sm shadow-sm">
+          <button className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-2.5 rounded-2xl hover:text-textPrimary transition-all font-black text-sm shadow-sm">
              <Download size={18} /> {t('export')}
           </button>
         </div>
@@ -106,12 +106,12 @@ const SupplierAccounts: React.FC = () => {
 
       {/* Filter Panel */}
       {showFilters && (
-        <div className="bg-surface p-6 md:p-8 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-surface p-4 md:p-5 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="space-y-2">
                     <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
                     <select 
-                      className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold outline-none focus:border-primary/50 transition-all"
+                      className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold outline-none focus:border-primary/50 transition-all"
                       value={selectedSupplierId}
                       onChange={(e) => setSelectedSupplierId(e.target.value)}
                     >
@@ -156,25 +156,25 @@ const SupplierAccounts: React.FC = () => {
       )}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
                   <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي فواتير الفترة</p>
-                  <h3 className="text-xl sm:text-2xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
+                  <h3 className="text-xl sm:text-xl font-black text-red-500">{stats.totalPurchases.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <TrendingDown size={80} className="absolute -bottom-4 -left-4 text-red-500 opacity-[0.03] rotate-12" />
           </div>
-          <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
+          <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
                   <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي المدفوعات (السداد)</p>
-                  <h3 className="text-xl sm:text-2xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
+                  <h3 className="text-xl sm:text-xl font-black text-accentGreen">{stats.totalPayments.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <TrendingUp size={80} className="absolute -bottom-4 -left-4 text-accentGreen opacity-[0.03] rotate-12" />
           </div>
-          <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
+          <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm">
               <div className="relative z-10">
                   <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي التغير في المديونية</p>
-                  <h3 className={`text-3xl font-black ${stats.netBalance >= 0 ? 'text-primary' : 'text-accentGreen'}`}>{Math.abs(stats.netBalance).toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
+                  <h3 className={`text-2xl font-black ${stats.netBalance >= 0 ? 'text-primary' : 'text-accentGreen'}`}>{Math.abs(stats.netBalance).toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
               </div>
               <Landmark size={80} className="absolute -bottom-4 -left-4 text-primary opacity-[0.03] rotate-12" />
           </div>
@@ -186,11 +186,11 @@ const SupplierAccounts: React.FC = () => {
               <table className="w-full text-sm text-right">
                   <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                       <tr>
-                          <th className="px-8 py-6 font-black tracking-widest">التاريخ / الموظف</th>
-                          <th className="px-8 py-6 font-black tracking-widest">المورد</th>
-                          <th className="px-8 py-6 font-black tracking-widest text-center">نوع العملية</th>
-                          <th className="px-8 py-6 font-black tracking-widest text-left">مدين (فاتورة +)</th>
-                          <th className="px-8 py-6 font-black tracking-widest text-left">دائن (سداد -)</th>
+                          <th className="px-5 py-3 font-black tracking-widest">التاريخ / الموظف</th>
+                          <th className="px-5 py-3 font-black tracking-widest">المورد</th>
+                          <th className="px-5 py-3 font-black tracking-widest text-center">نوع العملية</th>
+                          <th className="px-5 py-3 font-black tracking-widest text-left">مدين (فاتورة +)</th>
+                          <th className="px-5 py-3 font-black tracking-widest text-left">دائن (سداد -)</th>
                       </tr>
                   </thead>
                   <tbody className="divide-y divide-cardAccent">
@@ -206,7 +206,7 @@ const SupplierAccounts: React.FC = () => {
                       ) : (
                           ledgerEntries.map(entry => (
                               <tr key={entry.id} className="hover:bg-background/40 transition-colors group">
-                                  <td className="px-8 py-6">
+                                  <td className="px-5 py-3">
                                       <div className="flex items-center gap-3">
                                           <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center text-secondary border border-cardAccent group-hover:border-primary/30 transition-all shadow-sm">
                                               <Calendar size={18} />
@@ -220,26 +220,26 @@ const SupplierAccounts: React.FC = () => {
                                           </div>
                                       </div>
                                   </td>
-                                  <td className="px-8 py-6">
+                                  <td className="px-5 py-3">
                                       <div className="flex flex-col">
                                           <span className="font-black text-textPrimary">{entry.supplierName}</span>
                                           <span className="text-xs text-secondary font-bold opacity-70 italic">{entry.description}</span>
                                       </div>
                                   </td>
-                                  <td className="px-8 py-6 text-center">
+                                  <td className="px-5 py-3 text-center">
                                       <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase inline-flex items-center gap-2 ${entry.type === 'invoice' ? 'bg-red-500/10 text-red-500 border border-red-500/20' : 'bg-accentGreen/10 text-accentGreen border border-accentGreen/20'}`}>
                                           {entry.type === 'invoice' ? <FileText size={14}/> : <CreditCard size={14}/>}
                                           {entry.type === 'invoice' ? 'فاتورة مشتريات' : 'سند سداد'}
                                       </span>
                                   </td>
-                                  <td className="px-8 py-6 text-left">
+                                  <td className="px-5 py-3 text-left">
                                       {entry.debit > 0 ? (
                                           <span className="text-lg font-black text-red-500">+{entry.debit.toLocaleString()}</span>
                                       ) : (
                                           <span className="text-secondary opacity-20">-</span>
                                       )}
                                   </td>
-                                  <td className="px-8 py-6 text-left">
+                                  <td className="px-5 py-3 text-left">
                                       {entry.credit > 0 ? (
                                           <span className="text-lg font-black text-accentGreen">-{entry.credit.toLocaleString()}</span>
                                       ) : (
@@ -254,20 +254,20 @@ const SupplierAccounts: React.FC = () => {
           </div>
       </div>
 
-      <div className="p-5 sm:p-8 bg-surface rounded-3xl border-2 border-dashed border-cardAccent flex flex-col md:flex-row justify-between items-center gap-6 shadow-sm">
+      <div className="p-3 sm:p-5 bg-surface rounded-3xl border-2 border-dashed border-cardAccent flex flex-col md:flex-row justify-between items-center gap-3 shadow-sm">
           <div className="space-y-1">
               <h4 className="text-xl font-black text-textPrimary">ملخص مديونية الموردين الإجمالية</h4>
               <p className="text-secondary text-sm font-bold">بناءً على جميع الفواتير المسجلة بالسيستم</p>
           </div>
-          <div className="flex items-center gap-8">
+          <div className="flex items-center gap-4">
               <div className="text-center">
                   <p className="text-xs text-secondary font-black uppercase mb-1">المستحقات الحالية</p>
-                  <p className="text-xl sm:text-2xl font-black text-red-500">{(suppliers.reduce((s, sup) => s + sup.balance, 0)).toLocaleString()} <span className="text-sm">{currency}</span></p>
+                  <p className="text-xl sm:text-xl font-black text-red-500">{(suppliers.reduce((s, sup) => s + sup.balance, 0)).toLocaleString()} <span className="text-sm">{currency}</span></p>
               </div>
               <ChevronLeft size={32} className="text-cardAccent rotate-180 md:rotate-0" />
               <button 
                 onClick={() => window.print()}
-                className="bg-primary text-background px-10 py-5 rounded-2xl font-black text-lg shadow-xl glow-primary active:scale-95 transition-all flex items-center gap-3"
+                className="bg-primary text-background px-5 py-3 rounded-2xl font-black text-lg shadow-xl glow-primary active:scale-95 transition-all flex items-center gap-3"
               >
                   <Download size={24} /> طباعة كشف الحساب
               </button>
