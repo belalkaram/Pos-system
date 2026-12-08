@@ -28,6 +28,8 @@ export default defineConfig(() => {
     server: {
       port: 3000,
       host: '0.0.0.0',
+      // web mode: the API server (npm run server:dev) is same-origin for the browser via this proxy
+      proxy: { '/api': { target: process.env.API_URL ?? 'http://127.0.0.1:8080', changeOrigin: false } },
     },
     plugins: [react(), cspPlugin()],
     build: {

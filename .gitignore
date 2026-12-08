@@ -42,3 +42,6 @@ Thumbs.db
 
 # Claude Code local files
 .claude/
+
+# API server build
+dist-server
