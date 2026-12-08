@@ -1,0 +1,33 @@
+// API server entrypoint: `npm run server:dev` (tsx) or `node dist-server/index.cjs` after `npm run server:build`.
+import { loadConfig } from './config';
+import { Topology } from './db/topology';
+import { TokenService } from './auth/tokens';
+import { bootstrapPlatform } from './platform/bootstrap';
+import { createApp } from './http/app';
+import type { Logger } from './http/errors';
+
+const log: Logger = (level, msg, meta) => {
+  // structured one-line JSON logs (collected by the VPS log shipper)
+  process.stdout.write(JSON.stringify({ t: new Date().toISOString(), level, msg, ...meta }) + '\n');
+};
+
+async function main() {
+  const cfg = loadConfig();
+  const topo = new Topology({ clusters: cfg.clusters, prefix: cfg.prefix });
+  const results = await bootstrapPlatform(topo);
+  log('info', 'platform ready', { migrations: results.map((r) => ({ db: r.db, applied: r.applied.length })) });
+  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log });
+  const server = app.listen(cfg.port, () => log('info', `API listening on :${cfg.port}`));
+  const shutdown = (sig: string) => {
+    log('info', `shutting down (${sig})`);
+    server.close(() => { topo.close().finally(() => process.exit(0)); });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
+main().catch((e) => {
+  log('error', 'startup failed', { error: String(e?.message ?? e) });
+  process.exit(1);
+});

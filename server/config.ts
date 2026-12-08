@@ -1,0 +1,41 @@
+// Environment configuration, validated once at startup. Secrets only come from the environment.
+import { pgCluster, type Cluster } from './db/cluster';
+
+export interface ServerConfig {
+  port: number;
+  production: boolean;
+  jwtSecret: string;
+  allowedOrigins: string[];
+  prefix: string;
+  maintenanceDb: string;
+  clusters: Record<string, Cluster>;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+  const production = env.NODE_ENV === 'production';
+  const problems: string[] = [];
+  const jwtSecret = env.JWT_SECRET ?? '';
+  if (jwtSecret.length < 32) problems.push('JWT_SECRET (>= 32 chars) is required');
+  if (!env.DATABASE_URL) problems.push('DATABASE_URL is required (role with CREATEDB)');
+  const allowedOrigins = (env.ALLOWED_ORIGINS ?? (production ? '' : 'http://localhost:3000,http://127.0.0.1:3000'))
+    .split(',').map((s) => s.trim()).filter(Boolean);
+  if (production && !allowedOrigins.length) problems.push('ALLOWED_ORIGINS is required in production');
+  if (problems.length) throw new Error('Invalid configuration:\n - ' + problems.join('\n - '));
+
+  const maintenanceDb = env.DB_MAINTENANCE_DB ?? 'postgres';
+  // DATABASE_URL = server "main"; DATABASE_URL_<KEY> adds more servers (hubs / tenants can be moved there)
+  const clusters: Record<string, Cluster> = { main: pgCluster('main', env.DATABASE_URL!, maintenanceDb) };
+  for (const [k, v] of Object.entries(env)) {
+    const m = /^DATABASE_URL_([A-Z0-9]+)$/.exec(k);
+    if (m && v) clusters[m[1].toLowerCase()] = pgCluster(m[1].toLowerCase(), v, maintenanceDb);
+  }
+  return {
+    port: Number(env.PORT) || 8080,
+    production,
+    jwtSecret,
+    allowedOrigins,
+    prefix: env.DB_PREFIX ?? 'pos_',
+    maintenanceDb,
+    clusters,
+  };
+}

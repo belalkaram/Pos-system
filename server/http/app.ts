@@ -1,0 +1,181 @@
+// Express application factory. All dependencies are injected so tests run it against PGlite.
+import express, { type Request } from 'express';
+import helmet from 'helmet';
+import { buildNavigation } from '../../core/modules/navigation';
+import { VERTICAL_IDS, type Vertical } from '../../core/modules/registry';
+import { VERTICALS } from '../../core/tenancy/tenancy';
+import type { Topology } from '../db/topology';
+import { SESSION_TTL_SECONDS, type TokenService } from '../auth/tokens';
+import { changeTenantPassword, platformLogin, tenantLogin } from '../auth/service';
+import { createRecord, deleteRecord, getRecord, listRecords, updateRecord } from '../entities/crud';
+import { createTenant, retryProvisioning } from '../platform/provisioning';
+import { findTenantVertical, listTenants, loadPlans, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
+import { AppError, errorHandler, type Logger } from './errors';
+import {
+  ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
+} from './middleware';
+
+export interface AppDeps {
+  topo: Topology;
+  tokens: TokenService;
+  allowedOrigins: readonly string[];
+  secureCookies: boolean;
+  log?: Logger;
+  /** login attempts per IP per 15 minutes */
+  loginRateLimit?: number;
+}
+
+const ip = (req: Request) => req.ip;
+const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+
+export function createApp(deps: AppDeps) {
+  const { topo, tokens } = deps;
+  const log: Logger = deps.log ?? (() => {});
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1); // behind one reverse proxy (nginx / platform LB)
+  app.use(requestId());
+  app.use(helmet({ contentSecurityPolicy: false })); // API only; the web app sets its own CSP
+  app.use(express.json({ limit: '256kb' }));
+  app.use(originGuard(deps.allowedOrigins));
+
+  const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: deps.loginRateLimit ?? 20 });
+  const cookie = (name: string, token: string) => sessionCookie(name, token, { secure: deps.secureCookies, maxAgeSeconds: SESSION_TTL_SECONDS });
+
+  app.get('/api/health', ah(async (_req, res) => {
+    await topo.directory().query('SELECT 1');
+    res.json({ status: 'ok', openTenantPools: topo.openTenantPools });
+  }));
+
+  // ---------------- tenant auth ----------------
+  app.post('/api/auth/login', loginLimiter, ah(async (req, res) => {
+    const r = await tenantLogin(topo, tokens, req.body ?? {});
+    res.setHeader('Set-Cookie', cookie(TENANT_COOKIE, r.token));
+    res.json({ ok: true, mustChangePassword: r.mustChangePassword, token: req.body?.client === 'desktop' ? r.token : undefined });
+  }));
+  app.post('/api/auth/logout', (_req, res) => {
+    res.setHeader('Set-Cookie', clearCookie(TENANT_COOKIE, deps.secureCookies));
+    res.json({ ok: true });
+  });
+
+  const tenantApi = express.Router();
+  // scoped to tenant paths so /api/platform/* never hits tenant authentication
+  tenantApi.use(['/me', '/data'], requireTenant(topo, tokens));
+
+  tenantApi.get('/me', (_req, res) => {
+    const p = res.locals.principal!;
+    const vertical = VERTICALS[p.vertical];
+    res.json({
+      user: { id: p.userId, username: p.username, displayName: p.displayName, isOwner: p.isOwner, mustChangePassword: p.mustChangePassword, roles: p.roles },
+      tenant: { id: p.tenantId, name: p.tenant.row.name, slug: p.tenant.row.slug, vertical: p.vertical, posMode: vertical.posMode, status: p.tenant.row.status },
+      modules: [...p.tenant.modules].sort(),
+      permissions: p.permissions,
+      navigation: buildNavigation({ permissions: p.permissions, modules: p.tenant.modules }),
+    });
+  });
+  tenantApi.post('/me/password', ah(async (req, res) => {
+    await changeTenantPassword(res.locals.principal!, req.body?.oldPassword, req.body?.newPassword);
+    res.setHeader('Set-Cookie', clearCookie(TENANT_COOKIE, deps.secureCookies));
+    res.json({ ok: true, reloginRequired: true });
+  }));
+
+  tenantApi.get('/data/:resource', ah(async (req, res) => {
+    res.json(await listRecords(res.locals.principal!, String(req.params.resource), req.query));
+  }));
+  tenantApi.get('/data/:resource/:id', ah(async (req, res) => {
+    res.json({ data: await getRecord(res.locals.principal!, String(req.params.resource), String(req.params.id)) });
+  }));
+  tenantApi.post('/data/:resource', ah(async (req, res) => {
+    res.status(201).json({ data: await createRecord(res.locals.principal!, String(req.params.resource), req.body, ip(req)) });
+  }));
+  tenantApi.patch('/data/:resource/:id', ah(async (req, res) => {
+    res.json({ data: await updateRecord(res.locals.principal!, String(req.params.resource), String(req.params.id), req.body, ip(req)) });
+  }));
+  tenantApi.delete('/data/:resource/:id', ah(async (req, res) => {
+    await deleteRecord(res.locals.principal!, String(req.params.resource), String(req.params.id), ip(req));
+    res.status(204).end();
+  }));
+  app.use('/api', tenantApi);
+
+  // ---------------- platform (super admin) ----------------
+  app.post('/api/platform/auth/login', loginLimiter, ah(async (req, res) => {
+    const r = await platformLogin(topo, tokens, req.body ?? {});
+    res.setHeader('Set-Cookie', cookie(PLATFORM_COOKIE, r.token));
+    res.json({ ok: true });
+  }));
+  app.post('/api/platform/auth/logout', (_req, res) => {
+    res.setHeader('Set-Cookie', clearCookie(PLATFORM_COOKIE, deps.secureCookies));
+    res.json({ ok: true });
+  });
+
+  const platform = express.Router();
+  platform.use(requirePlatform(topo, tokens));
+  const vertical = (v: unknown): Vertical | undefined => {
+    if (v === undefined) return undefined;
+    if (typeof v !== 'string' || !VERTICAL_IDS.includes(v as Vertical)) throw new AppError(422, 'VALIDATION_FAILED', 'فئة غير معروفة', { vertical: 'فئة غير معروفة' });
+    return v as Vertical;
+  };
+
+  platform.get('/me', (_req, res) => res.json({ admin: res.locals.admin }));
+  platform.get('/verticals', ah(async (_req, res) => {
+    const out = [];
+    for (const v of VERTICAL_IDS) {
+      const hub = await topo.hub(v);
+      const counts = await hub.query<{ status: string; n: number }>('SELECT status, count(*)::int AS n FROM tenants WHERE deleted_at IS NULL GROUP BY status');
+      out.push({ ...VERTICALS[v], tenants: Object.fromEntries(counts.rows.map((r) => [r.status, r.n])), plans: await loadPlans(hub) });
+    }
+    res.json({ data: out });
+  }));
+  platform.get('/tenants', ah(async (req, res) => {
+    res.json({ data: await listTenants(topo, { vertical: vertical(req.query.vertical), status: str(req.query.status), search: str(req.query.q) }) });
+  }));
+  platform.post('/tenants', ah(async (req, res) => {
+    const b = req.body ?? {};
+    const r = await createTenant(topo, {
+      vertical: vertical(b.vertical) as Vertical, slug: b.slug, name: b.name, planId: b.planId, owner: b.owner ?? {},
+      status: b.status === 'active' ? 'active' : 'trial', trialDays: b.trialDays, serverKey: str(b.serverKey), phone: str(b.phone),
+    }, `platform:${res.locals.admin!.adminId}`);
+    const v = vertical(b.vertical) as Vertical;
+    const s = await loadTenantState(await topo.hub(v), v, r.tenantId);
+    res.status(201).json({ data: s ? publicTenant(s, v) : { id: r.tenantId } });
+  }));
+  platform.get('/tenants/:id', ah(async (req, res) => {
+    const v = await findTenantVertical(topo, String(req.params.id));
+    const s = await loadTenantState(await topo.hub(v), v, String(req.params.id));
+    if (!s) throw new AppError(404, 'NOT_FOUND', 'غير موجود');
+    res.json({ data: publicTenant(s, v) });
+  }));
+  platform.post('/tenants/:id/status', ah(async (req, res) => {
+    const status = req.body?.status;
+    if (!['active', 'suspended', 'cancelled'].includes(status)) throw new AppError(422, 'VALIDATION_FAILED', 'حالة غير صالحة', { status: 'حالة غير صالحة' });
+    await setTenantStatus(topo, res.locals.admin!.adminId, String(req.params.id), status, str(req.body?.reason)?.slice(0, 500) ?? null, ip(req));
+    res.json({ ok: true });
+  }));
+  platform.put('/tenants/:id/modules', ah(async (req, res) => {
+    const changes = req.body?.modules;
+    if (!changes || typeof changes !== 'object' || Array.isArray(changes) || Object.values(changes).some((x) => x !== true && x !== false && x !== null)) {
+      throw new AppError(422, 'VALIDATION_FAILED', 'صيغة الموديولات: {"moduleId": true|false|null}');
+    }
+    res.json({ data: await setTenantModules(topo, res.locals.admin!.adminId, String(req.params.id), changes, ip(req)) });
+  }));
+  platform.put('/tenants/:id/plan', ah(async (req, res) => {
+    if (typeof req.body?.planId !== 'string') throw new AppError(422, 'VALIDATION_FAILED', 'الخطة مطلوبة', { planId: 'مطلوب' });
+    await setTenantPlan(topo, res.locals.admin!.adminId, String(req.params.id), req.body.planId, req.body.trialEndsAt, ip(req));
+    res.json({ ok: true });
+  }));
+  platform.post('/tenants/:id/retry-provisioning', ah(async (req, res) => {
+    const v = await findTenantVertical(topo, String(req.params.id));
+    await retryProvisioning(topo, v, String(req.params.id));
+    res.json({ ok: true });
+  }));
+  platform.get('/audit', ah(async (req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const { rows } = await topo.directory().query('SELECT * FROM platform_audit ORDER BY at DESC LIMIT $1', [limit]);
+    res.json({ data: rows });
+  }));
+  app.use('/api/platform', platform);
+
+  app.use('/api', (_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'غير موجود')));
+  app.use(errorHandler(log));
+  return app;
+}
