@@ -114,9 +114,9 @@ const SalesTargets: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'أهداف المندوبين' : 'Agent Targets'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -132,7 +132,7 @@ const SalesTargets: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
                         />
                     </div>
 
@@ -140,10 +140,10 @@ const SalesTargets: React.FC = () => {
                         type="month"
                         value={selectedMonth}
                         onChange={(e) => setSelectedMonth(e.target.value)}
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'هدف جديد' : 'New Target'}
                     </button>
@@ -151,39 +151,39 @@ const SalesTargets: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <Target className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'عدد الأهداف' : 'Total Targets'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{filteredTargets.length}</p>
+                            <p className="text-xl font-black text-textPrimary">{filteredTargets.length}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <TrendingUp className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الأهداف' : 'Total Amount'}</p>
-                            <p className="text-2xl font-black text-accentBlue">
+                            <p className="text-xl font-black text-accentBlue">
                                 {filteredTargets.reduce((sum, t) => sum + t.targetAmount, 0).toLocaleString()} {currency}
                             </p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <User className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المندوبين' : 'Agents'}</p>
-                            <p className="text-2xl font-black text-accentGreen">
+                            <p className="text-xl font-black text-accentGreen">
                                 {new Set(filteredTargets.map(t => t.agentName)).size}
                             </p>
                         </div>
@@ -196,18 +196,18 @@ const SalesTargets: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المندوب' : 'Agent'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الشهر' : 'Month'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهدف' : 'Target'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المحقق' : 'Achieved'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النسبة' : 'Rate'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المندوب' : 'Agent'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الشهر' : 'Month'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهدف' : 'Target'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المحقق' : 'Achieved'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النسبة' : 'Rate'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredTargets.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-6 sm:p-10 text-center">
+                                <td colSpan={6} className="p-4 sm:p-6 text-center">
                                     <Target size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد أهداف' : 'No targets found'}</p>
                                 </td>
@@ -218,7 +218,7 @@ const SalesTargets: React.FC = () => {
                                 const rate = target.targetAmount > 0 ? (achieved / target.targetAmount) * 100 : 0;
                                 return (
                                     <tr key={target.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             <div className="flex items-center gap-3">
                                                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center font-black text-primary">
                                                     {target.agentName.charAt(0)}
@@ -226,15 +226,15 @@ const SalesTargets: React.FC = () => {
                                                 <span className="font-black text-textPrimary">{target.agentName}</span>
                                             </div>
                                         </td>
-                                        <td className="p-5"><span className="text-secondary font-bold">{target.month}</span></td>
-                                        <td className="p-5"><span className="font-black text-textPrimary">{target.targetAmount.toLocaleString()} {currency}</span></td>
-                                        <td className="p-5"><span className="font-black text-accentGreen">{achieved.toLocaleString()} {currency}</span></td>
-                                        <td className="p-5 text-center">
+                                        <td className="p-3"><span className="text-secondary font-bold">{target.month}</span></td>
+                                        <td className="p-3"><span className="font-black text-textPrimary">{target.targetAmount.toLocaleString()} {currency}</span></td>
+                                        <td className="p-3"><span className="font-black text-accentGreen">{achieved.toLocaleString()} {currency}</span></td>
+                                        <td className="p-3 text-center">
                                             <span className={`px-3 py-1 rounded-full text-xs font-black ${rate >= 100 ? 'bg-accentGreen/10 text-accentGreen' : rate >= 70 ? 'bg-primary/10 text-primary' : 'bg-red-500/10 text-red-500'}`}>
                                                 {rate.toFixed(0)}%
                                             </span>
                                         </td>
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             <div className="flex justify-center gap-2">
                                                 <button onClick={() => openEditModal(target)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
                                                 <button onClick={() => handleDelete(target.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
@@ -250,14 +250,14 @@ const SalesTargets: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {editingTarget ? (language === 'ar' ? 'تعديل الهدف' : 'Edit Target') : (language === 'ar' ? 'هدف جديد' : 'New Target')}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -268,7 +268,7 @@ const SalesTargets: React.FC = () => {
                                 </label>
                                 <input
                                     list="agent-names"
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.agentName}
                                     onChange={e => setFormData({ ...formData, agentName: e.target.value })}
                                 />
@@ -282,7 +282,7 @@ const SalesTargets: React.FC = () => {
                                     </label>
                                     <input
                                         type="month"
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.month}
                                         onChange={e => setFormData({ ...formData, month: e.target.value })}
                                     />
@@ -293,7 +293,7 @@ const SalesTargets: React.FC = () => {
                                     </label>
                                     <input
                                         type="number"
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.targetAmount || ''}
                                         onChange={e => setFormData({ ...formData, targetAmount: Number(e.target.value) })}
                                     />
@@ -305,7 +305,7 @@ const SalesTargets: React.FC = () => {
                                     {language === 'ar' ? 'ملاحظات' : 'Notes'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
                                 />
@@ -313,7 +313,7 @@ const SalesTargets: React.FC = () => {
 
                             <button
                                 onClick={editingTarget ? handleEdit : handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {editingTarget ? (language === 'ar' ? 'حفظ التعديلات' : 'Save Changes') : (language === 'ar' ? 'إضافة الهدف' : 'Add Target')}
                             </button>

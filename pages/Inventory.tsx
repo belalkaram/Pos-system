@@ -63,7 +63,7 @@ const Inventory: React.FC = () => {
         <div className="space-y-8 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('inventory')}</h2>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('inventory')}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">إدارة المواد الخام والكميات المتوفرة</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -82,7 +82,7 @@ const Inventory: React.FC = () => {
                     <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
                     <Input
                         placeholder="ابحث باسم المادة الخام..."
-                        className="pr-12 py-3 h-12"
+                        className="pr-12 py-2.5 h-12"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
@@ -115,11 +115,11 @@ const Inventory: React.FC = () => {
                         <table className="w-full text-sm text-right">
                             <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                                 <tr>
-                                    <th className="px-8 py-6 font-black">اسم المادة</th>
-                                    <th className="px-8 py-6 font-black text-center">الكمية الإجمالية</th>
-                                    <th className="px-8 py-6 font-black">حد التنبيه</th>
-                                    <th className="px-8 py-6 font-black">التكلفة</th>
-                                    <th className="px-8 py-6 font-black text-left">إجراء</th>
+                                    <th className="px-5 py-3 font-black">اسم المادة</th>
+                                    <th className="px-5 py-3 font-black text-center">الكمية الإجمالية</th>
+                                    <th className="px-5 py-3 font-black">حد التنبيه</th>
+                                    <th className="px-5 py-3 font-black">التكلفة</th>
+                                    <th className="px-5 py-3 font-black text-left">إجراء</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-cardAccent">
@@ -128,7 +128,7 @@ const Inventory: React.FC = () => {
                                     const isCritical = totalQty <= item.minLevel;
                                     return (
                                         <tr key={item.id} className="hover:bg-background/40 transition-colors group">
-                                            <td className="px-8 py-6">
+                                            <td className="px-5 py-3">
                                                 <div className="flex items-center gap-4">
                                                     <div className={`w-1.5 h-10 rounded-full ${isCritical ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)]' : 'bg-accentGreen'}`} />
                                                     <div>
@@ -137,15 +137,15 @@ const Inventory: React.FC = () => {
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-8 py-6 text-center">
+                                            <td className="px-5 py-3 text-center">
                                                 <span className={`px-5 py-2.5 rounded-2xl font-black text-xs border ${isCritical ? 'bg-red-500/10 text-red-500 border-red-500/20' : 'bg-accentGreen/10 text-accentGreen border-accentGreen/20'
                                                     }`}>
                                                     {totalQty} {item.unit}
                                                 </span>
                                             </td>
-                                            <td className="px-8 py-6 text-secondary font-bold">{item.minLevel} {item.unit}</td>
-                                            <td className="px-8 py-6 font-black text-textPrimary">{item.costPerUnit} {currency}</td>
-                                            <td className="px-8 py-6">
+                                            <td className="px-5 py-3 text-secondary font-bold">{item.minLevel} {item.unit}</td>
+                                            <td className="px-5 py-3 font-black text-textPrimary">{item.costPerUnit} {currency}</td>
+                                            <td className="px-5 py-3">
                                                 <div className="flex gap-2 justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                     <button onClick={(e) => handleOpenEdit(e, item)} className="p-3 bg-surface border border-cardAccent text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all"><Edit size={16} /></button>
                                                     <button onClick={(e) => { e.stopPropagation(); deleteInventoryItem(item.id); }} className="p-3 bg-surface border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
@@ -180,7 +180,7 @@ const Inventory: React.FC = () => {
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">وحدة القياس</label>
                                     <select
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
                                         value={formItem.unit}
                                         onChange={e => setFormItem({ ...formItem, unit: e.target.value })}
                                     >
@@ -237,48 +237,48 @@ const Inventory: React.FC = () => {
             )}
 
             {showTransferModal && (
-                <div className="fixed inset-0 z-[120] flex items-center justify-center bg-background/90 backdrop-blur-2xl p-6">
-                    <div className="bg-surface rounded-[48px] border border-cardAccent w-full max-w-2xl shadow-2xl p-6 sm:p-10 animate-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-10">
-                            <h3 className="text-xl sm:text-2xl font-black text-textPrimary flex items-center gap-4">
+                <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-4 sm:p-6 animate-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-5">
+                            <h3 className="text-xl sm:text-xl font-black text-textPrimary flex items-center gap-4">
                                 <ArrowRightLeft className="text-primary" size={32} /> نقل مخزون بين المواقع
                             </h3>
-                            <button onClick={() => setShowTransferModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={32} /></button>
+                            <button onClick={() => setShowTransferModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22} /></button>
                         </div>
 
                         <div className="space-y-8">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">المادة الخام</label>
-                                    <select className="w-full p-5 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
+                                    <select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
                                         <option value="">اختر المادة...</option>
                                         {inventory.map(i => <option key={i.id} value={i.id}>{i.nameAr}</option>)}
                                     </select>
                                 </div>
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">الكمية</label>
-                                    <Input type="number" placeholder="0.00" className="p-5 h-auto text-xl font-black" onChange={e => setTransferData({ ...transferData, quantity: Number(e.target.value) })} />
+                                    <Input type="number" placeholder="0.00" className="p-3 h-auto text-xl font-black" onChange={e => setTransferData({ ...transferData, quantity: Number(e.target.value) })} />
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-6">
+                            <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">من موقع</label>
-                                    <select className="w-full p-5 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
+                                    <select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
                                         <option value="">المصدر</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                     </select>
                                 </div>
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">إلى موقع</label>
-                                    <select className="w-full p-5 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
+                                    <select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
                                         <option value="">الوجهة</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                     </select>
                                 </div>
                             </div>
 
-                            <Button fullWidth size="lg" onClick={() => { if (transferData.itemId && transferData.fromId && transferData.toId) { transferStock(transferData.itemId, transferData.fromId, transferData.toId, transferData.quantity); setShowTransferModal(false); } }} className="py-6 text-xl">تأكيد عملية النقل</Button>
+                            <Button fullWidth size="lg" onClick={() => { if (transferData.itemId && transferData.fromId && transferData.toId) { transferStock(transferData.itemId, transferData.fromId, transferData.toId, transferData.quantity); setShowTransferModal(false); } }} className="py-3 text-xl">تأكيد عملية النقل</Button>
                         </div>
                     </div>
                 </div>

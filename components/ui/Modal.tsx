@@ -21,7 +21,7 @@ export const Modal = ({ isOpen, onClose, children }: ModalProps) => {
     <ModalContext.Provider value={{ onClose }}>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-        <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-md shadow-2xl relative z-10 overflow-hidden flex flex-col animate-in zoom-in duration-300">
+        <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-md max-h-[calc(100dvh-2rem)] shadow-2xl relative z-10 overflow-hidden flex flex-col animate-in zoom-in duration-300">
           {children}
         </div>
       </div>
@@ -32,7 +32,7 @@ export const Modal = ({ isOpen, onClose, children }: ModalProps) => {
 Modal.Header = ({ title, subtitle }: { title: string; subtitle?: string }) => {
   const { onClose } = useContext(ModalContext)!;
   return (
-    <div className="p-6 border-b border-cardAccent flex justify-between items-center bg-background/20">
+    <div className="p-4 border-b border-cardAccent flex justify-between items-center bg-background/20">
       <div>
         <h3 className="text-lg font-black text-textPrimary">{title}</h3>
         {subtitle && <p className="text-xs text-secondary font-bold">{subtitle}</p>}
@@ -45,13 +45,13 @@ Modal.Header = ({ title, subtitle }: { title: string; subtitle?: string }) => {
 };
 
 Modal.Body = ({ children, className = '' }: { children?: React.ReactNode; className?: string }) => (
-  <div className={`p-6 overflow-y-auto custom-scrollbar flex-1 text-textPrimary ${className}`}>
+  <div className={`p-4 overflow-y-auto custom-scrollbar flex-1 text-textPrimary ${className}`}>
     {children}
   </div>
 );
 
 Modal.Footer = ({ children }: { children?: React.ReactNode }) => (
-  <div className="p-6 border-t border-cardAccent bg-background/20">
+  <div className="p-4 border-t border-cardAccent bg-background/20">
     {children}
   </div>
 );

@@ -31,22 +31,22 @@ const MonthlyProfits: React.FC = () => {
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex flex-wrap gap-3 justify-between items-center">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'الأرباح الشهرية' : 'Monthly Profits'}</h2>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'الأرباح الشهرية' : 'Monthly Profits'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'تقرير الأرباح' : 'Profit report'}</p>
                 </div>
-                <select className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                <select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
                     {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
                 </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الإيرادات' : 'Total Revenue'}</p>
-                    <p className="text-2xl font-black text-primary">{totalRevenue.toLocaleString()} {currency}</p>
+                    <p className="text-xl font-black text-primary">{totalRevenue.toLocaleString()} {currency}</p>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'صافي الربح' : 'Net Profit'}</p>
-                    <p className="text-2xl font-black text-accentGreen">{totalProfit.toLocaleString()} {currency}</p>
+                    <p className="text-xl font-black text-accentGreen">{totalProfit.toLocaleString()} {currency}</p>
                 </div>
             </div>
 
@@ -54,17 +54,17 @@ const MonthlyProfits: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الشهر' : 'Month'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الربح' : 'Profit'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الشهر' : 'Month'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الربح' : 'Profit'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {monthlyData.map((m, i) => (
                             <tr key={i} className="border-b border-cardAccent/50 hover:bg-background/30">
-                                <td className="p-5 font-black text-textPrimary">{m.month}</td>
-                                <td className="p-5 text-primary font-bold">{m.revenue.toLocaleString()}</td>
-                                <td className="p-5 text-accentGreen font-black">{m.profit.toLocaleString()}</td>
+                                <td className="p-3 font-black text-textPrimary">{m.month}</td>
+                                <td className="p-3 text-primary font-bold">{m.revenue.toLocaleString()}</td>
+                                <td className="p-3 text-accentGreen font-black">{m.profit.toLocaleString()}</td>
                             </tr>
                         ))}
                     </tbody>

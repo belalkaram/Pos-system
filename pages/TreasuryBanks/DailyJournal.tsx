@@ -47,9 +47,9 @@ const DailyJournal: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'اليومية' : 'Daily Journal'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -63,61 +63,61 @@ const DailyJournal: React.FC = () => {
                         type="date"
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
                 </div>
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <DollarSign className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المبيعات' : 'Sales'}</p>
-                            <p className="text-2xl font-black text-primary">{dailyData.totalSales.toLocaleString()}</p>
+                            <p className="text-xl font-black text-primary">{dailyData.totalSales.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <TrendingUp className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'وارد نقدي' : 'Cash In'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{dailyData.totalCashIn.toLocaleString()}</p>
+                            <p className="text-xl font-black text-accentGreen">{dailyData.totalCashIn.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <Wallet className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'تحصيلات' : 'Receipts'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{dailyData.totalReceipts.toLocaleString()}</p>
+                            <p className="text-xl font-black text-accentBlue">{dailyData.totalReceipts.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <TrendingDown className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'مصروفات' : 'Payments'}</p>
-                            <p className="text-2xl font-black text-red-500">{(dailyData.totalCashOut + dailyData.totalPayments).toLocaleString()}</p>
+                            <p className="text-xl font-black text-red-500">{(dailyData.totalCashOut + dailyData.totalPayments).toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className={`p-6 rounded-3xl border ${netFlow >= 0 ? 'bg-accentGreen/5 border-accentGreen/20' : 'bg-red-500/5 border-red-500/20'}`}>
+                <div className={`p-4 rounded-3xl border ${netFlow >= 0 ? 'bg-accentGreen/5 border-accentGreen/20' : 'bg-red-500/5 border-red-500/20'}`}>
                     <div className="text-center">
                         <p className="text-secondary text-xs font-bold mb-2">{language === 'ar' ? 'صافي اليوم' : 'Net Flow'}</p>
-                        <p className={`text-3xl font-black ${netFlow >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>
+                        <p className={`text-2xl font-black ${netFlow >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>
                             {netFlow >= 0 ? '+' : ''}{netFlow.toLocaleString()} {currency}
                         </p>
                     </div>
@@ -125,9 +125,9 @@ const DailyJournal: React.FC = () => {
             </div>
 
             {/* Sections */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 {/* Sales */}
-                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-4">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <DollarSign size={20} className="text-primary" />
                         {language === 'ar' ? 'المبيعات' : 'Sales'} ({dailyData.sales.length})
@@ -147,7 +147,7 @@ const DailyJournal: React.FC = () => {
                 </div>
 
                 {/* Cash Transactions */}
-                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-4">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <Wallet size={20} className="text-accentGreen" />
                         {language === 'ar' ? 'حركة الصندوق' : 'Cash Flow'} ({dailyData.cashIn.length + dailyData.cashOut.length})
@@ -175,7 +175,7 @@ const DailyJournal: React.FC = () => {
                 </div>
 
                 {/* Customer Receipts */}
-                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-4">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <TrendingUp size={20} className="text-accentBlue" />
                         {language === 'ar' ? 'تحصيلات العملاء' : 'Customer Receipts'} ({dailyData.receipts.length})
@@ -195,7 +195,7 @@ const DailyJournal: React.FC = () => {
                 </div>
 
                 {/* Supplier Payments */}
-                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-4">
                     <h3 className="font-black text-textPrimary text-lg mb-4 flex items-center gap-2">
                         <TrendingDown size={20} className="text-red-500" />
                         {language === 'ar' ? 'مدفوعات الموردين' : 'Supplier Payments'} ({dailyData.payments.length})

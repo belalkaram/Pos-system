@@ -41,7 +41,7 @@ const Warehouses: React.FC = () => {
     <div className="space-y-8 pb-12 font-cairo">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-white">{t('warehouses')}</h2>
+          <h2 className="text-xl sm:text-xl font-black text-white">{t('warehouses')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">إدارة مواقع التخزين والتوزيع المكاني</p>
         </div>
         <Button onClick={handleOpenAdd} className="gap-2">
@@ -49,12 +49,12 @@ const Warehouses: React.FC = () => {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {warehouses.map(w => (
-          <div key={w.id} className="bg-surface p-5 sm:p-8 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group flex flex-col justify-between">
+          <div key={w.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-4 mb-6">
-                <div className="w-14 h-14 rounded-2xl bg-background flex items-center justify-center text-primary border border-white/5 shadow-inner">
+                <div className="w-11 h-11 rounded-2xl bg-background flex items-center justify-center text-primary border border-white/5 shadow-inner">
                   <WarehouseIcon size={24} />
                 </div>
                 <div>
@@ -65,11 +65,11 @@ const Warehouses: React.FC = () => {
             </div>
 
             <div className="flex gap-2 mt-4 pt-4 border-t border-white/5">
-              <button onClick={() => handleOpenEdit(w)} className="flex-1 py-3 bg-background border border-white/5 text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
+              <button onClick={() => handleOpenEdit(w)} className="flex-1 py-2.5 bg-background border border-white/5 text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
                 <Edit3 size={14} /> تعديل
               </button>
               {w.id !== '1' && (
-                <button onClick={() => deleteWarehouse(w.id)} className="flex-1 py-3 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
+                <button onClick={() => deleteWarehouse(w.id)} className="flex-1 py-2.5 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
                   <Trash2 size={14} /> حذف
                 </button>
               )}

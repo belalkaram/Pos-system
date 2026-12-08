@@ -211,7 +211,7 @@ const Menu: React.FC = () => {
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'إدارة المنيو' : 'Menu Management'}</h2>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة المنيو' : 'Menu Management'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">تحكم في الأصناف، الأحجام، والإضافات</p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -235,7 +235,7 @@ const Menu: React.FC = () => {
                     <button onClick={() => setShowImportModal(true)} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-3.5 rounded-2xl hover:text-textPrimary transition-all font-black text-sm">
                         <FileSpreadsheet size={20} className="text-accentGreen" /> استيراد ودمج ذكي
                     </button>
-                    <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-8 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm shadow-xl">
+                    <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm shadow-xl">
                         <Plus size={20} /> {t('addItem')}
                     </button>
                 </div>
@@ -243,11 +243,11 @@ const Menu: React.FC = () => {
 
             {/* Grid View */}
             {viewMode === 'grid' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                     {menuItems.map((item) => {
                         const category = categories.find(c => c.id === item.categoryId);
                         return (
-                            <div key={item.id} className="bg-surface rounded-3xl border border-cardAccent p-6 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
+                            <div key={item.id} className="bg-surface rounded-3xl border border-cardAccent p-4 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
                                 <div className="flex justify-between items-start mb-6 relative z-10">
                                     <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white bg-primary/20 shadow-lg">
                                         <UtensilsCrossed size={20} className="text-primary" />
@@ -264,13 +264,13 @@ const Menu: React.FC = () => {
                                             {category ? (language === 'ar' ? category.nameAr : category.nameEn) : 'بدون قسم'}
                                         </span>
                                     </div>
-                                    <p className="text-2xl font-black text-primary">{item.basePrice} <span className="text-xs text-secondary font-bold">{currency}</span></p>
+                                    <p className="text-xl font-black text-primary">{item.basePrice} <span className="text-xs text-secondary font-bold">{currency}</span></p>
                                     <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar">
                                         {item.variants.length > 0 && <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg border border-accentBlue/20">+{item.variants.length} أحجام</span>}
                                         {item.addons.length > 0 && <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg border border-accentGreen/20">+{item.addons.length} إضافات</span>}
                                     </div>
                                 </div>
-                                <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-colors" />
+                                <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-colors" />
                             </div>
                         );
                     })}
@@ -283,12 +283,12 @@ const Menu: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الصنف</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">القسم</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">السعر</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الأحجام</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">الإضافات</th>
-                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الصنف</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">القسم</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">السعر</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الأحجام</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الإضافات</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -296,7 +296,7 @@ const Menu: React.FC = () => {
                                 const category = categories.find(c => c.id === item.categoryId);
                                 return (
                                     <tr key={item.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             <div className="flex items-center gap-4">
                                                 <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
                                                     <UtensilsCrossed size={16} className="text-primary" />
@@ -304,24 +304,24 @@ const Menu: React.FC = () => {
                                                 <span className="font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</span>
                                             </div>
                                         </td>
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             <span className="text-xs font-bold text-secondary">{category ? (language === 'ar' ? category.nameAr : category.nameEn) : '-'}</span>
                                         </td>
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             <span className="font-black text-primary">{item.basePrice}</span>
                                             <span className="text-xs text-secondary mr-1">{currency}</span>
                                         </td>
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             {item.variants.length > 0 ? (
                                                 <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg">{item.variants.length}</span>
                                             ) : <span className="text-secondary">-</span>}
                                         </td>
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             {item.addons.length > 0 ? (
                                                 <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg">{item.addons.length}</span>
                                             ) : <span className="text-secondary">-</span>}
                                         </td>
-                                        <td className="p-5">
+                                        <td className="p-3">
                                             <div className="flex justify-center gap-2">
                                                 <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
                                                 <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
@@ -337,16 +337,16 @@ const Menu: React.FC = () => {
 
             {/* Import Modal */}
             {showImportModal && (
-                <div className="fixed inset-0 z-[150] flex items-center justify-center bg-background/80 backdrop-blur-md p-4 overflow-y-auto">
-                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-5xl shadow-2xl p-6 md:p-10 my-8 animate-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary flex items-center gap-3"><UploadCloud className="text-primary" /> الاستيراد والدمج الذكي</h3>
-                            <button onClick={() => setShowImportModal(false)} className="text-secondary hover:text-textPrimary transition-colors" disabled={isProcessing}><XCircle size={32} /></button>
+                <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-5xl shadow-2xl p-4 md:p-6 my-8 animate-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary flex items-center gap-3"><UploadCloud className="text-primary" /> الاستيراد والدمج الذكي</h3>
+                            <button onClick={() => setShowImportModal(false)} className="text-secondary hover:text-textPrimary transition-colors" disabled={isProcessing}><XCircle size={22} /></button>
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             {/* Left Side: AI Converter Guide */}
-                            <div className="bg-primary/5 p-5 sm:p-8 rounded-3xl border border-primary/20 space-y-6">
+                            <div className="bg-primary/5 p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-6">
                                 <div className="flex items-center gap-3 mb-2">
                                     <Sparkles className="text-primary animate-pulse" size={28} />
                                     <h4 className="text-xl font-black text-textPrimary">محول المنيو بالذكاء الاصطناعي</h4>
@@ -397,9 +397,9 @@ const Menu: React.FC = () => {
                                         onChange={handleImportFile}
                                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                                     />
-                                    <div className="border-2 border-dashed border-cardAccent rounded-3xl p-16 flex flex-col items-center justify-center group-hover:border-primary/50 transition-all bg-background/40">
+                                    <div className="border-2 border-dashed border-cardAccent rounded-3xl p-8 flex flex-col items-center justify-center group-hover:border-primary/50 transition-all bg-background/40">
                                         {isProcessing ? (
-                                            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mb-6" />
+                                            <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin mb-6" />
                                         ) : (
                                             <FileSpreadsheet size={64} className="text-secondary opacity-30 mb-6 group-hover:scale-110 group-hover:text-primary transition-all" />
                                         )}
@@ -408,7 +408,7 @@ const Menu: React.FC = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-3 p-5 bg-accentGreen/5 rounded-2xl border border-accentGreen/20">
+                                <div className="flex items-center gap-3 p-3 bg-accentGreen/5 rounded-2xl border border-accentGreen/20">
                                     <CheckCircle2 size={24} className="text-accentGreen shrink-0" />
                                     <p className="text-xs text-accentGreen font-bold leading-relaxed">نظام الدمج الذكي يقوم بتوحيد الأقسام المتكررة وتحويل الأسعار المختلفة لنفس المنتج إلى (أحجام/خيارات) تلقائياً.</p>
                                 </div>
@@ -420,11 +420,11 @@ const Menu: React.FC = () => {
 
             {/* Add / Edit Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-4 overflow-y-auto">
-                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-3xl shadow-2xl p-6 md:p-10 my-8">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">{isEdit ? 'تعديل صنف' : t('addItem')}</h3>
-                            <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={32} /></button>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+                    <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-3xl shadow-2xl p-4 md:p-6 my-8">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">{isEdit ? 'تعديل صنف' : t('addItem')}</h3>
+                            <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22} /></button>
                         </div>
 
                         <div className="flex gap-4 border-b border-cardAccent mb-6">
@@ -437,27 +437,27 @@ const Menu: React.FC = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('nameAr')}</label>
-                                        <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
+                                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('nameEn')}</label>
-                                        <input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
+                                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
                                     </div>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
-                                        <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
+                                        <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('category')}</label>
-                                        <select className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
+                                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
                                             {categories.map(c => <option key={c.id} value={c.id}>{language === 'ar' ? c.nameAr : c.nameEn}</option>)}
                                         </select>
                                     </div>
                                 </div>
 
-                                <div className="bg-background/50 rounded-3xl p-6 border border-cardAccent">
+                                <div className="bg-background/50 rounded-3xl p-4 border border-cardAccent">
                                     <div className="flex justify-between items-center mb-4">
                                         <h4 className="text-xs font-black text-primary uppercase">{t('variants')}</h4>
                                         <button onClick={addVariantField} className="p-2 bg-primary text-background rounded-lg hover:scale-110 transition-transform"><Plus size={16} /></button>
@@ -492,7 +492,7 @@ const Menu: React.FC = () => {
                                     {(formData.recipe || []).map((item, idx) => (
                                         <div key={idx} className="flex gap-3 items-center bg-surface p-3 rounded-xl border border-cardAccent">
                                             <select
-                                                className="flex-1 p-3 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
+                                                className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                 value={item.inventoryItemId}
                                                 onChange={(e) => updateRecipeItem(idx, 'inventoryItemId', e.target.value)}
                                             >
@@ -505,7 +505,7 @@ const Menu: React.FC = () => {
                                                 <input
                                                     type="number"
                                                     placeholder="الكمية"
-                                                    className="w-24 p-3 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
+                                                    className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                     value={item.quantity}
                                                     onChange={(e) => updateRecipeItem(idx, 'quantity', Number(e.target.value))}
                                                 />
@@ -516,14 +516,14 @@ const Menu: React.FC = () => {
                                             <button onClick={() => removeRecipeItem(idx)} className="p-3 bg-red-500/10 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
                                         </div>
                                     ))}
-                                    <button onClick={addRecipeItem} className="w-full py-3 border border-dashed border-cardAccent rounded-xl text-secondary hover:text-textPrimary hover:border-primary/50 text-xs font-black transition-all flex items-center justify-center gap-2">
+                                    <button onClick={addRecipeItem} className="w-full py-2.5 border border-dashed border-cardAccent rounded-xl text-secondary hover:text-textPrimary hover:border-primary/50 text-xs font-black transition-all flex items-center justify-center gap-2">
                                         <Plus size={16} /> إضافة مكون
                                     </button>
                                 </div>
                             </div>
                         )}
 
-                        <button onClick={() => { if (isEdit) updateMenuItem(formData); else addMenuItem(formData); setShowModal(false); }} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-6 hover:scale-[1.02] transition-all">
+                        <button onClick={() => { if (isEdit) updateMenuItem(formData); else addMenuItem(formData); setShowModal(false); }} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-6 hover:scale-[1.02] transition-all">
                             {t('save')}
                         </button>
                     </div>

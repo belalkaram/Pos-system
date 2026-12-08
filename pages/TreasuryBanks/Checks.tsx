@@ -44,67 +44,67 @@ const CheckManagement: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
+                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
                 <div className="flex gap-3">
-                    <select className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
+                    <select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="received">{language === 'ar' ? 'واردة' : 'Received'}</option>
                         <option value="issued">{language === 'ar' ? 'صادرة' : 'Issued'}</option>
                     </select>
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'شيك جديد' : 'New Check'}</button>
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'شيك جديد' : 'New Check'}</button>
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'شيكات واردة معلقة' : 'Pending Received'}</p>
-                    <p className="text-2xl font-black text-accentGreen">{stats.received.toLocaleString()} {currency}</p>
+                    <p className="text-xl font-black text-accentGreen">{stats.received.toLocaleString()} {currency}</p>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'شيكات صادرة معلقة' : 'Pending Issued'}</p>
-                    <p className="text-2xl font-black text-red-500">{stats.issued.toLocaleString()} {currency}</p>
+                    <p className="text-xl font-black text-red-500">{stats.issued.toLocaleString()} {currency}</p>
                 </div>
             </div>
 
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الرقم' : 'Number'}</th>
-                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الطرف' : 'Party'}</th>
-                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                        <th className="text-right p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الاستحقاق' : 'Due'}</th>
-                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                        <th className="text-center p-5 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'إجراء' : 'Action'}</th>
+                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الرقم' : 'Number'}</th>
+                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الطرف' : 'Party'}</th>
+                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الاستحقاق' : 'Due'}</th>
+                        <th className="text-center p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                        <th className="text-center p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                        <th className="text-center p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'إجراء' : 'Action'}</th>
                     </tr></thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={7} className="p-6 sm:p-10 text-center text-secondary">{language === 'ar' ? 'لا توجد شيكات' : 'No checks'}</td></tr> :
+                        {filtered.length === 0 ? <tr><td colSpan={7} className="p-4 sm:p-6 text-center text-secondary">{language === 'ar' ? 'لا توجد شيكات' : 'No checks'}</td></tr> :
                             filtered.map(c => (
                                 <tr key={c.id} className="border-b border-cardAccent/50 hover:bg-background/30">
-                                    <td className="p-5 font-black text-primary">{c.number}</td>
-                                    <td className="p-5 text-textPrimary">{c.party}</td>
-                                    <td className="p-5 font-black">{c.amount.toLocaleString()} {currency}</td>
-                                    <td className="p-5 text-secondary">{new Date(c.dueDate).toLocaleDateString('ar-EG')}</td>
-                                    <td className="p-5 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${c.type === 'received' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{c.type === 'received' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
-                                    <td className="p-5 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${c.status === 'collected' ? 'bg-accentGreen/10 text-accentGreen' : c.status === 'bounced' ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary'}`}>{c.status === 'collected' ? (language === 'ar' ? 'محصل' : 'Collected') : c.status === 'bounced' ? (language === 'ar' ? 'مرتد' : 'Bounced') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
-                                    <td className="p-5 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center"><button title="تحصيل / صرف" onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title="مرتد" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title="ارتداد الشيك" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
+                                    <td className="p-3 font-black text-primary">{c.number}</td>
+                                    <td className="p-3 text-textPrimary">{c.party}</td>
+                                    <td className="p-3 font-black">{c.amount.toLocaleString()} {currency}</td>
+                                    <td className="p-3 text-secondary">{new Date(c.dueDate).toLocaleDateString('ar-EG')}</td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${c.type === 'received' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{c.type === 'received' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${c.status === 'collected' ? 'bg-accentGreen/10 text-accentGreen' : c.status === 'bounced' ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary'}`}>{c.status === 'collected' ? (language === 'ar' ? 'محصل' : 'Collected') : c.status === 'bounced' ? (language === 'ar' ? 'مرتد' : 'Bounced') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
+                                    <td className="p-3 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center"><button title="تحصيل / صرف" onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title="مرتد" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title="ارتداد الشيك" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
                                 </tr>
                             ))}
                     </tbody>
                 </table>
             </div>
 
-            {showModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8">
-                    <div className="flex justify-between items-center mb-8"><h3 className="text-2xl font-black text-textPrimary">{language === 'ar' ? 'شيك جديد' : 'New Check'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={32} /></button></div>
+            {showModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5">
+                    <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'شيك جديد' : 'New Check'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                     <div className="space-y-4">
-                        <div className="flex gap-4"><button onClick={() => setFormData({ ...formData, type: 'received' })} className={`flex-1 py-3 rounded-xl font-black ${formData.type === 'received' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'وارد' : 'Received'}</button><button onClick={() => setFormData({ ...formData, type: 'issued' })} className={`flex-1 py-3 rounded-xl font-black ${formData.type === 'issued' ? 'bg-red-500 text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'صادر' : 'Issued'}</button></div>
-                        <input placeholder={language === 'ar' ? 'رقم الشيك' : 'Check Number'} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.number} onChange={e => setFormData({ ...formData, number: e.target.value })} />
-                        <input list="check-parties" placeholder={language === 'ar' ? 'اسم الطرف (اختر عميلاً/مورداً لربط الرصيد)' : 'Party Name'} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.party} onChange={e => setFormData({ ...formData, party: e.target.value })} />
+                        <div className="flex gap-4"><button onClick={() => setFormData({ ...formData, type: 'received' })} className={`flex-1 py-2.5 rounded-xl font-black ${formData.type === 'received' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'وارد' : 'Received'}</button><button onClick={() => setFormData({ ...formData, type: 'issued' })} className={`flex-1 py-2.5 rounded-xl font-black ${formData.type === 'issued' ? 'bg-red-500 text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'صادر' : 'Issued'}</button></div>
+                        <input placeholder={language === 'ar' ? 'رقم الشيك' : 'Check Number'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.number} onChange={e => setFormData({ ...formData, number: e.target.value })} />
+                        <input list="check-parties" placeholder={language === 'ar' ? 'اسم الطرف (اختر عميلاً/مورداً لربط الرصيد)' : 'Party Name'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.party} onChange={e => setFormData({ ...formData, party: e.target.value })} />
                         <datalist id="check-parties">{(formData.type === 'received' ? customers : suppliers).map(p => <option key={p.id} value={p.name} />)}</datalist>
-                        <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
-                        <input type="date" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
-                        <button onClick={handleAdd} className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
+                        <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
+                        <input type="date" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
+                        <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
                     </div>
                 </div>
             </div>}

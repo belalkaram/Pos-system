@@ -27,20 +27,20 @@ const BankReconciliation: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
-            <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
+            <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
 
-            <div className="grid grid-cols-2 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رصيد البنك' : 'Bank Balance'}</label>
-                    <input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl" value={bankBalance || ''} onChange={e => setBankBalance(Number(e.target.value))} />
+                    <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl" value={bankBalance || ''} onChange={e => setBankBalance(Number(e.target.value))} />
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رصيد الدفاتر' : 'Book Balance'}</label>
-                    <input type="number" readOnly className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl opacity-80" value={bookBalance} />
+                    <input type="number" readOnly className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl opacity-80" value={bookBalance} />
                 </div>
             </div>
 
-            <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="font-black text-textPrimary">{language === 'ar' ? 'التسويات' : 'Adjustments'}</h3>
                     <button onClick={addAdjustment} className="px-4 py-2 bg-primary text-background rounded-xl font-bold text-sm">{language === 'ar' ? '+ إضافة' : '+ Add'}</button>
@@ -48,18 +48,18 @@ const BankReconciliation: React.FC = () => {
                 <div className="space-y-3">
                     {adjustments.map((a, i) => (
                         <div key={a.id} className="flex gap-4">
-                            <input placeholder={language === 'ar' ? 'الوصف' : 'Description'} className="flex-1 p-3 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.desc} onChange={e => { const newAdj = [...adjustments]; newAdj[i].desc = e.target.value; setAdjustments(newAdj); }} />
-                            <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-32 p-3 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.amount || ''} onChange={e => { const newAdj = [...adjustments]; newAdj[i].amount = Number(e.target.value); setAdjustments(newAdj); }} />
+                            <input placeholder={language === 'ar' ? 'الوصف' : 'Description'} className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.desc} onChange={e => { const newAdj = [...adjustments]; newAdj[i].desc = e.target.value; setAdjustments(newAdj); }} />
+                            <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-32 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.amount || ''} onChange={e => { const newAdj = [...adjustments]; newAdj[i].amount = Number(e.target.value); setAdjustments(newAdj); }} />
                             <button onClick={() => setAdjustments(adjustments.filter((_, idx) => idx !== i))} className="p-3 text-red-500"><XCircle size={20} /></button>
                         </div>
                     ))}
                 </div>
             </div>
 
-            <div className={`p-5 sm:p-8 rounded-3xl border text-center ${isReconciled ? 'bg-accentGreen/10 border-accentGreen/20' : 'bg-red-500/10 border-red-500/20'}`}>
+            <div className={`p-3 sm:p-5 rounded-3xl border text-center ${isReconciled ? 'bg-accentGreen/10 border-accentGreen/20' : 'bg-red-500/10 border-red-500/20'}`}>
                 {isReconciled ? <CheckCircle size={48} className="mx-auto text-accentGreen mb-4" /> : <AlertCircle size={48} className="mx-auto text-red-500 mb-4" />}
                 <p className="text-secondary text-sm mb-2">{language === 'ar' ? 'الفرق' : 'Difference'}</p>
-                <p className={`text-3xl font-black ${isReconciled ? 'text-accentGreen' : 'text-red-500'}`}>{difference.toLocaleString()} {currency}</p>
+                <p className={`text-2xl font-black ${isReconciled ? 'text-accentGreen' : 'text-red-500'}`}>{difference.toLocaleString()} {currency}</p>
                 <p className="text-secondary mt-2">{isReconciled ? (language === 'ar' ? 'متطابق ✓' : 'Reconciled ✓') : (language === 'ar' ? 'غير متطابق' : 'Not Reconciled')}</p>
             </div>
         </div>

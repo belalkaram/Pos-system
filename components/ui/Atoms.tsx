@@ -29,7 +29,7 @@ export const Button: React.FC<ButtonProps> = ({
   const sizes = {
     sm: 'px-4 py-2 text-xs',
     md: 'px-6 py-3.5 text-xs',
-    lg: 'px-8 py-4 text-base'
+    lg: 'px-5 py-2.5 text-sm'
   };
 
   return (
@@ -45,7 +45,7 @@ export const Button: React.FC<ButtonProps> = ({
 export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', ...props }) => {
   return (
     <input 
-      className={`w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:ring-1 focus:ring-primary/50 outline-none transition-all placeholder:text-secondary/50 ${className}`}
+      className={`w-full px-3 py-2 text-sm bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:ring-1 focus:ring-primary/50 outline-none transition-all placeholder:text-secondary/50 ${className}`}
       {...props}
     />
   );
@@ -65,14 +65,14 @@ export const Badge: React.FC<{ children: React.ReactNode, variant?: 'primary' | 
 };
 
 export const EmptyState: React.FC<{ icon: LucideIcon, title: string, description: string, actionLabel?: string, onAction?: () => void }> = ({ icon: Icon, title, description, actionLabel, onAction }) => (
-    <div className="flex flex-col items-center justify-center py-20 px-6 text-center animate-in fade-in zoom-in duration-700">
-        <div className="w-24 h-24 bg-surface rounded-3xl flex items-center justify-center mb-6 border border-cardAccent shadow-inner">
+    <div className="flex flex-col items-center justify-center py-10 px-6 text-center animate-in fade-in zoom-in duration-700">
+        <div className="w-16 h-16 bg-surface rounded-3xl flex items-center justify-center mb-6 border border-cardAccent shadow-inner">
             <Icon size={40} className="text-secondary opacity-30" />
         </div>
         <h3 className="text-xl font-black text-textPrimary mb-2">{title}</h3>
-        <p className="text-secondary text-sm max-w-xs mb-8 leading-relaxed font-bold">{description}</p>
+        <p className="text-secondary text-sm max-w-xs mb-4 leading-relaxed font-bold">{description}</p>
         {actionLabel && onAction && (
-            <Button onClick={onAction} className="px-10">{actionLabel}</Button>
+            <Button onClick={onAction} className="px-5">{actionLabel}</Button>
         )}
     </div>
 );

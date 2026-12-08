@@ -14,18 +14,18 @@ import {
 const CHART_COLORS = ['#FF9F43', '#00CFDE', '#28C76F', '#EA5455', '#7367F0', '#F1C40F'];
 
 const StatCard = ({ title, value, icon: Icon, colorClass, subtitle }: any) => (
-  <div className="bg-surface p-6 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm hover:shadow-md transition-all duration-300">
+  <div className="bg-surface p-4 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm hover:shadow-md transition-all duration-300">
     <div className="flex justify-between items-start relative z-10">
       <div className="space-y-2">
         <p className="text-secondary text-xs font-black uppercase tracking-widest">{title}</p>
-        <h3 className={`text-2xl font-black ${colorClass}`}>{value}</h3>
+        <h3 className={`text-xl font-black ${colorClass}`}>{value}</h3>
         {subtitle && <p className="text-xs text-secondary font-bold">{subtitle}</p>}
       </div>
       <div className={`p-4 rounded-2xl bg-background border border-cardAccent ${colorClass.replace('text-', 'text-opacity-20 ')} group-hover:scale-110 transition-transform`}>
         <Icon size={24} />
       </div>
     </div>
-    <div className={`absolute -bottom-4 -left-4 w-20 h-20 rounded-full blur-2xl opacity-[0.05] ${colorClass.replace('text-', 'bg-')}`} />
+    <div className={`absolute -bottom-4 -left-4 w-14 h-14 rounded-full blur-2xl opacity-[0.05] ${colorClass.replace('text-', 'bg-')}`} />
   </div>
 );
 
@@ -117,7 +117,7 @@ const Dashboard: React.FC = () => {
     <div className="space-y-6 pb-12 animate-in fade-in duration-700 font-cairo">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('dashboard')}</h2>
+          <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('dashboard')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">تحليلات الأداء المالي والعمليات المباشرة</p>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 bg-accentGreen/10 border border-accentGreen/20 rounded-2xl text-accentGreen text-xs font-black uppercase">
@@ -125,17 +125,17 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard title={t('totalSales')} value={`${totalSales.toLocaleString()} ${currency}`} icon={DollarSign} colorClass="text-accentGreen" subtitle="إجمالي الدخل" />
         <StatCard title={t('totalOrders')} value={ordersCount} icon={ShoppingBag} colorClass="text-primary" subtitle="عدد الفواتير" />
         <StatCard title={t('lowStock')} value={lowStockItems} icon={AlertTriangle} colorClass="text-red-500" subtitle="أصناف النواقص" />
         <StatCard title="متوسط الفاتورة" value={ordersCount > 0 ? (totalSales / ordersCount).toFixed(1) : 0} icon={TrendingUp} colorClass="text-accentBlue" subtitle="معدل صرف العميل" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         {/* شارت المبيعات الرئيسي */}
-        <div className="lg:col-span-8 bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
-          <div className="flex justify-between items-center mb-8">
+        <div className="lg:col-span-8 bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
+          <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><TrendingUp className="text-primary" /> مبيعات آخر ٧ أيام</h3>
           </div>
           <div className="h-[320px] w-full">
@@ -158,13 +158,13 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* توزيع الأقسام مبيعاً */}
-        <div className="lg:col-span-4 bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
-          <h3 className="text-lg font-black text-textPrimary mb-8 flex items-center gap-3"><PieIcon className="text-primary" /> توزيع الأقسام</h3>
+        <div className="lg:col-span-4 bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
+          <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><PieIcon className="text-primary" /> توزيع الأقسام</h3>
           {categoryDistribution.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-secondary/30 text-xs font-black py-20">لا توجد بيانات</div>
+            <div className="h-full flex items-center justify-center text-secondary/30 text-xs font-black py-10">لا توجد بيانات</div>
           ) : (
             <div className="flex flex-col items-center">
-                <div className="relative w-40 h-40 mb-8 flex items-center justify-center shrink-0">
+                <div className="relative w-40 h-40 mb-4 flex items-center justify-center shrink-0">
                     <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
                       {categoryDistribution.reduce((acc: any, item: any, i: number) => {
                           const strokeDash = (item.percentage * 100) / 100;
@@ -176,7 +176,7 @@ const Dashboard: React.FC = () => {
                       }, [])}
                     </svg>
                     <div className="absolute flex flex-col items-center">
-                        <span className="text-2xl font-black text-textPrimary">{categoryDistribution[0].percentage}%</span>
+                        <span className="text-xl font-black text-textPrimary">{categoryDistribution[0].percentage}%</span>
                         <span className="text-xs font-black text-secondary uppercase tracking-tighter truncate max-w-[60px]">{categoryDistribution[0].name}</span>
                     </div>
                 </div>
@@ -196,10 +196,10 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* الأصناف الأكثر مبيعاً - تصميم جديد بالكامل */}
-        <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
-           <div className="flex justify-between items-center mb-8">
+        <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
+           <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><Trophy className="text-yellow-500" /> الأصناف الأكثر طلباً</h3>
               <BarChart3 size={18} className="text-secondary opacity-30" />
            </div>
@@ -230,8 +230,8 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* تنبيهات النواقص السريعة */}
-        <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
-           <h3 className="text-lg font-black text-textPrimary mb-8 flex items-center gap-3"><Package className="text-red-500" /> حالة المخزون (تحذيرات)</h3>
+        <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
+           <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><Package className="text-red-500" /> حالة المخزون (تحذيرات)</h3>
            <div className="space-y-3">
               {inventory.filter(i => Object.values(i.warehouseQuantities).reduce((a: number, b: number) => a + b, 0) <= i.minLevel).slice(0, 4).map(item => (
                 <div key={item.id} className="flex justify-between items-center p-4 bg-background/50 rounded-2xl border border-red-500/10 hover:border-red-500/30 transition-all">
@@ -256,11 +256,11 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* آخر العمليات المالية */}
-      <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent shadow-sm">
+      <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
            <h3 className="text-lg font-black text-textPrimary mb-6 flex items-center gap-3"><CheckCircle2 className="text-accentGreen" /> سجل العمليات الأخيرة</h3>
            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {orders.slice(0, 3).map(order => (
-                <div key={order.id} className="flex justify-between items-center p-5 bg-background/50 rounded-2xl border border-white/5 group hover:border-primary/20 transition-all">
+                <div key={order.id} className="flex justify-between items-center p-3 bg-background/50 rounded-2xl border border-white/5 group hover:border-primary/20 transition-all">
                    <div className="flex items-center gap-4">
                       <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background transition-all">
                          <ShoppingBag size={18} />

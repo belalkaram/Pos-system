@@ -38,9 +38,9 @@ const ImportData: React.FC = () => {
 
     return (
         <div className="space-y-8 pb-12 font-cairo">
-            <div><h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'استيراد البيانات' : 'Import Data'}</h2><p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'استيراد البيانات من ملفات Excel أو CSV' : 'Import data from Excel or CSV files'}</p></div>
+            <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'استيراد البيانات' : 'Import Data'}</h2><p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'استيراد البيانات من ملفات Excel أو CSV' : 'Import data from Excel or CSV files'}</p></div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                 {templates.map(t => (
                     <button key={t.id} onClick={() => downloadTemplate(t.id)} className="bg-surface p-4 rounded-2xl border border-cardAccent hover:border-primary/40 transition-all flex items-center gap-3">
                         <Download size={20} className="text-primary" />
@@ -49,16 +49,16 @@ const ImportData: React.FC = () => {
                 ))}
             </div>
 
-            <div className="bg-surface p-5 sm:p-8 rounded-3xl border-2 border-dashed border-cardAccent hover:border-primary/40 transition-all cursor-pointer text-center" onClick={() => fileRef.current?.click()}>
+            <div className="bg-surface p-3 sm:p-5 rounded-3xl border-2 border-dashed border-cardAccent hover:border-primary/40 transition-all cursor-pointer text-center" onClick={() => fileRef.current?.click()}>
                 <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" onChange={handleFileSelect} className="hidden" />
                 <Upload size={48} className="mx-auto text-secondary/50 mb-4" />
                 <p className="text-textPrimary font-bold text-lg mb-2">{language === 'ar' ? 'اضغط لاختيار ملف أو اسحبه هنا' : 'Click to select or drag file here'}</p>
                 <p className="text-secondary text-sm">{language === 'ar' ? 'الملفات المدعومة: CSV, Excel' : 'Supported: CSV, Excel'}</p>
             </div>
 
-            {importing && <div className="bg-primary/10 p-6 rounded-2xl flex items-center gap-4"><div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /><span className="text-primary font-bold">{language === 'ar' ? 'جاري الاستيراد...' : 'Importing...'}</span></div>}
+            {importing && <div className="bg-primary/10 p-4 rounded-2xl flex items-center gap-4"><div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /><span className="text-primary font-bold">{language === 'ar' ? 'جاري الاستيراد...' : 'Importing...'}</span></div>}
 
-            {result && <div className={`p-6 rounded-2xl flex items-center gap-4 ${result.success ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>{result.success ? <CheckCircle size={24} className="text-accentGreen" /> : <AlertCircle size={24} className="text-red-500" />}<span className={`font-bold ${result.success ? 'text-accentGreen' : 'text-red-500'}`}>{result.message}</span></div>}
+            {result && <div className={`p-4 rounded-2xl flex items-center gap-4 ${result.success ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>{result.success ? <CheckCircle size={24} className="text-accentGreen" /> : <AlertCircle size={24} className="text-red-500" />}<span className={`font-bold ${result.success ? 'text-accentGreen' : 'text-red-500'}`}>{result.message}</span></div>}
         </div>
     );
 };

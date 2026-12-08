@@ -29,8 +29,9 @@ module.exports = {
         accentGreen: '#28C76F',
       },
       borderRadius: {
-        '2xl': '20px',
-        xl: '12px',
+        '3xl': '14px',
+        '2xl': '12px',
+        xl: '10px',
       },
     },
   },

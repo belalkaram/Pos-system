@@ -191,7 +191,7 @@ const App: React.FC = () => {
         <LanguageProvider>
           <>
             <Router>
-              <React.Suspense fallback={<div className="p-8 text-center text-secondary font-cairo">...</div>}>
+              <React.Suspense fallback={<div className="p-5 text-center text-secondary font-cairo">...</div>}>
               <Routes>
                 <Route path="/login" element={<Login />} />
 

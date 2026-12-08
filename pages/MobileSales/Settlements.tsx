@@ -135,9 +135,9 @@ const Settlements: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'التسويات' : 'Settlements'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -153,12 +153,12 @@ const Settlements: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
                         />
                     </div>
 
                     <select
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
                     >
@@ -167,7 +167,7 @@ const Settlements: React.FC = () => {
                         <option value="approved">{language === 'ar' ? 'معتمد' : 'Approved'}</option>
                     </select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'تسوية جديدة' : 'New Settlement'}
                     </button>
@@ -175,48 +175,48 @@ const Settlements: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <FileText className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي التسويات' : 'Total'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{stats.total}</p>
+                            <p className="text-xl font-black text-textPrimary">{stats.total}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <Clock className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'معلقة' : 'Pending'}</p>
-                            <p className="text-2xl font-black text-red-500">{stats.pending}</p>
+                            <p className="text-xl font-black text-red-500">{stats.pending}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <DollarSign className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'صافي اليوم' : 'Today Net'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.todayNet.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.todayNet.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <Calculator className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الصافي' : 'Total Net'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{stats.totalNet.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-accentBlue">{stats.totalNet.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
@@ -227,20 +227,20 @@ const Settlements: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'السيارة' : 'Vehicle'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النقدي' : 'Cash'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التحصيل' : 'Debts'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المصروفات' : 'Expenses'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الصافي' : 'Net'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اعتماد' : 'Approve'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'السيارة' : 'Vehicle'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النقدي' : 'Cash'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التحصيل' : 'Debts'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المصروفات' : 'Expenses'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الصافي' : 'Net'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اعتماد' : 'Approve'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredSettlements.length === 0 ? (
                             <tr>
-                                <td colSpan={8} className="p-6 sm:p-10 text-center">
+                                <td colSpan={8} className="p-4 sm:p-6 text-center">
                                     <Calculator size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد تسويات' : 'No settlements found'}</p>
                                 </td>
@@ -248,7 +248,7 @@ const Settlements: React.FC = () => {
                         ) : (
                             filteredSettlements.map(s => (
                                 <tr key={s.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                                                 <Car className="text-primary" size={18} />
@@ -259,17 +259,17 @@ const Settlements: React.FC = () => {
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="p-5"><span className="text-secondary font-bold">{new Date(s.date).toLocaleDateString('ar-EG')}</span></td>
-                                    <td className="p-5"><span className="font-bold text-accentGreen">{s.cashCollected.toLocaleString()}</span></td>
-                                    <td className="p-5"><span className="font-bold text-accentBlue">{s.debtsCollected.toLocaleString()}</span></td>
-                                    <td className="p-5"><span className="font-bold text-red-500">-{s.expenses.toLocaleString()}</span></td>
-                                    <td className="p-5"><span className="font-black text-primary text-lg">{s.netAmount.toLocaleString()} {currency}</span></td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(s.date).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3"><span className="font-bold text-accentGreen">{s.cashCollected.toLocaleString()}</span></td>
+                                    <td className="p-3"><span className="font-bold text-accentBlue">{s.debtsCollected.toLocaleString()}</span></td>
+                                    <td className="p-3"><span className="font-bold text-red-500">-{s.expenses.toLocaleString()}</span></td>
+                                    <td className="p-3"><span className="font-black text-primary text-lg">{s.netAmount.toLocaleString()} {currency}</span></td>
+                                    <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-full text-xs font-black ${s.status === 'approved' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
                                             {s.status === 'approved' ? (language === 'ar' ? 'معتمد' : 'Approved') : (language === 'ar' ? 'معلق' : 'Pending')}
                                         </span>
                                     </td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3 text-center">
                                         {s.status === 'pending' && (
                                             <button
                                                 onClick={() => approveSettlement(s.id)}
@@ -288,14 +288,14 @@ const Settlements: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {language === 'ar' ? 'تسوية جديدة' : 'New Settlement'}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -305,7 +305,7 @@ const Settlements: React.FC = () => {
                                     {language === 'ar' ? 'السيارة' : 'Vehicle'} *
                                 </label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.vehicleId}
                                     onChange={e => setFormData({ ...formData, vehicleId: e.target.value })}
                                 >
@@ -323,7 +323,7 @@ const Settlements: React.FC = () => {
                                     </label>
                                     <input
                                         type="number"
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.cashCollected || ''}
                                         onChange={e => setFormData({ ...formData, cashCollected: Number(e.target.value) })}
                                     />
@@ -344,7 +344,7 @@ const Settlements: React.FC = () => {
                                 </label>
                                 <input
                                     type="number"
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.expenses || ''}
                                     onChange={e => setFormData({ ...formData, expenses: Number(e.target.value) })}
                                 />
@@ -353,7 +353,7 @@ const Settlements: React.FC = () => {
                             {/* Net Preview */}
                             <div className="bg-accentGreen/10 border border-accentGreen/20 rounded-2xl p-4">
                                 <p className="text-xs text-accentGreen font-black uppercase mb-1">{language === 'ar' ? 'صافي التسوية' : 'Net Settlement'}</p>
-                                <p className="text-2xl font-black text-accentGreen">
+                                <p className="text-xl font-black text-accentGreen">
                                     {(formData.cashCollected - formData.expenses).toLocaleString()} {currency}
                                 </p>
                             </div>
@@ -363,7 +363,7 @@ const Settlements: React.FC = () => {
                                     {language === 'ar' ? 'ملاحظات' : 'Notes'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
                                 />
@@ -371,7 +371,7 @@ const Settlements: React.FC = () => {
 
                             <button
                                 onClick={handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {language === 'ar' ? 'حفظ التسوية' : 'Save Settlement'}
                             </button>

@@ -74,7 +74,7 @@ const Presentation: React.FC = () => {
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accentBlue/10 rounded-full blur-[120px] pointer-events-none" />
 
-      <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10 mb-20">
+      <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-5 items-center relative z-10 mb-20">
 
         {/* Left Side: Content */}
         <div className="space-y-8 animate-in fade-in slide-in-from-right duration-700">
@@ -84,10 +84,10 @@ const Presentation: React.FC = () => {
           </div>
 
           <div className="space-y-4">
-            <h1 className="text-5xl md:text-7xl font-black text-white leading-tight">
+            <h1 className="text-3xl md:text-7xl font-black text-white leading-tight">
               {currentSlide.title}
             </h1>
-            <h2 className={`text-xl md:text-2xl font-black bg-gradient-to-l ${currentSlide.color} bg-clip-text text-transparent`}>
+            <h2 className={`text-xl md:text-xl font-black bg-gradient-to-l ${currentSlide.color} bg-clip-text text-transparent`}>
               {currentSlide.subtitle}
             </h2>
             <p className="text-secondary text-lg leading-relaxed max-w-xl">
@@ -106,7 +106,7 @@ const Presentation: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-6 pt-8">
+          <div className="flex items-center gap-3 pt-8">
             <div className="flex gap-3">
               <button onClick={prevSlide} className="p-4 bg-surface rounded-2xl border border-white/5 text-white hover:bg-primary hover:text-background transition-all">
                 <ChevronRight size={24} />
@@ -126,8 +126,8 @@ const Presentation: React.FC = () => {
         {/* Right Side: Visual representation */}
         <div className="hidden lg:flex justify-center items-center animate-in zoom-in fade-in duration-1000">
           <div className="relative w-full aspect-square max-w-md">
-            <div className={`absolute inset-0 bg-gradient-to-br ${currentSlide.color} rounded-[60px] opacity-20 blur-[80px] animate-pulse`} />
-            <div className="relative bg-surface rounded-[60px] border border-white/10 p-6 sm:p-10 shadow-2xl flex items-center justify-center">
+            <div className={`absolute inset-0 bg-gradient-to-br ${currentSlide.color} rounded-3xl opacity-20 blur-[80px] animate-pulse`} />
+            <div className="relative bg-surface rounded-3xl border border-white/10 p-4 sm:p-6 shadow-2xl flex items-center justify-center">
               <currentSlide.icon size={200} className={`text-transparent bg-gradient-to-br ${currentSlide.color} bg-clip-text opacity-80`} />
 
               {/* Floating icons */}
@@ -159,7 +159,7 @@ const Presentation: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex gap-8 opacity-50">
+          <div className="flex gap-4 opacity-50">
             <div className="flex items-center gap-2 text-white font-bold text-xs"><Layers size={14} /> v2.5.0</div>
             <div className="flex items-center gap-2 text-white font-bold text-xs"><Copyright size={14} /> 2025 All Rights Reserved</div>
           </div>

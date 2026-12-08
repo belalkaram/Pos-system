@@ -72,7 +72,7 @@ const PrintBarcode: React.FC = () => {
                 <span className="text-secondary">{language === 'ar' ? `تم تحديد ${selected.length} صنف` : `${selected.length} items selected`}</span>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 lg:grid-cols-6 gap-4">
                 {filtered.map(item => (
                     <div key={item.id} onClick={() => toggleSelect(item.id)} className={`bg-surface p-4 rounded-2xl border cursor-pointer transition-all ${selected.includes(item.id) ? 'border-primary bg-primary/5' : 'border-cardAccent hover:border-primary/40'}`}>
                         <div className="flex justify-between items-start mb-2">{selected.includes(item.id) ? <CheckSquare size={18} className="text-primary" /> : <Square size={18} className="text-secondary/50" />}</div>

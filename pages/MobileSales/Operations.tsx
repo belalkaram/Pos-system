@@ -130,9 +130,9 @@ const Operations: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'العمليات' : 'Operations'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -141,7 +141,7 @@ const Operations: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'عملية جديدة' : 'New'}</button>
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'عملية جديدة' : 'New'}</button>
                     <div className="relative">
                         <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
                         <input
@@ -149,7 +149,7 @@ const Operations: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
                         />
                     </div>
 
@@ -157,11 +157,11 @@ const Operations: React.FC = () => {
                         type="date"
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
                     <select
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
                     >
@@ -174,48 +174,48 @@ const Operations: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <ShoppingCart className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي العمليات' : 'Total'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{stats.total}</p>
+                            <p className="text-xl font-black text-textPrimary">{stats.total}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <Clock className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'قيد التوصيل' : 'Pending'}</p>
-                            <p className="text-2xl font-black text-primary">{stats.pending}</p>
+                            <p className="text-xl font-black text-primary">{stats.pending}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <CheckCircle className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'تم التسليم' : 'Delivered'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.delivered}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.delivered}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <DollarSign className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المبيعات' : 'Total Sales'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{stats.totalSales.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-accentBlue">{stats.totalSales.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
@@ -226,18 +226,18 @@ const Operations: React.FC = () => {
                 <table className="w-full min-w-[640px]">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'السيارة' : 'Vehicle'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العميل' : 'Customer'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الأصناف' : 'Items'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'السيارة' : 'Vehicle'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العميل' : 'Customer'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الأصناف' : 'Items'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredOperations.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-6 sm:p-10 text-center">
+                                <td colSpan={6} className="p-4 sm:p-6 text-center">
                                     <ShoppingCart size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد عمليات لهذا اليوم' : 'No operations for this day'}</p>
                                 </td>
@@ -245,7 +245,7 @@ const Operations: React.FC = () => {
                         ) : (
                             filteredOperations.map(op => (
                                 <tr key={op.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                                                 <Car className="text-primary" size={18} />
@@ -256,20 +256,20 @@ const Operations: React.FC = () => {
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex items-center gap-2">
                                             <User size={14} className="text-secondary" />
                                             <span className="font-bold text-textPrimary">{op.customerName}</span>
                                         </div>
                                     </td>
-                                    <td className="p-5 text-center"><span className="font-black text-textPrimary">{op.items.length}</span></td>
-                                    <td className="p-5"><span className="font-black text-primary">{op.total.toLocaleString()} {currency}</span></td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3 text-center"><span className="font-black text-textPrimary">{op.items.length}</span></td>
+                                    <td className="p-3"><span className="font-black text-primary">{op.total.toLocaleString()} {currency}</span></td>
+                                    <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(op.status)}`}>
                                             {getStatusName(op.status)}
                                         </span>
                                     </td>
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             {op.status === 'pending' && (
                                                 <>
@@ -298,35 +298,35 @@ const Operations: React.FC = () => {
                 </table>
             </div>
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-4 sm:p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 max-h-[90vh] overflow-y-auto">
-                        <div className="flex justify-between items-center mb-6"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={28} /></button></div>
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 sm:p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90vh] overflow-y-auto">
+                        <div className="flex justify-between items-center mb-6"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                         <div className="space-y-4">
-                            <select aria-label="السيارة" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
+                            <select aria-label="السيارة" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
                                 <option value="">اختر السيارة...</option>
                                 {vehicles.map(v => <option key={v.id} value={v.id}>{v.plateNumber} - {v.model}</option>)}
                             </select>
-                            <select aria-label="العميل" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
+                            <select aria-label="العميل" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
                                 <option value="">عميل نقدي</option>
                                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </select>
                             <div className="flex gap-3">
-                                <button onClick={() => setForm({ ...form, paymentMethod: 'cash' })} className={`flex-1 py-3 rounded-xl font-black ${form.paymentMethod === 'cash' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>نقدي</button>
-                                <button onClick={() => setForm({ ...form, paymentMethod: 'credit' })} className={`flex-1 py-3 rounded-xl font-black ${form.paymentMethod === 'credit' ? 'bg-primary text-background' : 'bg-background border border-cardAccent text-secondary'}`}>آجل</button>
+                                <button onClick={() => setForm({ ...form, paymentMethod: 'cash' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'cash' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>نقدي</button>
+                                <button onClick={() => setForm({ ...form, paymentMethod: 'credit' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'credit' ? 'bg-primary text-background' : 'bg-background border border-cardAccent text-secondary'}`}>آجل</button>
                             </div>
                             {form.lines.map((l, i) => (
                                 <div key={i} className="flex gap-2">
-                                    <select aria-label="الصنف" className="flex-1 p-3 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
+                                    <select aria-label="الصنف" className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
                                         <option value="">الصنف...</option>
                                         {menuItems.map(m => <option key={m.id} value={m.id}>{m.nameAr}</option>)}
                                     </select>
-                                    <input aria-label="الكمية" type="number" min={1} className="w-24 p-3 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
+                                    <input aria-label="الكمية" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
                                     {form.lines.length > 1 && <button onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })} className="text-red-500 px-1"><XCircle size={20} /></button>}
                                 </div>
                             ))}
                             <button onClick={() => setForm({ ...form, lines: [...form.lines, { itemId: '', qty: 1 }] })} className="text-primary font-black text-sm">+ صنف آخر</button>
                             {(() => { const e = estimate(form.customerId || undefined, form.lines.filter(l => l.itemId && l.qty > 0), form.paymentMethod); return e.ok ? <p className="text-center font-black text-primary">الإجمالي: {e.order.total.toLocaleString()} {currency}</p> : null; })()}
-                            <button onClick={handleCreate} className="w-full bg-primary text-background py-4 rounded-2xl font-black text-lg glow-primary">حفظ العملية</button>
+                            <button onClick={handleCreate} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black text-sm glow-primary">حفظ العملية</button>
                         </div>
                     </div>
                 </div>

@@ -71,9 +71,9 @@ const SalesTeamDashboard: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'لوحة فريق المبيعات' : 'Sales Team Dashboard'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -104,57 +104,57 @@ const SalesTeamDashboard: React.FC = () => {
             </div>
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <Users className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'عدد المندوبين' : 'Total Agents'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{stats.totalAgents}</p>
+                            <p className="text-xl font-black text-textPrimary">{stats.totalAgents}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <Target className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الأهداف' : 'Total Targets'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{stats.totalTarget.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-accentBlue">{stats.totalTarget.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <TrendingUp className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المحقق' : 'Total Achieved'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.totalAchieved.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.totalAchieved.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <DollarSign className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي العمولات' : 'Total Commission'}</p>
-                            <p className="text-2xl font-black text-primary">{stats.totalCommission.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-primary">{stats.totalCommission.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
             </div>
 
             {/* Achievement Rate & Top Agent */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* معدل الإنجاز */}
-                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent">
                     <h3 className="font-black text-textPrimary text-lg mb-6">
                         {language === 'ar' ? 'معدل تحقيق الأهداف' : 'Achievement Rate'}
                     </h3>
@@ -171,21 +171,21 @@ const SalesTeamDashboard: React.FC = () => {
                                 />
                             </svg>
                             <div className="absolute inset-0 flex items-center justify-center">
-                                <span className="text-4xl font-black text-textPrimary">{stats.achievementRate}%</span>
+                                <span className="text-2xl font-black text-textPrimary">{stats.achievementRate}%</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* أفضل مندوب */}
-                <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent">
                     <h3 className="font-black text-textPrimary text-lg mb-6 flex items-center gap-2">
                         <Award className="text-primary" size={20} />
                         {language === 'ar' ? 'أفضل مندوب' : 'Top Agent'}
                     </h3>
                     {topAgent && (
-                        <div className="flex items-center gap-6">
-                            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-primary/50 flex items-center justify-center font-black text-3xl text-background">
+                        <div className="flex items-center gap-3">
+                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-primary/50 flex items-center justify-center font-black text-2xl text-background">
                                 {topAgent.name.charAt(0)}
                             </div>
                             <div className="flex-1">
@@ -209,7 +209,7 @@ const SalesTeamDashboard: React.FC = () => {
 
             {/* Agents List */}
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                <div className="p-6 border-b border-cardAccent bg-background/30">
+                <div className="p-4 border-b border-cardAccent bg-background/30">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'أداء المندوبين' : 'Agent Performance'}
                     </h3>
@@ -217,11 +217,11 @@ const SalesTeamDashboard: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المندوب' : 'Agent'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهدف' : 'Target'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المحقق' : 'Achieved'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النسبة' : 'Rate'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العمولة' : 'Commission'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المندوب' : 'Agent'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهدف' : 'Target'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المحقق' : 'Achieved'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النسبة' : 'Rate'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'العمولة' : 'Commission'}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -229,7 +229,7 @@ const SalesTeamDashboard: React.FC = () => {
                             const rate = agent.target > 0 ? (agent.achieved / agent.target) * 100 : 0;
                             return (
                                 <tr key={agent.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center font-black text-lg text-primary border border-primary/20">
                                                 {agent.name.charAt(0)}
@@ -240,9 +240,9 @@ const SalesTeamDashboard: React.FC = () => {
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="p-5"><span className="font-bold text-secondary">{agent.target.toLocaleString()} {currency}</span></td>
-                                    <td className="p-5"><span className="font-black text-accentGreen">{agent.achieved.toLocaleString()} {currency}</span></td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3"><span className="font-bold text-secondary">{agent.target.toLocaleString()} {currency}</span></td>
+                                    <td className="p-3"><span className="font-black text-accentGreen">{agent.achieved.toLocaleString()} {currency}</span></td>
+                                    <td className="p-3 text-center">
                                         <div className="flex items-center justify-center gap-2">
                                             <div className="w-20 h-2 bg-cardAccent rounded-full overflow-hidden">
                                                 <div
@@ -255,7 +255,7 @@ const SalesTeamDashboard: React.FC = () => {
                                             </span>
                                         </div>
                                     </td>
-                                    <td className="p-5"><span className="font-black text-primary">{agent.commission.toLocaleString()} {currency}</span></td>
+                                    <td className="p-3"><span className="font-black text-primary">{agent.commission.toLocaleString()} {currency}</span></td>
                                 </tr>
                             );
                         })}

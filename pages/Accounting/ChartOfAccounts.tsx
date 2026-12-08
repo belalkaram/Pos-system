@@ -206,7 +206,7 @@ const ChartOfAccounts: React.FC = () => {
         return (
             <div key={account.id}>
                 <div
-                    className={`flex items-center gap-3 py-3 px-4 hover:bg-background/50 transition-colors rounded-xl group`}
+                    className={`flex items-center gap-2 sm:gap-3 py-2.5 px-2 sm:px-4 hover:bg-background/50 transition-colors rounded-xl group`}
                     style={{ paddingRight: `${account.level * 24 + 16}px` }}
                 >
                     <button
@@ -263,9 +263,9 @@ const ChartOfAccounts: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'شجرة الحسابات' : 'Chart of Accounts'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -281,7 +281,7 @@ const ChartOfAccounts: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
                         />
                     </div>
 
@@ -294,7 +294,7 @@ const ChartOfAccounts: React.FC = () => {
                         </button>
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'إضافة حساب' : 'Add Account'}
                     </button>
@@ -304,34 +304,34 @@ const ChartOfAccounts: React.FC = () => {
             {/* Stats */}
             <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
-                    <p className="text-2xl font-black text-textPrimary">{stats.total}</p>
+                    <p className="text-xl font-black text-textPrimary">{stats.total}</p>
                     <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'إجمالي' : 'Total'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
-                    <p className="text-2xl font-black text-accentBlue">{stats.assets}</p>
+                    <p className="text-xl font-black text-accentBlue">{stats.assets}</p>
                     <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'أصول' : 'Assets'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
-                    <p className="text-2xl font-black text-red-500">{stats.liabilities}</p>
+                    <p className="text-xl font-black text-red-500">{stats.liabilities}</p>
                     <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'خصوم' : 'Liabilities'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
-                    <p className="text-2xl font-black text-purple-500">{stats.equity}</p>
+                    <p className="text-xl font-black text-purple-500">{stats.equity}</p>
                     <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'ملكية' : 'Equity'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
-                    <p className="text-2xl font-black text-accentGreen">{stats.revenue}</p>
+                    <p className="text-xl font-black text-accentGreen">{stats.revenue}</p>
                     <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'إيرادات' : 'Revenue'}</p>
                 </div>
                 <div className="bg-surface p-4 rounded-2xl border border-cardAccent text-center">
-                    <p className="text-2xl font-black text-primary">{stats.expenses}</p>
+                    <p className="text-xl font-black text-primary">{stats.expenses}</p>
                     <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'مصروفات' : 'Expenses'}</p>
                 </div>
             </div>
 
             {/* Tree View */}
             {viewMode === 'tree' && (
-                <div className="bg-surface rounded-3xl border border-cardAccent p-6">
+                <div className="bg-surface rounded-3xl border border-cardAccent p-4">
                     {buildTree(null).map(account => renderTreeItem(account))}
                 </div>
             )}
@@ -342,25 +342,25 @@ const ChartOfAccounts: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكود' : 'Code'}</th>
-                                <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
-                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المستوى' : 'Level'}</th>
-                                <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكود' : 'Code'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المستوى' : 'Level'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {filteredAccounts.sort((a, b) => a.code.localeCompare(b.code)).map(account => (
                                 <tr key={account.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5"><span className="font-bold text-secondary">{account.code}</span></td>
-                                    <td className="p-5"><span className="font-black text-textPrimary">{language === 'ar' ? account.nameAr : account.nameEn}</span></td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3"><span className="font-bold text-secondary">{account.code}</span></td>
+                                    <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? account.nameAr : account.nameEn}</span></td>
+                                    <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
                                             {getTypeName(account.type)}
                                         </span>
                                     </td>
-                                    <td className="p-5 text-center"><span className="font-bold text-secondary">{account.level}</span></td>
-                                    <td className="p-5">
+                                    <td className="p-3 text-center"><span className="font-bold text-secondary">{account.level}</span></td>
+                                    <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
                                             <button onClick={() => handleDelete(account.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
@@ -375,14 +375,14 @@ const ChartOfAccounts: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {editingAccount ? (language === 'ar' ? 'تعديل الحساب' : 'Edit Account') : (language === 'ar' ? 'إضافة حساب جديد' : 'Add New Account')}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -393,7 +393,7 @@ const ChartOfAccounts: React.FC = () => {
                                         {language === 'ar' ? 'كود الحساب' : 'Account Code'} *
                                     </label>
                                     <input
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.code}
                                         onChange={e => setFormData({ ...formData, code: e.target.value })}
                                         placeholder="111"
@@ -404,7 +404,7 @@ const ChartOfAccounts: React.FC = () => {
                                         {language === 'ar' ? 'نوع الحساب' : 'Account Type'} *
                                     </label>
                                     <select
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.type}
                                         onChange={e => setFormData({ ...formData, type: e.target.value as Account['type'] })}
                                     >
@@ -422,7 +422,7 @@ const ChartOfAccounts: React.FC = () => {
                                     {language === 'ar' ? 'اسم الحساب (عربي)' : 'Account Name (Arabic)'} *
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.nameAr}
                                     onChange={e => setFormData({ ...formData, nameAr: e.target.value })}
                                 />
@@ -433,7 +433,7 @@ const ChartOfAccounts: React.FC = () => {
                                     {language === 'ar' ? 'اسم الحساب (إنجليزي)' : 'Account Name (English)'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.nameEn}
                                     onChange={e => setFormData({ ...formData, nameEn: e.target.value })}
                                 />
@@ -444,7 +444,7 @@ const ChartOfAccounts: React.FC = () => {
                                     {language === 'ar' ? 'الحساب الأب' : 'Parent Account'}
                                 </label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.parentId || ''}
                                     onChange={e => setFormData({ ...formData, parentId: e.target.value || null })}
                                 >
@@ -457,7 +457,7 @@ const ChartOfAccounts: React.FC = () => {
 
                             <button
                                 onClick={editingAccount ? handleEdit : handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {editingAccount ? (language === 'ar' ? 'حفظ التعديلات' : 'Save Changes') : (language === 'ar' ? 'إضافة الحساب' : 'Add Account')}
                             </button>

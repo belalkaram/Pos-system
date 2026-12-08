@@ -131,18 +131,18 @@ const Sales: React.FC = () => {
             {/* Header Area */}
             <div className="flex flex-wrap gap-3 justify-between items-center no-print">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{t('salesHistory')}</h2>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('salesHistory')}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">تتبع وتحليل العمليات بدقة متناهية</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                     <button
                         onClick={() => setShowFilters(!showFilters)}
-                        className={`flex items-center gap-2 px-5 py-3 rounded-2xl border transition-all font-black text-sm ${showFilters ? 'bg-primary/20 border-primary text-primary' : 'bg-surface border-cardAccent text-secondary hover:text-textPrimary'}`}
+                        className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl border transition-all font-black text-sm ${showFilters ? 'bg-primary/20 border-primary text-primary' : 'bg-surface border-cardAccent text-secondary hover:text-textPrimary'}`}
                     >
                         <Filter size={18} /> {showFilters ? 'إخفاء الفلاتر' : 'تفعيل الفلترة'}
                     </button>
                     {userRole !== 'cashier' && (
-                        <button onClick={handleExportExcel} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-3 rounded-2xl hover:text-textPrimary hover:bg-accentGreen/10 hover:border-accentGreen/30 transition-all font-black text-sm">
+                        <button onClick={handleExportExcel} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-2.5 rounded-2xl hover:text-textPrimary hover:bg-accentGreen/10 hover:border-accentGreen/30 transition-all font-black text-sm">
                             <FileDown size={18} className="text-accentGreen" /> {t('export')}
                         </button>
                     )}
@@ -151,7 +151,7 @@ const Sales: React.FC = () => {
 
             {/* Advanced Filter Panel */}
             {showFilters && (
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent shadow-2xl space-y-6 no-print animate-in slide-in-from-top-4 duration-500">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Search */}
                         <div className="space-y-2">
@@ -245,21 +245,21 @@ const Sales: React.FC = () => {
 
             {/* Dynamic Statistics Cards */}
             {userRole !== 'cashier' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 no-print">
-                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 no-print">
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group">
                         <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي مبيعات الفلترة</p>
-                        <h3 className="text-xl sm:text-2xl font-black text-accentGreen group-hover:scale-105 transition-transform duration-500">{totalGross.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
-                        <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-accentGreen/10 rounded-full blur-2xl group-hover:bg-accentGreen/20 transition-all" />
+                        <h3 className="text-xl sm:text-xl font-black text-accentGreen group-hover:scale-105 transition-transform duration-500">{totalGross.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
+                        <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-accentGreen/10 rounded-full blur-2xl group-hover:bg-accentGreen/20 transition-all" />
                     </div>
-                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group">
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group">
                         <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">ضريبة القيمة المضافة</p>
-                        <h3 className="text-xl sm:text-2xl font-black text-red-500 group-hover:scale-105 transition-transform duration-500">{totalTax.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
-                        <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-red-500/10 rounded-full blur-2xl group-hover:bg-red-500/20 transition-all" />
+                        <h3 className="text-xl sm:text-xl font-black text-red-500 group-hover:scale-105 transition-transform duration-500">{totalTax.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
+                        <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-red-500/10 rounded-full blur-2xl group-hover:bg-red-500/20 transition-all" />
                     </div>
-                    <div className="bg-surface p-5 sm:p-8 rounded-3xl border border-cardAccent relative overflow-hidden group">
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group">
                         <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي الربح المفلتر</p>
-                        <h3 className="text-xl sm:text-2xl font-black text-primary group-hover:scale-105 transition-transform duration-500">{totalNet.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
-                        <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all" />
+                        <h3 className="text-xl sm:text-xl font-black text-primary group-hover:scale-105 transition-transform duration-500">{totalNet.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
+                        <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all" />
                     </div>
                 </div>
             )}
@@ -270,12 +270,12 @@ const Sales: React.FC = () => {
                     <table className="w-full text-sm text-right">
                         <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                             <tr>
-                                <th className="px-8 py-6 font-black tracking-widest">رقم الطلب</th>
-                                <th className="px-8 py-6 font-black tracking-widest text-center">المسؤول</th>
-                                <th className="px-8 py-6 font-black tracking-widest">التفاصيل</th>
-                                <th className="px-8 py-6 font-black tracking-widest text-center">نوع الخدمة</th>
-                                <th className="px-8 py-6 font-black tracking-widest text-left">{t('total')}</th>
-                                <th className="px-8 py-6 font-black tracking-widest text-left">{t('action')}</th>
+                                <th className="px-5 py-3 font-black tracking-widest">رقم الطلب</th>
+                                <th className="px-5 py-3 font-black tracking-widest text-center">المسؤول</th>
+                                <th className="px-5 py-3 font-black tracking-widest">التفاصيل</th>
+                                <th className="px-5 py-3 font-black tracking-widest text-center">نوع الخدمة</th>
+                                <th className="px-5 py-3 font-black tracking-widest text-left">{t('total')}</th>
+                                <th className="px-5 py-3 font-black tracking-widest text-left">{t('action')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-cardAccent">
@@ -292,12 +292,12 @@ const Sales: React.FC = () => {
                             ) : (
                                 filteredOrders.map(order => (
                                     <tr key={order.id} className="hover:bg-background/40 transition-colors group">
-                                        <td className="px-8 py-6">
+                                        <td className="px-5 py-3">
                                             <div className="flex flex-col">
                                                 <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg font-black text-sm w-fit">#{order.id}</span>
                                             </div>
                                         </td>
-                                        <td className="px-8 py-6 text-center">
+                                        <td className="px-5 py-3 text-center">
                                             <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background/50 rounded-xl border border-cardAccent">
                                                 <User size={14} className="text-primary" />
                                                 <div className="text-xs text-textPrimary">
@@ -306,7 +306,7 @@ const Sales: React.FC = () => {
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-8 py-6">
+                                        <td className="px-5 py-3">
                                             <div className="flex items-center gap-3">
                                                 <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center text-secondary border border-cardAccent group-hover:border-primary/30 transition-all"><Calendar size={18} /></div>
                                                 <div>
@@ -315,16 +315,16 @@ const Sales: React.FC = () => {
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-8 py-6 text-center">
+                                        <td className="px-5 py-3 text-center">
                                             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-background/50 rounded-xl border border-cardAccent">
                                                 {order.type === 'dine-in' ? <Utensils size={14} className="text-accentBlue" /> : order.type === 'takeaway' ? <ShoppingBag size={14} className="text-primary" /> : <Bike size={14} className="text-accentGreen" />}
                                                 <span className="text-xs font-black text-textPrimary">{t(order.type)}</span>
                                             </div>
                                         </td>
-                                        <td className="px-8 py-6 text-left">
+                                        <td className="px-5 py-3 text-left">
                                             <span className="text-lg font-black text-textPrimary">{order.total.toLocaleString()} <span className="text-xs opacity-40">{currency}</span></span>
                                         </td>
-                                        <td className="px-8 py-6">
+                                        <td className="px-5 py-3">
                                             <div className="flex justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                 <button onClick={() => handleViewAction(order)} className="p-3 bg-background border border-cardAccent text-secondary hover:text-textPrimary rounded-xl transition-all shadow-sm" title="معاينة"><Eye size={18} /></button>
                                                 <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title="طباعة"><Printer size={18} /></button>

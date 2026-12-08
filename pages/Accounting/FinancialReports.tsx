@@ -102,9 +102,9 @@ const FinancialReports: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'التقارير المالية' : 'Financial Reports'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -117,14 +117,14 @@ const FinancialReports: React.FC = () => {
                         type="date"
                         value={dateRange.from}
                         onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
                     <input
                         type="date"
                         value={dateRange.to}
                         onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
                 </div>
             </div>
@@ -135,7 +135,7 @@ const FinancialReports: React.FC = () => {
                     <button
                         key={report.id}
                         onClick={() => setSelectedReport(report.id)}
-                        className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-sm transition-all ${selectedReport === report.id
+                        className={`flex items-center gap-2 px-6 py-2.5 rounded-2xl font-black text-sm transition-all ${selectedReport === report.id
                             ? 'bg-primary text-background glow-primary'
                             : 'bg-surface border border-cardAccent text-secondary hover:border-primary/40'
                             }`}
@@ -147,48 +147,48 @@ const FinancialReports: React.FC = () => {
             </div>
 
             {/* Quick Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <TrendingUp className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المبيعات' : 'Total Sales'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{financialData.totalSales.toLocaleString()}</p>
+                            <p className="text-xl font-black text-accentGreen">{financialData.totalSales.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <DollarSign className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الربح' : 'Gross Profit'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{financialData.grossProfit.toLocaleString()}</p>
+                            <p className="text-xl font-black text-accentBlue">{financialData.grossProfit.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <TrendingDown className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المصروفات' : 'Expenses'}</p>
-                            <p className="text-2xl font-black text-red-500">{financialData.expenses.toLocaleString()}</p>
+                            <p className="text-xl font-black text-red-500">{financialData.expenses.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${financialData.netProfit >= 0 ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>
+                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${financialData.netProfit >= 0 ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>
                             <DollarSign className={financialData.netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'} size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'صافي الربح' : 'Net Profit'}</p>
-                            <p className={`text-2xl font-black ${financialData.netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>
+                            <p className={`text-xl font-black ${financialData.netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>
                                 {financialData.netProfit.toLocaleString()}
                             </p>
                         </div>
@@ -200,13 +200,13 @@ const FinancialReports: React.FC = () => {
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 {/* Income Statement */}
                 {selectedReport === 'income' && (
-                    <div className="p-5 sm:p-8">
+                    <div className="p-3 sm:p-5">
                         <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
                             {language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}
                         </h3>
                         <div className="max-w-2xl mx-auto space-y-4">
                             {/* Revenue Section */}
-                            <div className="bg-background rounded-2xl p-6 border border-cardAccent">
+                            <div className="bg-background rounded-2xl p-4 border border-cardAccent">
                                 <h4 className="font-black text-primary mb-4">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</h4>
                                 <div className="space-y-3">
                                     <div className="flex justify-between">
@@ -221,7 +221,7 @@ const FinancialReports: React.FC = () => {
                             </div>
 
                             {/* COGS Section */}
-                            <div className="bg-background rounded-2xl p-6 border border-cardAccent">
+                            <div className="bg-background rounded-2xl p-4 border border-cardAccent">
                                 <h4 className="font-black text-red-500 mb-4">{language === 'ar' ? 'تكلفة المبيعات' : 'Cost of Goods Sold'}</h4>
                                 <div className="space-y-3">
                                     <div className="flex justify-between">
@@ -232,7 +232,7 @@ const FinancialReports: React.FC = () => {
                             </div>
 
                             {/* Gross Profit */}
-                            <div className="bg-accentBlue/10 rounded-2xl p-6 border border-accentBlue/20">
+                            <div className="bg-accentBlue/10 rounded-2xl p-4 border border-accentBlue/20">
                                 <div className="flex justify-between font-black text-lg">
                                     <span className="text-accentBlue">{language === 'ar' ? 'إجمالي الربح' : 'Gross Profit'}</span>
                                     <span className="text-accentBlue">{financialData.grossProfit.toLocaleString()} {currency}</span>
@@ -241,7 +241,7 @@ const FinancialReports: React.FC = () => {
                             </div>
 
                             {/* Expenses */}
-                            <div className="bg-background rounded-2xl p-6 border border-cardAccent">
+                            <div className="bg-background rounded-2xl p-4 border border-cardAccent">
                                 <h4 className="font-black text-red-500 mb-4">{language === 'ar' ? 'المصروفات التشغيلية' : 'Operating Expenses'}</h4>
                                 <div className="flex justify-between">
                                     <span className="text-textPrimary">{language === 'ar' ? 'إجمالي المصروفات' : 'Total Expenses'}</span>
@@ -250,7 +250,7 @@ const FinancialReports: React.FC = () => {
                             </div>
 
                             {/* Net Profit */}
-                            <div className={`rounded-2xl p-6 border ${financialData.netProfit >= 0 ? 'bg-accentGreen/10 border-accentGreen/20' : 'bg-red-500/10 border-red-500/20'}`}>
+                            <div className={`rounded-2xl p-4 border ${financialData.netProfit >= 0 ? 'bg-accentGreen/10 border-accentGreen/20' : 'bg-red-500/10 border-red-500/20'}`}>
                                 <div className="flex justify-between font-black text-xl">
                                     <span className={financialData.netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'}>
                                         {language === 'ar' ? 'صافي الربح' : 'Net Profit'}
@@ -269,13 +269,13 @@ const FinancialReports: React.FC = () => {
 
                 {/* Balance Sheet */}
                 {selectedReport === 'balance' && (
-                    <div className="p-5 sm:p-8">
+                    <div className="p-3 sm:p-5">
                         <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
                             {language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}
                         </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-4xl mx-auto">
                             {/* Assets */}
-                            <div className="bg-background rounded-2xl p-6 border border-cardAccent">
+                            <div className="bg-background rounded-2xl p-4 border border-cardAccent">
                                 <h4 className="font-black text-accentGreen mb-4 text-lg">{language === 'ar' ? 'الأصول' : 'Assets'}</h4>
                                 <div className="space-y-4">
                                     <div>
@@ -301,7 +301,7 @@ const FinancialReports: React.FC = () => {
                             </div>
 
                             {/* Liabilities */}
-                            <div className="bg-background rounded-2xl p-6 border border-cardAccent">
+                            <div className="bg-background rounded-2xl p-4 border border-cardAccent">
                                 <h4 className="font-black text-red-500 mb-4 text-lg">{language === 'ar' ? 'الالتزامات' : 'Liabilities'}</h4>
                                 <div className="space-y-4">
                                     <div>
@@ -325,12 +325,12 @@ const FinancialReports: React.FC = () => {
 
                 {/* Cash Flow */}
                 {selectedReport === 'cashflow' && (
-                    <div className="p-5 sm:p-8">
+                    <div className="p-3 sm:p-5">
                         <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
                             {language === 'ar' ? 'التدفقات النقدية' : 'Cash Flow Statement'}
                         </h3>
                         <div className="max-w-2xl mx-auto space-y-4">
-                            <div className="bg-background rounded-2xl p-6 border border-cardAccent">
+                            <div className="bg-background rounded-2xl p-4 border border-cardAccent">
                                 <h4 className="font-black text-primary mb-4">{language === 'ar' ? 'التدفقات من الأنشطة التشغيلية' : 'Operating Activities'}</h4>
                                 <div className="space-y-3">
                                     <div className="flex justify-between">

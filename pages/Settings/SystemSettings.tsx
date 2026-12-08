@@ -27,35 +27,35 @@ const SystemSettings: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             <div className="flex flex-wrap gap-3 justify-between items-center">
-                <h2 className="text-xl sm:text-2xl font-black text-textPrimary">{language === 'ar' ? 'إعدادات النظام' : 'System Settings'}</h2>
-                <button onClick={handleSave} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm"><Save size={20} />{language === 'ar' ? 'حفظ' : 'Save'}</button>
+                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إعدادات النظام' : 'System Settings'}</h2>
+                <button onClick={handleSave} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Save size={20} />{language === 'ar' ? 'حفظ' : 'Save'}</button>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <h3 className="font-black text-textPrimary mb-4 flex items-center gap-2"><Globe size={20} className="text-primary" />{language === 'ar' ? 'معلومات المنشأة' : 'Business Info'}</h3>
                     <div className="space-y-4">
-                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'اسم المنشأة (عربي)' : 'Business Name (AR)'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameAr} onChange={e => setFormData({ ...formData, restaurantNameAr: e.target.value })} /></div>
-                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'اسم المنشأة (إنجليزي)' : 'Business Name (EN)'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameEn} onChange={e => setFormData({ ...formData, restaurantNameEn: e.target.value })} /></div>
-                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رقم الهاتف' : 'Phone'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} /></div>
-                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العنوان' : 'Address'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.addressAr} onChange={e => setFormData({ ...formData, addressAr: e.target.value })} /></div>
+                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'اسم المنشأة (عربي)' : 'Business Name (AR)'}</label><input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameAr} onChange={e => setFormData({ ...formData, restaurantNameAr: e.target.value })} /></div>
+                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'اسم المنشأة (إنجليزي)' : 'Business Name (EN)'}</label><input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameEn} onChange={e => setFormData({ ...formData, restaurantNameEn: e.target.value })} /></div>
+                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رقم الهاتف' : 'Phone'}</label><input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} /></div>
+                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العنوان' : 'Address'}</label><input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.addressAr} onChange={e => setFormData({ ...formData, addressAr: e.target.value })} /></div>
                     </div>
                 </div>
 
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <h3 className="font-black text-textPrimary mb-4 flex items-center gap-2"><Palette size={20} className="text-primary" />{language === 'ar' ? 'إعدادات العملة والضريبة' : 'Currency & Tax'}</h3>
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
-                            <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العملة (عربي)' : 'Currency (AR)'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyAr} onChange={e => setFormData({ ...formData, currencyAr: e.target.value })} /></div>
-                            <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العملة (إنجليزي)' : 'Currency (EN)'}</label><input className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyEn} onChange={e => setFormData({ ...formData, currencyEn: e.target.value })} /></div>
+                            <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العملة (عربي)' : 'Currency (AR)'}</label><input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyAr} onChange={e => setFormData({ ...formData, currencyAr: e.target.value })} /></div>
+                            <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'العملة (إنجليزي)' : 'Currency (EN)'}</label><input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyEn} onChange={e => setFormData({ ...formData, currencyEn: e.target.value })} /></div>
                         </div>
-                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'نسبة الضريبة (%)' : 'Tax Rate (%)'}</label><input type="number" className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.taxRate} onChange={e => setFormData({ ...formData, taxRate: Number(e.target.value) })} /></div>
+                        <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'نسبة الضريبة (%)' : 'Tax Rate (%)'}</label><input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.taxRate} onChange={e => setFormData({ ...formData, taxRate: Number(e.target.value) })} /></div>
                     </div>
                 </div>
 
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent lg:col-span-2">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent lg:col-span-2">
                     <h3 className="font-black text-textPrimary mb-4 flex items-center gap-2"><Printer size={20} className="text-primary" />{language === 'ar' ? 'إعدادات الطباعة' : 'Print Settings'}</h3>
-                    <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'تذييل الفاتورة' : 'Receipt Footer'}</label><textarea className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold h-24" value={formData.receiptFooter} onChange={e => setFormData({ ...formData, receiptFooter: e.target.value })} /></div>
+                    <div><label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'تذييل الفاتورة' : 'Receipt Footer'}</label><textarea className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold h-24" value={formData.receiptFooter} onChange={e => setFormData({ ...formData, receiptFooter: e.target.value })} /></div>
                 </div>
             </div>
         </div>

@@ -147,9 +147,9 @@ const ManufacturingOrders: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'أوامر التصنيع' : 'Manufacturing Orders'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -165,12 +165,12 @@ const ManufacturingOrders: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
                         />
                     </div>
 
                     <select
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
                     >
@@ -180,7 +180,7 @@ const ManufacturingOrders: React.FC = () => {
                         <option value="completed">{language === 'ar' ? 'مكتمل' : 'Completed'}</option>
                     </select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'أمر جديد' : 'New Order'}
                     </button>
@@ -188,48 +188,48 @@ const ManufacturingOrders: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <ClipboardList className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الأوامر' : 'Total Orders'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{stats.total}</p>
+                            <p className="text-xl font-black text-textPrimary">{stats.total}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-secondary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-secondary/10 rounded-2xl flex items-center justify-center">
                             <Clock className="text-secondary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'قيد الانتظار' : 'Pending'}</p>
-                            <p className="text-2xl font-black text-secondary">{stats.pending}</p>
+                            <p className="text-xl font-black text-secondary">{stats.pending}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <Play className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'قيد التنفيذ' : 'In Progress'}</p>
-                            <p className="text-2xl font-black text-primary">{stats.inProgress}</p>
+                            <p className="text-xl font-black text-primary">{stats.inProgress}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <CheckCircle className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'مكتمل' : 'Completed'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.completed}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.completed}</p>
                         </div>
                     </div>
                 </div>
@@ -240,18 +240,18 @@ const ManufacturingOrders: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الأمر' : 'Order #'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الأمر' : 'Order #'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصفة' : 'Recipe'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكمية' : 'Qty'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredOrders.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-6 sm:p-10 text-center">
+                                <td colSpan={6} className="p-4 sm:p-6 text-center">
                                     <ClipboardList size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد أوامر' : 'No orders found'}</p>
                                 </td>
@@ -259,16 +259,16 @@ const ManufacturingOrders: React.FC = () => {
                         ) : (
                             filteredOrders.map(order => (
                                 <tr key={order.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5"><span className="font-black text-primary">{order.orderNumber}</span></td>
-                                    <td className="p-5"><span className="font-bold text-textPrimary">{order.recipeName}</span></td>
-                                    <td className="p-5 text-center"><span className="font-black text-textPrimary">{order.quantity}</span></td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3"><span className="font-black text-primary">{order.orderNumber}</span></td>
+                                    <td className="p-3"><span className="font-bold text-textPrimary">{order.recipeName}</span></td>
+                                    <td className="p-3 text-center"><span className="font-black text-textPrimary">{order.quantity}</span></td>
+                                    <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(order.status)}`}>
                                             {getStatusName(order.status)}
                                         </span>
                                     </td>
-                                    <td className="p-5"><span className="text-secondary font-bold">{new Date(order.createdAt).toLocaleDateString('ar-EG')}</span></td>
-                                    <td className="p-5">
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(order.createdAt).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             {order.status === 'pending' && (
                                                 <button onClick={() => updateStatus(order.id, 'in_progress')} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all" title={language === 'ar' ? 'بدء التنفيذ' : 'Start'}>
@@ -294,14 +294,14 @@ const ManufacturingOrders: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {language === 'ar' ? 'أمر تصنيع جديد' : 'New Manufacturing Order'}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -311,7 +311,7 @@ const ManufacturingOrders: React.FC = () => {
                                     {language === 'ar' ? 'الوصفة' : 'Recipe'} *
                                 </label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.recipeName}
                                     onChange={e => setFormData({ ...formData, recipeName: e.target.value })}
                                 >
@@ -328,7 +328,7 @@ const ManufacturingOrders: React.FC = () => {
                                 </label>
                                 <input
                                     type="number"
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.quantity}
                                     onChange={e => setFormData({ ...formData, quantity: Number(e.target.value) })}
                                     min={1}
@@ -340,7 +340,7 @@ const ManufacturingOrders: React.FC = () => {
                                     {language === 'ar' ? 'ملاحظات' : 'Notes'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
                                 />
@@ -348,7 +348,7 @@ const ManufacturingOrders: React.FC = () => {
 
                             <button
                                 onClick={handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {language === 'ar' ? 'إنشاء أمر التصنيع' : 'Create Order'}
                             </button>

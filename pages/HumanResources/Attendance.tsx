@@ -158,9 +158,9 @@ const Attendance: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'الحضور والانصراف' : 'Attendance'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -173,10 +173,10 @@ const Attendance: React.FC = () => {
                         type="date"
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
-                        className="bg-surface border border-cardAccent rounded-2xl py-3 px-4 text-sm font-bold text-textPrimary"
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'تسجيل حضور' : 'Record Attendance'}
                     </button>
@@ -184,48 +184,48 @@ const Attendance: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
                             <CheckCircle className="text-accentGreen" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'حاضرين' : 'Present'}</p>
-                            <p className="text-2xl font-black text-accentGreen">{stats.present}</p>
+                            <p className="text-xl font-black text-accentGreen">{stats.present}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <AlertCircle className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'متأخرين' : 'Late'}</p>
-                            <p className="text-2xl font-black text-primary">{stats.late}</p>
+                            <p className="text-xl font-black text-primary">{stats.late}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <XIcon className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'غائبين' : 'Absent'}</p>
-                            <p className="text-2xl font-black text-red-500">{stats.absent}</p>
+                            <p className="text-xl font-black text-red-500">{stats.absent}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <Calendar className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجازات' : 'On Leave'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{stats.leave}</p>
+                            <p className="text-xl font-black text-accentBlue">{stats.leave}</p>
                         </div>
                     </div>
                 </div>
@@ -233,7 +233,7 @@ const Attendance: React.FC = () => {
 
             {/* سجل الحضور اليوم */}
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                <div className="p-6 border-b border-cardAccent bg-background/30 flex justify-between items-center">
+                <div className="p-4 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'سجل الحضور' : 'Attendance Record'} - {new Date(selectedDate).toLocaleDateString('ar-EG')}
                     </h3>
@@ -244,18 +244,18 @@ const Attendance: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموظف' : 'Employee'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحضور' : 'Check In'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الانصراف' : 'Check Out'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموظف' : 'Employee'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحضور' : 'Check In'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الانصراف' : 'Check Out'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {/* الموظفين الحاضرين */}
                         {todayAttendance.map(record => (
                             <tr key={record.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                <td className="p-5">
+                                <td className="p-3">
                                     <div className="flex items-center gap-4">
                                         <div className="w-12 h-12 rounded-xl bg-accentGreen/10 flex items-center justify-center font-black text-lg text-accentGreen border border-accentGreen/20">
                                             {getEmployeeName(record.employeeId).charAt(0)}
@@ -263,18 +263,18 @@ const Attendance: React.FC = () => {
                                         <span className="font-black text-textPrimary">{getEmployeeName(record.employeeId)}</span>
                                     </div>
                                 </td>
-                                <td className="p-5 text-center">
+                                <td className="p-3 text-center">
                                     <span className="font-bold text-accentGreen">{record.checkIn || '-'}</span>
                                 </td>
-                                <td className="p-5 text-center">
+                                <td className="p-3 text-center">
                                     <span className="font-bold text-red-400">{record.checkOut || '-'}</span>
                                 </td>
-                                <td className="p-5 text-center">
+                                <td className="p-3 text-center">
                                     <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(record.status)}`}>
                                         {getStatusName(record.status)}
                                     </span>
                                 </td>
-                                <td className="p-5 text-center">
+                                <td className="p-3 text-center">
                                     {!record.checkOut && (
                                         <button
                                             onClick={() => quickCheckOut(record.id)}
@@ -290,7 +290,7 @@ const Attendance: React.FC = () => {
                         {/* الموظفين الغائبين */}
                         {absentEmployees.map(emp => (
                             <tr key={emp.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors bg-red-500/5">
-                                <td className="p-5">
+                                <td className="p-3">
                                     <div className="flex items-center gap-4">
                                         <div className="w-12 h-12 rounded-xl bg-red-500/10 flex items-center justify-center font-black text-lg text-red-500 border border-red-500/20">
                                             {getEmployeeDisplayName(emp).charAt(0)}
@@ -298,14 +298,14 @@ const Attendance: React.FC = () => {
                                         <span className="font-black text-textPrimary">{getEmployeeDisplayName(emp)}</span>
                                     </div>
                                 </td>
-                                <td className="p-5 text-center"><span className="text-secondary">-</span></td>
-                                <td className="p-5 text-center"><span className="text-secondary">-</span></td>
-                                <td className="p-5 text-center">
+                                <td className="p-3 text-center"><span className="text-secondary">-</span></td>
+                                <td className="p-3 text-center"><span className="text-secondary">-</span></td>
+                                <td className="p-3 text-center">
                                     <span className="px-3 py-1 rounded-full text-xs font-black bg-red-500/10 text-red-500">
                                         {language === 'ar' ? 'غائب' : 'Absent'}
                                     </span>
                                 </td>
-                                <td className="p-5 text-center">
+                                <td className="p-3 text-center">
                                     <button
                                         onClick={() => quickCheckIn(emp.id)}
                                         className="px-4 py-2 bg-accentGreen/10 text-accentGreen rounded-xl text-sm font-bold hover:bg-accentGreen hover:text-white transition-all"
@@ -321,14 +321,14 @@ const Attendance: React.FC = () => {
 
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {language === 'ar' ? 'تسجيل حضور' : 'Record Attendance'}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -338,7 +338,7 @@ const Attendance: React.FC = () => {
                                     {language === 'ar' ? 'الموظف' : 'Employee'} *
                                 </label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.employeeId}
                                     onChange={e => setFormData({ ...formData, employeeId: e.target.value })}
                                 >
@@ -356,7 +356,7 @@ const Attendance: React.FC = () => {
                                     </label>
                                     <input
                                         type="time"
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.checkIn}
                                         onChange={e => setFormData({ ...formData, checkIn: e.target.value })}
                                     />
@@ -367,7 +367,7 @@ const Attendance: React.FC = () => {
                                     </label>
                                     <input
                                         type="time"
-                                        className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.checkOut}
                                         onChange={e => setFormData({ ...formData, checkOut: e.target.value })}
                                     />
@@ -379,7 +379,7 @@ const Attendance: React.FC = () => {
                                     {language === 'ar' ? 'الحالة' : 'Status'}
                                 </label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.status}
                                     onChange={e => setFormData({ ...formData, status: e.target.value as AttendanceRecord['status'] })}
                                 >
@@ -394,7 +394,7 @@ const Attendance: React.FC = () => {
                                     {language === 'ar' ? 'ملاحظات' : 'Notes'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
                                 />
@@ -402,7 +402,7 @@ const Attendance: React.FC = () => {
 
                             <button
                                 onClick={handleAdd}
-                                className="w-full bg-primary text-background py-5 rounded-2xl font-black text-lg glow-primary mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {language === 'ar' ? 'تسجيل الحضور' : 'Record Attendance'}
                             </button>

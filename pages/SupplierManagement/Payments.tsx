@@ -104,9 +104,9 @@ const SupplierPayments: React.FC = () => {
     return (
         <div className="space-y-8 pb-12 font-cairo">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-textPrimary">
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
                         {language === 'ar' ? 'مدفوعات الموردين' : 'Supplier Payments'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
@@ -122,13 +122,13 @@ const SupplierPayments: React.FC = () => {
                             placeholder={language === 'ar' ? 'بحث...' : 'Search...'}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
                         />
                     </div>
 
                     <button
                         onClick={() => setShowModal(true)}
-                        className="flex items-center gap-2 bg-red-500 text-white px-6 py-3 rounded-2xl hover:scale-105 transition-all font-black text-sm shadow-lg"
+                        className="flex items-center gap-2 bg-red-500 text-white px-6 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm shadow-lg"
                     >
                         <Plus size={20} />
                         {language === 'ar' ? 'سند صرف جديد' : 'New Payment'}
@@ -137,50 +137,50 @@ const SupplierPayments: React.FC = () => {
             </div>
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <CreditCard className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'سندات الصرف' : 'Total Payments'}</p>
-                            <p className="text-2xl font-black text-textPrimary">{supplierPayments.length}</p>
+                            <p className="text-xl font-black text-textPrimary">{supplierPayments.length}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
                             <TrendingDown className="text-primary" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'مدفوعات الشهر' : 'This Month'}</p>
-                            <p className="text-2xl font-black text-primary">{thisMonthPayments.toLocaleString()} {currency}</p>
+                            <p className="text-xl font-black text-primary">{thisMonthPayments.toLocaleString()} {currency}</p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
                             <DollarSign className="text-red-500" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المستحقات' : 'Total Payables'}</p>
-                            <p className="text-2xl font-black text-red-500">
+                            <p className="text-xl font-black text-red-500">
                                 {suppliers.reduce((sum, s) => sum + (s.balance > 0 ? s.balance : 0), 0).toLocaleString()} {currency}
                             </p>
                         </div>
                     </div>
                 </div>
-                <div className="bg-surface p-6 rounded-3xl border border-cardAccent">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
+                        <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
                             <Truck className="text-accentBlue" size={24} />
                         </div>
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'موردين لديهم رصيد' : 'With Balance'}</p>
-                            <p className="text-2xl font-black text-accentBlue">{suppliersWithBalance.length}</p>
+                            <p className="text-xl font-black text-accentBlue">{suppliersWithBalance.length}</p>
                         </div>
                     </div>
                 </div>
@@ -188,7 +188,7 @@ const SupplierPayments: React.FC = () => {
 
             {/* سندات الصرف */}
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                <div className="p-6 border-b border-cardAccent bg-background/30">
+                <div className="p-4 border-b border-cardAccent bg-background/30">
                     <h3 className="font-black text-textPrimary text-lg">
                         {language === 'ar' ? 'سجل سندات الصرف' : 'Payment History'}
                     </h3>
@@ -196,17 +196,17 @@ const SupplierPayments: React.FC = () => {
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
-                            <th className="text-right p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                            <th className="text-center p-5 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'طباعة' : 'Print'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المبلغ' : 'Amount'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'طباعة' : 'Print'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredPayments.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="p-6 sm:p-10 text-center">
+                                <td colSpan={5} className="p-4 sm:p-6 text-center">
                                     <CreditCard size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">
                                         {language === 'ar' ? 'لا توجد سندات صرف' : 'No payments found'}
@@ -216,7 +216,7 @@ const SupplierPayments: React.FC = () => {
                         ) : (
                             filteredPayments.map(p => (
                                 <tr key={p.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <div className="flex items-center gap-3">
                                             <Calendar size={16} className="text-secondary" />
                                             <span className="text-secondary font-bold">
@@ -224,18 +224,18 @@ const SupplierPayments: React.FC = () => {
                                             </span>
                                         </div>
                                     </td>
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <span className="font-black text-textPrimary">{getSupplierName(p)}</span>
                                     </td>
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <span className="text-secondary font-bold">{p.description}</span>
                                     </td>
-                                    <td className="p-5">
+                                    <td className="p-3">
                                         <span className="font-black text-red-500 text-lg">
                                             -{p.amount.toLocaleString()} {currency}
                                         </span>
                                     </td>
-                                    <td className="p-5 text-center">
+                                    <td className="p-3 text-center">
                                         <button
                                             onClick={() => handlePrintPayment(p)}
                                             className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"
@@ -252,14 +252,14 @@ const SupplierPayments: React.FC = () => {
 
             {/* Modal سند صرف جديد */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-5 sm:p-8 animate-in fade-in zoom-in duration-300">
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-textPrimary">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-black text-textPrimary">
                                 {language === 'ar' ? 'سند صرف جديد' : 'New Payment Voucher'}
                             </h3>
                             <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors">
-                                <XCircle size={32} />
+                                <XCircle size={22} />
                             </button>
                         </div>
 
@@ -270,7 +270,7 @@ const SupplierPayments: React.FC = () => {
                                     {language === 'ar' ? 'المورد' : 'Supplier'} *
                                 </label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={selectedSupplier?.id || ''}
                                     onChange={(e) => {
                                         const supplier = suppliers.find(s => s.id === e.target.value);
@@ -292,7 +292,7 @@ const SupplierPayments: React.FC = () => {
                                     <p className="text-xs text-red-400 font-black uppercase mb-1">
                                         {language === 'ar' ? 'المبلغ المستحق للمورد' : 'Amount Due'}
                                     </p>
-                                    <p className="text-2xl font-black text-red-500">
+                                    <p className="text-xl font-black text-red-500">
                                         {selectedSupplier.balance.toLocaleString()} {currency}
                                     </p>
                                 </div>
@@ -305,7 +305,7 @@ const SupplierPayments: React.FC = () => {
                                 </label>
                                 <input
                                     type="number"
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-2xl focus:border-primary outline-none transition-colors"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none transition-colors"
                                     value={formData.amount || ''}
                                     onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })}
                                     placeholder="0"
@@ -318,7 +318,7 @@ const SupplierPayments: React.FC = () => {
                                     {language === 'ar' ? 'طريقة الدفع' : 'Payment Method'}
                                 </label>
                                 <select
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.paymentMethod}
                                     onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })}
                                 >
@@ -335,7 +335,7 @@ const SupplierPayments: React.FC = () => {
                                 </label>
                                 <input
                                     type="date"
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.date}
                                     onChange={e => setFormData({ ...formData, date: e.target.value })}
                                 />
@@ -347,7 +347,7 @@ const SupplierPayments: React.FC = () => {
                                     {language === 'ar' ? 'البيان' : 'Description'}
                                 </label>
                                 <input
-                                    className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
                                     placeholder={language === 'ar' ? 'سند صرف...' : 'Payment voucher...'}
@@ -356,7 +356,7 @@ const SupplierPayments: React.FC = () => {
 
                             <button
                                 onClick={handleAddPayment}
-                                className="w-full bg-red-500 text-white py-5 rounded-2xl font-black text-lg shadow-xl mt-4 hover:scale-[1.02] transition-transform"
+                                className="w-full bg-red-500 text-white py-3 rounded-2xl font-black text-lg shadow-xl mt-4 hover:scale-[1.02] transition-transform"
                             >
                                 {language === 'ar' ? 'تسجيل سند الصرف' : 'Record Payment'}
                             </button>
