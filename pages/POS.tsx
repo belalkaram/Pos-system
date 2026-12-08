@@ -1,12 +1,18 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTheme } from '../context/ThemeContext';
+import { canAccessPath } from '../security/routeGuard';
+import { cashTender, pressCashKey, sanitizeCash } from '../services/cashTender';
+import { useDocumentViewer } from '../utils/documentViewer';
+import '../features/pos/pos.css';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useCartStore } from '../store/cartStore';
 import { useToastStore } from '../store/toastStore';
 import { useCartCalculation } from '../features/pos/hooks/useCartCalculation';
-import { Button, Input, Badge, EmptyState } from '../components/ui/Atoms';
+import { Button, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
 import { CartItem, MenuItem, Order, ProductVariant, ProductAddon } from '../types';
 import { ReceiptTemplate } from '../components/ReceiptTemplate';
@@ -14,7 +20,9 @@ import {
     Plus, Minus, CreditCard, Banknote, ShoppingBag,
     Printer, Utensils, Bike, LayoutGrid, CheckCircle2,
     Settings2, Trash2, PauseCircle, PlayCircle, MessageSquare,
-    Coins, DoorOpen, Clock, ChevronRight, User, Filter, FileText
+    Coins, DoorOpen, FileText, Menu as MenuIcon, X, Sun, Moon, LogOut,
+    LayoutDashboard, History, ChefHat, Receipt, BarChart3, Delete,
+    Coffee, CupSoda, Pizza, Sandwich, CakeSlice, Salad, Beef
 } from 'lucide-react';
 import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
@@ -23,6 +31,24 @@ import { repriceCart, customerDiscountAmount, PricingContext } from '../services
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 };
+
+// Tile icon picked from the category name (used when the item has no stored picture)
+const CATEGORY_ICONS: [RegExp, typeof Utensils][] = [
+    [/ساخن|قهوة|coffee|hot/i, Coffee], [/مشروب|عصير|بارد|drink|juice/i, CupSoda], [/بيتزا|pizza/i, Pizza],
+    [/ساندو|برجر|sandwich|burger/i, Sandwich], [/حلو|حلا|dessert|sweet/i, CakeSlice], [/سلط|مقبل|salad|starter/i, Salad],
+    [/رئيسي|مشاوي|لحم|grill|main/i, Beef],
+];
+
+const MENU_LINKS = [
+    { path: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
+    { path: '/pos/tables', label: 'الطاولات', icon: LayoutGrid },
+    { path: '/pos/shifts', label: 'الورديات', icon: History },
+    { path: '/pos/kitchen', label: 'المطبخ', icon: ChefHat },
+    { path: '/invoices/sales', label: 'فواتير البيع', icon: Receipt },
+    { path: '/pos/reports', label: 'التقارير', icon: BarChart3 },
+];
+
+const KEYPAD = ['1', '2', '3', 'exact', '4', '5', '6', '50', '7', '8', '9', '100', '.', '0', 'back', '500'];
 
 // Palette for categories
 const CATEGORY_COLORS = [
@@ -41,7 +67,10 @@ const CATEGORY_COLORS = [
 const POS: React.FC = () => {
     const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, activeShift, openShift, flushNow, customers } = useData();
     const { t, language } = useLanguage();
-    const { user, userRole } = useAuth();
+    const { user, userRole, logout } = useAuth();
+    const { theme, toggleTheme } = useTheme();
+    const navigate = useNavigate();
+    const documentOpen = useDocumentViewer(v => !!v.doc);
     const { addToast } = useToastStore();
 
     const {
@@ -53,6 +82,9 @@ const POS: React.FC = () => {
     const [mobileView, setMobileView] = useState<'items' | 'cart'>('items');
     const [orderType, setOrderType] = useState<Order['type']>('takeaway');
     const [cashReceived, setCashReceived] = useState<string>('');
+    const [cashIsPreset, setCashIsPreset] = useState(false); // a quick button filled the amount: next digit replaces it
+    const [showMenu, setShowMenu] = useState(false);
+    const saleDone = useRef(false); // blocks a second sale of the same cart until the screen is reset
     const [isCompactView, setIsCompactView] = useState(settings.defaultCompactView || false);
     const [isAutoPrint, setIsAutoPrint] = useState(settings.defaultAutoPrint || false);
     const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
@@ -82,8 +114,9 @@ const POS: React.FC = () => {
     const customerDiscount = customerDiscountAmount(itemsGross, customerId || undefined, pricingCtx.customerDiscounts);
     const { subtotal, serviceCharge, tax, total } = useCartCalculation(pricedCart, settings, orderType, customerDiscount);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
-    const receivedNum = parseFloat(cashReceived) || 0;
-    const changeAmount = Math.max(0, receivedNum - total);
+    const tender = cashTender(cashReceived, total);
+    const receivedNum = tender.received;
+    const changeAmount = tender.change;
 
     // Helper to get color for a category ID
     const getCategoryColor = (catId: string) => {
@@ -92,15 +125,20 @@ const POS: React.FC = () => {
         return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
     };
 
+    // The ref always holds the latest handler, so F1/F4 never act on stale order type, table or customer.
+    const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {});
+    shortcuts.current = (e: KeyboardEvent) => {
+        if (e.key !== 'F1' && e.key !== 'F4') return;
+        e.preventDefault();
+        if (e.repeat || documentOpen || showMenu || showHeldModal || showShiftModal || showSuccessModal || noteModal.show || selectionModal.show) return;
+        if (!activeShift && userRole !== 'admin') return;
+        if (e.key === 'F1') finalizeOrder('cash'); else handleHold();
+    };
     useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (!activeShift && userRole !== 'admin') return;
-            if (e.key === 'F1') { e.preventDefault(); finalizeOrder('cash'); }
-            if (e.key === 'F4') { e.preventDefault(); handleHold(); }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [cart, cashReceived, activeShift, userRole]);
+        const onKey = (e: KeyboardEvent) => shortcuts.current(e);
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
 
     useEffect(() => {
         const preSelected = localStorage.getItem('selectedTableId');
@@ -149,7 +187,7 @@ const POS: React.FC = () => {
             setShowShiftModal(true);
             return;
         }
-        if (cart.length === 0) return;
+        if (cart.length === 0 || saleDone.current) return;
         if (method === 'credit' && !customerId) {
             addToast('اختر العميل أولاً للبيع الآجل', 'error');
             return;
@@ -183,6 +221,7 @@ const POS: React.FC = () => {
             addToast(result.message || 'تعذر إتمام البيع', 'error');
             return;
         }
+        saleDone.current = true;
         setLastOrder(order);
         if (isAutoPrint) {
             // show the receipt as a PDF-style preview (handlePrintOrder persists first); printing stays an explicit button
@@ -193,6 +232,7 @@ const POS: React.FC = () => {
     };
 
     const resetPOS = () => {
+        saleDone.current = false;
         clearCart(); setMobileView("items");
         setCashReceived('');
         setSelectedTableId(null);
@@ -224,284 +264,201 @@ const POS: React.FC = () => {
         });
     }, [menuItems, selectedCategoryId]);
 
+    const pressKey = (key: string) => {
+        if (key === 'exact') { setCashReceived(total.toFixed(2)); setCashIsPreset(true); return; }
+        if (key === '50' || key === '100' || key === '500') { setCashReceived(key); setCashIsPreset(true); return; }
+        setCashReceived(prev => pressCashKey(cashIsPreset && key !== 'back' ? '' : prev, key));
+        setCashIsPreset(false);
+    };
+
+    const itemsCount = cart.reduce((n, i) => n + i.quantity, 0);
+    const narrowHidden = (view: 'items' | 'cart') => (mobileView === view ? '' : 'pos-hide-narrow');
+
     return (
-        <div className="flex flex-col lg:flex-row h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-7.5rem)] gap-3 font-cairo select-none relative">
+        <div className="pos-screen font-cairo">
 
             {/* Overlay if shift is closed */}
             {!activeShift && userRole === 'cashier' && (
-                <div className="absolute inset-0 z-[45] bg-background/60 backdrop-blur-md flex items-center justify-center p-4">
-                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-primary/20 shadow-2xl text-center max-w-md animate-in zoom-in duration-500">
-                        <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-primary/20">
-                            <DoorOpen size={32} className="text-primary" />
+                <div className="pos-overlay">
+                    <div className="bg-surface p-5 rounded-3xl border border-primary/20 shadow-2xl text-center w-full max-w-sm">
+                        <DoorOpen size={36} className="text-primary mx-auto mb-3" />
+                        <h3 className="text-xl font-black text-textPrimary mb-2">الوردية مغلقة</h3>
+                        <p className="text-secondary font-bold mb-4 text-sm">يجب فتح وردية جديدة للبدء</p>
+                        <div className="space-y-2">
+                            <Button fullWidth size="md" onClick={() => setShowShiftModal(true)}>بدء الوردية</Button>
+                            <button onClick={() => setShowMenu(true)} className="w-full py-2 text-sm font-black text-secondary">القائمة</button>
                         </div>
-                        <h3 className="text-xl font-black text-textPrimary mb-2 text-center">الوردية مغلقة</h3>
-                        <p className="text-secondary font-bold mb-4 text-sm text-center">يجب فتح وردية جديدة للبدء</p>
-                        <Button fullWidth size="md" onClick={() => setShowShiftModal(true)}>بدء الوردية</Button>
                     </div>
                 </div>
             )}
 
-            {/* Main Grid: Categories & Menu Items */}
-            <div className={`flex-1 min-h-0 flex-col gap-3 overflow-hidden no-print ${mobileView === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
+            {/* Category rail */}
+            <nav aria-label="الأقسام" className={`pos-rail pos-glass no-print ${narrowHidden('items')}`}>
+                {[{ id: 'all', nameAr: t('all'), nameEn: t('all') }, ...categories].map(cat => (
+                    <button key={cat.id} className="pos-cat" aria-pressed={selectedCategoryId === cat.id}
+                        style={cat.id !== 'all' && selectedCategoryId !== cat.id ? { borderColor: getCategoryColor(cat.id) } : undefined}
+                        onClick={() => setSelectedCategoryId(cat.id)}>
+                        {language === 'ar' ? cat.nameAr : cat.nameEn}
+                    </button>
+                ))}
+            </nav>
 
-                {/* Categories Section (Flex Wrap) */}
-                <div className="bg-surface p-4 rounded-2xl border border-cardAccent shadow-sm">
-                    <div className="flex items-center gap-3 mb-4 border-b border-cardAccent pb-3">
-                        <div className="p-2 bg-primary/10 text-primary rounded-xl">
-                            <Filter size={18} />
-                        </div>
-                        <h3 className="font-black text-textPrimary text-sm">الأقسام:</h3>
-                        <div className="flex-1" />
-                        <button
-                            onClick={() => setIsCompactView(!isCompactView)}
-                            className={`p-2 rounded-xl border transition-all ${isCompactView ? 'bg-primary text-background border-primary shadow-lg' : 'bg-background border-cardAccent text-secondary'}`}
-                        >
-                            <LayoutGrid size={18} />
-                        </button>
+            <main className={`pos-main no-print ${narrowHidden('items')}`}>
+                <header className="pos-bar pos-glass">
+                    <button className="pos-pill" onClick={() => setShowMenu(true)}><MenuIcon size={18} /> القائمة</button>
+                    <div className="flex-1 min-w-0 px-2">
+                        <h1 className="font-black text-base truncate">{language === 'ar' ? settings.restaurantNameAr : settings.restaurantNameEn}</h1>
+                        <p className="text-xs font-bold truncate" style={{ color: 'var(--pos-muted)' }}>{user}</p>
                     </div>
+                    <button className={`pos-pill ${isCompactView ? 'is-on' : ''}`} aria-label="عرض مصغر" aria-pressed={isCompactView} onClick={() => setIsCompactView(!isCompactView)}><LayoutGrid size={18} /></button>
+                    <button className="pos-pill" aria-label="تغيير المظهر" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+                    <button className="pos-pill" onClick={() => setShowHeldModal(true)}>
+                        <PauseCircle size={18} /> المعلقة
+                        {heldOrders.length > 0 && <span className="pos-badge">{heldOrders.length}</span>}
+                    </button>
+                    {canAccessPath(userRole, '/') && <button className="pos-pill" onClick={() => navigate('/')}><X size={18} /> خروج</button>}
+                </header>
 
-                    {/* Colored Categories Buttons */}
-                    <div className="flex flex-wrap gap-2">
-                        <button
-                            onClick={() => setSelectedCategoryId('all')}
-                            style={{
-                                backgroundColor: selectedCategoryId === 'all' ? getCategoryColor('all') : 'transparent',
-                                borderColor: selectedCategoryId === 'all' ? getCategoryColor('all') : 'var(--color-card-accent)',
-                                color: selectedCategoryId === 'all' ? '#FFF' : 'var(--color-secondary)'
-                            }}
-                            className={`px-5 py-2 rounded-xl text-xs font-black transition-all border shadow-sm ${selectedCategoryId === 'all' ? 'shadow-md scale-105 z-10' : 'hover:border-primary/40'}`}
-                        >
-                            {t('all')}
-                        </button>
-                        {categories.map(cat => {
-                            const color = getCategoryColor(cat.id);
-                            const isActive = selectedCategoryId === cat.id;
-                            return (
-                                <button
-                                    key={cat.id}
-                                    onClick={() => setSelectedCategoryId(cat.id)}
-                                    style={{
-                                        backgroundColor: isActive ? color : 'transparent',
-                                        borderColor: isActive ? color : 'var(--color-card-accent)',
-                                        color: isActive ? '#FFF' : 'var(--color-secondary)'
-                                    }}
-                                    className={`px-5 py-2 rounded-xl text-xs font-black transition-all border shadow-sm ${isActive ? 'shadow-md scale-105 z-10' : 'hover:border-primary/40'}`}
-                                >
-                                    {language === 'ar' ? cat.nameAr : cat.nameEn}
-                                </button>
-                            )
-                        })}
-                    </div>
-                </div>
-
-                {/* Grid Container (Responsive Products) */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar pr-0.5">
+                <div className="pos-scroll">
                     {filteredItems.length === 0 ? (
-                        <EmptyState icon={ShoppingBag} title="لا توجد أصناف" description="يرجى إضافة أصناف للمنيو أولاً" />
+                        <div className="pos-empty"><ShoppingBag size={40} /><p>لا توجد أصناف</p></div>
                     ) : (
-                        <div className={`grid gap-2.5 ${isCompactView ? 'grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-9' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'}`}>
+                        <div className={`pos-grid ${isCompactView ? 'is-compact' : ''}`}>
                             {filteredItems.map(item => {
                                 const count = cart.filter(i => i.id === item.id).reduce((sum, i) => sum + i.quantity, 0);
+                                const category = categories.find(c => c.id === item.categoryId);
+                                const label = `${category?.nameAr} ${category?.nameEn}`;
+                                const Icon = CATEGORY_ICONS.find(([re]) => re.test(label))?.[1] || Utensils;
                                 const color = getCategoryColor(item.categoryId);
                                 return (
-                                    <div
-                                        key={item.id}
-                                        onClick={() => handleProductClick(item)}
-                                        style={{ borderTop: `4px solid ${color}` }}
-                                        className={`bg-surface rounded-2xl border border-cardAccent p-3 transition-all relative group shadow-sm hover:shadow-md hover:-translate-y-0.5 ${item.available ? 'cursor-pointer' : 'opacity-40 grayscale pointer-events-none'}`}
-                                    >
-                                        {count > 0 && <div style={{ backgroundColor: color }} className="absolute -top-3 -left-1.5 w-7 h-7 text-white rounded-full flex items-center justify-center font-black text-xs z-20 shadow-lg glow-primary animate-in zoom-in">{count}</div>}
-                                        <div className="flex flex-col h-full justify-between">
-                                            <div className="space-y-1">
-                                                <h3 className={`font-black text-textPrimary leading-tight group-hover:text-primary transition-colors ${isCompactView ? 'text-xs line-clamp-1' : 'text-sm line-clamp-2'}`}>{language === 'ar' ? item.nameAr : item.nameEn}</h3>
-                                            </div>
-                                            <div className="mt-3 flex items-center justify-between">
-                                                <p style={{ color: color }} className="font-black text-sm">{item.basePrice}<span className="text-xs text-secondary ml-0.5 font-bold">{currency}</span></p>
-                                                <div style={{ backgroundColor: `${color}15`, color: color }} className="p-1 rounded-lg transition-all group-hover:bg-primary group-hover:text-background"><Plus size={14} /></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )
+                                    <button key={item.id} disabled={!item.available} onClick={() => handleProductClick(item)}
+                                        className={`pos-tile pos-glass ${count > 0 ? 'is-picked' : ''}`}>
+                                        {item.image?.startsWith('data:')
+                                            ? <img src={item.image} alt="" className="pos-dot" />
+                                            : <span className="pos-dot" style={{ backgroundColor: color }}><Icon size={30} /></span>}
+                                        <span className="pos-name">{language === 'ar' ? item.nameAr : item.nameEn}</span>
+                                        <span className="pos-price">{item.basePrice} {currency}</span>
+                                        {count > 0 && <span className="pos-count">{count}</span>}
+                                    </button>
+                                );
                             })}
                         </div>
                     )}
                 </div>
-            </div>
 
-            {mobileView === 'items' && (
-                <button onClick={() => setMobileView('cart')} className="lg:hidden no-print fixed bottom-4 inset-x-4 z-40 flex items-center justify-between bg-primary text-background rounded-2xl px-5 py-3.5 shadow-2xl font-black text-sm">
-                    <span className="flex items-center gap-2"><ShoppingBag size={20} /> السلة ({cart.reduce((n, i) => n + i.quantity, 0)})</span>
-                    <span>{total.toFixed(2)} {currency}</span>
+                <button onClick={() => setMobileView('cart')} className="pos-pay credit pos-only-narrow" style={{ flex: 'none' }}>
+                    <ShoppingBag size={20} /> السلة ({itemsCount}) · {total.toFixed(2)} {currency}
                 </button>
-            )}
+            </main>
 
-            {/* Right side: Sidebar Cart (Compact 300px) */}
-            <div className={`w-full lg:w-[300px] min-h-0 flex-1 lg:flex-none bg-surface border-l border-cardAccent flex-col no-print shadow-2xl overflow-hidden shrink-0 rounded-3xl lg:rounded-none ${mobileView === 'items' ? 'hidden lg:flex' : 'flex'}`}>
-                <button onClick={() => setMobileView('items')} className="lg:hidden flex items-center gap-2 px-4 py-2.5 text-sm font-black text-primary border-b border-cardAccent">→ الرجوع للأصناف</button>
+            {/* Order panel */}
+            <aside className={`pos-order pos-glass no-print ${narrowHidden('cart')}`}>
+                <button onClick={() => setMobileView('items')} className="pos-pill pos-only-narrow">→ الرجوع للأصناف</button>
 
-                {/* Cart Header */}
-                <div className="p-3 border-b border-cardAccent flex items-center justify-between bg-background/20">
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center text-primary font-black shadow-inner border border-primary/10 text-xs">
-                            #{nextOrderNumber}
-                        </div>
-                        <div>
-                            <h3 className="font-black text-textPrimary text-xs">فاتورة جديدة</h3>
-                            <p className="text-xs text-secondary font-bold flex items-center gap-1"><Clock size={8} /> {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-                        </div>
-                    </div>
-                    <button onClick={() => setShowHeldModal(true)} className="p-1.5 bg-background border border-cardAccent rounded-lg text-secondary hover:text-primary relative group">
-                        <PauseCircle size={16} />
-                        {heldOrders.length > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center font-black">{heldOrders.length}</span>}
-                    </button>
+                <div className="pos-between">
+                    <h2 className="font-black text-base">فاتورة <span className="text-primary">#{nextOrderNumber}</span></h2>
+                    <button className="pos-pill" style={{ height: 34 }} disabled={cart.length === 0} onClick={handleHold}><PauseCircle size={15} /> تعليق F4</button>
                 </div>
 
-                {/* Order Type Selector (Tiny Buttons) */}
-                <div className="p-2 bg-background/50">
-                    <div className="grid grid-cols-3 gap-1 bg-background p-1 rounded-xl border border-cardAccent">
+                <div className="pos-row">
+                    <div className="pos-seg">
                         {[
                             { id: 'dine-in', icon: Utensils, label: t('dine-in') },
                             { id: 'takeaway', icon: ShoppingBag, label: t('takeaway') },
                             { id: 'delivery', icon: Bike, label: t('delivery') }
                         ].map(type => (
-                            <button
-                                key={type.id}
-                                onClick={() => setOrderType(type.id as any)}
-                                className={`flex items-center justify-center py-1.5 px-0.5 rounded-xl transition-all gap-1 ${orderType === type.id ? 'bg-primary text-background shadow-md scale-105 z-10 font-black' : 'text-secondary hover:text-textPrimary'}`}
-                            >
-                                <type.icon size={11} />
-                                <span className="text-xs font-black uppercase tracking-tighter">{type.label}</span>
-                            </button>
+                            <button key={type.id} aria-pressed={orderType === type.id} onClick={() => setOrderType(type.id as Order['type'])}>{type.label}</button>
                         ))}
                     </div>
                 </div>
 
-                {/* Table Selection */}
-                {orderType === 'dine-in' && (
-                    <div className="px-3 py-1.5 border-b border-cardAccent flex items-center justify-between bg-accentBlue/5">
-                        <div className="flex items-center gap-2">
-                            <LayoutGrid size={14} className="text-accentBlue" />
-                            <span className="text-xs font-black text-textPrimary">الطاولة:</span>
-                        </div>
-                        <select
-                            className="bg-transparent border-none text-xs font-black text-accentBlue outline-none cursor-pointer"
-                            value={selectedTableId || ''}
-                            onChange={(e) => setSelectedTableId(e.target.value)}
-                        >
-                            <option value="">اختر...</option>
-                            {tables.map(table => (
-                                <option key={table.id} value={table.id} disabled={table.status === 'occupied'}>
-                                    {table.name}
-                                </option>
-                            ))}
+                <div className="pos-row">
+                    {orderType === 'dine-in' && (
+                        <select aria-label="الطاولة" className="pos-field" value={selectedTableId || ''} onChange={e => setSelectedTableId(e.target.value)}>
+                            <option value="">اختر الطاولة</option>
+                            {tables.map(table => <option key={table.id} value={table.id} disabled={table.status === 'occupied'}>{table.name}</option>)}
                         </select>
-                    </div>
-                )}
-
-                {/* Cart List */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2">
-                    {cart.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center text-secondary opacity-20">
-                            <ShoppingBag size={40} />
-                            <p className="text-xs font-black mt-2">السلة فارغة</p>
-                        </div>
-                    ) : pricedCart.map((item, idx) => {
-                        const color = getCategoryColor(item.categoryId);
-                        return (
-                            <div key={idx} className="bg-background/40 p-2.5 rounded-xl border border-cardAccent flex flex-col gap-2 group animate-in slide-in-from-right duration-200">
-                                <div className="flex justify-between items-start">
-                                    <div className="min-w-0 flex-1">
-                                        <h4 className="font-black text-textPrimary text-xs truncate leading-tight">{language === 'ar' ? item.nameAr : item.nameEn}</h4>
-                                        {item.selectedVariant && <p className="text-xs font-bold text-accentBlue mt-0.5">({item.selectedVariant.nameAr})</p>}
-                                    </div>
-                                    <p style={{ color }} className="text-xs font-black">{(item.totalItemPrice * item.quantity).toFixed(2)}</p>
-                                </div>
-
-                                <div className="flex items-center justify-between pt-1.5 border-t border-cardAccent/20">
-                                    <div className="flex items-center gap-1.5">
-                                        <button onClick={() => setNoteModal({ show: true, index: idx, value: item.notes || '' })} className="p-1 text-secondary hover:text-accentBlue"><MessageSquare size={14} /></button>
-                                        <button onClick={() => removeFromCart(idx)} className="p-1 text-red-500/30 hover:text-red-500"><Trash2 size={14} /></button>
-                                    </div>
-                                    <div className="flex items-center gap-2 bg-background px-2 py-1 rounded-xl border border-cardAccent">
-                                        <button onClick={() => updateQuantity(idx, -1)} className="text-secondary hover:text-primary"><Minus size={14} /></button>
-                                        <span className="text-xs font-black text-textPrimary w-3 text-center">{item.quantity}</span>
-                                        <button onClick={() => updateQuantity(idx, 1)} className="text-secondary hover:text-primary"><Plus size={14} /></button>
-                                    </div>
-                                </div>
-                            </div>
-                        )
-                    })}
+                    )}
+                    <select aria-label="العميل" className="pos-field" value={customerId} onChange={e => setCustomerId(e.target.value)}>
+                        <option value="">عميل نقدي</option>
+                        {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                    <select aria-label="قائمة الأسعار" className="pos-field" value={priceListId} onChange={e => setPriceListId(e.target.value)}>
+                        <option value="">السعر العادي</option>
+                        {readList<any>('price_lists').filter(l => l.isActive !== false).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                    </select>
                 </div>
 
-                {/* Totals & Actions */}
-                <div className="p-4 bg-background/80 border-t border-cardAccent space-y-3 shadow-lg">
-                    <div className="space-y-1">
-                        <div className="flex justify-between text-secondary text-xs font-bold">
-                            <span>المجموع</span>
-                            <span>{subtotal.toFixed(2)} {currency}</span>
-                        </div>
-                        {customerDiscount > 0 && (
-                            <div className="flex justify-between text-accentGreen text-xs font-bold">
-                                <span>خصم العميل</span>
-                                <span>-{customerDiscount.toFixed(2)} {currency}</span>
+                <div className="pos-lines custom-scrollbar">
+                    {cart.length === 0 ? <div className="pos-empty"><ShoppingBag size={28} /><p>السلة فارغة</p></div> : pricedCart.map((item, idx) => (
+                        <div key={idx} className="pos-line">
+                            <button className="pos-round" aria-label="زيادة" onClick={() => updateQuantity(idx, 1)}><Plus size={16} /></button>
+                            <span className="w-6 text-center text-sm font-black">{item.quantity}</span>
+                            <button className="pos-round" aria-label="إنقاص" onClick={() => updateQuantity(idx, -1)}><Minus size={16} /></button>
+                            <div className="pos-line-name">
+                                {language === 'ar' ? item.nameAr : item.nameEn}
+                                {(item.selectedVariant || item.selectedAddons.length > 0 || item.notes) && (
+                                    <small>{[item.selectedVariant?.nameAr, ...item.selectedAddons.map(a => a.nameAr), item.notes].filter(Boolean).join(' · ')}</small>
+                                )}
                             </div>
-                        )}
-                        <div className="flex justify-between text-base font-black text-textPrimary pt-2 border-t border-cardAccent/30">
-                            <span className="text-primary">الإجمالي</span>
-                            <span className="text-primary">{total.toFixed(2)} <span className="text-xs opacity-60">{currency}</span></span>
+                            <span className="text-sm font-black">{(item.totalItemPrice * item.quantity).toFixed(2)}</span>
+                            <button className="pos-round" aria-label="ملاحظة" onClick={() => setNoteModal({ show: true, index: idx, value: item.notes || '' })}><MessageSquare size={14} /></button>
+                            <button className="pos-round" aria-label="حذف" onClick={() => removeFromCart(idx)}><Trash2 size={14} /></button>
                         </div>
-                    </div>
+                    ))}
+                </div>
 
-                    <div className="space-y-2">
+                <div className="pos-total">
+                    <div>
+                        <span className="font-black text-sm">الإجمالي ({currency})</span>
+                        <small>شامل ضريبة {tax.toFixed(2)}{serviceCharge > 0 && ` · خدمة ${serviceCharge.toFixed(2)}`}</small>
+                        {customerDiscount > 0 && <small>خصم العميل -{customerDiscount.toFixed(2)}</small>}
+                    </div>
+                    <strong>{total.toFixed(2)}</strong>
+                </div>
+
+                <div className="pos-row">
+                    <input aria-label="المبلغ المستلم" inputMode="decimal" placeholder="المبلغ المستلم" className="pos-field text-center"
+                        value={cashReceived} onChange={e => { setCashReceived(sanitizeCash(e.target.value)); setCashIsPreset(false); }} />
+                    <span className={`pos-change ${tender.shortfall > 0 ? 'is-short' : ''}`}>
+                        {tender.shortfall > 0 ? `ناقص ${tender.shortfall.toFixed(2)}` : `الباقي ${changeAmount.toFixed(2)}`}
+                    </span>
+                </div>
+
+                <div className="pos-keys" dir="ltr">
+                    {KEYPAD.map(key => (
+                        <button key={key} className={['exact', '50', '100', '500'].includes(key) ? 'is-quick' : ''}
+                            aria-label={key === 'back' ? 'مسح رقم' : undefined} onClick={() => pressKey(key)}>
+                            {key === 'back' ? <Delete size={18} /> : key === 'exact' ? 'بالضبط' : key}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="pos-row">
+                    <button className="pos-pay cash" disabled={cart.length === 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> نقدي F1</button>
+                    <button className="pos-pay card" disabled={cart.length === 0} onClick={() => finalizeOrder('card')}><CreditCard size={18} /> بطاقة</button>
+                    <button className="pos-pay credit" disabled={cart.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> آجل</button>
+                </div>
+            </aside>
+
+            {/* Navigation menu (this screen has no sidebar) */}
+            {showMenu && (
+                <Modal isOpen={showMenu} onClose={() => setShowMenu(false)}>
+                    <Modal.Header title="القائمة" />
+                    <Modal.Body>
                         <div className="grid grid-cols-2 gap-2">
-                            <select aria-label="العميل" value={customerId} onChange={e => setCustomerId(e.target.value)}
-                                className="h-9 px-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary outline-none">
-                                <option value="">عميل نقدي</option>
-                                {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
-                            <select aria-label="قائمة الأسعار" value={priceListId} onChange={e => setPriceListId(e.target.value)}
-                                className="h-9 px-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary outline-none">
-                                <option value="">السعر العادي</option>
-                                {readList<any>('price_lists').filter(l => l.isActive !== false).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                            </select>
-                        </div>
-                        <div className="relative">
-                            <input
-                                type="number"
-                                placeholder="المبلغ المستلم..."
-                                className="w-full h-9 pr-3 pl-3 bg-background border border-cardAccent rounded-xl text-base font-black text-accentGreen placeholder:text-xs outline-none text-center"
-                                value={cashReceived}
-                                onChange={(e) => setCashReceived(e.target.value)}
-                            />
-                            <Banknote size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary opacity-30" />
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2">
-                            <button
-                                disabled={cart.length === 0}
-                                onClick={() => finalizeOrder('cash')}
-                                className="flex flex-col items-center justify-center py-2 bg-accentGreen text-background rounded-xl font-black text-sm shadow-sm active:scale-95 disabled:opacity-30"
-                            >
-                                <Coins size={16} className="mb-0.5" /> نقدي
-                            </button>
-                            <button
-                                disabled={cart.length === 0}
-                                onClick={() => finalizeOrder('card')}
-                                className="flex flex-col items-center justify-center py-2 bg-accentBlue text-background rounded-xl font-black text-sm shadow-sm active:scale-95 disabled:opacity-30"
-                            >
-                                <CreditCard size={16} className="mb-0.5" /> بطاقة
-                            </button>
-                            <button
-                                disabled={cart.length === 0 || !customerId}
-                                onClick={() => finalizeOrder('credit')}
-                                className="flex flex-col items-center justify-center py-2 bg-primary text-background rounded-xl font-black text-sm shadow-sm active:scale-95 disabled:opacity-30"
-                            >
-                                <Banknote size={16} className="mb-0.5" /> آجل
+                            {MENU_LINKS.filter(l => canAccessPath(userRole, l.path)).map(l => (
+                                <button key={l.path} onClick={() => navigate(l.path)} className="flex items-center gap-2 bg-background border border-cardAccent rounded-xl px-4 py-3 text-sm font-black">
+                                    <l.icon size={18} className="text-primary" /> {l.label}
+                                </button>
+                            ))}
+                            <button onClick={logout} className="col-span-2 flex items-center justify-center gap-2 bg-background border border-cardAccent rounded-xl px-4 py-3 text-sm font-black text-red-500">
+                                <LogOut size={18} /> تسجيل الخروج
                             </button>
                         </div>
-                    </div>
-                </div>
-            </div>
+                    </Modal.Body>
+                </Modal>
+            )}
 
             {/* --- Standard Modals --- */}
 

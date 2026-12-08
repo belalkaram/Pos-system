@@ -8,6 +8,8 @@ import { ThemeProvider } from './context/ThemeContext';
 import { DEMO_MODE } from './seedData';
 import { ToastContainer } from './components/ui/ToastContainer';
 import Layout from './components/Layout';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { DocumentViewer } from './components/DocumentViewer';
 import { UserRole } from './types';
 import { ROUTE_GROUPS, ROLE_HOME, isRoleAllowed } from './security/routeGuard';
 
@@ -196,6 +198,11 @@ const App: React.FC = () => {
                 <Route path="/login" element={<Login />} />
 
                 <Route element={<ProtectedRoute withData />}>
+                  {/* Cashier screen: full window, outside the system layout */}
+                  <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
+                    <Route path="/pos" element={<><ErrorBoundary resetKey="/pos"><POS /></ErrorBoundary><DocumentViewer /></>} />
+                  </Route>
+
                   <Route path="/" element={<Layout />}>
 
                     {/* Dashboard الرئيسي */}
@@ -335,7 +342,6 @@ const App: React.FC = () => {
                     {/* 12. نقطة البيع (POS) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
-                      <Route path="pos" element={<POS />} />
                       <Route path="pos/tables" element={<Tables />} />
                       <Route path="pos/shifts" element={<Shifts />} />
                       <Route path="pos/reports" element={<Reports />} />
