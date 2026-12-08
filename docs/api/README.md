@@ -10,9 +10,9 @@
 |---|---|---|
 | 400 | `BAD_JSON`, `BAD_REQUEST` | جسم غير صالح |
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` | لا جلسة / جلسة منتهية أو مُلغاة / بيانات دخول خاطئة (رسالة واحدة لكل الأسباب) |
-| 403 | `FORBIDDEN`, `FIELD_FORBIDDEN`, `MODULE_DISABLED`, `BAD_ORIGIN`, `TENANT_SUSPENDED`, `TENANT_TRIAL_EXPIRED`, `TENANT_CANCELLED`, `TENANT_PAST_DUE` | |
+| 403 | `ESCALATION`, `OWN_ROLE`, `SELF_CHANGE`, `OWNER_PROTECTED`, `ROLE_LOCKED`, `PLAN_LIMIT`, `PASSWORD_CHANGE_REQUIRED`, `FORBIDDEN`, `FIELD_FORBIDDEN`, `MODULE_DISABLED`, `BAD_ORIGIN`, `TENANT_SUSPENDED`, `TENANT_TRIAL_EXPIRED`, `TENANT_CANCELLED`, `TENANT_PAST_DUE` | |
 | 404 | `NOT_FOUND` | غير موجود **أو خارج نطاقك** |
-| 409 | `VERSION_CONFLICT`, `SLUG_TAKEN`, `DUPLICATE`, `INVALID_STATE` | |
+| 409 | `VERSION_CONFLICT`, `SLUG_TAKEN`, `DUPLICATE`, `INVALID_STATE`, `USERNAME_TAKEN`, `ROLE_SYSTEM`, `ROLE_IN_USE`, `LAST_BRANCH` | |
 | 413 | `PAYLOAD_TOO_LARGE` | أكبر من 256KB |
 | 422 | `VALIDATION_FAILED`, `UNKNOWN_FIELDS`, `WEAK_PASSWORD` | `fields` فيها رسالة عربية لكل حقل |
 | 423 | `ACCOUNT_LOCKED` | 5 محاولات فاشلة ⇒ 15 دقيقة |
@@ -33,6 +33,31 @@
 | DELETE | `/api/data/:resource/:id` | `delete` | حذف منطقي (`deleted_at`) |
 
 الموارد المتاحة حالياً: `customers`, `items`, `categories` (تُضاف البقية مع نقل الصفحات — R4).
+
+### إدارة المتجر (`/api/admin/*`)
+السيرفر يمنع **تصعيد الصلاحيات**: لا يمكن منح صلاحية أو نطاق أو وصول حقل أوسع مما تملكه، ولا `*`، ولا تعديل دور مُسند إليك، ولا تغيير أدوارك/فروعك/إيقاف نفسك، وحساب المالك لا يعدّله إلا المالك. حدود الخطة (`PLAN_LIMIT`) تُفرض عند إضافة/تفعيل مستخدم أو فرع أو صنف.
+| Method | Path | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/api/admin/catalog` | `roles:view` | الموديولات المفعّلة ← الموارد ← الأفعال والحقول (لبناء مصفوفة الصلاحيات) |
+| GET/POST | `/api/admin/users` | `users:view` / `users:create` | إنشاء: `{username, displayName, email?, password, roles[], branchIds[], mustChangePassword?}` |
+| PATCH | `/api/admin/users/:id` | `users:update` | `{displayName?, email?, isActive?, roles?, branchIds?}` — الإيقاف يُنهي جلساته |
+| POST | `/api/admin/users/:id/password` | `users:update` | كلمة مرور مؤقتة؛ يُجبر على تغييرها ويُنهي جلساته |
+| GET/POST | `/api/admin/roles` | `roles:view` / `roles:create` | `{slug, nameAr, nameEn, grants:[{resource, action, scope}], fieldRules:[{resource, field, access}]}` |
+| PUT/DELETE | `/api/admin/roles/:id` | `roles:update` / `roles:delete` | الأدوار الأساسية لا تُحذف؛ دور مُسند لمستخدمين لا يُحذف (`ROLE_IN_USE`) |
+| GET/POST | `/api/admin/branches` | جلسة / `branches:create` | `{code, name}` |
+| PATCH | `/api/admin/branches/:id` | `branches:update` | `{name?, isActive?}` — لا يمكن إيقاف آخر فرع |
+| GET | `/api/admin/audit?limit=&before=` | `audit_log:view` | سجل المتجر، الأحدث أولاً |
+
+### جسر الشاشات الحالية (`/api/bridge/*`, ADR-0008)
+| Method | Path | الوصف |
+|---|---|---|
+| GET | `/api/bridge/state` | كل المجموعات المسموح لك بقراءتها + القيم + `rev` + `access {read, write}` |
+| POST | `/api/bridge/sync` | `{collections:{name:{upsert:[{id, seq, data}], delete:[id]}}, values:{…}}` — حتى 8MB، كل سجل ≤ 256KB؛ المرفوض يعود في `denied` |
+| GET | `/api/bridge/changes?since=<rev>` | تغييرات الأجهزة الأخرى (يُستبعد رأس `X-Client-Id` الخاص بك) |
+| GET/PUT/DELETE | `/api/bridge/kv[/:key]` | مخزن مفاتيح للحسابات والعدادات (≤ 2MB للقيمة) |
+
+> كل ما سبق يتطلب ألا يكون على المستخدم تغيير كلمة مرور معلّق (`PASSWORD_CHANGE_REQUIRED` 403).
+
 
 ## المنصة (Super Admin)
 | Method | Path | الوصف |

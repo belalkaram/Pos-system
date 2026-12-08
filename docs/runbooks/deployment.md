@@ -13,6 +13,7 @@
 | `ALLOWED_ORIGINS` | ✅ إنتاج | نطاقات الواجهة مفصولة بفواصل |
 | `NODE_ENV` | ✅ إنتاج | `production` (يفعّل cookies `Secure`) |
 | `PORT` | — | افتراضي 8080 |
+| `STATIC_DIR` | — | مسار `dist/` المبني: السيرفر يقدّم الموقع بنفسه من نفس الأصل مع CSP صارم (بدونه = API فقط وnginx يقدّم الملفات) |
 
 ## المرحلة المؤقتة: Neon
 1. مشروع Neon ⇒ branch `main` ⇒ role بصلاحية إنشاء قواعد (role المالك في Neon يملكها).
@@ -33,7 +34,7 @@ flowchart LR
 2. Postgres 16+، role `erp_admin` بـ `CREATEDB` (ليس superuser).
 3. `npm ci && npm run build && npm run server:build` ⇒ انسخ `dist/` و`dist-server/`.
 4. خدمة systemd لـ `node dist-server/index.cjs` مع `EnvironmentFile=/etc/smart-erp.env` (صلاحيات 600).
-5. nginx: TLS (Let's Encrypt)، `proxy_pass` لـ `/api`، ملفات الواجهة الثابتة، رؤوس أمان، `client_max_body_size 1m`.
+5. nginx: TLS (Let's Encrypt)، `proxy_pass` لـ `/api`، ملفات الواجهة الثابتة، رؤوس أمان، `client_max_body_size 10m` (مزامنة الجسر حتى 8MB).
 6. النسخ الاحتياطي: انظر [operations.md](operations.md#النسخ-الاحتياطي).
 
 ## النقل من Neon إلى VPS
