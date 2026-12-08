@@ -1,5 +1,5 @@
 // Express application factory. All dependencies are injected so tests run it against PGlite.
-import express, { type Request } from 'express';
+import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { buildNavigation } from '../../core/modules/navigation';
 import { VERTICAL_IDS, type Vertical } from '../../core/modules/registry';
@@ -9,6 +9,10 @@ import { SESSION_TTL_SECONDS, type TokenService } from '../auth/tokens';
 import { changeTenantPassword, platformLogin, tenantLogin } from '../auth/service';
 import { createRecord, deleteRecord, getRecord, listRecords, updateRecord } from '../entities/crud';
 import { createTenant, retryProvisioning } from '../platform/provisioning';
+import {
+  createBranch, createRole, createUser, deleteRole, listAudit, listBranches, listRoles, listUsers, permissionCatalog, resetUserPassword,
+  updateBranch, updateRole, updateUser,
+} from '../tenant/admin';
 import { findTenantVertical, listTenants, loadPlans, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
 import { AppError, errorHandler, type Logger } from './errors';
 import {
@@ -60,7 +64,12 @@ export function createApp(deps: AppDeps) {
 
   const tenantApi = express.Router();
   // scoped to tenant paths so /api/platform/* never hits tenant authentication
-  tenantApi.use(['/me', '/data'], requireTenant(topo, tokens));
+  tenantApi.use(['/me', '/data', '/admin'], requireTenant(topo, tokens));
+  // an admin-set (temporary) password only allows reading /me and changing the password
+  tenantApi.use(['/data', '/admin', '/bridge'], (_req, res, next) => {
+    if (res.locals.principal?.mustChangePassword) return next(new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'يجب تغيير كلمة المرور أولاً'));
+    next();
+  });
 
   tenantApi.get('/me', (_req, res) => {
     const p = res.locals.principal!;
@@ -95,6 +104,22 @@ export function createApp(deps: AppDeps) {
     await deleteRecord(res.locals.principal!, String(req.params.resource), String(req.params.id), ip(req));
     res.status(204).end();
   }));
+  // ---- tenant self-administration (users, roles, branches, audit) ----
+  const P = (res: Response) => res.locals.principal!;
+  const id = (req: Request) => String(req.params.id);
+  tenantApi.get('/admin/catalog', (_req, res) => { res.json({ data: permissionCatalog(P(res)) }); });
+  tenantApi.get('/admin/users', ah(async (_req, res) => { res.json({ data: await listUsers(P(res)) }); }));
+  tenantApi.post('/admin/users', ah(async (req, res) => { res.status(201).json({ data: await createUser(P(res), req.body, ip(req)) }); }));
+  tenantApi.patch('/admin/users/:id', ah(async (req, res) => { res.json({ data: await updateUser(P(res), id(req), req.body, ip(req)) }); }));
+  tenantApi.post('/admin/users/:id/password', ah(async (req, res) => { await resetUserPassword(P(res), id(req), req.body?.password, ip(req)); res.json({ ok: true }); }));
+  tenantApi.get('/admin/roles', ah(async (_req, res) => { res.json({ data: await listRoles(P(res)) }); }));
+  tenantApi.post('/admin/roles', ah(async (req, res) => { res.status(201).json({ data: await createRole(P(res), req.body, ip(req)) }); }));
+  tenantApi.put('/admin/roles/:id', ah(async (req, res) => { res.json({ data: await updateRole(P(res), id(req), req.body, ip(req)) }); }));
+  tenantApi.delete('/admin/roles/:id', ah(async (req, res) => { await deleteRole(P(res), id(req), ip(req)); res.status(204).end(); }));
+  tenantApi.get('/admin/branches', ah(async (_req, res) => { res.json({ data: await listBranches(P(res)) }); }));
+  tenantApi.post('/admin/branches', ah(async (req, res) => { res.status(201).json({ data: await createBranch(P(res), req.body, ip(req)) }); }));
+  tenantApi.patch('/admin/branches/:id', ah(async (req, res) => { res.json({ data: await updateBranch(P(res), id(req), req.body, ip(req)) }); }));
+  tenantApi.get('/admin/audit', ah(async (req, res) => { res.json({ data: await listAudit(P(res), req.query) }); }));
   app.use('/api', tenantApi);
 
   // ---------------- platform (super admin) ----------------

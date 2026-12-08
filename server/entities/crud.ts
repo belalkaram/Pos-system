@@ -9,6 +9,7 @@ import { fromMinor, toMinor } from '../../services/money';
 import { quoteIdent } from '../db/identifiers';
 import type { TenantPrincipal } from '../auth/service';
 import { AppError, forbidden, notFound } from '../http/errors';
+import { assertWithinPlan } from '../tenant/admin';
 
 type Kind = 'text' | 'money' | 'number' | 'bool';
 interface Column { field: string; column: string; kind: Kind }
@@ -150,6 +151,9 @@ export async function createRecord(p: TenantPrincipal, resource: string, input: 
   const def = resolve(p, resource);
   requireAction(p, resource, 'create');
   const value = checkInput(p, def, 'create', input);
+  if (resource === 'items') {
+    await assertWithinPlan(p, 'maxItems', async () => Number((await p.db.query<{ n: number }>('SELECT count(*)::int AS n FROM items WHERE deleted_at IS NULL')).rows[0].n));
+  }
   const cols = def.columns.filter((c) => c.field in value);
   const params = cols.map((c) => toDb(c, value[c.field]));
   params.push(p.userId, p.branchIds[0] ?? null);
