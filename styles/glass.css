@@ -1,0 +1,131 @@
+/* Glass design TRIAL. To remove: delete this file and its import in index.tsx. */
+
+/* Ambient backdrop: glass is invisible over a flat colour. */
+html body,
+html .bg-background:is(.h-dvh, .min-h-dvh, .min-h-screen, .h-screen) {
+  background-image:
+    radial-gradient(60% 55% at 85% 10%, rgba(255, 159, 67, 0.38), transparent 70%),
+    radial-gradient(55% 60% at 10% 35%, rgba(0, 207, 222, 0.28), transparent 70%),
+    radial-gradient(65% 55% at 55% 100%, rgba(124, 92, 255, 0.32), transparent 70%);
+  background-attachment: fixed;
+}
+
+/* :where() keeps zero specificity so fixed / absolute / sticky utilities still win. */
+:where(.ps-glass, .bg-surface) { position: relative; }
+
+html :is(.ps-glass, .bg-surface) {
+  background: linear-gradient(340deg, rgba(0, 0, 0, 0.07) 0%, rgba(255, 255, 255, 0.09) 100%);
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.07),
+    0 6px 38px rgba(0, 0, 0, 0.22),
+    inset 0 0 28px rgba(255, 255, 255, 0.08);
+}
+
+/* backdrop-filter traps position:fixed children, so skip surfaces that hold an overlay. */
+html :is(.ps-glass, .bg-surface):not(:has(.fixed)) {
+  isolation: isolate;
+  -webkit-backdrop-filter: blur(5px) saturate(155%) brightness(1.04);
+  backdrop-filter: blur(5px) saturate(155%) brightness(1.04);
+}
+
+/* keep open dropdowns above the following glass cards */
+html .bg-surface:has(.absolute[class*="z-"]) { z-index: 20; }
+
+/* light theme: lift surfaces so they separate from the page */
+html:not(.dark) .bg-surface { background-color: rgba(255, 255, 255, 0.55); }
+
+/* floating layers (modals, menus, mobile drawer) need a tint to stay readable */
+html .fixed .bg-surface,
+html .absolute.bg-surface,
+html aside.bg-surface.fixed {
+  background-color: color-mix(in srgb, var(--color-surface) 72%, transparent);
+}
+
+html :is(.ps-glass, aside.bg-surface, header.bg-surface, .bg-surface:is(.rounded-2xl, .rounded-3xl):not(input, select, textarea, .overflow-y-auto, .overflow-auto, .overflow-x-auto))::before {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  inset: 0;
+  padding: 1.5px;
+  z-index: 2;
+  mix-blend-mode: screen;
+  filter: blur(0.8px);
+  opacity: 0.55;
+  background: linear-gradient(195deg,
+    rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.14) 20%, rgba(255, 255, 255, 0) 42%,
+    rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.18) 82%, rgba(255, 255, 255, 0.5) 100%);
+}
+
+html :is(.ps-glass, aside.bg-surface, header.bg-surface, .bg-surface:is(.rounded-2xl, .rounded-3xl):not(input, select, textarea, .overflow-y-auto, .overflow-auto, .overflow-x-auto))::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  inset: 1px;
+  padding: 6px;
+  z-index: 1;
+  mix-blend-mode: overlay;
+  filter: blur(6px);
+  opacity: 0.35;
+  background: linear-gradient(195deg,
+    rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.05) 28%, rgba(255, 255, 255, 0.25) 50%,
+    rgba(255, 255, 255, 0.05) 74%, rgba(255, 255, 255, 0.35) 100%);
+}
+
+/* ---- iOS-like shapes: soft hairlines, large corners, capsule controls (radius = half height) ---- */
+html .border-cardAccent { border-color: color-mix(in srgb, var(--color-text-primary) 7%, transparent); }
+
+html .rounded-lg  { border-radius: 14px; }
+html .rounded-xl  { border-radius: 18px; }
+html .rounded-2xl { border-radius: 24px; }
+html .rounded-3xl { border-radius: 32px; }
+
+html :is(button, a):is(.rounded-lg, .rounded-xl, .rounded-2xl):not(.flex-col, .p-4, .p-5, .p-6),
+html input:not([type="checkbox"], [type="radio"]),
+html select { border-radius: 9999px !important; }
+html textarea { border-radius: 24px !important; }
+
+/* square icon holders and avatars become full circles (50%) */
+html :is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.p-2, .p-3, .p-4):has(> svg:only-child):not(.w-full, .flex-1, .flex-col, .bg-surface),
+html :is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.w-8.h-8, .w-9.h-9, .w-10.h-10, .w-12.h-12) { border-radius: 50% !important; }
+html input:not([type="checkbox"], [type="radio"]),
+html select,
+html textarea { border-color: color-mix(in srgb, var(--color-text-primary) 9%, transparent) !important; }
+html input:focus { border-color: #FF9F43 !important; }
+
+/* ---- 50% everywhere: radius = half of the shorter side (a literal 50% would turn wide boxes into ellipses) ---- */
+html :is(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[2rem\], .rounded-\[2\.5rem\], .rounded-\[3rem\]),
+html input:not([type="radio"]), html select { border-radius: 9999px !important; }
+
+/* sidebar and top bar float as rounded glass */
+html aside.bg-surface { border-radius: 40px; margin: 8px; }
+html header.bg-surface { border-radius: 9999px; margin: 8px 8px 0; }
+
+/* big content panels: a full 50% would cut their own text and tables, so they stop at 56px */
+html :is(.bg-surface, .bg-background):is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):not(button, input, select):has(table, h3, form, textarea, .recharts-responsive-container, .overflow-y-auto),
+html .fixed .bg-surface:is(.rounded-2xl, .rounded-3xl),
+html textarea { border-radius: 56px !important; }
+
+/* keep text clear of the curved corners */
+html :is(.rounded-2xl, .rounded-3xl) table tr > :first-child { padding-inline-start: 2.75rem; }
+html :is(.rounded-2xl, .rounded-3xl) table tr > :last-child { padding-inline-end: 2.75rem; }
+html div:is(.bg-surface, .bg-background):is(.rounded-2xl, .rounded-3xl):is(.p-3, .p-4, .p-5) { padding-inline: 2.25rem; }
+html div.bg-surface.rounded-3xl:is(.p-3, .p-4, .p-5):has(table) { padding-block: 1.75rem; }
+
+/* receipt / invoice preview must show the whole page */
+html iframe.rounded-lg { border-radius: 6px !important; }
+
+@media print {
+  html body, html .bg-background { background-image: none !important; }
+  html .bg-surface { box-shadow: none; backdrop-filter: none; }
+  html .bg-surface::before, html .bg-surface::after { display: none; }
+}
