@@ -18,6 +18,7 @@ import { useTheme } from '../context/ThemeContext';
 import { UserRole } from '../types';
 import { ErrorBoundary } from './ErrorBoundary';
 import { DocumentViewer } from './DocumentViewer';
+import { usePermissions } from '../security/usePermissions';
 
 // تعريف هيكل القائمة الجانبية - 13 قسم رئيسي
 interface SubMenuItem {
@@ -299,17 +300,30 @@ const MENU_GROUPS: MenuGroup[] = [
 // تحويل المجموعات إلى قائمة مسطحة للتوافق مع الكود القديم
 const MENU_STRUCTURE: MenuItem[] = MENU_GROUPS.flatMap(group => group.items);
 
+/** Keep only entries the user may open (permission engine + tenant modules); drop empty menus/groups. */
+function filterMenuGroups(groups: MenuGroup[], allow: (path: string) => boolean): MenuGroup[] {
+  return groups
+    .map(g => ({
+      ...g,
+      items: g.items
+        .map(m => (m.subItems ? { ...m, subItems: m.subItems.filter(s => allow(s.path)) } : m))
+        .filter(m => (m.subItems ? m.subItems.length > 0 : !m.path || allow(m.path))),
+    }))
+    .filter(g => g.items.length > 0);
+}
+
 // Command Menu Component
 const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) => {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const { canAccessPath } = usePermissions();
 
-  // جمع كل المسارات من الهيكل
+  // جمع كل المسارات المسموح بها من الهيكل
   const allRoutes = useMemo(() => {
     const routes: { label: string; en: string; path: string; icon: any }[] = [];
-    MENU_STRUCTURE.forEach(menu => {
+    filterMenuGroups(MENU_GROUPS, canAccessPath).flatMap(g => g.items).forEach(menu => {
       if (menu.subItems) {
         menu.subItems.forEach(sub => {
           routes.push({
@@ -329,7 +343,7 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
       }
     });
     return routes;
-  }, []);
+  }, [canAccessPath]);
 
   const filtered = allRoutes.filter(r =>
     r.label.includes(search) || r.en.toLowerCase().includes(search.toLowerCase())
@@ -488,6 +502,8 @@ const Layout: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
+  const { canAccessPath } = usePermissions();
+  const visibleGroups = useMemo(() => filterMenuGroups(MENU_GROUPS, canAccessPath), [canAccessPath]);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
@@ -591,7 +607,7 @@ const Layout: React.FC = () => {
 
         {/* Navigation */}
         <nav className="flex-1 min-h-0 py-2.5 overflow-y-auto overscroll-contain custom-scrollbar">
-          {MENU_GROUPS.map((group, groupIndex) => (
+          {visibleGroups.map((group, groupIndex) => (
             <div key={group.id}>
               {/* عنوان المجموعة */}
               {!isCollapsed && group.labelAr && (
@@ -616,7 +632,7 @@ const Layout: React.FC = () => {
               ))}
 
               {/* فاصل بين المجموعات */}
-              {groupIndex < MENU_GROUPS.length - 1 && (
+              {groupIndex < visibleGroups.length - 1 && (
                 <div className="mx-4 my-2">
                   <div className="h-px bg-gradient-to-r from-transparent via-cardAccent to-transparent" />
                 </div>

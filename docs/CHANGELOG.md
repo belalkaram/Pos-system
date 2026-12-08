@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08 — R0/R1: خطة إعادة الهيكلة ونواة المنصة (فرع `restructure/r1-platform-core`)
+**لماذا:** التحول من POS لمطعم واحد إلى منصة ERP تُباع لثلاث فئات، بصلاحيات ديناميكية حتى مستوى الحقل، وتعدد مستأجرين بقاعدة لكل عميل، ولوحة Super Admin.
+- `docs/RESTRUCTURE_PLAN.md`: تحليل المشروعين (هذا + Market-Flow)، المعمارية المستهدفة، المراحل R0–R11، المخاطر، القرارات المطلوبة.
+- `core/permissions/engine.ts`: محرك صلاحيات نقي `resource:action` + نطاق (own/branch/all) + صلاحية حقل (hidden/read/write)، دمج أدوار، wildcards، `projectRecord` (إخفاء الحقول) و`guardWrite` (منع mass-assignment و`__proto__` والحقول المحمية).
+- `core/modules/registry.ts` + `navigation.ts`: سجل موحّد لـ 18 موديولاً فعّالاً (كل صفحات النظام الحالية) + 9 موديولات مخططة للفئات، توليد القائمة و`canAccessPath` (المسار غير المعروف = مرفوض).
+- `core/tenancy/tenancy.ts`: الفئات الثلاث (وضع POS، موديولات افتراضية، قوالب أدوار)، الخطط وحدودها، `effectiveModules` (فئة ∩ خطة ± قرارات السوبر أدمن + الاعتماديات)، حالة المستأجر (تجربة/موقوف/منتهي).
+- `core/roles/templates.ts`: 9 قوالب أدوار (مالك، مدير فرع، كاشير، ويتر، شيف، باريستا، محاسب، أمين مخزن، مشتريات) — الكاشير لا يلغي/يرد/يخصم ولا يرى التكلفة.
+- `core/forms/schema.ts` + `entities.ts`: تعريف كيانات وتحقق موحّد للواجهة والخادم برسائل عربية: تعقيم النص (محارف تحكم/اتجاه)، أرقام عربية، مبالغ بخانتين، رقم ضريبي سعودي، سجل تجاري، جوال، تاريخ حقيقي، رفض الحقول غير المعروفة، حقول مخصّصة `cf_*` (بدون regex من العميل لتجنب ReDoS).
+- `security/legacyPermissions.ts` + `usePermissions.ts`: جسر مؤقت يحوّل الأدوار الخمسة الحالية إلى المحرك الجديد — **مثبت باختبار أنه يعطي نفس قرار `routeGuard` على كل مسار**.
+- `components/Layout.tsx`: القائمة الجانبية وبحث Ctrl+K يعرضان فقط ما يملك المستخدم صلاحيته (كانت تعرض كل الأقسام للكاشير).
+- اختبارات: +43 (`tests/platform-*.test.ts`) ⇒ 312 ناجح.
+
 ## المرحلة 1 — الأمان (فرع claude/phase1-security-582ff0)
 **Electron**
 - `contextIsolation:true`, `nodeIntegration:false`, `sandbox:true`; الـ preload يكشف `window.ipcRenderer.invoke` فقط عبر `contextBridge` مع whitelist للقنوات (`db-*`, `backup-*`, `auth-*`, `get-app-path`, `open-data-folder`).
