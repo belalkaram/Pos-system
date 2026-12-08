@@ -100,7 +100,7 @@ const FinancialReports: React.FC = () => {
     ];
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             {/* Header */}
             <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
@@ -201,7 +201,7 @@ const FinancialReports: React.FC = () => {
                 {/* Income Statement */}
                 {selectedReport === 'income' && (
                     <div className="p-3 sm:p-5">
-                        <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
+                        <h3 className="text-xl font-black text-textPrimary mb-4 text-center">
                             {language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}
                         </h3>
                         <div className="max-w-2xl mx-auto space-y-4">
@@ -270,7 +270,7 @@ const FinancialReports: React.FC = () => {
                 {/* Balance Sheet */}
                 {selectedReport === 'balance' && (
                     <div className="p-3 sm:p-5">
-                        <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
+                        <h3 className="text-xl font-black text-textPrimary mb-4 text-center">
                             {language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-4xl mx-auto">
@@ -326,7 +326,7 @@ const FinancialReports: React.FC = () => {
                 {/* Cash Flow */}
                 {selectedReport === 'cashflow' && (
                     <div className="p-3 sm:p-5">
-                        <h3 className="text-xl font-black text-textPrimary mb-6 text-center">
+                        <h3 className="text-xl font-black text-textPrimary mb-4 text-center">
                             {language === 'ar' ? 'التدفقات النقدية' : 'Cash Flow Statement'}
                         </h3>
                         <div className="max-w-2xl mx-auto space-y-4">

@@ -60,7 +60,7 @@ const Inventory: React.FC = () => {
     const getTotalQuantity = (item: InventoryItem) => Object.values(item.warehouseQuantities).reduce((a, b) => a + b, 0);
 
     return (
-        <div className="space-y-8 font-cairo">
+        <div className="space-y-4 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('inventory')}</h2>
@@ -164,7 +164,7 @@ const Inventory: React.FC = () => {
                 <Modal isOpen={showModal} onClose={() => setShowModal(false)}>
                     <Modal.Header title={isEdit ? 'تعديل مادة خام' : 'إضافة مادة خام جديدة'} subtitle="أدخل تفاصيل المادة الخام والكميات الأولية" />
                     <Modal.Body>
-                        <div className="space-y-6">
+                        <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المادة (عربي)</label>
@@ -246,7 +246,7 @@ const Inventory: React.FC = () => {
                             <button onClick={() => setShowTransferModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22} /></button>
                         </div>
 
-                        <div className="space-y-8">
+                        <div className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">المادة الخام</label>

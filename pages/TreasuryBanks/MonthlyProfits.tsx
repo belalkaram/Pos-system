@@ -28,7 +28,7 @@ const MonthlyProfits: React.FC = () => {
     const totalProfit = monthlyData.reduce((sum, m) => sum + m.profit, 0);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div className="flex flex-wrap gap-3 justify-between items-center">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'الأرباح الشهرية' : 'Monthly Profits'}</h2>

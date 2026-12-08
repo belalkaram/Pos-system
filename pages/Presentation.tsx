@@ -77,7 +77,7 @@ const Presentation: React.FC = () => {
       <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-5 items-center relative z-10 mb-20">
 
         {/* Left Side: Content */}
-        <div className="space-y-8 animate-in fade-in slide-in-from-right duration-700">
+        <div className="space-y-4 animate-in fade-in slide-in-from-right duration-700">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 rounded-full border border-white/10">
             <Zap size={14} className="text-primary" />
             <span className="text-xs font-black uppercase tracking-widest text-secondary">System Overview</span>

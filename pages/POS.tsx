@@ -235,7 +235,7 @@ const POS: React.FC = () => {
                             <DoorOpen size={32} className="text-primary" />
                         </div>
                         <h3 className="text-xl font-black text-textPrimary mb-2 text-center">الوردية مغلقة</h3>
-                        <p className="text-secondary font-bold mb-6 text-sm text-center">يجب فتح وردية جديدة للبدء</p>
+                        <p className="text-secondary font-bold mb-4 text-sm text-center">يجب فتح وردية جديدة للبدء</p>
                         <Button fullWidth size="md" onClick={() => setShowShiftModal(true)}>بدء الوردية</Button>
                     </div>
                 </div>

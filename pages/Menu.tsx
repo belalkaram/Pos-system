@@ -208,7 +208,7 @@ const Menu: React.FC = () => {
     };
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة المنيو' : 'Menu Management'}</h2>
@@ -248,7 +248,7 @@ const Menu: React.FC = () => {
                         const category = categories.find(c => c.id === item.categoryId);
                         return (
                             <div key={item.id} className="bg-surface rounded-3xl border border-cardAccent p-4 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
-                                <div className="flex justify-between items-start mb-6 relative z-10">
+                                <div className="flex justify-between items-start mb-4 relative z-10">
                                     <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white bg-primary/20 shadow-lg">
                                         <UtensilsCrossed size={20} className="text-primary" />
                                     </div>
@@ -346,7 +346,7 @@ const Menu: React.FC = () => {
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             {/* Left Side: AI Converter Guide */}
-                            <div className="bg-primary/5 p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-6">
+                            <div className="bg-primary/5 p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-4">
                                 <div className="flex items-center gap-3 mb-2">
                                     <Sparkles className="text-primary animate-pulse" size={28} />
                                     <h4 className="text-xl font-black text-textPrimary">محول المنيو بالذكاء الاصطناعي</h4>
@@ -389,7 +389,7 @@ const Menu: React.FC = () => {
                             </div>
 
                             {/* Right Side: File Upload Area */}
-                            <div className="flex flex-col justify-center space-y-6">
+                            <div className="flex flex-col justify-center space-y-4">
                                 <div className={`relative group ${isProcessing ? 'pointer-events-none opacity-50' : ''}`}>
                                     <input
                                         type="file"
@@ -399,9 +399,9 @@ const Menu: React.FC = () => {
                                     />
                                     <div className="border-2 border-dashed border-cardAccent rounded-3xl p-8 flex flex-col items-center justify-center group-hover:border-primary/50 transition-all bg-background/40">
                                         {isProcessing ? (
-                                            <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin mb-6" />
+                                            <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin mb-4" />
                                         ) : (
-                                            <FileSpreadsheet size={64} className="text-secondary opacity-30 mb-6 group-hover:scale-110 group-hover:text-primary transition-all" />
+                                            <FileSpreadsheet size={64} className="text-secondary opacity-30 mb-4 group-hover:scale-110 group-hover:text-primary transition-all" />
                                         )}
                                         <p className="font-black text-textPrimary text-lg">{isProcessing ? 'جاري التحليل والدمج...' : 'ارفع ملف الإكسيل المولد هنا'}</p>
                                         <p className="text-xs text-secondary mt-3">سيتم دمج الأصناف والأقسام المتكررة آلياً</p>
@@ -427,13 +427,13 @@ const Menu: React.FC = () => {
                             <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22} /></button>
                         </div>
 
-                        <div className="flex gap-4 border-b border-cardAccent mb-6">
+                        <div className="flex gap-4 border-b border-cardAccent mb-4">
                             <button onClick={() => setActiveTab('info')} className={`pb-4 px-4 text-sm font-black transition-all ${activeTab === 'info' ? 'text-primary border-b-2 border-primary' : 'text-secondary hover:text-textPrimary'}`}>البيانات الأساسية</button>
                             <button onClick={() => setActiveTab('recipe')} className={`pb-4 px-4 text-sm font-black transition-all ${activeTab === 'recipe' ? 'text-primary border-b-2 border-primary' : 'text-secondary hover:text-textPrimary'}`}>مكونات الوصفة (Recipe)</button>
                         </div>
 
                         {activeTab === 'info' ? (
-                            <div className="space-y-6">
+                            <div className="space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('nameAr')}</label>
@@ -478,7 +478,7 @@ const Menu: React.FC = () => {
                                 </div>
                             </div>
                         ) : (
-                            <div className="space-y-6 animate-in slide-in-from-right duration-300">
+                            <div className="space-y-4 animate-in slide-in-from-right duration-300">
                                 <div className="bg-purple-500/10 p-4 rounded-2xl border border-purple-500/20 text-purple-600 text-xs font-bold leading-relaxed mb-4">
                                     ربط الصنف بالمخزون يساعد في حساب التكلفة الفعلية وخصم الكميات تلقائياً عند البيع.
                                 </div>

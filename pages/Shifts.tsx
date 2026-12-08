@@ -11,7 +11,7 @@ const Shifts: React.FC = () => {
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
   return (
-    <div className="space-y-8 pb-12 font-cairo animate-in fade-in duration-500">
+    <div className="space-y-4 pb-6 font-cairo animate-in fade-in duration-500">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
             <h2 className="text-xl sm:text-xl font-black text-white">سجل الورديات</h2>
@@ -35,7 +35,7 @@ const Shifts: React.FC = () => {
             <tbody className="divide-y divide-white/5">
               {shiftHistory.length === 0 ? (
                 <tr>
-                    <td colSpan={6} className="text-center py-32 text-secondary opacity-30 italic font-black">لا توجد ورديات مسجلة حالياً</td>
+                    <td colSpan={6} className="text-center py-12 text-secondary opacity-30 italic font-black">لا توجد ورديات مسجلة حالياً</td>
                 </tr>
               ) : (
                 shiftHistory.map(shift => {

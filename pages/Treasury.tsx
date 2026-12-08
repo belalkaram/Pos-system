@@ -88,7 +88,7 @@ const Treasury: React.FC = () => {
     // واجهة الكاشير (إغلاق الوردية)
     if (userRole === 'cashier') {
         return (
-            <div className="max-w-2xl mx-auto space-y-8 font-cairo animate-in fade-in duration-500 pb-20">
+            <div className="max-w-2xl mx-auto space-y-4 font-cairo animate-in fade-in duration-500 pb-20">
                 <div className="text-center">
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary mb-2">محاسبة الوردية اليومية</h2>
                     <p className="text-secondary text-sm">مراجعة النقدية وإغلاق الصندوق للمستخدم: {user}</p>
@@ -96,14 +96,14 @@ const Treasury: React.FC = () => {
 
                 {!activeShift ? (
                     <div className="bg-surface p-4 sm:p-6 rounded-3xl border border-cardAccent text-center shadow-2xl">
-                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-accentGreen border border-accentGreen/20">
+                        <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-accentGreen border border-accentGreen/20">
                             <CheckCircle2 size={40} />
                         </div>
                         <h3 className="text-xl font-black text-textPrimary mb-2">الوردية مغلقة حالياً</h3>
                         <p className="text-secondary font-bold text-sm">يمكنك فتح وردية جديدة من شاشة نقطة البيع (POS)</p>
                     </div>
                 ) : (
-                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent space-y-8 shadow-2xl relative overflow-hidden">
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent space-y-4 shadow-2xl relative overflow-hidden">
                         <div className="flex justify-between items-center relative z-10">
                             <div className="space-y-1">
                                 <p className="text-xs font-black text-secondary uppercase tracking-[0.2em]">إجمالي مبيعاتك في هذه الوردية</p>
@@ -169,7 +169,7 @@ const Treasury: React.FC = () => {
     }
 
     return (
-        <div className="space-y-8 font-cairo pb-20">
+        <div className="space-y-4 font-cairo pb-20">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('treasury')}</h2>
@@ -231,7 +231,7 @@ const Treasury: React.FC = () => {
                         <div className="space-y-4">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('amount')}</label>
-                                <Input type="number" value={amount || ''} onChange={e => setAmount(Number(e.target.value))} placeholder="0.00" className="text-xl font-black h-16" autoFocus />
+                                <Input type="number" value={amount || ''} onChange={e => setAmount(Number(e.target.value))} placeholder="0.00" className="text-lg font-black" autoFocus />
                             </div>
 
                             <div className="space-y-2">

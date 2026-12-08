@@ -114,7 +114,7 @@ const Dashboard: React.FC = () => {
   }, [orders, language]);
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-700 font-cairo">
+    <div className="space-y-4 pb-6 animate-in fade-in duration-700 font-cairo">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('dashboard')}</h2>
@@ -125,7 +125,7 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <StatCard title={t('totalSales')} value={`${totalSales.toLocaleString()} ${currency}`} icon={DollarSign} colorClass="text-accentGreen" subtitle="إجمالي الدخل" />
         <StatCard title={t('totalOrders')} value={ordersCount} icon={ShoppingBag} colorClass="text-primary" subtitle="عدد الفواتير" />
         <StatCard title={t('lowStock')} value={lowStockItems} icon={AlertTriangle} colorClass="text-red-500" subtitle="أصناف النواقص" />
@@ -204,7 +204,7 @@ const Dashboard: React.FC = () => {
               <BarChart3 size={18} className="text-secondary opacity-30" />
            </div>
            
-           <div className="space-y-6">
+           <div className="space-y-4">
               {topProducts.length === 0 ? (
                   <p className="text-center py-10 text-secondary text-xs italic font-bold">لا توجد عمليات بيع مسجلة</p>
               ) : topProducts.map((prod, idx) => (
@@ -257,7 +257,7 @@ const Dashboard: React.FC = () => {
 
       {/* آخر العمليات المالية */}
       <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
-           <h3 className="text-lg font-black text-textPrimary mb-6 flex items-center gap-3"><CheckCircle2 className="text-accentGreen" /> سجل العمليات الأخيرة</h3>
+           <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><CheckCircle2 className="text-accentGreen" /> سجل العمليات الأخيرة</h3>
            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {orders.slice(0, 3).map(order => (
                 <div key={order.id} className="flex justify-between items-center p-3 bg-background/50 rounded-2xl border border-white/5 group hover:border-primary/20 transition-all">

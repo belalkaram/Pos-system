@@ -128,7 +128,7 @@ const Operations: React.FC = () => {
     }), [filteredOperations]);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             {/* Header */}
             <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
@@ -300,7 +300,7 @@ const Operations: React.FC = () => {
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 sm:p-4">
                     <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90vh] overflow-y-auto">
-                        <div className="flex justify-between items-center mb-6"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
+                        <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                         <div className="space-y-4">
                             <select aria-label="السيارة" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
                                 <option value="">اختر السيارة...</option>

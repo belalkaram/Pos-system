@@ -38,7 +38,7 @@ const Warehouses: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 pb-12 font-cairo">
+    <div className="space-y-4 pb-6 font-cairo">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-white">{t('warehouses')}</h2>
@@ -53,7 +53,7 @@ const Warehouses: React.FC = () => {
         {warehouses.map(w => (
           <div key={w.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-4 mb-6">
+              <div className="flex items-center gap-4 mb-4">
                 <div className="w-11 h-11 rounded-2xl bg-background flex items-center justify-center text-primary border border-white/5 shadow-inner">
                   <WarehouseIcon size={24} />
                 </div>

@@ -25,7 +25,7 @@ const SystemSettings: React.FC = () => {
     };
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div className="flex flex-wrap gap-3 justify-between items-center">
                 <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إعدادات النظام' : 'System Settings'}</h2>
                 <button onClick={handleSave} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Save size={20} />{language === 'ar' ? 'حفظ' : 'Save'}</button>

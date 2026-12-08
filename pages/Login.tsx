@@ -55,7 +55,7 @@ const Login: React.FC = () => {
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-accentBlue/5 rounded-full blur-[100px] pointer-events-none" />
 
       <div className="bg-surface rounded-3xl border border-white/5 w-full max-w-[480px] overflow-hidden shadow-2xl relative z-10">
-        <div className="p-4 sm:p-12 text-center">
+        <div className="p-4 sm:p-6 text-center">
           <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-primary shadow-xl border border-primary/20 glow-primary">
             <Terminal size={40} />
           </div>
@@ -70,7 +70,7 @@ const Login: React.FC = () => {
           )}
         </div>
 
-        <form onSubmit={handleLogin} className="px-12 pb-12 space-y-6">
+        <form onSubmit={handleLogin} className="px-12 pb-6 space-y-4">
           {error && (
             <div className="bg-red-500/10 text-red-500 border border-red-500/20 p-4 rounded-2xl text-xs text-center font-black">
               {error}

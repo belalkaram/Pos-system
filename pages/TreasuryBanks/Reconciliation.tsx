@@ -26,7 +26,7 @@ const BankReconciliation: React.FC = () => {
     };
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
 
             <div className="grid grid-cols-2 gap-3">

@@ -42,7 +42,7 @@ const CheckManagement: React.FC = () => {
     }), [checks]);
 
     return (
-        <div className="space-y-8 pb-12 font-cairo">
+        <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
                 <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
                 <div className="flex gap-3">
