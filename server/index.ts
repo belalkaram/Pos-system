@@ -16,7 +16,7 @@ async function main() {
   const topo = new Topology({ clusters: cfg.clusters, prefix: cfg.prefix });
   const results = await bootstrapPlatform(topo);
   log('info', 'platform ready', { migrations: results.map((r) => ({ db: r.db, applied: r.applied.length })) });
-  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log });
+  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir });
   const server = app.listen(cfg.port, () => log('info', `API listening on :${cfg.port}`));
   const shutdown = (sig: string) => {
     log('info', `shutting down (${sig})`);

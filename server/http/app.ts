@@ -1,4 +1,5 @@
 // Express application factory. All dependencies are injected so tests run it against PGlite.
+import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { buildNavigation } from '../../core/modules/navigation';
@@ -28,6 +29,8 @@ export interface AppDeps {
   log?: Logger;
   /** login attempts per IP per 15 minutes */
   loginRateLimit?: number;
+  /** serve the built web app (vite `dist/`) from this directory, same origin as the API */
+  staticDir?: string;
 }
 
 const ip = (req: Request) => req.ip;
@@ -213,6 +216,32 @@ export function createApp(deps: AppDeps) {
   app.use('/api/platform', platform);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'غير موجود')));
+  if (deps.staticDir) serveWebApp(app, deps.staticDir);
   app.use(errorHandler(log));
   return app;
+}
+
+// ---------------- web app (same origin as the API: cookies stay SameSite=Strict, no CORS) ----------------
+/** CSP for the SPA: everything from this origin; inline styles are used by the theme and charts. */
+export const WEB_CSP = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+  "connect-src 'self'", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
+
+function serveWebApp(app: express.Express, dir: string) {
+  const root = path.resolve(dir);
+  const index = path.join(root, 'index.html');
+  // hashed build assets are immutable; everything else revalidates
+  app.use('/assets', express.static(path.join(root, 'assets'), { immutable: true, maxAge: '1y', index: false }));
+  app.use('/assets', (_req, res) => { res.status(404).end(); });
+  app.use(express.static(root, {
+    index: false, maxAge: 0, dotfiles: 'ignore',
+    setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Content-Security-Policy', WEB_CSP); },
+  }));
+  app.get(/^\/(?!api\/).*/, (req, res, next) => {
+    if (req.path.includes('.')) return next(); // missing file → 404, not the SPA
+    res.setHeader('Content-Security-Policy', WEB_CSP);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(index, (err) => { if (err) next(err); });
+  });
 }

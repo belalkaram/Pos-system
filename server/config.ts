@@ -9,6 +9,8 @@ export interface ServerConfig {
   prefix: string;
   maintenanceDb: string;
   clusters: Record<string, Cluster>;
+  /** built web app to serve on the same origin (e.g. ./dist); unset = API only */
+  staticDir?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -37,5 +39,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     prefix: env.DB_PREFIX ?? 'pos_',
     maintenanceDb,
     clusters,
+    staticDir: env.STATIC_DIR || undefined,
   };
 }
