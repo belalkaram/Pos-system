@@ -1,6 +1,10 @@
 
 import React, { useState } from 'react';
 import { saveEmployeeCredentials } from '../security/authClient';
+import { isWebRuntime } from '../services/web/runtime';
+
+// web: sign-in accounts are server users (Settings → Users & roles); an HR record carries no credentials
+const WEB_ACCOUNTS = isWebRuntime();
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -71,13 +75,13 @@ const Employees: React.FC = () => {
     }
 
     // Password is mandatory for new employees; when editing, blank = keep the current one.
-    if (!formEmployee.username || (!isEdit && !formEmployee.password)) {
+    if (!WEB_ACCOUNTS && (!formEmployee.username || (!isEdit && !formEmployee.password))) {
       alert(language === 'ar' ? 'يرجى إدخال بيانات الدخول (اسم المستخدم وكلمة المرور)' : 'Please enter login credentials');
       return;
     }
 
     // Credentials are hashed in the main process; the employee record never keeps the password.
-    const cred = await saveEmployeeCredentials({
+    const cred = WEB_ACCOUNTS ? { ok: true, keepPlain: false, reason: undefined } : await saveEmployeeCredentials({
       username: formEmployee.username,
       password: formEmployee.password || undefined,
       previousUsername: isEdit ? originalUsername : undefined,
@@ -358,6 +362,12 @@ const Employees: React.FC = () => {
                 </div>
               </div>
 
+              {WEB_ACCOUNTS ? (
+                <p className="p-4 bg-primary/5 rounded-3xl border border-primary/20 text-xs text-secondary text-center font-bold">
+                  <Key size={14} className="inline ml-1 text-primary" />
+                  حسابات الدخول وصلاحياتها تُدار من: الإعدادات ← المستخدمون والصلاحيات
+                </p>
+              ) : (
               <div className="p-4 bg-primary/5 rounded-3xl border border-primary/20">
                 <h4 className="text-xs font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-4">
                   <Key size={14} /> بيانات الدخول للنظام (إلزامية)
@@ -388,6 +398,7 @@ const Employees: React.FC = () => {
                   سيستخدم الموظف هذه البيانات لتسجيل الدخول للنظام بصلاحيات {getRoleInfo(formEmployee.role || 'cashier').labelAr}
                 </p>
               </div>
+              )}
             </div>
 
             <div className="mt-12 flex gap-4">

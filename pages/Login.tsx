@@ -4,16 +4,17 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import { AUTH_ERRORS } from '../security/authClient';
-import { Lock, User, Terminal } from 'lucide-react';
+import { Lock, User, Terminal, Store } from 'lucide-react';
 
 const Login: React.FC = () => {
   const [username, setUsername] = useState('');
+  const [store, setStore] = useState(() => { try { return localStorage.getItem('web_last_store') || ''; } catch { return ''; } });
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirm, setConfirm] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const { login, setupAdmin, changePassword, needsSetup, isAuthenticated, mustChangePassword, isDemoMode, isLoading } = useAuth();
+  const { login, setupAdmin, changePassword, needsSetup, isAuthenticated, mustChangePassword, isDemoMode, isLoading, isWeb } = useAuth();
   const mode: 'setup' | 'change' | 'login' = needsSetup ? 'setup' : (isAuthenticated && mustChangePassword) ? 'change' : 'login';
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -32,7 +33,8 @@ const Login: React.FC = () => {
         if (newPassword !== confirm) { setError('كلمتا المرور غير متطابقتين'); return; }
         r = await changePassword(password, newPassword);
       } else {
-        r = await login(username, password);
+        if (isWeb && !store.trim()) { setError('أدخل رمز المتجر'); return; }
+        r = await login(username, password, isWeb ? store.trim() : undefined);
       }
       if (r.ok) {
         setPassword(''); setConfirm(''); setNewPassword('');
@@ -76,6 +78,24 @@ const Login: React.FC = () => {
               {error}
             </div>
           )}
+
+          {isWeb && mode === 'login' && (<div className="space-y-2">
+            <label htmlFor="store-code" className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">رمز المتجر</label>
+            <div className="relative">
+              <Store className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={20} />
+              <input
+                id="store-code"
+                type="text"
+                dir="ltr"
+                value={store}
+                onChange={(e) => setStore(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                className="w-full pr-12 pl-4 py-2.5 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50 text-right"
+                placeholder="my-store"
+                autoComplete="organization"
+                maxLength={32}
+              />
+            </div>
+          </div>)}
 
           {mode !== 'change' && (<div className="space-y-2">
             <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('username')}</label>
@@ -128,6 +148,12 @@ const Login: React.FC = () => {
           >
             {loading ? '...' : mode === 'setup' ? 'إنشاء الحساب والدخول' : mode === 'change' ? 'تغيير كلمة المرور' : t('signIn')}
           </button>
+
+          {isWeb && mode === 'login' && (
+            <p className="text-center text-xs font-bold text-secondary pt-4">
+              <a href="#/platform/login" className="underline hover:text-primary">دخول إدارة المنصة</a>
+            </p>
+          )}
 
           <p className="text-center text-xs font-black text-secondary pt-8 opacity-30">
             V 2.5 PREMIUM ACCOUNTING SYSTEM

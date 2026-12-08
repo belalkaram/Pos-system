@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext';
 import { DataProvider } from './context/DataContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -12,6 +12,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { DocumentViewer } from './components/DocumentViewer';
 import { UserRole } from './types';
 import { ROUTE_GROUPS, ROLE_HOME, isRoleAllowed } from './security/routeGuard';
+import { usePermissions } from './security/usePermissions';
+import { WebSessionGate } from './components/web/WebSessionGate';
 
 // صفحة الدخول
 import Login from './pages/Login';
@@ -166,7 +168,9 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
-  const { isAuthenticated, userRole, isLoading, mustChangePassword } = useAuth();
+  const { isAuthenticated, userRole, isLoading, mustChangePassword, access, isWeb } = useAuth();
+  const perms = usePermissions();
+  const { pathname } = useLocation();
 
   if (isLoading) {
     return <div className="min-h-dvh flex items-center justify-center bg-background text-secondary font-cairo">...</div>;
@@ -176,15 +180,31 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (!isRoleAllowed(userRole, allowedRoles)) {
+  // web: the server's permissions + enabled modules decide (same engine the API enforces with);
+  // desktop: legacy roles (proved equivalent by tests/platform-legacy.test.ts)
+  if (access) {
+    if (allowedRoles && !perms.canAccessPath(pathname)) {
+      return perms.homePath === pathname ? <NoAccess /> : <Navigate to={perms.homePath} replace />;
+    }
+  } else if (!isRoleAllowed(userRole, allowedRoles)) {
     const home = userRole ? ROLE_HOME[userRole] : '/login';
     return <Navigate to={home} replace />;
   }
 
   // DataProvider loads/saves via IPC, which the main process only allows for a logged-in session.
   // Mounting it here (and not above the router) prevents a pre-login load/save of stale data.
-  return withData ? <DataProvider><Outlet /></DataProvider> : <Outlet />;
+  if (!withData) return <Outlet />;
+  return isWeb
+    ? <WebSessionGate><DataProvider><Outlet /></DataProvider></WebSessionGate>
+    : <DataProvider><Outlet /></DataProvider>;
 };
+
+const NoAccess = () => (
+  <div className="min-h-dvh flex flex-col items-center justify-center gap-3 bg-background text-secondary font-cairo p-6 text-center">
+    <p className="text-white font-black text-lg">لا توجد شاشات متاحة لحسابك</p>
+    <p className="text-sm">اطلب من مدير المتجر منحك الصلاحيات المناسبة.</p>
+  </div>
+);
 
 const App: React.FC = () => {
   return (
