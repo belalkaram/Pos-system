@@ -14,6 +14,7 @@ import { UserRole } from './types';
 import { ROUTE_GROUPS, ROLE_HOME, isRoleAllowed } from './security/routeGuard';
 import { usePermissions } from './security/usePermissions';
 import { WebSessionGate } from './components/web/WebSessionGate';
+import { isWebRuntime } from './services/web/runtime';
 
 // صفحة الدخول
 import Login from './pages/Login';
@@ -146,6 +147,9 @@ const SystemSettings = React.lazy(() => import('./pages/Settings/SystemSettings'
 const ImportData = React.lazy(() => import('./pages/Settings/ImportData'));
 const AuditLog = React.lazy(() => import('./pages/Settings/AuditLog'));
 const Backup = React.lazy(() => import('./pages/Settings/Backup'));
+// web (multi-tenant API): real users/roles/branches and audit log instead of the desktop screens
+const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'));
+const WebAuditLog = React.lazy(() => import('./pages/Settings/WebAuditLog'));
 
 // ============================================
 // Super Admin
@@ -376,10 +380,10 @@ const App: React.FC = () => {
                     {/* 13. الإعدادات (Settings) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.settings} />}>
-                      <Route path="settings/users" element={<UserManagement />} />
+                      <Route path="settings/users" element={isWebRuntime() ? <AccessControl /> : <UserManagement />} />
                       <Route path="settings/system" element={<SystemSettings />} />
                       <Route path="settings/import" element={<ImportData />} />
-                      <Route path="settings/audit" element={<AuditLog />} />
+                      <Route path="settings/audit" element={isWebRuntime() ? <WebAuditLog /> : <AuditLog />} />
                       <Route path="settings/backup" element={<Backup />} />
                     </Route>
 

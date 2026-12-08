@@ -31,7 +31,7 @@ export function sessionFromMe(me: WebMe) {
     displayName: me.user.displayName,
     employee: null,
     mustChangePassword: me.user.mustChangePassword,
-    access: { permissions: me.permissions, modules: me.modules },
+    access: { permissions: me.permissions, modules: me.modules, roles: me.user.roles },
     tenant: me.tenant,
   };
 }

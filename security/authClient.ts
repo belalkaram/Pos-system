@@ -11,7 +11,7 @@ export interface AuthSession {
   employee: Employee | null;
   mustChangePassword: boolean;
   /** web: permissions + enabled modules from the server (/api/me). Absent = legacy role mapping. */
-  access?: { permissions: PermissionSet; modules: string[] };
+  access?: { permissions: PermissionSet; modules: string[]; roles?: string[] };
   /** web: the store this session belongs to */
   tenant?: { id: string; name: string; slug: string; vertical: string; posMode: string; status: string };
 }
