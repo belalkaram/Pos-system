@@ -1,0 +1,290 @@
+// Schema for the three database tiers. NEVER edit an applied migration — add a new one (checksums enforce it).
+// Money columns are BIGINT minor units (halalas); quantities NUMERIC(14,3).
+import type { Migration } from '../migrate';
+
+export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
+  {
+    id: '0001_init',
+    sql: `
+CREATE TABLE platform_admins (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled')),
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  session_version INT NOT NULL DEFAULT 1,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX platform_admins_email_uq ON platform_admins (lower(email));
+
+CREATE TABLE hubs (
+  vertical TEXT PRIMARY KEY CHECK (vertical IN ('supermarket','restaurant','cafe')),
+  db_name TEXT NOT NULL UNIQUE,
+  server_key TEXT NOT NULL DEFAULT 'main',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','detached')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- login routing only: slug -> vertical. Tenant details live in the vertical hub.
+CREATE TABLE tenant_directory (
+  slug TEXT PRIMARY KEY,
+  tenant_id UUID NOT NULL UNIQUE,
+  vertical TEXT NOT NULL REFERENCES hubs(vertical),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE platform_audit (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  admin_id UUID,
+  action TEXT NOT NULL,
+  entity TEXT,
+  entity_id TEXT,
+  meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ip TEXT
+);
+CREATE INDEX platform_audit_at_idx ON platform_audit (at DESC);
+`,
+  },
+];
+
+export const HUB_MIGRATIONS: readonly Migration[] = [
+  {
+    id: '0001_init',
+    sql: `
+CREATE TABLE hub_info (
+  id INT PRIMARY KEY CHECK (id = 1),
+  vertical TEXT NOT NULL CHECK (vertical IN ('supermarket','restaurant','cafe')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE plans (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  modules JSONB,                 -- NULL = all modules
+  limits JSONB NOT NULL,         -- {"maxUsers":5,...}; null value = unlimited
+  price_monthly BIGINT NOT NULL DEFAULT 0 CHECK (price_monthly >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE tenants (
+  id UUID PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('provisioning','trial','active','past_due','suspended','cancelled','failed')),
+  plan_id TEXT NOT NULL REFERENCES plans(id),
+  trial_ends_at TIMESTAMPTZ,
+  owner_name TEXT,
+  owner_email TEXT,
+  phone TEXT,
+  suspended_reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE tenant_databases (
+  tenant_id UUID PRIMARY KEY REFERENCES tenants(id),
+  server_key TEXT NOT NULL DEFAULT 'main',
+  db_name TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('provisioning','ready','failed','archived')),
+  schema_version TEXT,
+  last_error TEXT,
+  -- owner account (username + scrypt hash, never plaintext) kept only until provisioning succeeds, so a failed run can be retried
+  pending_owner JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- super-admin decisions per tenant (enable beyond plan / disable)
+CREATE TABLE tenant_modules (
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  module_id TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL,
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, module_id)
+);
+
+CREATE TABLE hub_audit (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor TEXT,
+  action TEXT NOT NULL,
+  tenant_id UUID,
+  meta JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX hub_audit_tenant_idx ON hub_audit (tenant_id, at DESC);
+`,
+  },
+];
+
+export const TENANT_MIGRATIONS: readonly Migration[] = [
+  {
+    id: '0001_identity',
+    sql: `
+-- who am I: checked on every connection so a misrouted connection can never serve another tenant
+CREATE TABLE tenant_info (
+  id INT PRIMARY KEY CHECK (id = 1),
+  tenant_id UUID NOT NULL,
+  vertical TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE branches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  email TEXT,
+  password_hash TEXT NOT NULL,
+  is_owner BOOLEAN NOT NULL DEFAULT false,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  must_change_password BOOLEAN NOT NULL DEFAULT false,
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  session_version INT NOT NULL DEFAULT 1,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX users_username_uq ON users (lower(username));
+
+CREATE TABLE roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  is_system BOOLEAN NOT NULL DEFAULT false,
+  superuser BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE role_grants (
+  role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  resource TEXT NOT NULL,
+  action TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'all' CHECK (scope IN ('own','branch','all')),
+  PRIMARY KEY (role_id, resource, action)
+);
+
+CREATE TABLE role_field_rules (
+  role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  resource TEXT NOT NULL,
+  field TEXT NOT NULL,
+  access TEXT NOT NULL CHECK (access IN ('hidden','read','write')),
+  PRIMARY KEY (role_id, resource, field)
+);
+
+CREATE TABLE user_roles (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, role_id)
+);
+
+CREATE TABLE user_branches (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  branch_id UUID NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, branch_id)
+);
+
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  user_id UUID,
+  action TEXT NOT NULL,
+  resource TEXT,
+  record_id TEXT,
+  changes JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ip TEXT
+);
+CREATE INDEX audit_log_at_idx ON audit_log (at DESC);
+CREATE INDEX audit_log_record_idx ON audit_log (resource, record_id);
+`,
+  },
+  {
+    id: '0002_master_data',
+    sql: `
+CREATE TABLE customers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT,
+  email TEXT,
+  vat_number TEXT,
+  cr_number TEXT,
+  credit_limit BIGINT NOT NULL DEFAULT 0 CHECK (credit_limit >= 0),
+  type TEXT NOT NULL DEFAULT 'individual',
+  notes TEXT,
+  balance BIGINT NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE INDEX customers_name_idx ON customers (lower(name)) WHERE deleted_at IS NULL;
+
+CREATE TABLE categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  sort_order INT NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  barcode TEXT,
+  category_id UUID REFERENCES categories(id),
+  price BIGINT NOT NULL CHECK (price >= 0),
+  cost_price BIGINT NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
+  tax_rate NUMERIC(5,2) NOT NULL DEFAULT 15,
+  is_weighted BOOLEAN NOT NULL DEFAULT false,
+  min_stock NUMERIC(14,3) NOT NULL DEFAULT 0,
+  stock NUMERIC(14,3) NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX items_barcode_uq ON items (barcode) WHERE barcode IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX items_name_idx ON items (lower(name_ar)) WHERE deleted_at IS NULL;
+`,
+  },
+];

@@ -1,0 +1,84 @@
+// Minimal database abstraction shared by node-postgres (production) and PGlite (tests).
+// Every query is parameterised ($1..$n). Multi-statement SQL is only allowed through exec() (migrations).
+
+export interface QueryResult<T = Record<string, unknown>> {
+  rows: T[];
+  rowCount: number;
+}
+
+export interface Queryable {
+  query<T = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<QueryResult<T>>;
+  /** multi-statement SQL without parameters (migrations only) */
+  exec(sql: string): Promise<void>;
+}
+
+export interface Db extends Queryable {
+  readonly name: string;
+  tx<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+// ---------------- node-postgres ----------------
+import pg from 'pg';
+
+// BIGINT (int8) and NUMERIC come back as strings by default; we store money as BIGINT minor units
+// that always fit in a JS safe integer, so parse them as numbers.
+pg.types.setTypeParser(20, (v: string) => Number(v));
+pg.types.setTypeParser(1700, (v: string) => Number(v));
+
+export function pgDb(name: string, connectionString: string, opts: { max?: number; idleTimeoutMillis?: number } = {}): Db {
+  const pool = new pg.Pool({
+    connectionString,
+    max: opts.max ?? 5,
+    idleTimeoutMillis: opts.idleTimeoutMillis ?? 30_000,
+    application_name: 'smart-erp',
+  });
+  // An idle client error must not crash the process.
+  pool.on('error', () => { /* logged by caller via health checks */ });
+  const wrap = (c: pg.Pool | pg.PoolClient): Queryable => ({
+    async query<T>(sql: string, params: readonly unknown[] = []) {
+      const r = await c.query(sql, params as unknown[]);
+      return { rows: r.rows as T[], rowCount: r.rowCount ?? 0 };
+    },
+    async exec(sql: string) { await c.query(sql); },
+  });
+  const base = wrap(pool);
+  return {
+    name,
+    ...base,
+    async tx<T>(fn: (q: Queryable) => Promise<T>) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const out = await fn(wrap(client));
+        await client.query('COMMIT');
+        return out;
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+    },
+    close: () => pool.end(),
+  };
+}
+
+// ---------------- PGlite (embedded Postgres, tests/dev) ----------------
+import type { PGlite } from '@electric-sql/pglite';
+
+export function pgliteDb(name: string, lite: PGlite): Db {
+  const wrap = (c: Pick<PGlite, 'query' | 'exec'>): Queryable => ({
+    async query<T>(sql: string, params: readonly unknown[] = []) {
+      const r = await c.query<T>(sql, params as unknown[]);
+      return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length };
+    },
+    async exec(sql: string) { await c.exec(sql); },
+  });
+  return {
+    name,
+    ...wrap(lite),
+    tx: <T>(fn: (q: Queryable) => Promise<T>) => lite.transaction((t) => fn(wrap(t as unknown as PGlite))) as Promise<T>,
+    close: () => lite.close(),
+  };
+}
