@@ -14,6 +14,8 @@
     "preview:web": "vite preview --host 0.0.0.0 --port 4173",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "design:classic": "node scripts/switch-design.mjs classic",
+    "design:glass": "node scripts/switch-design.mjs glass",
     "start": "electron .",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:3000 && electron .\"",
     "build:exe": "npm run build && electron-builder build --win --x64",
