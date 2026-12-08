@@ -150,6 +150,7 @@ const Backup = React.lazy(() => import('./pages/Settings/Backup'));
 // web (multi-tenant API): real users/roles/branches and audit log instead of the desktop screens
 const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'));
 const WebAuditLog = React.lazy(() => import('./pages/Settings/WebAuditLog'));
+const PlatformApp = React.lazy(() => import('./pages/platform/PlatformApp'));
 
 // ============================================
 // Super Admin
@@ -220,6 +221,8 @@ const App: React.FC = () => {
               <React.Suspense fallback={<div className="p-5 text-center text-secondary font-cairo">...</div>}>
               <Routes>
                 <Route path="/login" element={<Login />} />
+                {/* Super Admin console (web): own login + session, outside the store's routes */}
+                <Route path="/platform/*" element={isWebRuntime() ? <PlatformApp /> : <Navigate to="/login" replace />} />
 
                 <Route element={<ProtectedRoute withData />}>
                   {/* Cashier screen: full window, outside the system layout */}
