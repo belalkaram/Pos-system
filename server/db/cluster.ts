@@ -13,6 +13,10 @@ export interface Cluster {
   listDatabases(prefix: string): Promise<string[]>;
   /** A pooled connection to one database. Callers own it and must close() it. */
   connect(name: string, opts?: { max?: number }): Db;
+  /** Full logical backup of one database into `file` (pg_dump custom format / PGlite data-dir tarball). */
+  dumpDatabase(name: string, file: string): Promise<void>;
+  /** file extension written by dumpDatabase */
+  readonly dumpExtension: string;
   dispose(): Promise<void>;
 }
 
@@ -52,6 +56,23 @@ export function pgCluster(key: string, adminUrl: string, maintenanceDb = 'postgr
       return rows.map((r) => r.datname);
     },
     connect: (name, opts) => pgDb(name, withDatabase(adminUrl, name), { max: opts?.max ?? 5 }),
+    dumpExtension: 'dump',
+    async dumpDatabase(name, file) {
+      // the password goes through the environment, never the command line (visible to other processes)
+      const u = new URL(withDatabase(adminUrl, assertSafeIdentifier(name)));
+      const password = decodeURIComponent(u.password);
+      u.password = '';
+      const { spawn } = await import('node:child_process');
+      await new Promise<void>((resolve, reject) => {
+        const p = spawn(process.env.PG_DUMP || 'pg_dump', ['--format=custom', '--no-owner', '--no-privileges', `--file=${file}`, `--dbname=${u.toString()}`], {
+          env: { ...process.env, ...(password ? { PGPASSWORD: password } : {}) }, stdio: ['ignore', 'ignore', 'pipe'],
+        });
+        let err = '';
+        p.stderr.on('data', (d) => { err += d.toString(); });
+        p.on('error', (e) => reject(new Error(`pg_dump not available (${e.message}); set PG_DUMP to its path`)));
+        p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`pg_dump failed (${code}): ${err.slice(0, 500)}`))));
+      });
+    },
     dispose: () => admin.close(),
   };
 }
@@ -99,6 +120,13 @@ export async function pgliteCluster(key = 'main', dataDir?: string): Promise<Clu
       if (!lite) throw Object.assign(new Error(`database "${name}" does not exist`), { code: '3D000' });
       const db = pgliteDb(name, lite);
       return { ...db, close: async () => {} }; // the cluster owns the instance
+    },
+    dumpExtension: 'tar.gz',
+    async dumpDatabase(name, file) {
+      const lite = dbs.get(assertSafeIdentifier(name));
+      if (!lite) throw Object.assign(new Error(`database "${name}" does not exist`), { code: '3D000' });
+      const blob = await lite.dumpDataDir('gzip');
+      fs.writeFileSync(file, Buffer.from(await blob.arrayBuffer()));
     },
     async dispose() {
       await Promise.all([...dbs.values()].map((l) => l.close()));

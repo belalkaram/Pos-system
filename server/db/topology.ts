@@ -39,6 +39,8 @@ export class Topology {
     return c;
   }
 
+  clusterKeys(): string[] { return Object.keys(this.clusters); }
+
   get directoryName() { return directoryDbName(this.prefix); }
 
   directory(): Db {

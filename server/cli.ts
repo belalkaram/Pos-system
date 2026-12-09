@@ -3,11 +3,14 @@
 //   npm run platform -- migrate-all
 //   npm run platform -- create-admin --email a@b.c --name "Name"      (password from PLATFORM_ADMIN_PASSWORD, never argv)
 //   npm run platform -- list-databases
+//   npm run platform -- backup [--tenant <uuid>] [--dir <path>] [--keep-days 14]   (BACKUP_DIR / BACKUP_KEEP_DAYS env)
+//   npm run platform -- verify-backup --path <run folder>
 import { loadConfig, resolveClusters } from './config';
 import { Topology } from './db/topology';
 import { bootstrapPlatform, createPlatformAdmin, migrateAllTenants } from './platform/bootstrap';
 import { createTenant } from './platform/provisioning';
 import { VERTICAL_IDS, type Vertical } from '../core/modules/registry';
+import { runBackup, verifyBackup } from './ops/backup';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -61,12 +64,32 @@ async function main() {
         console.log(`created tenant ${slug}`, r.dbName);
         break;
       }
+      case 'backup': {
+        const dir = arg('dir') ?? process.env.BACKUP_DIR;
+        if (!dir) throw new Error('usage: backup [--tenant <uuid>] --dir <path> [--keep-days N]  (or BACKUP_DIR env)');
+        const keepDays = Number(arg('keep-days') ?? process.env.BACKUP_KEEP_DAYS ?? 14);
+        const r = await runBackup(topo, { dir, keepDays, tenantId: arg('tenant'), label: arg('tenant') ? 'tenant' : undefined });
+        console.log(`backup -> ${r.folder}`);
+        console.table(r.files.map((f) => ({ db: f.db, bytes: f.bytes, sha256: f.sha256.slice(0, 16) })));
+        if (r.pruned.length) console.log('pruned:', r.pruned.join(', '));
+        if (r.failed.length) { console.error('FAILED:'); console.table(r.failed); process.exitCode = 2; }
+        break;
+      }
+      case 'verify-backup': {
+        const p = arg('path');
+        if (!p) throw new Error('usage: verify-backup --path <run folder>');
+        const v = verifyBackup(p);
+        console.log(v.ok ? 'backup OK' : 'backup BROKEN:');
+        for (const p2 of v.problems) console.error(`  ${p2}`);
+        if (!v.ok) process.exitCode = 2;
+        break;
+      }
       case 'list-databases': {
         for (const [key, c] of Object.entries(clusters)) console.log(key, await c.listDatabases(cfg.prefix));
         break;
       }
       default:
-        console.log('commands: bootstrap | migrate-all | create-admin | ensure-admin | ensure-tenant | list-databases');
+        console.log('commands: bootstrap | migrate-all | create-admin | ensure-admin | ensure-tenant | list-databases | backup | verify-backup');
         process.exitCode = 1;
     }
   } finally {

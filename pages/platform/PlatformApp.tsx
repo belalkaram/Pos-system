@@ -13,7 +13,7 @@ import {
   STATUS_LABELS, platformApi, type CreateTenantInput, type PlatformAuditRow, type PlatformVertical, type TenantDetail, type TenantListItem, type TenantStatus,
 } from '../../services/web/platformApi';
 import { MODULES, type Vertical } from '../../core/modules/registry';
-import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, PlatformAdminsPage, TenantAdminActions, TenantUsageCard } from './PlatformExtras';
+import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, PlatformAdminsPage, TenantAdminActions, TenantBackupsCard, TenantUsageCard } from './PlatformExtras';
 import { KeyRound } from 'lucide-react';
 
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
@@ -393,6 +393,7 @@ const TenantPage: React.FC = () => {
       </div>
 
       {d.status !== 'provisioning' && d.status !== 'failed' && <TenantUsageCard tenantId={d.id} />}
+      {d.status !== 'provisioning' && d.status !== 'failed' && <TenantBackupsCard tenantId={d.id} />}
 
       <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
         <h2 className="font-black">الخطة</h2>

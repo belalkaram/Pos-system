@@ -24,14 +24,14 @@ export interface Client {
   request(method: string, path: string, body?: unknown, headers?: Record<string, string | null>): Promise<{ status: number; body: any; headers: Headers }>;
 }
 
-export async function startHarness(opts: { real?: { adminUrl: string; prefix: string } } = {}): Promise<Harness> {
+export async function startHarness(opts: { real?: { adminUrl: string; prefix: string }; backupDir?: string } = {}): Promise<Harness> {
   let main: Cluster;
   if (opts.real) main = pgCluster('main', opts.real.adminUrl);
   else main = await pgliteCluster('main');
   const topo = new Topology({ clusters: { main }, prefix: opts.real?.prefix ?? 'test_', maxTenantPools: 3 });
   await bootstrapPlatform(topo);
   await createPlatformAdmin(topo, ADMIN);
-  const app = createApp({ topo, tokens: new TokenService(TEST_SECRET), allowedOrigins: [ORIGIN], secureCookies: false, loginRateLimit: 1000 });
+  const app = createApp({ topo, tokens: new TokenService(TEST_SECRET), allowedOrigins: [ORIGIN], secureCookies: false, loginRateLimit: 1000, backupDir: opts.backupDir });
   const server: Server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {

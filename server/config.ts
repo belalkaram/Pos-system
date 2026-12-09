@@ -15,6 +15,8 @@ export interface ServerConfig {
   pgliteDir?: string;
   /** shared rate-limit store (several API instances); unset = in memory */
   redisUrl?: string;
+  /** automatic backups: folder (unset = off), every N hours, keep N days */
+  backup?: { dir: string; intervalHours: number; keepDays: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -28,6 +30,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const allowedOrigins = (env.ALLOWED_ORIGINS ?? (production ? '' : 'http://localhost:3000,http://127.0.0.1:3000'))
     .split(',').map((s) => s.trim()).filter(Boolean);
   if (production && !allowedOrigins.length) problems.push('ALLOWED_ORIGINS is required in production');
+  const intervalHours = Number(env.BACKUP_INTERVAL_HOURS ?? 24);
+  const keepDays = Number(env.BACKUP_KEEP_DAYS ?? 14);
+  if (env.BACKUP_DIR && (!(intervalHours >= 1 && intervalHours <= 168) || !(keepDays >= 1 && keepDays <= 3650))) {
+    problems.push('BACKUP_INTERVAL_HOURS must be 1-168 and BACKUP_KEEP_DAYS 1-3650');
+  }
   if (problems.length) throw new Error('Invalid configuration:\n - ' + problems.join('\n - '));
 
   const maintenanceDb = env.DB_MAINTENANCE_DB ?? 'postgres';
@@ -48,6 +55,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     staticDir: env.STATIC_DIR || undefined,
     pgliteDir,
     redisUrl: env.REDIS_URL || undefined,
+    backup: env.BACKUP_DIR ? { dir: env.BACKUP_DIR, intervalHours, keepDays } : undefined,
   };
 }
 

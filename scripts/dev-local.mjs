@@ -68,10 +68,12 @@ function findPgBin() {
 const exe = (bin, name) => path.join(bin, process.platform === 'win32' ? `${name}.exe` : name);
 
 let stopDb = () => {};
+let pgDump; // pg_dump next to the server we start, so backups work without PATH changes
 const mode = process.env.DEV_DB ?? (findPgBin() ? 'postgres' : 'pglite');
 if (mode === 'postgres') {
   const bin = findPgBin();
   if (!bin) fail('DEV_DB=postgres but PostgreSQL was not found (set PG_BIN to its bin folder)');
+  pgDump = exe(bin, 'pg_dump');
   const pgData = path.join(dataDir, 'pg');
   if (!fs.existsSync(path.join(pgData, 'PG_VERSION'))) {
     say(`creating a private PostgreSQL cluster in .data/pg (port ${PG_PORT}, localhost only)`);
@@ -97,6 +99,8 @@ writeEnv(envFile, env);
 const childEnv = {
   ...process.env, ...env, NODE_ENV: 'development', PORT: String(API_PORT), API_URL: `http://127.0.0.1:${API_PORT}`,
   ALLOWED_ORIGINS: `http://localhost:${WEB_PORT},http://127.0.0.1:${WEB_PORT}`,
+  BACKUP_DIR: process.env.BACKUP_DIR ?? path.join(dataDir, 'backups'),
+  ...(pgDump && !process.env.PG_DUMP ? { PG_DUMP: pgDump } : {}),
 };
 
 // ------------------------------------------------------------------ bootstrap (idempotent)

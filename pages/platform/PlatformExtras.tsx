@@ -1,6 +1,6 @@
 // Super Admin: store profile / owner password / trial / usage, platform admins and own password.
 import React, { useState } from 'react';
-import { Database, KeyRound, Pencil, Plus, ShieldCheck, UserCheck, Users, UserX } from 'lucide-react';
+import { Database, HardDriveDownload, KeyRound, Pencil, Plus, ShieldCheck, UserCheck, Users, UserX } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { DataTable, type Column } from '../../components/dynamic/DataTable';
 import { useAsync } from '../../components/dynamic/useAsync';
@@ -17,7 +17,7 @@ const fmtDT = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-SA
 export const AUDIT_ACTIONS: Record<string, string> = {
   'auth.login': 'دخول مشرف', 'tenant.create': 'إنشاء متجر', 'tenant.active': 'تفعيل متجر', 'tenant.suspended': 'إيقاف متجر', 'tenant.cancelled': 'إلغاء متجر',
   'tenant.modules': 'تعديل الموديولات', 'tenant.plan': 'تغيير الخطة', 'tenant.profile': 'تعديل بيانات متجر', 'tenant.owner_password': 'كلمة مرور مؤقتة للمالك',
-  'admin.create': 'إضافة مشرف', 'admin.disable': 'إيقاف مشرف', 'admin.activate': 'تفعيل مشرف', 'admin.password': 'تغيير كلمة مرور مشرف',
+  'tenant.backup': 'نسخة احتياطية لمتجر', 'admin.create': 'إضافة مشرف', 'admin.disable': 'إيقاف مشرف', 'admin.activate': 'تفعيل مشرف', 'admin.password': 'تغيير كلمة مرور مشرف',
 };
 
 const Err: React.FC<{ e: Record<string, string>; k: string }> = ({ e, k }) => (e[k] ? <p className="text-xs font-bold text-red-400 mt-1">{e[k]}</p> : null);
@@ -58,6 +58,40 @@ export const TenantUsageCard: React.FC<{ tenantId: string }> = ({ tenantId }) =>
           <p className="text-xs text-secondary font-bold">آخر نشاط: {fmtDT(u.data.lastActivityAt)} · الأرقام تُقرأ من قاعدة المتجر نفسها ولا تُنسخ بياناته إلى المنصة.</p>
         </>
       )}
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------- store backups
+export const TenantBackupsCard: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+  const { addToast } = useToastStore();
+  const b = useAsync(() => platformApi.backups(tenantId), [tenantId]);
+  const [busy, setBusy] = useState(false);
+  const now = async () => {
+    setBusy(true);
+    try { const r = await platformApi.backupNow(tenantId); addToast(`تم أخذ نسخة احتياطية (${fmtBytes(r.bytes)})`, 'success'); b.reload(); }
+    catch (e) { addToast(errText(e), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
+      <div className="flex justify-between items-center gap-2">
+        <h2 className="font-black flex items-center gap-2"><HardDriveDownload size={16} className="text-primary" /> النسخ الاحتياطي</h2>
+        {b.data?.enabled && <button className={btn} disabled={busy} onClick={now}>{busy ? '...' : 'نسخة الآن'}</button>}
+      </div>
+      {b.error ? <p role="alert" className="text-sm text-red-400 font-bold">{b.error}</p>
+        : !b.data ? <p className="text-secondary text-sm">…</p>
+        : !b.data.enabled ? <p className="text-sm text-amber-500 font-bold">النسخ الاحتياطي غير مفعّل على الخادم. اضبط BACKUP_DIR (راجع دليل النسخ الاحتياطي).</p>
+        : !b.data.runs.length ? <p className="text-sm text-secondary font-bold">لا توجد نسخ لهذا المتجر بعد؛ النسخ التلقائية تشمل كل المتاجر حسب الجدول.</p>
+        : (
+          <ul className="text-sm divide-y divide-cardAccent">
+            {b.data.runs.slice(0, 10).map((r) => (
+              <li key={r.run} className="py-1.5 flex justify-between gap-2">
+                <span className="font-bold">{fmtDT(r.at)}{r.run.endsWith('-manual') ? ' · يدوية' : ''}</span>
+                <span className="text-secondary text-xs" dir="ltr">{fmtBytes(r.bytes)} · {r.sha256.slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
     </section>
   );
 };

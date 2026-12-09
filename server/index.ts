@@ -5,6 +5,7 @@ import { TokenService } from './auth/tokens';
 import { bootstrapPlatform } from './platform/bootstrap';
 import { createApp } from './http/app';
 import type { Logger } from './http/errors';
+import { startBackupSchedule } from './ops/backup';
 
 const log: Logger = (level, msg, meta) => {
   // structured one-line JSON logs (collected by the VPS log shipper)
@@ -17,10 +18,12 @@ async function main() {
   if (cfg.pgliteDir) log('warn', 'embedded database (pglite) - local development only', { dir: cfg.pgliteDir });
   const results = await bootstrapPlatform(topo);
   log('info', 'platform ready', { migrations: results.map((r) => ({ db: r.db, applied: r.applied.length })) });
-  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir });
+  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir, backupDir: cfg.backup?.dir });
+  const stopBackups = cfg.backup ? startBackupSchedule(topo, cfg.backup, log) : () => {};
   const server = app.listen(cfg.port, () => log('info', `API listening on :${cfg.port}`));
   const shutdown = (sig: string) => {
     log('info', `shutting down (${sig})`);
+    stopBackups();
     server.close(() => { topo.close().finally(() => process.exit(0)); });
     setTimeout(() => process.exit(1), 10_000).unref();
   };

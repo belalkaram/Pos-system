@@ -13,6 +13,7 @@ import { createTenant, retryProvisioning } from '../platform/provisioning';
 import {
   addPlatformAdmin, changePlatformPassword, extendTrial, listPlatformAdmins, resetTenantOwnerPassword, setPlatformAdminActive, tenantUsage, updateTenantProfile,
 } from '../platform/management';
+import { listBackupsFor, runBackup, tenantDbName } from '../ops/backup';
 import {
   createBranch, createRole, createUser, deleteRole, listAudit, listBranches, listRoles, listUsers, permissionCatalog, resetUserPassword,
   updateBranch, updateRole, updateUser,
@@ -34,6 +35,8 @@ export interface AppDeps {
   loginRateLimit?: number;
   /** serve the built web app (vite `dist/`) from this directory, same origin as the API */
   staticDir?: string;
+  /** BACKUP_DIR: enables on-demand store backups from the Super Admin console */
+  backupDir?: string;
 }
 
 const ip = (req: Request) => req.ip;
@@ -221,6 +224,20 @@ export function createApp(deps: AppDeps) {
   }));
   platform.post('/tenants/:id/extend-trial', ah(async (req, res) => {
     res.json({ data: await extendTrial(topo, res.locals.admin!.adminId, String(req.params.id), req.body?.days, ip(req)) });
+  }));
+  platform.get('/tenants/:id/backups', ah(async (req, res) => {
+    if (!deps.backupDir) { res.json({ data: { enabled: false, runs: [] } }); return; }
+    res.json({ data: { enabled: true, runs: listBackupsFor(deps.backupDir, await tenantDbName(topo, String(req.params.id))) } });
+  }));
+  platform.post('/tenants/:id/backups', ah(async (req, res) => {
+    if (!deps.backupDir) throw new AppError(409, 'BACKUPS_DISABLED', 'النسخ الاحتياطي غير مفعّل على الخادم (BACKUP_DIR)');
+    const id = String(req.params.id);
+    await tenantDbName(topo, id); // 404 for unknown stores before touching the disk
+    const r = await runBackup(topo, { dir: deps.backupDir, tenantId: id, label: 'manual' });
+    await topo.directory().query('INSERT INTO platform_audit (admin_id, action, entity, entity_id, meta, ip) VALUES ($1, $2, $3, $4, $5, $6)',
+      [res.locals.admin!.adminId, 'tenant.backup', 'tenant', id, JSON.stringify({ run: path.basename(r.folder), ok: !r.failed.length }), ip(req)]);
+    if (r.failed.length) throw new AppError(500, 'BACKUP_FAILED', 'فشل النسخ الاحتياطي؛ راجع سجل الخادم');
+    res.status(201).json({ data: { run: path.basename(r.folder), bytes: r.files[0]?.bytes ?? 0 } });
   }));
   platform.get('/admins', ah(async (_req, res) => { res.json({ data: await listPlatformAdmins(topo) }); }));
   platform.post('/admins', ah(async (req, res) => { res.status(201).json({ data: await addPlatformAdmin(topo, res.locals.admin!.adminId, req.body ?? {}, ip(req)) }); }));
