@@ -21,6 +21,7 @@ import {
 import { findTenantVertical, listTenants, loadPlans, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
 import { changes as bridgeChanges, clientIdOf, getState as bridgeState, kvAll, kvRemove, kvSet, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
+import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
 } from './middleware';
@@ -37,6 +38,8 @@ export interface AppDeps {
   staticDir?: string;
   /** BACKUP_DIR: enables on-demand store backups from the Super Admin console */
   backupDir?: string;
+  /** shared rate-limit counters (Postgres in production); default: in memory */
+  rateLimitStore?: RateLimitStore;
 }
 
 const ip = (req: Request) => req.ip;
@@ -56,7 +59,12 @@ export function createApp(deps: AppDeps) {
   app.use((req, res, next) => (req.path.startsWith('/api/bridge/') ? bridgeJson : smallJson)(req, res, next));
   app.use(originGuard(deps.allowedOrigins));
 
-  const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: deps.loginRateLimit ?? 20 });
+  const limits = deps.rateLimitStore;
+  const loginLimiter = rateLimit({ name: 'login', windowMs: 15 * 60 * 1000, max: deps.loginRateLimit ?? 20, store: limits });
+  // current-password checks are a second guessing surface: limit them per IP too
+  const passwordLimiter = rateLimit({ name: 'password', windowMs: 15 * 60 * 1000, max: Math.max(10, deps.loginRateLimit ?? 10), store: limits });
+  // full database dumps are heavy: a few per admin IP per hour
+  const backupLimiter = rateLimit({ name: 'backup', windowMs: 60 * 60 * 1000, max: Math.max(6, deps.loginRateLimit ?? 6), store: limits });
   const cookie = (name: string, token: string) => sessionCookie(name, token, { secure: deps.secureCookies, maxAgeSeconds: SESSION_TTL_SECONDS });
 
   app.get('/api/health', ah(async (_req, res) => {
@@ -95,7 +103,7 @@ export function createApp(deps: AppDeps) {
       navigation: buildNavigation({ permissions: p.permissions, modules: p.tenant.modules }),
     });
   });
-  tenantApi.post('/me/password', ah(async (req, res) => {
+  tenantApi.post('/me/password', passwordLimiter, ah(async (req, res) => {
     await changeTenantPassword(res.locals.principal!, req.body?.oldPassword, req.body?.newPassword);
     res.setHeader('Set-Cookie', clearCookie(TENANT_COOKIE, deps.secureCookies));
     res.json({ ok: true, reloginRequired: true });
@@ -229,7 +237,7 @@ export function createApp(deps: AppDeps) {
     if (!deps.backupDir) { res.json({ data: { enabled: false, runs: [] } }); return; }
     res.json({ data: { enabled: true, runs: listBackupsFor(deps.backupDir, await tenantDbName(topo, String(req.params.id))) } });
   }));
-  platform.post('/tenants/:id/backups', ah(async (req, res) => {
+  platform.post('/tenants/:id/backups', backupLimiter, ah(async (req, res) => {
     if (!deps.backupDir) throw new AppError(409, 'BACKUPS_DISABLED', 'النسخ الاحتياطي غير مفعّل على الخادم (BACKUP_DIR)');
     const id = String(req.params.id);
     await tenantDbName(topo, id); // 404 for unknown stores before touching the disk
@@ -245,7 +253,7 @@ export function createApp(deps: AppDeps) {
     await setPlatformAdminActive(topo, res.locals.admin!.adminId, String(req.params.id), req.body?.isActive, ip(req));
     res.json({ ok: true });
   }));
-  platform.post('/me/password', ah(async (req, res) => {
+  platform.post('/me/password', passwordLimiter, ah(async (req, res) => {
     const adminId = res.locals.admin!.adminId;
     const sv = await changePlatformPassword(topo, adminId, req.body ?? {}, ip(req));
     // every other session of this admin is now invalid; this one continues with a fresh token

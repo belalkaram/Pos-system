@@ -4,6 +4,7 @@ import type { Topology } from '../db/topology';
 import type { TokenService } from '../auth/tokens';
 import { loadPlatformPrincipal, loadTenantPrincipal, type PlatformPrincipal, type TenantPrincipal } from '../auth/service';
 import { AppError } from './errors';
+import { memoryRateLimitStore, type RateLimitStore } from './rateLimitStore';
 
 export const TENANT_COOKIE = 'erp_session';
 export const PLATFORM_COOKIE = 'erp_platform';
@@ -55,21 +56,22 @@ export function originGuard(allowedOrigins: readonly string[]): RequestHandler {
   };
 }
 
-/** Minimal fixed-window rate limiter (per process). Use a shared store when running several instances. */
-export function rateLimit(opts: { windowMs: number; max: number; key?: (req: Request) => string }): RequestHandler {
-  const hits = new Map<string, { n: number; reset: number }>();
+/**
+ * Fixed-window rate limiter. The store decides the scope: memory (one process) or Postgres/Redis (all instances).
+ * `name` separates limiters that share a store. A store failure lets the request through (logged by the caller's
+ * error path elsewhere) rather than locking every user out.
+ */
+export function rateLimit(opts: { name: string; windowMs: number; max: number; key?: (req: Request) => string; store?: RateLimitStore }): RequestHandler {
+  const store = opts.store ?? memoryRateLimitStore();
   return (req, res, next) => {
-    const now = Date.now();
-    const k = opts.key ? opts.key(req) : req.ip ?? 'unknown';
-    let e = hits.get(k);
-    if (!e || e.reset <= now) { e = { n: 0, reset: now + opts.windowMs }; hits.set(k, e); }
-    e.n++;
-    if (hits.size > 10_000) for (const [key, v] of hits) if (v.reset <= now) hits.delete(key);
-    if (e.n > opts.max) {
-      res.setHeader('Retry-After', String(Math.ceil((e.reset - now) / 1000)));
-      return next(new AppError(429, 'RATE_LIMITED', 'محاولات كثيرة، حاول بعد قليل'));
-    }
-    next();
+    const k = `${opts.name}:${opts.key ? opts.key(req) : req.ip ?? 'unknown'}`;
+    store.hit(k, opts.windowMs).then(({ hits, resetAt }) => {
+      if (hits > opts.max) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))));
+        return next(new AppError(429, 'RATE_LIMITED', 'محاولات كثيرة، حاول بعد قليل'));
+      }
+      next();
+    }, () => next());
   };
 }
 

@@ -50,6 +50,18 @@ CREATE TABLE platform_audit (
 CREATE INDEX platform_audit_at_idx ON platform_audit (at DESC);
 `,
   },
+  {
+    // shared rate-limit counters: every API instance sees the same counts (fixed window per key)
+    id: '0002_rate_limits',
+    sql: `
+CREATE TABLE rate_limits (
+  key TEXT PRIMARY KEY,
+  hits INTEGER NOT NULL,
+  reset_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX rate_limits_reset_idx ON rate_limits (reset_at);
+`,
+  },
 ];
 
 export const HUB_MIGRATIONS: readonly Migration[] = [
