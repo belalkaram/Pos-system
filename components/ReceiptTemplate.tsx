@@ -3,6 +3,7 @@ import React from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { generateZatcaBase64 } from '../utils/zatca';
 import { Order, AppSettings } from '../types';
+import { lineTotal } from '../services/totals';
 
 interface ReceiptTemplateProps {
   order: Order;
@@ -67,7 +68,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                                 {item.selectedVariant && <div className="text-xs !text-gray-500 font-bold">({item.selectedVariant.nameAr})</div>}
                             </td>
                             <td className="py-2 text-center !text-black font-bold">{item.quantity}</td>
-                            <td className="py-2 text-left font-black !text-black">{(item.totalItemPrice * item.quantity).toFixed(2)}</td>
+                            <td className="py-2 text-left font-black !text-black">{lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</td>
                         </tr>
                     ))}
                 </tbody>

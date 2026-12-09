@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { CartItem, AppSettings } from '../../../types';
-import { calculateTotals } from '../../../services/totals';
+import { calculateTotals, lineTotal } from '../../../services/totals';
 
 /** Thin React wrapper around the pure, tested services/totals.ts (integer-halala math). */
 export const useCartCalculation = (cart: CartItem[], settings: AppSettings, orderType: string, discount = 0) => {
   return useMemo(() => {
     // Menu prices are VAT-inclusive (KSA retail); service charge applies to dine-in only and is itself taxable.
-    const itemsGross = cart.reduce((sum, item) => sum + item.totalItemPrice * item.quantity, 0);
+    const itemsGross = cart.reduce((sum, item) => sum + lineTotal(item.totalItemPrice, item.quantity), 0);
     const t = calculateTotals({
       itemsGross,
       discount,

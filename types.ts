@@ -48,6 +48,12 @@ export interface MenuItem {
   variants: ProductVariant[];
   addons: ProductAddon[];
   recipe?: RecipeItem[]; // Linked ingredients
+  /** retail (R7): barcode printed on the product */
+  barcode?: string;
+  /** retail (R7): item code on in-store scale labels */
+  plu?: string;
+  /** retail (R7): basePrice is per kg and the cart quantity is a weight */
+  isWeighted?: boolean;
 }
 
 export interface CartItem extends MenuItem {
@@ -103,6 +109,8 @@ export interface Table {
 }
 
 export interface AppSettings {
+  /** retail (R7): how in-store scale labels are read; default GS1 20-29 + 5-digit item code + weight in grams */
+  scaleBarcode?: { prefixes: string[]; itemDigits: number; mode: 'weight' | 'price' };
   restaurantNameEn: string;
   restaurantNameAr: string;
   branchNameAr: string;

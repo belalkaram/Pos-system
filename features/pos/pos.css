@@ -52,6 +52,9 @@ html:not(.dark) .pos-screen {
 .pos-pill { display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 44px; min-width: 44px; padding: 0 16px; border-radius: 999px; background: var(--pos-solid); font-size: 13px; font-weight: 900; position: relative; }
 .pos-pill.is-on { background: #ff9f43; color: #1b1206; }
 .pos-badge { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 22px; height: 22px; border-radius: 999px; background: #d92d20; color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.pos-scan { display: flex; align-items: center; gap: 6px; flex: 0 1 220px; min-width: 120px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--pos-solid); color: var(--pos-muted); }
+.pos-scan input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; font-size: 13px; font-weight: 900; color: inherit; }
+.pos-scan:focus-within { box-shadow: 0 0 0 2px #ff9f43; }
 
 /* products */
 .pos-scroll { flex: 1; min-height: 0; overflow-y: auto; }

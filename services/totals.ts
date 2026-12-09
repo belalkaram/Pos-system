@@ -56,3 +56,9 @@ export const calculateTotals = (input: TotalsInput): Totals => {
     total: fromMinor(total),
   };
 };
+
+/**
+ * One cart line in SAR, rounded to the halala like the printed receipt: unit price x quantity, where the
+ * quantity may be a weight (0.840 kg). Sum lines with this, never the unrounded products.
+ */
+export const lineTotal = (unitPrice: number, quantity: number): number => fromMinor(Math.round(toMinor(unitPrice) * quantity));
