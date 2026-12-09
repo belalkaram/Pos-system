@@ -46,7 +46,7 @@ for (const backend of backends) {
       for (const [slug, planId] of [['admin-shop', 'enterprise'], ['tiny-shop', 'trial']]) {
         const r = await platform.request('POST', '/api/platform/tenants', {
           vertical: 'cafe', slug, name: `متجر ${slug}`, planId, status: 'active',
-          owner: { username: 'owner', displayName: 'المالك', password: OWNER_PW },
+          owner: { username: 'owner', displayName: 'المالك', password: OWNER_PW, mustChangePassword: false },
         });
         expect(r.status, JSON.stringify(r.body)).toBe(201);
       }

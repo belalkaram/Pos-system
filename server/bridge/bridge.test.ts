@@ -63,7 +63,7 @@ for (const backend of backends) {
       for (const slug of ['bridge-rest', 'other-rest']) {
         const r = await platform.request('POST', '/api/platform/tenants', {
           vertical: 'restaurant', slug, name: `مطعم ${slug}`, planId: 'enterprise', status: 'active',
-          owner: { username: 'owner', displayName: 'المالك', password: OWNER_PW },
+          owner: { username: 'owner', displayName: 'المالك', password: OWNER_PW, mustChangePassword: false },
         });
         expect(r.status).toBe(201);
         if (slug === 'bridge-rest') tenantId = r.body.data.id;

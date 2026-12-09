@@ -17,7 +17,8 @@ export interface CreateTenantInput {
   slug: string;
   name: string;
   planId: string;
-  owner: { username: string; displayName: string; email?: string; password: string };
+  /** mustChangePassword: default true - the platform admin only sets a temporary password */
+  owner: { username: string; displayName: string; email?: string; password: string; mustChangePassword?: boolean };
   /** default: trial for 14 days */
   status?: 'trial' | 'active';
   trialDays?: number;
@@ -25,7 +26,7 @@ export interface CreateTenantInput {
   phone?: string;
 }
 
-export interface PendingOwner { username: string; displayName: string; email: string | null; passwordHash: string }
+export interface PendingOwner { username: string; displayName: string; email: string | null; passwordHash: string; mustChangePassword?: boolean }
 
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 
@@ -58,6 +59,7 @@ export async function createTenant(topo: Topology, input: CreateTenantInput, act
   const pendingOwner: PendingOwner = {
     username, displayName, email: input.owner.email?.trim().toLowerCase() || null,
     passwordHash: await hashPassword(input.owner.password),
+    mustChangePassword: input.owner.mustChangePassword !== false,
   };
 
   // ---------- reserve the slug globally ----------
@@ -166,9 +168,9 @@ export async function seedTenant(q: Queryable, p: { tenantId: string; vertical: 
 
   if (p.owner) {
     const u = await q.query<{ id: string }>(
-      `INSERT INTO users (username, display_name, email, password_hash, is_owner) VALUES ($1, $2, $3, $4, true)
+      `INSERT INTO users (username, display_name, email, password_hash, is_owner, must_change_password) VALUES ($1, $2, $3, $4, true, $5)
        ON CONFLICT ((lower(username))) DO UPDATE SET username = EXCLUDED.username RETURNING id`,
-      [p.owner.username, p.owner.displayName, p.owner.email, p.owner.passwordHash]);
+      [p.owner.username, p.owner.displayName, p.owner.email, p.owner.passwordHash, p.owner.mustChangePassword !== false]);
     await q.query(`INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE slug = 'owner' ON CONFLICT DO NOTHING`, [u.rows[0].id]);
     await q.query('INSERT INTO user_branches (user_id, branch_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [u.rows[0].id, branch.rows[0].id]);
   }

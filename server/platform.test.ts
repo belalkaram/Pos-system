@@ -21,7 +21,7 @@ for (const backend of backends) {
     async function newTenant(vertical: string, slug: string, planId = 'enterprise') {
       const r = await platform.request('POST', '/api/platform/tenants', {
         vertical, slug, name: `متجر ${slug}`, planId, status: 'active',
-        owner: { username: 'owner', displayName: 'المالك', password: OWNER_PW },
+        owner: { username: 'owner', displayName: 'المالك', password: OWNER_PW, mustChangePassword: false },
       });
       expect(r.status, JSON.stringify(r.body)).toBe(201);
       tenants[slug] = { id: r.body.data.id, slug };
