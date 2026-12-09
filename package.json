@@ -26,7 +26,8 @@
     "server:build": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist-server/index.cjs --external:@electric-sql/pglite --external:pg-native",
     "server:start": "node dist-server/index.cjs",
     "platform": "tsx server/cli.ts",
-    "test:server": "vitest run server/"
+    "test:server": "vitest run server/",
+    "dev:local": "node scripts/dev-local.mjs"
   },
   "dependencies": {
     "@fontsource/cairo": "^5.3.0",

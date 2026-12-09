@@ -1,5 +1,5 @@
 // API server entrypoint: `npm run server:dev` (tsx) or `node dist-server/index.cjs` after `npm run server:build`.
-import { loadConfig } from './config';
+import { loadConfig, resolveClusters } from './config';
 import { Topology } from './db/topology';
 import { TokenService } from './auth/tokens';
 import { bootstrapPlatform } from './platform/bootstrap';
@@ -13,7 +13,8 @@ const log: Logger = (level, msg, meta) => {
 
 async function main() {
   const cfg = loadConfig();
-  const topo = new Topology({ clusters: cfg.clusters, prefix: cfg.prefix });
+  const topo = new Topology({ clusters: await resolveClusters(cfg), prefix: cfg.prefix });
+  if (cfg.pgliteDir) log('warn', 'embedded database (pglite) - local development only', { dir: cfg.pgliteDir });
   const results = await bootstrapPlatform(topo);
   log('info', 'platform ready', { migrations: results.map((r) => ({ db: r.db, applied: r.applied.length })) });
   const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir });

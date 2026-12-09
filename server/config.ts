@@ -1,5 +1,5 @@
 // Environment configuration, validated once at startup. Secrets only come from the environment.
-import { pgCluster, type Cluster } from './db/cluster';
+import { pgCluster, pgliteCluster, type Cluster } from './db/cluster';
 
 export interface ServerConfig {
   port: number;
@@ -11,6 +11,10 @@ export interface ServerConfig {
   clusters: Record<string, Cluster>;
   /** built web app to serve on the same origin (e.g. ./dist); unset = API only */
   staticDir?: string;
+  /** local development only: DATABASE_URL=pglite:<folder> runs an embedded Postgres (nothing to install) */
+  pgliteDir?: string;
+  /** shared rate-limit store (several API instances); unset = in memory */
+  redisUrl?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -19,6 +23,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const jwtSecret = env.JWT_SECRET ?? '';
   if (jwtSecret.length < 32) problems.push('JWT_SECRET (>= 32 chars) is required');
   if (!env.DATABASE_URL) problems.push('DATABASE_URL is required (role with CREATEDB)');
+  const pgliteDir = env.DATABASE_URL?.startsWith('pglite:') ? env.DATABASE_URL.slice('pglite:'.length) || '.data/pglite' : undefined;
+  if (pgliteDir && production) problems.push('DATABASE_URL=pglite: is for local development only; use a real Postgres in production');
   const allowedOrigins = (env.ALLOWED_ORIGINS ?? (production ? '' : 'http://localhost:3000,http://127.0.0.1:3000'))
     .split(',').map((s) => s.trim()).filter(Boolean);
   if (production && !allowedOrigins.length) problems.push('ALLOWED_ORIGINS is required in production');
@@ -26,7 +32,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
 
   const maintenanceDb = env.DB_MAINTENANCE_DB ?? 'postgres';
   // DATABASE_URL = server "main"; DATABASE_URL_<KEY> adds more servers (hubs / tenants can be moved there)
-  const clusters: Record<string, Cluster> = { main: pgCluster('main', env.DATABASE_URL!, maintenanceDb) };
+  const clusters: Record<string, Cluster> = pgliteDir ? {} : { main: pgCluster('main', env.DATABASE_URL!, maintenanceDb) };
   for (const [k, v] of Object.entries(env)) {
     const m = /^DATABASE_URL_([A-Z0-9]+)$/.exec(k);
     if (m && v) clusters[m[1].toLowerCase()] = pgCluster(m[1].toLowerCase(), v, maintenanceDb);
@@ -40,5 +46,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     maintenanceDb,
     clusters,
     staticDir: env.STATIC_DIR || undefined,
+    pgliteDir,
+    redisUrl: env.REDIS_URL || undefined,
   };
+}
+
+/** Clusters ready to use (opens the embedded database in local pglite mode). */
+export async function resolveClusters(cfg: ServerConfig): Promise<Record<string, Cluster>> {
+  if (!cfg.pgliteDir) return cfg.clusters;
+  return { ...cfg.clusters, main: await pgliteCluster('main', cfg.pgliteDir) };
 }

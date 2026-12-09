@@ -45,3 +45,6 @@ Thumbs.db
 
 # API server build
 dist-server
+
+# Local development data (database, generated dev secrets)
+.data/

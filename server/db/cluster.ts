@@ -56,17 +56,33 @@ export function pgCluster(key: string, adminUrl: string, maintenanceDb = 'postgr
   };
 }
 
-/** In-process cluster for tests and local demos (no server needed). Data is lost on dispose. */
-export async function pgliteCluster(key = 'main'): Promise<Cluster> {
+/**
+ * In-process cluster (no Postgres server needed): tests (in memory) and local development (dataDir: one folder per
+ * database, kept between runs). Never used in production (config refuses it).
+ */
+export async function pgliteCluster(key = 'main', dataDir?: string): Promise<Cluster> {
   const { PGlite } = await import('@electric-sql/pglite');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
   const dbs = new Map<string, InstanceType<typeof PGlite>>();
+  const dirOf = (name: string) => path.join(dataDir!, name);
+  if (dataDir) {
+    fs.mkdirSync(dataDir, { recursive: true });
+    // reopen databases created in earlier runs
+    for (const name of fs.readdirSync(dataDir)) {
+      if (!/^[a-z][a-z0-9_]{0,62}$/.test(name) || !fs.statSync(dirOf(name)).isDirectory()) continue;
+      const lite = new PGlite(dirOf(name));
+      await lite.waitReady;
+      dbs.set(name, lite);
+    }
+  }
   return {
     key,
     databaseExists: async (name) => dbs.has(assertSafeIdentifier(name)),
     async createDatabase(name) {
       assertSafeIdentifier(name);
       if (dbs.has(name)) return false;
-      const lite = new PGlite();
+      const lite = dataDir ? new PGlite(dirOf(name)) : new PGlite();
       await lite.waitReady;
       dbs.set(name, lite);
       return true;
@@ -75,6 +91,7 @@ export async function pgliteCluster(key = 'main'): Promise<Cluster> {
       const lite = dbs.get(name);
       dbs.delete(name);
       await lite?.close();
+      if (dataDir) fs.rmSync(dirOf(assertSafeIdentifier(name)), { recursive: true, force: true });
     },
     listDatabases: async (prefix) => [...dbs.keys()].filter((n) => n.startsWith(prefix)).sort(),
     connect(name) {

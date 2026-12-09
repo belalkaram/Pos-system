@@ -3,9 +3,11 @@
 //   npm run platform -- migrate-all
 //   npm run platform -- create-admin --email a@b.c --name "Name"      (password from PLATFORM_ADMIN_PASSWORD, never argv)
 //   npm run platform -- list-databases
-import { loadConfig } from './config';
+import { loadConfig, resolveClusters } from './config';
 import { Topology } from './db/topology';
 import { bootstrapPlatform, createPlatformAdmin, migrateAllTenants } from './platform/bootstrap';
+import { createTenant } from './platform/provisioning';
+import { VERTICAL_IDS, type Vertical } from '../core/modules/registry';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -15,7 +17,8 @@ function arg(name: string): string | undefined {
 async function main() {
   const cmd = process.argv[2];
   const cfg = loadConfig();
-  const topo = new Topology({ clusters: cfg.clusters, prefix: cfg.prefix });
+  const clusters = await resolveClusters(cfg);
+  const topo = new Topology({ clusters, prefix: cfg.prefix });
   try {
     switch (cmd) {
       case 'bootstrap': {
@@ -37,12 +40,33 @@ async function main() {
         console.log('created platform admin', await createPlatformAdmin(topo, { email, name, password }));
         break;
       }
+      case 'ensure-admin': {
+        // idempotent: creates the admin only when no platform admin exists yet (used by npm run dev:local)
+        const email = arg('email'); const name = arg('name') ?? 'Platform Owner'; const password = process.env.PLATFORM_ADMIN_PASSWORD;
+        if (!email || !password) throw new Error('usage: ensure-admin --email <email> [--name <name>]  (PLATFORM_ADMIN_PASSWORD env)');
+        await bootstrapPlatform(topo);
+        const { rows } = await topo.directory().query<{ n: number }>('SELECT count(*)::int AS n FROM platform_admins');
+        if (rows[0].n > 0) console.log('platform admin exists - unchanged');
+        else console.log('created platform admin', await createPlatformAdmin(topo, { email, name, password }));
+        break;
+      }
+      case 'ensure-tenant': {
+        // idempotent demo store for local development: owner = 'owner', password from DEMO_OWNER_PASSWORD (must change at first login)
+        const vertical = arg('vertical') as Vertical; const slug = arg('slug'); const name = arg('name') ?? slug; const password = process.env.DEMO_OWNER_PASSWORD;
+        if (!VERTICAL_IDS.includes(vertical) || !slug || !password) throw new Error('usage: ensure-tenant --vertical <supermarket|restaurant|cafe> --slug <slug> [--name <name>]  (DEMO_OWNER_PASSWORD env)');
+        await bootstrapPlatform(topo);
+        const known = await topo.directory().query('SELECT 1 FROM tenant_directory WHERE slug = $1', [slug]);
+        if (known.rows.length) { console.log(`tenant ${slug} exists - unchanged`); break; }
+        const r = await createTenant(topo, { vertical, slug, name: name!, planId: 'pro', status: 'active', owner: { username: 'owner', displayName: 'المالك', password } }, 'cli:dev');
+        console.log(`created tenant ${slug}`, r.dbName);
+        break;
+      }
       case 'list-databases': {
-        for (const [key, c] of Object.entries(cfg.clusters)) console.log(key, await c.listDatabases(cfg.prefix));
+        for (const [key, c] of Object.entries(clusters)) console.log(key, await c.listDatabases(cfg.prefix));
         break;
       }
       default:
-        console.log('commands: bootstrap | migrate-all | create-admin | list-databases');
+        console.log('commands: bootstrap | migrate-all | create-admin | ensure-admin | ensure-tenant | list-databases');
         process.exitCode = 1;
     }
   } finally {
