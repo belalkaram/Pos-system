@@ -10,14 +10,15 @@
 |---|---|---|
 | 400 | `BAD_JSON`, `BAD_REQUEST` | جسم غير صالح |
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` | لا جلسة / جلسة منتهية أو مُلغاة / بيانات دخول خاطئة (رسالة واحدة لكل الأسباب) |
-| 403 | `ESCALATION`, `OWN_ROLE`, `SELF_CHANGE`, `OWNER_PROTECTED`, `ROLE_LOCKED`, `PLAN_LIMIT`, `PASSWORD_CHANGE_REQUIRED`, `FORBIDDEN`, `FIELD_FORBIDDEN`, `MODULE_DISABLED`, `BAD_ORIGIN`, `TENANT_SUSPENDED`, `TENANT_TRIAL_EXPIRED`, `TENANT_CANCELLED`, `TENANT_PAST_DUE` | |
+| 403 | `ESCALATION`, `OWN_ROLE`, `SELF_CHANGE` (ومنها إيقاف مشرف لنفسه), `OWNER_PROTECTED`, `ROLE_LOCKED`, `PLAN_LIMIT`, `PASSWORD_CHANGE_REQUIRED`, `FORBIDDEN`, `FIELD_FORBIDDEN`, `MODULE_DISABLED`, `BAD_ORIGIN`, `TENANT_SUSPENDED`, `TENANT_TRIAL_EXPIRED`, `TENANT_CANCELLED`, `TENANT_PAST_DUE` | |
 | 404 | `NOT_FOUND` | غير موجود **أو خارج نطاقك** |
-| 409 | `VERSION_CONFLICT`, `SLUG_TAKEN`, `DUPLICATE`, `INVALID_STATE`, `USERNAME_TAKEN`, `ROLE_SYSTEM`, `ROLE_IN_USE`, `LAST_BRANCH` | |
+| 409 | `VERSION_CONFLICT`, `SLUG_TAKEN`, `DUPLICATE`, `INVALID_STATE`, `USERNAME_TAKEN`, `ROLE_SYSTEM`, `ROLE_IN_USE`, `LAST_BRANCH`, `LAST_ADMIN`, `NO_OWNER`, `BACKUPS_DISABLED`, `TENANT_NOT_READY` | |
+| 409 | `SESSION_CHANGED` | التبويب أرسل `X-Expect-Session: <tenantId>:<userId>` والكوكي الآن لجلسة أخرى (دخول بمتجر/مستخدم آخر في تبويب آخر). لا يُنفَّذ شيء؛ الواجهة تعيد التحميل |
 | 413 | `PAYLOAD_TOO_LARGE` | أكبر من 256KB |
 | 422 | `VALIDATION_FAILED`, `UNKNOWN_FIELDS`, `WEAK_PASSWORD` | `fields` فيها رسالة عربية لكل حقل |
 | 423 | `ACCOUNT_LOCKED` | 5 محاولات فاشلة ⇒ 15 دقيقة |
 | 429 | `RATE_LIMITED` | |
-| 500/503 | `INTERNAL`, `PROVISIONING_FAILED`, `TENANT_NOT_READY` | التفاصيل في سجل السيرفر عبر `requestId` |
+| 500/503 | `INTERNAL`, `PROVISIONING_FAILED`, `TENANT_NOT_READY`, `BACKUP_FAILED` | التفاصيل في سجل السيرفر عبر `requestId` |
 
 ## العميل (Tenant)
 | Method | Path | الصلاحية | الوصف |
@@ -72,5 +73,13 @@
 | PUT | `/api/platform/tenants/:id/modules` | `{modules: {id: true / false / null}}` |
 | PUT | `/api/platform/tenants/:id/plan` | `{planId, trialEndsAt?}` |
 | POST | `/api/platform/tenants/:id/retry-provisioning` | |
-| GET | `/api/platform/audit` | آخر عمليات المنصة |
+| PATCH | `/api/platform/tenants/:id` | `{name?, phone?, ownerName?, ownerEmail?}` — الرمز (slug) لا يتغير؛ أي حقل آخر ⇒ 422 `UNKNOWN_FIELDS` |
+| POST | `/api/platform/tenants/:id/owner-password` | `{password}` كلمة مرور مؤقتة لمالك المتجر: إلزام بالتغيير + إنهاء جلساته + سجل المتجر ⇒ `{username}` |
+| POST | `/api/platform/tenants/:id/extend-trial` | `{days: 1..365}` للمتاجر في التجربة فقط ⇒ `{trialEndsAt}` |
+| GET | `/api/platform/tenants/:id/usage` | مستخدمون نشطون، فروع، أعداد السجلات، حجم القاعدة، آخر نشاط (من قاعدة المتجر) |
+| GET / POST | `/api/platform/tenants/:id/backups` | قائمة نسخ المتجر / نسخة الآن (تحتاج `BACKUP_DIR`؛ حد 6 في الساعة) |
+| GET / POST | `/api/platform/admins` | مشرفو المنصة / إضافة `{email, name, password}` |
+| PATCH | `/api/platform/admins/:id` | `{isActive}` — ليس نفسك ولا آخر مشرف نشط؛ الإيقاف ينهي جلساته |
+| POST | `/api/platform/me/password` | `{oldPassword, newPassword}` — تبقى هذه الجلسة وتنتهي الأخرى (حد 10 / 15 دقيقة) |
+| GET | `/api/platform/audit` | آخر عمليات المنصة مع اسم وبريد المشرف |
 | GET | `/api/health` | فحص حي للدليل |

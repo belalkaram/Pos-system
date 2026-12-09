@@ -4,7 +4,17 @@
 - Node.js 22+ (المجرَّب: 24) · npm 10+
 - Postgres 16+ محلي **أو** لا شيء: الاختبارات تعمل على PGlite (Postgres مُدمج) بدون أي سيرفر.
 
-## أول مرة
+## أسرع طريقة: أمر واحد
+```powershell
+npm install
+npm run dev:local
+```
+يشغّل كل شيء: Postgres خاص في `.data/pg` (منفذ 55433، localhost فقط) لو PostgreSQL مثبّت وإلا Postgres مُدمج، ثم الترحيل، حساب السوبر أدمن، 3 متاجر تجريبية (`demo-market`, `demo-restaurant`, `demo-cafe`)، الـ API على `:8080` والواجهة على `:3000`. كلمات المرور مولّدة مرة واحدة في `.data/dev.env` (لا تُرفع على Git). النسخ الاحتياطي مفعّل في `.data/backups`.
+- السوبر أدمن: `http://localhost:3000/#/platform` — البريد `admin@platform.local`.
+- المتاجر: رمز المتجر + `owner` (يُطلب تغيير كلمة المرور أول مرة).
+- ⚠️ `npm run dev` وحده يشغّل الواجهة فقط؛ بدون الـ API تظهر `ECONNREFUSED` في الطرفية ورسالة «خادم النظام (API) غير مشغّل».
+
+## أول مرة (يدوياً)
 ```powershell
 npm install
 copy .env.example .env      # ثم عدّل القيم
