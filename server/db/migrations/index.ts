@@ -348,4 +348,43 @@ CREATE TABLE bridge_kv (
 );
 `,
   },
+  {
+    // The legacy screens' customers live in the typed table: one source of truth for the bridge and /api/data.
+    // bridge_id keeps the legacy id (orders reference it); bridge_data keeps legacy-only fields (address ...).
+    // Every insert/update gets a new bridge_rev so other devices receive it; bridge_client marks the writer.
+    id: '0004_customers_typed',
+    sql: `
+ALTER TABLE customers
+  ADD COLUMN address TEXT,
+  ADD COLUMN bridge_id TEXT,
+  ADD COLUMN bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN bridge_rev BIGINT,
+  ADD COLUMN bridge_client TEXT;
+CREATE UNIQUE INDEX customers_bridge_id_uq ON customers (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX customers_bridge_rev_idx ON customers (bridge_rev);
+
+CREATE FUNCTION bridge_touch() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  NEW.bridge_rev := nextval('bridge_rev');
+  NEW.bridge_client := nullif(current_setting('app.bridge_client', true), '');
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER customers_bridge_touch BEFORE INSERT OR UPDATE ON customers FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+INSERT INTO customers (name, phone, email, address, notes, balance, bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT
+  coalesce(nullif(btrim(data->>'name'), ''), '—'),
+  nullif(btrim(data->>'phone'), ''),
+  nullif(btrim(data->>'email'), ''),
+  nullif(btrim(data->>'address'), ''),
+  nullif(data->>'notes', ''),
+  CASE WHEN (data->>'balance') ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN round((data->>'balance')::numeric * 100)::bigint ELSE 0 END,
+  id, seq, data - 'id' - 'name' - 'phone' - 'email' - 'address' - 'notes' - 'balance', updated_by, updated_at, updated_at
+FROM bridge_records WHERE collection = 'customers';
+DELETE FROM bridge_records WHERE collection = 'customers';
+DELETE FROM bridge_tombstones WHERE collection = 'customers';
+`,
+  },
 ];

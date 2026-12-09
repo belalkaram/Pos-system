@@ -8,6 +8,7 @@ export const CUSTOMER_ENTITY: EntityDef = {
     { name: 'name', type: 'text', labelAr: 'اسم العميل', labelEn: 'Name', required: true, minLength: 2, maxLength: 120, showInTable: true },
     { name: 'phone', type: 'phone', labelAr: 'الجوال', labelEn: 'Phone', showInTable: true },
     { name: 'email', type: 'email', labelAr: 'البريد الإلكتروني', labelEn: 'Email' },
+    { name: 'address', type: 'text', labelAr: 'العنوان', labelEn: 'Address', maxLength: 300 },
     { name: 'vatNumber', type: 'vatNumber', labelAr: 'الرقم الضريبي', labelEn: 'VAT Number' },
     { name: 'crNumber', type: 'crNumber', labelAr: 'السجل التجاري', labelEn: 'CR Number' },
     { name: 'creditLimit', type: 'money', labelAr: 'حد الائتمان', labelEn: 'Credit Limit', defaultValue: 0, max: 100_000_000 },

@@ -8,6 +8,7 @@ import { RESOURCE_MODULE } from '../../core/modules/registry';
 import type { TenantPrincipal } from '../auth/service';
 import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
+import { applyChanges, isTyped, readAll, readChanges } from './typedCollections';
 
 export const MAX_RECORD_BYTES = 256 * 1024;
 export const MAX_KV_BYTES = 2 * 1024 * 1024;
@@ -63,6 +64,10 @@ export async function getState(p: TenantPrincipal) {
     'SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) ORDER BY collection, seq, id', [cols]);
   const collections: Record<string, { id: string; seq: number; data: Record<string, unknown> }[]> = {};
   for (const r of recs.rows) (collections[r.collection] ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
+  for (const c of cols.filter(isTyped)) {
+    const rows = await readAll(p.db, c);
+    if (rows.length) collections[c] = rows.map((r) => ({ ...r, data: outRecord(p, c, r.data) }));
+  }
 
   const vals = Object.keys(BRIDGE_VALUES).filter((v) => access.read.has(v));
   const vr = await p.db.query<{ key: string; value: unknown }>('SELECT key, value FROM bridge_values WHERE key = ANY($1::text[])', [vals.map((k) => storedKey(p, k))]);
@@ -134,8 +139,15 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
   const denied: string[] = [];
   const summary: Record<string, { upserted: number; deleted: number }> = {};
   await p.db.tx(async (q) => {
+    // typed tables stamp their writer through this transaction-local setting (trigger bridge_touch)
+    await q.query("SELECT set_config('app.bridge_client', $1, true)", [clientId ?? '']);
     for (const [name, ch] of Object.entries(parsed.collections ?? {})) {
       if (!access.write.has(name)) { denied.push(name); continue; }
+      if (isTyped(name)) {
+        await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
+        if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };
+        continue;
+      }
       const up = ch.upsert ?? [];
       if (up.length) {
         await q.query(
@@ -194,6 +206,11 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
   const collections: Record<string, CollectionChange> = {};
   for (const r of recs.rows) ((collections[r.collection] ??= {}).upsert ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
   for (const t of tombs.rows) ((collections[t.collection] ??= {}).delete ??= []).push(t.id);
+  for (const c of cols.filter(isTyped)) {
+    const ch = await readChanges(p.db, c, since, clientId, LATE_COMMIT_WINDOW_SECONDS);
+    if (ch.upsert.length) ((collections[c] ??= {}).upsert ??= []).push(...ch.upsert.map((r) => ({ ...r, data: outRecord(p, c, r.data) })));
+    if (ch.delete.length) ((collections[c] ??= {}).delete ??= []).push(...ch.delete);
+  }
   const values = Object.fromEntries(vr.rows.map((r) => [publicKey(r.key), r.key === 'settings' ? stripSecrets(r.value) : r.value]));
   return { rev, collections, values };
 }

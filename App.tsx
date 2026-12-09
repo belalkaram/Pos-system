@@ -149,6 +149,7 @@ const AuditLog = React.lazy(() => import('./pages/Settings/AuditLog'));
 const Backup = React.lazy(() => import('./pages/Settings/Backup'));
 // web (multi-tenant API): real users/roles/branches and audit log instead of the desktop screens
 const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'));
+const CustomersWeb = React.lazy(() => import('./pages/BasicData/CustomersWeb'));
 const WebAuditLog = React.lazy(() => import('./pages/Settings/WebAuditLog'));
 const PlatformApp = React.lazy(() => import('./pages/platform/PlatformApp'));
 
@@ -244,7 +245,7 @@ const App: React.FC = () => {
                     {/* 1. البيانات الأساسية (Basic Data) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.basicData} />}>
-                      <Route path="basic-data/customers" element={<CustomersSetup />} />
+                      <Route path="basic-data/customers" element={isWebRuntime() ? <CustomersWeb /> : <CustomersSetup />} />
                       <Route path="basic-data/suppliers" element={<SuppliersSetup />} />
                       <Route path="basic-data/branches" element={<BranchesWarehouses />} />
                       <Route path="basic-data/categories" element={<Categories />} />
