@@ -38,7 +38,8 @@ const Login: React.FC = () => {
       }
       if (r.ok) {
         setPassword(''); setConfirm(''); setNewPassword('');
-        if (mode !== 'change' || !mustChangePassword) navigate('/');
+        // after a password change the session no longer requires it: go in (the route guard picks the home page)
+        navigate('/');
       } else {
         const wait = r.code === 'LOCKED' && r.retryAfterMs ? ` (${Math.ceil(r.retryAfterMs / 60000)} دقيقة)` : '';
         setError((r.reason || AUTH_ERRORS[r.code] || 'تعذر إكمال العملية') + wait);

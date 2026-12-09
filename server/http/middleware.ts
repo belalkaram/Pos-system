@@ -81,7 +81,15 @@ export function requireTenant(topo: Topology, tokens: TokenService): RequestHand
   return ah(async (req, res, next) => {
     const token = bearer(req) ?? readCookie(req, TENANT_COOKIE);
     if (!token) throw new AppError(401, 'UNAUTHENTICATED', 'يجب تسجيل الدخول');
-    res.locals.principal = await loadTenantPrincipal(topo, tokens, token);
+    const principal = await loadTenantPrincipal(topo, tokens, token);
+    // A browser tab states which store + user it was opened for. If the shared cookie now belongs to another
+    // session (another store or user signed in in a second tab) the request is refused instead of writing one
+    // store's data into another store's database.
+    const expect = req.get('x-expect-session');
+    if (expect !== undefined && expect !== `${principal.tenantId}:${principal.userId}`) {
+      throw new AppError(409, 'SESSION_CHANGED', 'تم تسجيل الدخول بحساب أو متجر آخر في نافذة أخرى؛ أعد تحميل الصفحة');
+    }
+    res.locals.principal = principal;
     next();
   });
 }

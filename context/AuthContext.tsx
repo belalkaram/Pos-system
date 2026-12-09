@@ -72,7 +72,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const changePassword = async (o: string, n: string) => {
     try {
       const r = await backend.changePassword(o, n);
-      if (r.ok) setSession((s) => (s ? { ...s, mustChangePassword: false } : s));
+      // web: the server ended every session of the user and the bridge signed in again -> take the new session
+      if (r.ok && r.session) setSession(r.session);
+      else if (r.ok) setSession((s) => (s ? { ...s, mustChangePassword: false } : s));
+      else if ((r as { code?: string }).code === 'RELOGIN') setSession(null);
       return r;
     } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
   };

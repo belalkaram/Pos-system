@@ -1,6 +1,6 @@
 // Web implementation of the renderer's `ipcRenderer.invoke` contract (ADR-0008). The legacy screens keep calling
 // the same channels; here they go to the API server instead of the Electron main process.
-import { api, ApiError, NETWORK_ERROR } from './apiClient';
+import { api, ApiError, NETWORK_ERROR, setExpectedSession } from './apiClient';
 import { diffCollection, emptySnapshot, mergeRemote, snapshotFrom, VALUE_KEYS, type CollectionDiff, type CollectionSnapshot } from './sync';
 import { BRIDGE_COLLECTIONS } from '../../core/bridge/collections';
 import type { PermissionSet } from '../../core/permissions/engine';
@@ -84,8 +84,14 @@ export function createWebBridge(): WebBridge {
   const resetSession = () => { kv?.uninstall(); kv = null; kvStarting = null; clearBusinessStorage(); resetData(); };
 
   async function me() {
-    try { return await api<WebMe>('GET', '/api/me'); } catch (e) {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return null;
+    try {
+      // /api/me tells which session the browser holds: from now on every request must still be that session
+      const m = await api<WebMe>('GET', '/api/me', undefined, { expectSession: false });
+      setExpectedSession(`${m.tenant.id}:${m.user.id}`);
+      lastLogin = { tenant: m.tenant.slug, username: m.user.username }; // lets a password change sign in again after a reload
+      return m;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { setExpectedSession(null); return null; }
       throw e;
     }
   }
@@ -209,6 +215,7 @@ export function createWebBridge(): WebBridge {
         case 'auth-setup': return { ok: false, code: 'NOT_SUPPORTED', reason: 'حسابات المتاجر تُنشأ من لوحة المنصة' };
         case 'auth-logout':
           await api('POST', '/api/auth/logout').catch(() => undefined);
+          setExpectedSession(null);
           resetSession();
           return { ok: true };
         case 'auth-change-password': {
@@ -216,7 +223,10 @@ export function createWebBridge(): WebBridge {
           try { await api('POST', '/api/me/password', { oldPassword, newPassword }); } catch (e) { return authFailure(e); }
           // the server ended every session of this user (including this one): sign in again with the new password
           if (lastLogin) return login({ ...lastLogin, password: newPassword });
-          return { ok: true };
+          // page was reloaded since sign-in: we do not keep the store/username, so ask for a fresh sign-in
+          setExpectedSession(null);
+          resetSession();
+          return { ok: false, code: 'RELOGIN', reason: 'تم تغيير كلمة المرور بنجاح؛ سجّل الدخول بكلمة المرور الجديدة' };
         }
         case 'auth-set-user-password':
         case 'auth-rename-user':
