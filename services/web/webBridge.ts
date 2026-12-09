@@ -6,6 +6,7 @@ import { BRIDGE_COLLECTIONS } from '../../core/bridge/collections';
 import type { PermissionSet } from '../../core/permissions/engine';
 import type { UserRole } from '../../types';
 import { initKvBridge, type BridgeHandle } from '../../utils/kvBridge';
+import { useCartStore } from '../../store/cartStore';
 
 export interface WebMe {
   user: { id: string; username: string; displayName: string; isOwner: boolean; mustChangePassword: boolean; roles: string[] };
@@ -49,6 +50,9 @@ export function clearBusinessStorage(storage: Storage = localStorage) {
   // callers uninstall the kv bridge first, so these removals are local only (never deletes on the server)
   for (const k of doomed) storage.removeItem(k);
   try { sessionStorage.clear(); } catch { /* ignore */ }
+  // in-memory state that would otherwise be written back under the next session (another store or cashier):
+  // the open cart and held orders. A sign-in after an expired session happens without a page reload.
+  useCartStore.setState({ cart: [], heldOrders: [] });
 }
 
 const AUTH_CODES: Record<string, string> = {
