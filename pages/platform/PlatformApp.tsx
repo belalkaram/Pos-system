@@ -13,6 +13,8 @@ import {
   STATUS_LABELS, platformApi, type CreateTenantInput, type PlatformAuditRow, type PlatformVertical, type TenantDetail, type TenantListItem, type TenantStatus,
 } from '../../services/web/platformApi';
 import { MODULES, type Vertical } from '../../core/modules/registry';
+import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, PlatformAdminsPage, TenantAdminActions, TenantUsageCard } from './PlatformExtras';
+import { KeyRound } from 'lucide-react';
 
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
 const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
@@ -29,6 +31,7 @@ type AuthState = { kind: 'loading' } | { kind: 'out' } | { kind: 'in'; name: str
 
 const PlatformApp: React.FC = () => {
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
+  const [changingPw, setChangingPw] = useState(false);
   const check = () => {
     setAuth({ kind: 'loading' });
     platformApi.me().then(
@@ -58,6 +61,7 @@ const PlatformApp: React.FC = () => {
   const nav = [
     { to: '/platform', end: true, label: 'لوحة المنصة', icon: LayoutDashboard },
     { to: '/platform/tenants', end: false, label: 'العملاء (المتاجر)', icon: Store },
+    { to: '/platform/admins', end: false, label: 'مشرفو المنصة', icon: AdminsNavIcon },
     { to: '/platform/audit', end: false, label: 'سجل المنصة', icon: Activity },
   ];
   return (
@@ -73,13 +77,16 @@ const PlatformApp: React.FC = () => {
             <n.icon size={16} /> {n.label}
           </NavLink>
         ))}
-        <button onClick={logout} className="mt-auto flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-sm text-red-400 border border-red-500/20"><LogOut size={16} /> خروج</button>
+        <button onClick={() => setChangingPw(true)} className="mt-auto flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-sm text-secondary hover:text-textPrimary"><KeyRound size={16} /> تغيير كلمة مروري</button>
+        <button onClick={logout} className="flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-sm text-red-400 border border-red-500/20"><LogOut size={16} /> خروج</button>
+        {changingPw && <ChangeMyPasswordDialog onClose={() => setChangingPw(false)} />}
       </aside>
       <main className="flex-1 min-w-0 p-4 md:p-6 overflow-y-auto">
         <Routes>
           <Route index element={<PlatformDashboard />} />
           <Route path="tenants" element={<TenantsPage />} />
           <Route path="tenants/:id" element={<TenantPage />} />
+          <Route path="admins" element={<PlatformAdminsPage myEmail={auth.email} />} />
           <Route path="audit" element={<PlatformAudit />} />
           <Route path="*" element={<Navigate to="/platform" replace />} />
         </Routes>
@@ -209,7 +216,7 @@ const TenantsPage: React.FC = () => {
   const columns: Column<TenantListItem>[] = [
     { key: 'name', label: 'المتجر', render: (t) => <div><p className="font-black">{t.name}</p><p className="text-xs text-secondary" dir="ltr">{t.slug}</p></div> },
     { key: 'vertical', label: 'الفئة', render: (t) => VLABEL[t.vertical] },
-    { key: 'planId', label: 'الخطة' },
+    { key: 'planId', label: 'الخطة', render: (t) => verticals.data?.find((v) => v.id === t.vertical)?.plans.find((p) => p.id === t.planId)?.nameAr ?? t.planId },
     { key: 'status', label: 'الحالة', render: (t) => <StatusBadge s={t.status} /> },
     { key: 'db', label: 'قاعدة البيانات', render: (t) => <span className="text-xs" dir="ltr">{t.database.status ?? '—'}{t.database.schemaVersion ? ` · v${t.database.schemaVersion}` : ''}</span> },
     { key: 'createdAt', label: 'الإنشاء', render: (t) => fmt(t.createdAt) },
@@ -381,8 +388,11 @@ const TenantPage: React.FC = () => {
               <button className={btn} disabled={!!busy} onClick={() => run('retry', () => platformApi.retryProvisioning(d.id), 'تمت إعادة التجهيز')}><RefreshCw size={13} /> إعادة التجهيز</button>
             )}
           </div>
+          <TenantAdminActions d={d} busy={!!busy} onChanged={t.reload} />
         </div>
       </div>
+
+      {d.status !== 'provisioning' && d.status !== 'failed' && <TenantUsageCard tenantId={d.id} />}
 
       <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
         <h2 className="font-black">الخطة</h2>
@@ -432,7 +442,8 @@ const PlatformAudit: React.FC = () => {
   const a = useAsync(() => platformApi.audit(), []);
   const columns: Column<PlatformAuditRow>[] = [
     { key: 'at', label: 'الوقت', render: (r) => new Date(r.at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'medium' }) },
-    { key: 'action', label: 'العملية', render: (r) => <span className="font-black" dir="ltr">{r.action}</span> },
+    { key: 'admin', label: 'المشرف', render: (r) => r.admin_name ?? '—' },
+    { key: 'action', label: 'العملية', render: (r) => <span className="font-black">{AUDIT_ACTIONS[r.action] ?? r.action}</span> },
     { key: 'entity', label: 'الكيان', render: (r) => <span className="text-xs" dir="ltr">{r.entity ?? '—'} {r.entity_id ? String(r.entity_id).slice(0, 8) : ''}</span> },
     { key: 'meta', label: 'التفاصيل', render: (r) => <span dir="ltr" className="text-xs text-secondary font-mono break-all">{r.meta ? JSON.stringify(r.meta).slice(0, 140) : '—'}</span> },
     { key: 'ip', label: 'IP', render: (r) => <span dir="ltr" className="text-xs">{r.ip ?? '—'}</span> },

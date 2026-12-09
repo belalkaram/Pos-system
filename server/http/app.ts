@@ -11,6 +11,9 @@ import { changeTenantPassword, platformLogin, tenantLogin } from '../auth/servic
 import { createRecord, deleteRecord, getRecord, listRecords, updateRecord } from '../entities/crud';
 import { createTenant, retryProvisioning } from '../platform/provisioning';
 import {
+  addPlatformAdmin, changePlatformPassword, extendTrial, listPlatformAdmins, resetTenantOwnerPassword, setPlatformAdminActive, tenantUsage, updateTenantProfile,
+} from '../platform/management';
+import {
   createBranch, createRole, createUser, deleteRole, listAudit, listBranches, listRoles, listUsers, permissionCatalog, resetUserPassword,
   updateBranch, updateRole, updateUser,
 } from '../tenant/admin';
@@ -208,9 +211,35 @@ export function createApp(deps: AppDeps) {
     await retryProvisioning(topo, v, String(req.params.id));
     res.json({ ok: true });
   }));
+  platform.patch('/tenants/:id', ah(async (req, res) => {
+    await updateTenantProfile(topo, res.locals.admin!.adminId, String(req.params.id), req.body ?? {}, ip(req));
+    res.json({ ok: true });
+  }));
+  platform.get('/tenants/:id/usage', ah(async (req, res) => { res.json({ data: await tenantUsage(topo, String(req.params.id)) }); }));
+  platform.post('/tenants/:id/owner-password', ah(async (req, res) => {
+    res.json({ data: await resetTenantOwnerPassword(topo, res.locals.admin!.adminId, String(req.params.id), req.body?.password, ip(req)) });
+  }));
+  platform.post('/tenants/:id/extend-trial', ah(async (req, res) => {
+    res.json({ data: await extendTrial(topo, res.locals.admin!.adminId, String(req.params.id), req.body?.days, ip(req)) });
+  }));
+  platform.get('/admins', ah(async (_req, res) => { res.json({ data: await listPlatformAdmins(topo) }); }));
+  platform.post('/admins', ah(async (req, res) => { res.status(201).json({ data: await addPlatformAdmin(topo, res.locals.admin!.adminId, req.body ?? {}, ip(req)) }); }));
+  platform.patch('/admins/:id', ah(async (req, res) => {
+    await setPlatformAdminActive(topo, res.locals.admin!.adminId, String(req.params.id), req.body?.isActive, ip(req));
+    res.json({ ok: true });
+  }));
+  platform.post('/me/password', ah(async (req, res) => {
+    const adminId = res.locals.admin!.adminId;
+    const sv = await changePlatformPassword(topo, adminId, req.body ?? {}, ip(req));
+    // every other session of this admin is now invalid; this one continues with a fresh token
+    res.setHeader('Set-Cookie', cookie(PLATFORM_COOKIE, await tokens.sign({ kind: 'platform', aid: adminId, sv })));
+    res.json({ ok: true });
+  }));
   platform.get('/audit', ah(async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
-    const { rows } = await topo.directory().query('SELECT * FROM platform_audit ORDER BY at DESC LIMIT $1', [limit]);
+    const { rows } = await topo.directory().query(
+      `SELECT a.id, a.at, a.admin_id, p.name AS admin_name, p.email AS admin_email, a.action, a.entity, a.entity_id, a.meta, a.ip
+         FROM platform_audit a LEFT JOIN platform_admins p ON p.id = a.admin_id ORDER BY a.at DESC LIMIT $1`, [limit]);
     res.json({ data: rows });
   }));
   app.use('/api/platform', platform);

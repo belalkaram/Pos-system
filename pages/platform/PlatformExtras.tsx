@@ -1,0 +1,280 @@
+// Super Admin: store profile / owner password / trial / usage, platform admins and own password.
+import React, { useState } from 'react';
+import { Database, KeyRound, Pencil, Plus, ShieldCheck, UserCheck, Users, UserX } from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
+import { DataTable, type Column } from '../../components/dynamic/DataTable';
+import { useAsync } from '../../components/dynamic/useAsync';
+import { useToastStore } from '../../store/toastStore';
+import { ApiError } from '../../services/web/apiClient';
+import { platformApi, type PlatformAdmin, type TenantDetail } from '../../services/web/platformApi';
+
+export const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
+export const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
+const errText = (e: unknown) => (e instanceof Error ? e.message : 'حدث خطأ غير متوقع');
+const fieldErrors = (e: unknown): Record<string, string> => (e instanceof ApiError && e.fields ? e.fields : { _: errText(e) });
+const fmtDT = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+
+export const AUDIT_ACTIONS: Record<string, string> = {
+  'auth.login': 'دخول مشرف', 'tenant.create': 'إنشاء متجر', 'tenant.active': 'تفعيل متجر', 'tenant.suspended': 'إيقاف متجر', 'tenant.cancelled': 'إلغاء متجر',
+  'tenant.modules': 'تعديل الموديولات', 'tenant.plan': 'تغيير الخطة', 'tenant.profile': 'تعديل بيانات متجر', 'tenant.owner_password': 'كلمة مرور مؤقتة للمالك',
+  'admin.create': 'إضافة مشرف', 'admin.disable': 'إيقاف مشرف', 'admin.activate': 'تفعيل مشرف', 'admin.password': 'تغيير كلمة مرور مشرف',
+};
+
+const Err: React.FC<{ e: Record<string, string>; k: string }> = ({ e, k }) => (e[k] ? <p className="text-xs font-bold text-red-400 mt-1">{e[k]}</p> : null);
+const FormError: React.FC<{ e: Record<string, string> }> = ({ e }) =>
+  e._ ? <p role="alert" className="text-sm font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-2xl p-3">{e._}</p> : null;
+const Footer: React.FC<{ form: string; busy: boolean; label: string; onClose: () => void }> = ({ form, busy, label, onClose }) => (
+  <Modal.Footer>
+    <div className="flex gap-2">
+      <button type="submit" form={form} disabled={busy} className="flex-1 bg-primary text-background py-2.5 rounded-2xl font-black disabled:opacity-60">{busy ? '...' : label}</button>
+      <button type="button" disabled={busy} onClick={onClose} className="px-5 py-2.5 rounded-2xl border border-cardAccent font-black text-secondary">إلغاء</button>
+    </div>
+  </Modal.Footer>
+);
+
+// ---------------------------------------------------------------- store usage
+const fmtBytes = (n: number | null) => (n == null ? '—' : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+export const TenantUsageCard: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+  const u = useAsync(() => platformApi.usage(tenantId), [tenantId]);
+  const items = u.data ? [
+    { label: 'مستخدمون نشطون', v: u.data.users }, { label: 'فروع', v: u.data.branches }, { label: 'فواتير', v: u.data.records.orders },
+    { label: 'أصناف', v: u.data.records.menuItems }, { label: 'عملاء', v: u.data.records.customers }, { label: 'حجم القاعدة', v: fmtBytes(u.data.databaseBytes) },
+  ] : [];
+  return (
+    <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
+      <h2 className="font-black flex items-center gap-2"><Database size={16} className="text-primary" /> الاستخدام</h2>
+      {u.error ? (
+        <p role="alert" className="text-sm text-red-400 font-bold">{u.error} <button className={btn} onClick={u.reload}>إعادة المحاولة</button></p>
+      ) : !u.data ? <p className="text-secondary text-sm">…</p> : (
+        <>
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+            {items.map((x) => (
+              <div key={x.label} className="bg-background/50 rounded-2xl p-2 text-center">
+                <p className="text-lg font-black">{x.v}</p><p className="text-[11px] text-secondary font-bold">{x.label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-secondary font-bold">آخر نشاط: {fmtDT(u.data.lastActivityAt)} · الأرقام تُقرأ من قاعدة المتجر نفسها ولا تُنسخ بياناته إلى المنصة.</p>
+        </>
+      )}
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------- store actions
+export const TenantAdminActions: React.FC<{ d: TenantDetail; busy: boolean; onChanged: () => void }> = ({ d, busy, onChanged }) => {
+  const [dialog, setDialog] = useState<'edit' | 'password' | 'trial' | null>(null);
+  const { addToast } = useToastStore();
+  const cancel = async () => {
+    if (!window.confirm(`إلغاء اشتراك «${d.name}»؟ لن يتمكن مستخدموه من الدخول. تبقى بياناته محفوظة ويمكن إعادة التفعيل لاحقاً.`)) return;
+    try { await platformApi.setStatus(d.id, 'cancelled', 'إلغاء من مدير المنصة'); addToast('تم إلغاء الاشتراك', 'success'); onChanged(); } catch (e) { addToast(errText(e), 'error'); }
+  };
+  return (
+    <>
+      <div className="flex flex-wrap gap-1">
+        <button className={btn} disabled={busy} onClick={() => setDialog('edit')}><Pencil size={13} /> تعديل البيانات</button>
+        <button className={btn} disabled={busy || d.status === 'provisioning' || d.status === 'failed'} onClick={() => setDialog('password')}><KeyRound size={13} /> كلمة مرور المالك</button>
+        {d.status === 'trial' && <button className={btn} disabled={busy} onClick={() => setDialog('trial')}>تمديد التجربة</button>}
+        {d.status !== 'cancelled' && d.status !== 'provisioning' && d.status !== 'failed' && <button className={`${btn} text-red-400`} disabled={busy} onClick={cancel}>إلغاء الاشتراك</button>}
+      </div>
+      {dialog === 'edit' && <EditTenantDialog d={d} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} />}
+      {dialog === 'password' && <OwnerPasswordDialog d={d} onClose={() => setDialog(null)} />}
+      {dialog === 'trial' && <ExtendTrialDialog d={d} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} />}
+    </>
+  );
+};
+
+const EditTenantDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSaved: () => void }> = ({ d, onClose, onSaved }) => {
+  const { addToast } = useToastStore();
+  const [f, setF] = useState({ name: d.name, phone: d.phone ?? '', ownerName: d.ownerName ?? '', ownerEmail: d.ownerEmail ?? '' });
+  const [e, setE] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (f.name.trim().length < 2) { setE({ name: 'اسم المتجر مطلوب' }); return; }
+    setBusy(true);
+    try {
+      await platformApi.updateTenant(d.id, { name: f.name.trim(), phone: f.phone.trim() || null, ownerName: f.ownerName.trim() || null, ownerEmail: f.ownerEmail.trim() || null });
+      addToast('تم حفظ بيانات المتجر', 'success'); onSaved();
+    } catch (err) { setE(fieldErrors(err)); } finally { setBusy(false); }
+  };
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ev.target.value });
+  return (
+    <Modal isOpen onClose={onClose}>
+      <Modal.Header title="تعديل بيانات المتجر" subtitle={`الرمز ${d.slug} لا يتغير`} />
+      <Modal.Body>
+        <form id="tenant-edit" onSubmit={submit} noValidate className="space-y-3">
+          <FormError e={e} />
+          <div><label htmlFor="te-name" className="text-xs font-black text-secondary">اسم المتجر *</label><input id="te-name" className={inputCls} value={f.name} onChange={set('name')} /><Err e={e} k="name" /></div>
+          <div><label htmlFor="te-phone" className="text-xs font-black text-secondary">الهاتف</label><input id="te-phone" dir="ltr" className={inputCls} value={f.phone} onChange={set('phone')} /><Err e={e} k="phone" /></div>
+          <div><label htmlFor="te-on" className="text-xs font-black text-secondary">اسم المالك</label><input id="te-on" className={inputCls} value={f.ownerName} onChange={set('ownerName')} /></div>
+          <div><label htmlFor="te-oe" className="text-xs font-black text-secondary">بريد المالك</label><input id="te-oe" dir="ltr" type="email" className={inputCls} value={f.ownerEmail} onChange={set('ownerEmail')} /><Err e={e} k="ownerEmail" /></div>
+        </form>
+      </Modal.Body>
+      <Footer form="tenant-edit" busy={busy} label="حفظ" onClose={onClose} />
+    </Modal>
+  );
+};
+
+const OwnerPasswordDialog: React.FC<{ d: TenantDetail; onClose: () => void }> = ({ d, onClose }) => {
+  const { addToast } = useToastStore();
+  const [pw, setPw] = useState('');
+  const [e, setE] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (pw.length < 8) { setE({ password: 'كلمة المرور 8 أحرف على الأقل' }); return; }
+    setBusy(true);
+    try {
+      const r = await platformApi.resetOwnerPassword(d.id, pw);
+      addToast(`تم تعيين كلمة مرور مؤقتة للمستخدم ${r.username}؛ سيُطلب منه تغييرها، وانتهت جلساته الحالية`, 'success');
+      onClose();
+    } catch (err) { setE(fieldErrors(err)); } finally { setBusy(false); }
+  };
+  return (
+    <Modal isOpen onClose={onClose}>
+      <Modal.Header title="كلمة مرور مؤقتة للمالك" subtitle="للمالك الذي نسي كلمة المرور. أبلغه بها بطريقة آمنة." />
+      <Modal.Body>
+        <form id="owner-pw" onSubmit={submit} noValidate className="space-y-2">
+          <FormError e={e} />
+          <label htmlFor="op-pw" className="text-xs font-black text-secondary">كلمة المرور المؤقتة</label>
+          <input id="op-pw" type="password" dir="ltr" autoComplete="new-password" className={inputCls} value={pw} onChange={(ev) => setPw(ev.target.value)} />
+          <Err e={e} k="password" />
+        </form>
+      </Modal.Body>
+      <Footer form="owner-pw" busy={busy} label="تعيين" onClose={onClose} />
+    </Modal>
+  );
+};
+
+const ExtendTrialDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSaved: () => void }> = ({ d, onClose, onSaved }) => {
+  const { addToast } = useToastStore();
+  const [days, setDays] = useState('7');
+  const [e, setE] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    setBusy(true);
+    try {
+      const r = await platformApi.extendTrial(d.id, Number(days));
+      addToast(`تنتهي التجربة الآن في ${new Date(r.trialEndsAt).toLocaleDateString('ar-SA')}`, 'success'); onSaved();
+    } catch (err) { setE(fieldErrors(err)); } finally { setBusy(false); }
+  };
+  return (
+    <Modal isOpen onClose={onClose}>
+      <Modal.Header title="تمديد فترة التجربة" subtitle={`تنتهي حالياً: ${d.trialEndsAt ? new Date(d.trialEndsAt).toLocaleDateString('ar-SA') : '—'}`} />
+      <Modal.Body>
+        <form id="trial-ext" onSubmit={submit} noValidate className="space-y-2">
+          <FormError e={e} />
+          <label htmlFor="tr-days" className="text-xs font-black text-secondary">عدد الأيام</label>
+          <select id="tr-days" className={inputCls} value={days} onChange={(ev) => setDays(ev.target.value)}>
+            {[3, 7, 14, 30, 60, 90].map((n) => <option key={n} value={n}>{n} يوم</option>)}
+          </select>
+          <Err e={e} k="days" />
+        </form>
+      </Modal.Body>
+      <Footer form="trial-ext" busy={busy} label="تمديد" onClose={onClose} />
+    </Modal>
+  );
+};
+
+// ---------------------------------------------------------------- platform admins
+export const PlatformAdminsPage: React.FC<{ myEmail: string }> = ({ myEmail }) => {
+  const { addToast } = useToastStore();
+  const admins = useAsync(() => platformApi.admins(), []);
+  const [adding, setAdding] = useState(false);
+  const toggle = async (a: PlatformAdmin) => {
+    if (a.isActive && !window.confirm(`إيقاف ${a.name}؟ ستنتهي جلساته فوراً.`)) return;
+    try { await platformApi.setAdminActive(a.id, !a.isActive); admins.reload(); } catch (e) { addToast(errText(e), 'error'); }
+  };
+  const columns: Column<PlatformAdmin>[] = [
+    { key: 'name', label: 'الاسم', render: (a) => <div><p className="font-black">{a.name}</p><p className="text-xs text-secondary" dir="ltr">{a.email}</p></div> },
+    { key: 'state', label: 'الحالة', render: (a) => (
+      <span className={`px-2 py-0.5 rounded-lg text-xs font-black ${a.isActive ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-400'}`}>{a.isActive ? 'نشط' : 'موقوف'}{a.locked ? ' · مقفل مؤقتاً' : ''}</span>
+    ) },
+    { key: 'lastLoginAt', label: 'آخر دخول', render: (a) => fmtDT(a.lastLoginAt) },
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h1 className="text-2xl font-black flex items-center gap-2"><ShieldCheck className="text-primary" /> مشرفو المنصة</h1>
+          <p className="text-sm text-secondary font-bold">لهم صلاحية كاملة على كل المتاجر؛ أضف فقط من تثق به. لا يمكن إيقاف آخر مشرف نشط ولا إيقاف نفسك.</p>
+        </div>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 bg-primary text-background px-4 py-2 rounded-2xl font-black text-sm"><Plus size={16} /> مشرف جديد</button>
+      </div>
+      <DataTable columns={columns} rows={admins.data} rowKey={(a) => a.id} loading={admins.loading} error={admins.error} onRetry={admins.reload}
+        actions={(a) => a.email === myEmail ? <span className="text-xs text-secondary font-bold">أنت</span> : (
+          <button className={btn} onClick={() => toggle(a)}>{a.isActive ? <><UserX size={13} /> إيقاف</> : <><UserCheck size={13} /> تفعيل</>}</button>
+        )} />
+      {adding && <AddAdminDialog onClose={() => setAdding(false)} onSaved={() => { setAdding(false); admins.reload(); }} />}
+    </div>
+  );
+};
+
+const AddAdminDialog: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ onClose, onSaved }) => {
+  const { addToast } = useToastStore();
+  const [f, setF] = useState({ email: '', name: '', password: '' });
+  const [e, setE] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errs.email = 'بريد إلكتروني غير صالح';
+    if (f.name.trim().length < 2) errs.name = 'الاسم مطلوب';
+    if (f.password.length < 8) errs.password = 'كلمة المرور 8 أحرف على الأقل';
+    setE(errs);
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    try { await platformApi.addAdmin({ email: f.email.trim(), name: f.name.trim(), password: f.password }); addToast('تمت إضافة المشرف', 'success'); onSaved(); }
+    catch (err) { setE(fieldErrors(err)); } finally { setBusy(false); }
+  };
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ev.target.value });
+  return (
+    <Modal isOpen onClose={onClose}>
+      <Modal.Header title="مشرف منصة جديد" />
+      <Modal.Body>
+        <form id="add-admin" onSubmit={submit} noValidate className="space-y-3">
+          <FormError e={e} />
+          <div><label htmlFor="aa-name" className="text-xs font-black text-secondary">الاسم *</label><input id="aa-name" className={inputCls} value={f.name} onChange={set('name')} /><Err e={e} k="name" /></div>
+          <div><label htmlFor="aa-email" className="text-xs font-black text-secondary">البريد *</label><input id="aa-email" dir="ltr" type="email" className={inputCls} value={f.email} onChange={set('email')} /><Err e={e} k="email" /></div>
+          <div><label htmlFor="aa-pw" className="text-xs font-black text-secondary">كلمة المرور *</label><input id="aa-pw" dir="ltr" type="password" autoComplete="new-password" className={inputCls} value={f.password} onChange={set('password')} /><Err e={e} k="password" /></div>
+        </form>
+      </Modal.Body>
+      <Footer form="add-admin" busy={busy} label="إضافة" onClose={onClose} />
+    </Modal>
+  );
+};
+
+export const ChangeMyPasswordDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { addToast } = useToastStore();
+  const [f, setF] = useState({ old: '', next: '', confirm: '' });
+  const [e, setE] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (f.next.length < 8) { setE({ newPassword: 'كلمة المرور 8 أحرف على الأقل' }); return; }
+    if (f.next !== f.confirm) { setE({ confirm: 'كلمتا المرور غير متطابقتين' }); return; }
+    setBusy(true);
+    try { await platformApi.changePassword(f.old, f.next); addToast('تم تغيير كلمة المرور وإنهاء جلساتك الأخرى', 'success'); onClose(); }
+    catch (err) { setE(fieldErrors(err)); } finally { setBusy(false); }
+  };
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ev.target.value });
+  return (
+    <Modal isOpen onClose={onClose}>
+      <Modal.Header title="تغيير كلمة مروري" />
+      <Modal.Body>
+        <form id="my-pw" onSubmit={submit} noValidate className="space-y-3">
+          <FormError e={e} />
+          <div><label htmlFor="mp-old" className="text-xs font-black text-secondary">الحالية</label><input id="mp-old" type="password" dir="ltr" autoComplete="current-password" className={inputCls} value={f.old} onChange={set('old')} /><Err e={e} k="oldPassword" /></div>
+          <div><label htmlFor="mp-new" className="text-xs font-black text-secondary">الجديدة</label><input id="mp-new" type="password" dir="ltr" autoComplete="new-password" className={inputCls} value={f.next} onChange={set('next')} /><Err e={e} k="newPassword" /></div>
+          <div><label htmlFor="mp-c" className="text-xs font-black text-secondary">تأكيد الجديدة</label><input id="mp-c" type="password" dir="ltr" autoComplete="new-password" className={inputCls} value={f.confirm} onChange={set('confirm')} /><Err e={e} k="confirm" /></div>
+        </form>
+      </Modal.Body>
+      <Footer form="my-pw" busy={busy} label="تغيير" onClose={onClose} />
+    </Modal>
+  );
+};
+
+export const AdminsNavIcon = Users;
