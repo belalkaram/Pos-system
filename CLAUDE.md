@@ -9,8 +9,9 @@
 - `npx tsc --noEmit` — فحص الأنواع (الحالي: 0 أخطاء)
 - `npm run build` — بناء Vite
 - `npm run build:exe` — مثبّت ويندوز
-- `npm test` — اختبارات Vitest (تحتاج نسخة Node من better-sqlite3: `npm run rebuild:node`)
-- `npm run rebuild:electron` — قبل `electron:dev`/`build:exe` (ABI الخاص بـ Electron)
+- `npm test` — اختبارات Vitest
+- Electron 45 + better-sqlite3 13 (ملف Node-API جاهز يعمل مع Node وElectron): لا حاجة لإعادة البناء ولا Visual Studio
+- `npm run dev:local` — المنصة كاملة محلياً (Postgres خاص + API + الواجهة)؛ كلمات المرور في `.data/dev.env`
 - `VITE_DEMO_DATA=true npm run dev` — تشغيل ببيانات تجريبية (افتراضياً لا توجد بيانات تجريبية)
 
 ## قواعد التنفيذ (إلزامية)
