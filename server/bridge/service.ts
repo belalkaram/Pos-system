@@ -9,6 +9,7 @@ import type { TenantPrincipal } from '../auth/service';
 import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
+import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
 
 export const MAX_RECORD_BYTES = 256 * 1024;
 export const MAX_KV_BYTES = 2 * 1024 * 1024;
@@ -54,6 +55,47 @@ async function defaultSettings(db: Queryable) {
   if (typeof s.vatRate === 'number') out.taxRate = s.vatRate / 100;
   if (s.currency === 'SAR') { out.currencyEn = 'SAR'; out.currencyAr = 'ر.س'; }
   return out;
+}
+
+/** VAT and service rates the store saved (what its invoices must use), falling back to the provisioning defaults. */
+async function storeRates(q: Queryable, pending?: unknown): Promise<OrderRates> {
+  let s = pending as Record<string, unknown> | undefined;
+  if (!s || typeof s !== 'object') {
+    const r = await q.query<{ value: Record<string, unknown> }>("SELECT value FROM bridge_values WHERE key = 'settings'");
+    s = r.rows[0]?.value ?? (await defaultSettings(q));
+  }
+  const rate = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1 ? v : d);
+  return { taxRate: rate(s?.taxRate, 0.15), serviceRate: rate(s?.serviceRate, 0) };
+}
+
+export interface RejectedRecord { collection: string; id: string; code: string; reason: string }
+
+/**
+ * Sales invoices are checked on the server before they are stored: totals must match the lines with the store's
+ * own VAT / service rates. Only new invoices and ones whose money changed are checked (a kitchen status update of
+ * an old invoice is not). Rejected ones are left out, kept in the audit log for review, and reported back.
+ */
+async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChange, rates: OrderRates, ip?: string) {
+  const up = ch.upsert ?? [];
+  if (!up.length) return [] as RejectedRecord[];
+  const prev = await q.query<{ id: string; data: Record<string, unknown> }>(
+    "SELECT id, data FROM bridge_records WHERE collection = 'orders' AND id = ANY($1::text[])", [up.map((u) => u.id)]);
+  const before = new Map(prev.rows.map((r) => [r.id, financialFingerprint(r.data)]));
+  const rejected: RejectedRecord[] = [];
+  ch.upsert = up.filter((u) => {
+    if (before.get(u.id) === financialFingerprint(u.data)) return true;
+    const r = checkOrder(u.data, rates);
+    if (r.ok) return true;
+    const f = r as Extract<typeof r, { ok: false }>;
+    rejected.push({ collection: 'orders', id: u.id, code: f.code, reason: f.reason });
+    return false;
+  });
+  for (const r of rejected) {
+    const order = up.find((u) => u.id === r.id)?.data;
+    await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
+      [p.userId, 'order_rejected', 'orders', r.id, JSON.stringify({ code: r.code, reason: r.reason, rates, order }), ip ?? null]);
+  }
+  return rejected;
 }
 
 export async function getState(p: TenantPrincipal) {
@@ -137,6 +179,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
   const parsed = parseSync(body);
   const access = accessFor(p);
   const denied: string[] = [];
+  const rejected: RejectedRecord[] = [];
   const summary: Record<string, { upserted: number; deleted: number }> = {};
   await p.db.tx(async (q) => {
     // typed tables stamp their writer through this transaction-local setting (trigger bridge_touch)
@@ -144,6 +187,10 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
     const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => syncOrder(a) - syncOrder(b));
     for (const [name, ch] of ordered) {
       if (!access.write.has(name)) { denied.push(name); continue; }
+      if (name === 'orders') {
+        const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
+        rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
+      }
       if (isTyped(name)) {
         await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
         if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };
@@ -184,7 +231,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         [p.userId, 'bridge_sync', 'bridge', null, JSON.stringify({ ...notable, settings: parsed.values?.settings !== undefined || undefined }), ip ?? null]);
     }
   });
-  return { ok: true, denied, rev: await currentRev(p.db) };
+  return { ok: true, denied, rejected, rev: await currentRev(p.db) };
 }
 
 /** Changes made by OTHER clients since `since` (poll for multi-device screens: POS ↔ kitchen). */

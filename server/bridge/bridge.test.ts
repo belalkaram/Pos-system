@@ -4,6 +4,13 @@ import { ADMIN, startHarness, type Client, type Harness } from '../testing/harne
 import { bridgeAccess, projectEmployee } from '../../core/bridge/collections';
 import { compilePermissions } from '../../core/permissions/engine';
 import { ROLE_TEMPLATES } from '../../core/roles/templates';
+import { calculateTotals } from '../../services/totals';
+
+/** A takeaway cash sale whose totals are what the POS computes (VAT 15% inclusive): the server checks them. */
+const sale = (id: string, price: number, extra: Record<string, unknown> = {}) => {
+  const t = calculateTotals({ itemsGross: price, taxRate: 0.15, pricesIncludeTax: true });
+  return { id, items: [{ name: 'برجر', totalItemPrice: price, quantity: 1 }], subtotal: t.subtotal, discount: 0, serviceCharge: 0, tax: t.tax, total: t.total, paymentMethod: 'cash', type: 'takeaway', status: 'pending', ...extra };
+};
 
 const OWNER_PW = 'Owner-Pass-2026';
 const STAFF_PW = 'Staff-Pass-2026';
@@ -114,7 +121,7 @@ for (const backend of backends) {
       expect(s.access.write).not.toContain('purchases');
       const r = await cashier.request('POST', '/api/bridge/sync', {
         collections: {
-          orders: { upsert: [{ id: 'o1', seq: 1, data: { id: 'o1', total: 37, status: 'pending' } }] },
+          orders: { upsert: [{ id: 'o1', seq: 1, data: sale('o1', 37) }] },
           purchases: { upsert: [{ id: 'p1', seq: 1, data: { id: 'p1', total: 1 } }] },
         },
         values: { settings: { restaurantNameAr: 'مخترق' } },
@@ -131,13 +138,13 @@ for (const backend of backends) {
       const chef = await staff('chef', 'chef1');
       const start = (await chef.request('GET', '/api/bridge/state')).body.rev;
       const pos = await login('bridge-rest', 'cash1', STAFF_PW);
-      await pos.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'o2', seq: 2, data: { id: 'o2', status: 'pending', items: [{ name: 'برجر' }] } }] } } }, H('pos-device-01'));
+      await pos.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'o2', seq: 2, data: sale('o2', 25) }] } } }, H('pos-device-01'));
       const ch = (await chef.request('GET', `/api/bridge/changes?since=${start}`, undefined, H('kitchen-dev-01'))).body;
       expect(ch.collections.orders.upsert.map((o: any) => o.id)).toContain('o2');
       const own = (await pos.request('GET', `/api/bridge/changes?since=${start}`, undefined, H('pos-device-01'))).body;
       expect(own.collections.orders?.upsert?.map((o: any) => o.id) ?? []).not.toContain('o2');
       // kitchen marks it ready, POS sees it
-      const k = await chef.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'o2', seq: 2, data: { id: 'o2', status: 'ready' } }] } } }, H('kitchen-dev-01'));
+      const k = await chef.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'o2', seq: 2, data: sale('o2', 25, { status: 'ready' }) }] } } }, H('kitchen-dev-01'));
       expect(k.body.denied).toEqual([]);
       const back = (await pos.request('GET', `/api/bridge/changes?since=${start}`, undefined, H('pos-device-01'))).body;
       expect(back.collections.orders.upsert.find((o: any) => o.id === 'o2').data.status).toBe('ready');

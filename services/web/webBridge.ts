@@ -7,6 +7,7 @@ import type { PermissionSet } from '../../core/permissions/engine';
 import type { UserRole } from '../../types';
 import { initKvBridge, type BridgeHandle } from '../../utils/kvBridge';
 import { useCartStore } from '../../store/cartStore';
+import { useToastStore } from '../../store/toastStore';
 
 export interface WebMe {
   user: { id: string; username: string; displayName: string; isOwner: boolean; mustChangePassword: boolean; roles: string[] };
@@ -147,10 +148,15 @@ export function createWebBridge(): WebBridge {
       }
       if (!Object.keys(collections).length && !Object.keys(vals).length) return true;
       try {
-        const r = await api<{ denied: string[]; rev: number }>('POST', '/api/bridge/sync', { collections, values: vals });
+        const r = await api<{ denied: string[]; rejected?: { collection: string; id: string; reason: string }[]; rev: number }>('POST', '/api/bridge/sync', { collections, values: vals });
         for (const [name, s] of Object.entries(nextSnaps)) if (!r.denied.includes(name)) snaps[name] = s;
         for (const [k, v] of Object.entries(vals)) if (!r.denied.includes(k)) values[k] = JSON.stringify(v ?? null);
         if (r.denied.length) console.warn('bridge: changes not permitted for', r.denied.join(', '));
+        // the server refused these records (e.g. an invoice whose totals do not match its lines): say so, never hide it
+        for (const x of r.rejected ?? []) {
+          console.error('bridge: rejected', x.collection, x.id, x.reason);
+          useToastStore.getState().addToast(`لم يُحفظ ${x.collection === 'orders' ? 'الطلب' : 'السجل'} #${x.id}: ${x.reason}`, 'error');
+        }
         return true;
       } catch (e) {
         console.error('bridge sync failed', e);
