@@ -7,6 +7,7 @@ import {
     ClipboardList, Search, Plus, XCircle, Trash2, Edit3,
     ChevronDown, ChevronRight, Folder, FileText, LayoutGrid, List
 } from 'lucide-react';
+import { EmptyState } from '../../components/ui/Atoms';
 
 // Types للحسابات
 interface Account {
@@ -332,7 +333,14 @@ const ChartOfAccounts: React.FC = () => {
             {/* Tree View */}
             {viewMode === 'tree' && (
                 <div className="bg-surface rounded-3xl border border-cardAccent p-4">
-                    {buildTree(null).map(account => renderTreeItem(account))}
+                    {buildTree(null).length === 0 ? (
+                        <EmptyState
+                            compact
+                            icon={ClipboardList}
+                            title={language === 'ar' ? 'لا توجد حسابات مطابقة' : 'No matching accounts'}
+                            description={language === 'ar' ? 'جرّب تعديل البحث أو أضف حساباً جديداً إلى شجرة الحسابات' : 'Try adjusting your search or add a new account'}
+                        />
+                    ) : buildTree(null).map(account => renderTreeItem(account))}
                 </div>
             )}
 
@@ -350,24 +358,37 @@ const ChartOfAccounts: React.FC = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredAccounts.sort((a, b) => a.code.localeCompare(b.code)).map(account => (
-                                <tr key={account.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="font-bold text-secondary">{account.code}</span></td>
-                                    <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? account.nameAr : account.nameEn}</span></td>
-                                    <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
-                                            {getTypeName(account.type)}
-                                        </span>
-                                    </td>
-                                    <td className="p-3 text-center"><span className="font-bold text-secondary">{account.level}</span></td>
-                                    <td className="p-3">
-                                        <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                            <button onClick={() => handleDelete(account.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
+                                {
+                                    filteredAccounts.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={5} className="p-2">
+                                                <EmptyState
+                                                    compact
+                                                    icon={ClipboardList}
+                                                    title={language === 'ar' ? 'لا توجد حسابات مطابقة' : 'No matching accounts'}
+                                                    description={language === 'ar' ? 'جرّب تعديل البحث أو أضف حساباً جديداً إلى شجرة الحسابات' : 'Try adjusting your search or add a new account'}
+                                                />
+                                            </td>
+                                        </tr>
+                                    ) : filteredAccounts.sort((a, b) => a.code.localeCompare(b.code)).map(account => (
+                                        <tr key={account.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                                            <td className="p-3"><span className="font-bold text-secondary">{account.code}</span></td>
+                                            <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? account.nameAr : account.nameEn}</span></td>
+                                            <td className="p-3 text-center">
+                                                <span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
+                                                    {getTypeName(account.type)}
+                                                </span>
+                                            </td>
+                                            <td className="p-3 text-center"><span className="font-bold text-secondary">{account.level}</span></td>
+                                            <td className="p-3">
+                                                <div className="flex justify-center gap-2">
+                                                    <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
+                                                    <button onClick={() => handleDelete(account.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                }
                         </tbody>
                     </table>
                 </div>

@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useToastStore } from '../store/toastStore';
 import { TrendingUp, TrendingDown, Plus, XCircle, Receipt, HandCoins, Landmark, Calculator, CheckCircle2, Lock, Unlock, Banknote, User } from 'lucide-react';
-import { Button, Input } from '../components/ui/Atoms';
+import { Button, EmptyState, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
 
 /* 
@@ -195,30 +195,43 @@ const Treasury: React.FC = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-cardAccent">
-                            {treasury.map(trx => (
-                                <tr key={trx.id} className="hover:bg-background/40 transition-colors group">
-                                    <td className="px-5 py-3 whitespace-nowrap text-secondary font-bold">{new Date(trx.date).toLocaleDateString()}</td>
-                                    <td className="px-5 py-3">
-                                        <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs text-textPrimary">
-                                            <User size={14} className="text-primary" />
-                                            <span className="font-black">{trx.performedBy?.name || (language === 'ar' ? 'النظام' : 'System')}</span>
-                                            {trx.performedBy?.role && <span className="opacity-40">({trx.performedBy.role})</span>}
-                                        </div>
-                                    </td>
-                                    <td className="px-5 py-3 text-center">
-                                        <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${trx.type === 'income' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
-                                            {trx.type === 'income' ? t('receiptVoucher') : t('paymentVoucher')}
-                                        </span>
-                                    </td>
-                                    <td className="px-5 py-3 text-textPrimary font-bold">
-                                        {categories.find(c => c.id === trx.category)?.label || trx.category}
-                                    </td>
-                                    <td className="px-5 py-3 text-textPrimary font-bold">{trx.description}</td>
-                                    <td className={`px-5 py-3 font-black text-lg text-left ${trx.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
-                                        {trx.type === 'income' ? '+' : '-'}{trx.amount.toLocaleString()}
-                                    </td>
-                                </tr>
-                            ))}
+                                {
+                                    treasury.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={6} className="p-2">
+                                                <EmptyState
+                                                    compact
+                                                    icon={Banknote}
+                                                    title={language === 'ar' ? 'لا توجد حركات مالية بعد' : 'No treasury transactions yet'}
+                                                    description={language === 'ar' ? 'ستظهر هنا سندات القبض والصرف فور تسجيلها' : 'Receipt and payment vouchers will appear here'}
+                                                />
+                                            </td>
+                                        </tr>
+                                    ) : treasury.map(trx => (
+                                        <tr key={trx.id} className="hover:bg-background/40 transition-colors group">
+                                            <td className="px-5 py-3 whitespace-nowrap text-secondary font-bold">{new Date(trx.date).toLocaleDateString()}</td>
+                                            <td className="px-5 py-3">
+                                                <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs text-textPrimary">
+                                                    <User size={14} className="text-primary" />
+                                                    <span className="font-black">{trx.performedBy?.name || (language === 'ar' ? 'النظام' : 'System')}</span>
+                                                    {trx.performedBy?.role && <span className="opacity-40">({trx.performedBy.role})</span>}
+                                                </div>
+                                            </td>
+                                            <td className="px-5 py-3 text-center">
+                                                <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${trx.type === 'income' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
+                                                    {trx.type === 'income' ? t('receiptVoucher') : t('paymentVoucher')}
+                                                </span>
+                                            </td>
+                                            <td className="px-5 py-3 text-textPrimary font-bold">
+                                                {categories.find(c => c.id === trx.category)?.label || trx.category}
+                                            </td>
+                                            <td className="px-5 py-3 text-textPrimary font-bold">{trx.description}</td>
+                                            <td className={`px-5 py-3 font-black text-lg text-left ${trx.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
+                                                {trx.type === 'income' ? '+' : '-'}{trx.amount.toLocaleString()}
+                                            </td>
+                                        </tr>
+                                    ))
+                                }
                         </tbody>
                     </table>
                 </div>

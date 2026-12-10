@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Plus, Trash2, Phone, DollarSign, MapPin, Printer, XCircle, FileText, UserPlus, Search, LayoutGrid, List, Edit3 } from 'lucide-react';
 import { Customer } from '../types';
+import { EmptyState } from '../components/ui/Atoms';
 
 const Customers: React.FC = () => {
     const { customers, addCustomer, updateCustomer, deleteCustomer, addTransaction, settings } = useData();
@@ -70,89 +71,103 @@ const Customers: React.FC = () => {
                 </div>
             </div>
 
-            {/* Grid View */}
-            {viewMode === 'grid' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                    {customers.map(c => (
-                        <div key={c.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group relative overflow-hidden">
-                            <div className="flex items-start justify-between relative z-10 mb-4">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-12 h-12 rounded-2xl bg-background flex items-center justify-center font-black text-xl text-primary border border-white/5">
-                                        {c.name.charAt(0)}
-                                    </div>
-                                    <div>
-                                        <h3 className="font-black text-white text-lg">{c.name}</h3>
-                                        <p className="text-xs text-secondary font-bold flex items-center gap-1"><Phone size={14} /> {c.phone || '-'}</p>
-                                    </div>
-                                </div>
-                                <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button onClick={() => setPayModal({ show: true, customer: c })} className="p-2.5 bg-background border border-white/5 text-accentGreen rounded-xl hover:bg-accentGreen hover:text-background transition-all"><DollarSign size={16} /></button>
-                                    <button onClick={() => deleteCustomer(c.id)} className="p-2.5 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
-                                </div>
-                            </div>
-
-                            <div className="bg-background rounded-2xl p-4 border border-white/5 relative z-10">
-                                <p className="text-xs text-secondary font-black uppercase tracking-widest mb-1">{t('balance')}</p>
-                                <div className="flex items-center justify-between">
-                                    <span className={`text-xl font-black ${c.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
-                                        {c.balance.toLocaleString()} <span className="text-xs">{currency}</span>
-                                    </span>
-                                    <MapPin size={16} className="text-secondary opacity-30" />
-                                </div>
-                            </div>
-                            <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none group-hover:bg-primary/10 transition-colors" />
-                        </div>
-                    ))}
+            {customers.length === 0 ? (
+                <div className="bg-surface rounded-3xl border border-cardAccent">
+                    <EmptyState
+                        icon={UserPlus}
+                        title={language === 'ar' ? 'لا يوجد عملاء بعد' : 'No customers yet'}
+                        description={language === 'ar' ? 'أضف أول عميل لتتبع حساباته وفواتيره بسهولة' : 'Add your first customer to track balances and invoices'}
+                        actionLabel={t('add')}
+                        onAction={() => setShowModal(true)}
+                    />
                 </div>
-            )}
-
-            {/* List View */}
-            {viewMode === 'list' && (
-                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
-                    <table className="w-full">
-                        <thead>
-                            <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">العميل</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الهاتف</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">العنوان</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الرصيد</th>
-                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+            ) : (
+                <>
+                    {/* Grid View */}
+                    {viewMode === 'grid' && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                             {customers.map(c => (
-                                <tr key={c.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3">
+                                <div key={c.id} className="bg-surface p-3 sm:p-5 rounded-3xl border border-white/5 hover:border-primary/40 transition-all group relative overflow-hidden">
+                                    <div className="flex items-start justify-between relative z-10 mb-4">
                                         <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center font-black text-lg text-primary border border-cardAccent">
+                                            <div className="w-12 h-12 rounded-2xl bg-background flex items-center justify-center font-black text-xl text-primary border border-white/5">
                                                 {c.name.charAt(0)}
                                             </div>
-                                            <span className="font-black text-textPrimary">{c.name}</span>
+                                            <div>
+                                                <h3 className="font-black text-white text-lg">{c.name}</h3>
+                                                <p className="text-xs text-secondary font-bold flex items-center gap-1"><Phone size={14} /> {c.phone || '-'}</p>
+                                            </div>
                                         </div>
-                                    </td>
-                                    <td className="p-3">
-                                        <span className="text-secondary font-bold">{c.phone || '-'}</span>
-                                    </td>
-                                    <td className="p-3">
-                                        <span className="text-secondary font-bold">{c.address || '-'}</span>
-                                    </td>
-                                    <td className="p-3">
-                                        <span className={`font-black ${c.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
-                                            {c.balance.toLocaleString()}
-                                        </span>
-                                        <span className="text-xs text-secondary mr-1">{currency}</span>
-                                    </td>
-                                    <td className="p-3">
-                                        <div className="flex justify-center gap-2">
-                                            <button onClick={() => setPayModal({ show: true, customer: c })} className="p-2.5 bg-background border border-cardAccent text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all"><DollarSign size={14} /></button>
-                                            <button onClick={() => deleteCustomer(c.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                        <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                                            <button onClick={() => setPayModal({ show: true, customer: c })} className="p-2.5 bg-background border border-white/5 text-accentGreen rounded-xl hover:bg-accentGreen hover:text-background transition-all"><DollarSign size={16} /></button>
+                                            <button onClick={() => deleteCustomer(c.id)} className="p-2.5 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
                                         </div>
-                                    </td>
-                                </tr>
+                                    </div>
+
+                                    <div className="bg-background rounded-2xl p-4 border border-white/5 relative z-10">
+                                        <p className="text-xs text-secondary font-black uppercase tracking-widest mb-1">{t('balance')}</p>
+                                        <div className="flex items-center justify-between">
+                                            <span className={`text-xl font-black ${c.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
+                                                {c.balance.toLocaleString()} <span className="text-xs">{currency}</span>
+                                            </span>
+                                            <MapPin size={16} className="text-secondary opacity-30" />
+                                        </div>
+                                    </div>
+                                    <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none group-hover:bg-primary/10 transition-colors" />
+                                </div>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
+                        </div>
+                    )}
+
+                    {/* List View */}
+                    {viewMode === 'list' && (
+                        <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="border-b border-cardAccent bg-background/50">
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">العميل</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الهاتف</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">العنوان</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الرصيد</th>
+                                        <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {customers.map(c => (
+                                        <tr key={c.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                                            <td className="p-3">
+                                                <div className="flex items-center gap-4">
+                                                    <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center font-black text-lg text-primary border border-cardAccent">
+                                                        {c.name.charAt(0)}
+                                                    </div>
+                                                    <span className="font-black text-textPrimary">{c.name}</span>
+                                                </div>
+                                            </td>
+                                            <td className="p-3">
+                                                <span className="text-secondary font-bold">{c.phone || '-'}</span>
+                                            </td>
+                                            <td className="p-3">
+                                                <span className="text-secondary font-bold">{c.address || '-'}</span>
+                                            </td>
+                                            <td className="p-3">
+                                                <span className={`font-black ${c.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>
+                                                    {c.balance.toLocaleString()}
+                                                </span>
+                                                <span className="text-xs text-secondary mr-1">{currency}</span>
+                                            </td>
+                                            <td className="p-3">
+                                                <div className="flex justify-center gap-2">
+                                                    <button onClick={() => setPayModal({ show: true, customer: c })} className="p-2.5 bg-background border border-cardAccent text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all"><DollarSign size={14} /></button>
+                                                    <button onClick={() => deleteCustomer(c.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </>
             )}
 
             {/* Add Customer Modal */}

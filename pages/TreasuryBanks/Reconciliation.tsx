@@ -6,6 +6,7 @@ import { useLedger } from '../../services/useLedger';
 import { accountBalance } from '../../services/accounting/reports';
 import { ACC } from '../../services/accounting/chart';
 import { Calculator, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import { EmptyState } from '../../components/ui/Atoms';
 
 const BankReconciliation: React.FC = () => {
     const { language } = useLanguage();
@@ -46,13 +47,24 @@ const BankReconciliation: React.FC = () => {
                     <button onClick={addAdjustment} className="px-4 py-2 bg-primary text-background rounded-xl font-bold text-sm">{language === 'ar' ? '+ إضافة' : '+ Add'}</button>
                 </div>
                 <div className="space-y-3">
-                    {adjustments.map((a, i) => (
-                        <div key={a.id} className="flex gap-4">
-                            <input placeholder={language === 'ar' ? 'الوصف' : 'Description'} className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.desc} onChange={e => { const newAdj = [...adjustments]; newAdj[i].desc = e.target.value; setAdjustments(newAdj); }} />
-                            <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-32 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.amount || ''} onChange={e => { const newAdj = [...adjustments]; newAdj[i].amount = Number(e.target.value); setAdjustments(newAdj); }} />
-                            <button onClick={() => setAdjustments(adjustments.filter((_, idx) => idx !== i))} className="p-3 text-red-500"><XCircle size={20} /></button>
-                        </div>
-                    ))}
+                        {
+                            adjustments.length === 0 ? (
+                                <EmptyState
+                                    compact
+                                    icon={Calculator}
+                                    title={language === 'ar' ? 'لا توجد بنود تسوية مضافة' : 'No reconciliation adjustments'}
+                                    description={language === 'ar' ? 'أضف بنود التسوية البنكية (مثل شيكات تحت التحصيل أو مصاريف بنكية) لمطابقة الرصيد' : 'Add bank reconciliation adjustments to match balances'}
+                                    actionLabel={language === 'ar' ? '+ إضافة تسوية' : '+ Add Adjustment'}
+                                    onAction={addAdjustment}
+                                />
+                            ) : adjustments.map((a, i) => (
+                                <div key={a.id} className="flex gap-4">
+                                    <input placeholder={language === 'ar' ? 'الوصف' : 'Description'} className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.desc} onChange={e => { const newAdj = [...adjustments]; newAdj[i].desc = e.target.value; setAdjustments(newAdj); }} />
+                                    <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-32 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary" value={a.amount || ''} onChange={e => { const newAdj = [...adjustments]; newAdj[i].amount = Number(e.target.value); setAdjustments(newAdj); }} />
+                                    <button onClick={() => setAdjustments(adjustments.filter((_, idx) => idx !== i))} className="p-3 text-red-500"><XCircle size={20} /></button>
+                                </div>
+                            ))
+                        }
                 </div>
             </div>
 

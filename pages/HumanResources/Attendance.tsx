@@ -8,6 +8,7 @@ import {
     Plus, XCircle, Calendar,
     CheckCircle, XIcon, AlertCircle
 } from 'lucide-react';
+import { EmptyState } from '../../components/ui/Atoms';
 
 interface AttendanceRecord {
     id: string;
@@ -252,69 +253,84 @@ const Attendance: React.FC = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {/* الموظفين الحاضرين */}
-                        {todayAttendance.map(record => (
-                            <tr key={record.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                <td className="p-3">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-accentGreen/10 flex items-center justify-center font-black text-lg text-accentGreen border border-accentGreen/20">
-                                            {getEmployeeName(record.employeeId).charAt(0)}
-                                        </div>
-                                        <span className="font-black text-textPrimary">{getEmployeeName(record.employeeId)}</span>
-                                    </div>
-                                </td>
-                                <td className="p-3 text-center">
-                                    <span className="font-bold text-accentGreen">{record.checkIn || '-'}</span>
-                                </td>
-                                <td className="p-3 text-center">
-                                    <span className="font-bold text-red-400">{record.checkOut || '-'}</span>
-                                </td>
-                                <td className="p-3 text-center">
-                                    <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(record.status)}`}>
-                                        {getStatusName(record.status)}
-                                    </span>
-                                </td>
-                                <td className="p-3 text-center">
-                                    {!record.checkOut && (
-                                        <button
-                                            onClick={() => quickCheckOut(record.id)}
-                                            className="px-4 py-2 bg-red-500/10 text-red-500 rounded-xl text-sm font-bold hover:bg-red-500 hover:text-white transition-all"
-                                        >
-                                            {language === 'ar' ? 'تسجيل انصراف' : 'Check Out'}
-                                        </button>
-                                    )}
+                        {todayAttendance.length === 0 && absentEmployees.length === 0 ? (
+                            <tr>
+                                <td colSpan={5} className="p-2">
+                                    <EmptyState
+                                        compact
+                                        icon={Calendar}
+                                        title={language === 'ar' ? 'لا توجد سجلات حضور أو موظفون نشطون' : 'No attendance records or active employees'}
+                                        description={language === 'ar' ? 'أضف موظفين أولاً لتتمكن من تسجيل حضورهم وانصرافهم' : 'Add employees first to record their attendance'}
+                                    />
                                 </td>
                             </tr>
-                        ))}
+                        ) : (
+                            <>
+                                {/* الموظفين الحاضرين */}
+                                {todayAttendance.map(record => (
+                                    <tr key={record.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                                        <td className="p-3">
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-12 h-12 rounded-xl bg-accentGreen/10 flex items-center justify-center font-black text-lg text-accentGreen border border-accentGreen/20">
+                                                    {getEmployeeName(record.employeeId).charAt(0)}
+                                                </div>
+                                                <span className="font-black text-textPrimary">{getEmployeeName(record.employeeId)}</span>
+                                            </div>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            <span className="font-bold text-accentGreen">{record.checkIn || '-'}</span>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            <span className="font-bold text-red-400">{record.checkOut || '-'}</span>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(record.status)}`}>
+                                                {getStatusName(record.status)}
+                                            </span>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            {!record.checkOut && (
+                                                <button
+                                                    onClick={() => quickCheckOut(record.id)}
+                                                    className="px-4 py-2 bg-red-500/10 text-red-500 rounded-xl text-sm font-bold hover:bg-red-500 hover:text-white transition-all"
+                                                >
+                                                    {language === 'ar' ? 'تسجيل انصراف' : 'Check Out'}
+                                                </button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
 
-                        {/* الموظفين الغائبين */}
-                        {absentEmployees.map(emp => (
-                            <tr key={emp.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors bg-red-500/5">
-                                <td className="p-3">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-red-500/10 flex items-center justify-center font-black text-lg text-red-500 border border-red-500/20">
-                                            {getEmployeeDisplayName(emp).charAt(0)}
-                                        </div>
-                                        <span className="font-black text-textPrimary">{getEmployeeDisplayName(emp)}</span>
-                                    </div>
-                                </td>
-                                <td className="p-3 text-center"><span className="text-secondary">-</span></td>
-                                <td className="p-3 text-center"><span className="text-secondary">-</span></td>
-                                <td className="p-3 text-center">
-                                    <span className="px-3 py-1 rounded-full text-xs font-black bg-red-500/10 text-red-500">
-                                        {language === 'ar' ? 'غائب' : 'Absent'}
-                                    </span>
-                                </td>
-                                <td className="p-3 text-center">
-                                    <button
-                                        onClick={() => quickCheckIn(emp.id)}
-                                        className="px-4 py-2 bg-accentGreen/10 text-accentGreen rounded-xl text-sm font-bold hover:bg-accentGreen hover:text-white transition-all"
-                                    >
-                                        {language === 'ar' ? 'تسجيل حضور' : 'Check In'}
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
+                                {/* الموظفين الغائبين */}
+                                {absentEmployees.map(emp => (
+                                    <tr key={emp.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors bg-red-500/5">
+                                        <td className="p-3">
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-12 h-12 rounded-xl bg-red-500/10 flex items-center justify-center font-black text-lg text-red-500 border border-red-500/20">
+                                                    {getEmployeeDisplayName(emp).charAt(0)}
+                                                </div>
+                                                <span className="font-black text-textPrimary">{getEmployeeDisplayName(emp)}</span>
+                                            </div>
+                                        </td>
+                                        <td className="p-3 text-center"><span className="text-secondary">-</span></td>
+                                        <td className="p-3 text-center"><span className="text-secondary">-</span></td>
+                                        <td className="p-3 text-center">
+                                            <span className="px-3 py-1 rounded-full text-xs font-black bg-red-500/10 text-red-500">
+                                                {language === 'ar' ? 'غائب' : 'Absent'}
+                                            </span>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            <button
+                                                onClick={() => quickCheckIn(emp.id)}
+                                                className="px-4 py-2 bg-accentGreen/10 text-accentGreen rounded-xl text-sm font-bold hover:bg-accentGreen hover:text-white transition-all"
+                                            >
+                                                {language === 'ar' ? 'تسجيل حضور' : 'Check In'}
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </>
+                        )}
                     </tbody>
                 </table>
             </div>
