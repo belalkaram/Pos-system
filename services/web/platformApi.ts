@@ -9,9 +9,16 @@ export interface TenantListItem {
   id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; planId: string; trialEndsAt: string | null; createdAt: string | null;
   database: { name: string | null; status: string | null; schemaVersion: string | null };
 }
+export interface TenantOwnerAccount {
+  username: string; displayName: string; email: string | null; isActive: boolean; mustChangePassword: boolean; locked: boolean; lastLoginAt: string | null;
+}
+export interface TenantDatabaseInfo {
+  name: string | null; status: string | null; schemaVersion: string | null; serverKey: string | null; lastError: string | null;
+}
 export interface TenantDetail {
   id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; planId: string; trialEndsAt: string | null; ownerName: string | null;
-  ownerEmail: string | null; phone: string | null; suspendedReason: string | null; createdAt: string | null; modules: string[]; moduleOverrides: { enable?: string[]; disable?: string[] };
+  ownerEmail: string | null; ownerUsername?: string | null; ownerAccount?: TenantOwnerAccount | null; database?: TenantDatabaseInfo | null;
+  phone: string | null; suspendedReason: string | null; createdAt: string | null; modules: string[]; moduleOverrides: { enable?: string[]; disable?: string[] };
 }
 export interface PlatformAdmin { id: string; email: string; name: string; isActive: boolean; locked: boolean; lastLoginAt: string | null; createdAt: string | null; twoFactor?: boolean }
 export interface TenantUsage { users: number; branches: number; lastActivityAt: string | null; databaseBytes: number | null; records: Record<'orders' | 'menuItems' | 'customers' | 'suppliers' | 'inventory' | 'purchases', number> }
@@ -40,7 +47,7 @@ export const platformApi = {
   setPlan: (id: string, planId: string) => api('PUT', `/api/platform/tenants/${encodeURIComponent(id)}/plan`, { planId }),
   retryProvisioning: (id: string) => api('POST', `/api/platform/tenants/${encodeURIComponent(id)}/retry-provisioning`),
   audit: () => data<PlatformAuditRow[]>(api('GET', '/api/platform/audit?limit=200')),
-  updateTenant: (id: string, body: { name?: string; phone?: string | null; ownerName?: string | null; ownerEmail?: string | null }) => api('PATCH', `/api/platform/tenants/${encodeURIComponent(id)}`, body),
+  updateTenant: (id: string, body: { name?: string; phone?: string | null; ownerName?: string | null; ownerEmail?: string | null; ownerUsername?: string }) => api('PATCH', `/api/platform/tenants/${encodeURIComponent(id)}`, body),
   usage: (id: string) => data<TenantUsage>(api('GET', `/api/platform/tenants/${encodeURIComponent(id)}/usage`)),
   resetOwnerPassword: (id: string, password: string) => data<{ username: string }>(api('POST', `/api/platform/tenants/${encodeURIComponent(id)}/owner-password`, { password })),
   extendTrial: (id: string, days: number) => data<{ trialEndsAt: string }>(api('POST', `/api/platform/tenants/${encodeURIComponent(id)}/extend-trial`, { days })),

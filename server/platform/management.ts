@@ -10,6 +10,7 @@ import { findTenantVertical, setTenantPlan } from './tenants';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
+const USERNAME = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 const invalid = (fields: Record<string, string>) => new AppError(422, 'VALIDATION_FAILED', 'تحقق من البيانات المدخلة', fields);
 const notFound = () => new AppError(404, 'NOT_FOUND', 'غير موجود');
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '');
@@ -92,7 +93,7 @@ export async function updateTenantProfile(topo: Topology, adminId: string, tenan
   if (!UUID.test(tenantId)) throw notFound();
   const v = await findTenantVertical(topo, tenantId);
   const hub = await topo.hub(v);
-  const allowed = new Set(['name', 'phone', 'ownerName', 'ownerEmail']);
+  const allowed = new Set(['name', 'phone', 'ownerName', 'ownerEmail', 'ownerUsername']);
   const unknown = Object.keys(input ?? {}).filter((k) => !allowed.has(k));
   if (unknown.length) throw new AppError(422, 'UNKNOWN_FIELDS', 'حقول غير معروفة', Object.fromEntries(unknown.map((k) => [k, 'حقل غير معروف'])));
   const errors: Record<string, string> = {};
@@ -103,7 +104,54 @@ export async function updateTenantProfile(topo: Topology, adminId: string, tenan
   const ownerName = input?.ownerName === undefined ? undefined : clean(input.ownerName, 80) || null;
   const ownerEmail = input?.ownerEmail === undefined ? undefined : clean(input.ownerEmail, 254).toLowerCase() || null;
   if (ownerEmail && !EMAIL.test(ownerEmail)) errors.ownerEmail = 'بريد إلكتروني غير صالح';
+  const ownerUsername = input?.ownerUsername === undefined ? undefined : clean(input.ownerUsername, 32).toLowerCase();
+  if (ownerUsername !== undefined && !USERNAME.test(ownerUsername)) errors.ownerUsername = 'اسم المستخدم: 3-32 حرفاً إنجليزياً/أرقام';
   if (Object.keys(errors).length) throw invalid(errors);
+
+  // If owner fields changed, sync them to the tenant's owner account (or pending_owner before provisioning finishes)
+  if (ownerUsername !== undefined || ownerName !== undefined || ownerEmail !== undefined) {
+    const dbMeta = await hub.query<{ status: string; pending_owner: Record<string, unknown> | null }>(
+      'SELECT status, pending_owner FROM tenant_databases WHERE tenant_id = $1',
+      [tenantId],
+    );
+    const status = dbMeta.rows[0]?.status;
+    if (status === 'ready') {
+      try {
+        const db = await topo.tenant(tenantId, v);
+        const owner = await db.query<{ id: string; username: string }>('SELECT id, username FROM users WHERE is_owner ORDER BY created_at LIMIT 1');
+        if (!owner.rows[0]) {
+          if (ownerUsername !== undefined) throw new AppError(409, 'NO_OWNER', 'لا يوجد حساب مالك في هذا المتجر');
+        } else {
+          if (ownerUsername !== undefined) {
+            const dup = await db.query('SELECT 1 FROM users WHERE lower(username) = $1 AND id <> $2', [ownerUsername, owner.rows[0].id]);
+            if (dup.rows.length) {
+              throw new AppError(409, 'DUPLICATE', 'اسم المستخدم مستخدم بالفعل داخل هذا المتجر', { ownerUsername: 'اسم المستخدم مستخدم بالفعل' });
+            }
+          }
+          await db.query(
+            `UPDATE users
+                SET username = COALESCE($2, username),
+                    display_name = CASE WHEN $3::boolean AND $4 IS NOT NULL THEN $4 ELSE display_name END,
+                    email = CASE WHEN $5::boolean THEN $6 ELSE email END,
+                    updated_at = now()
+              WHERE id = $1`,
+            [owner.rows[0].id, ownerUsername ?? null, ownerName !== undefined, ownerName ?? null, ownerEmail !== undefined, ownerEmail ?? null],
+          );
+        }
+      } catch (err) {
+        if (err instanceof AppError || ownerUsername !== undefined) throw err;
+      }
+    } else if (dbMeta.rows[0]?.pending_owner) {
+      const nextPending = {
+        ...dbMeta.rows[0].pending_owner,
+        ...(ownerUsername !== undefined ? { username: ownerUsername } : {}),
+        ...(ownerName !== undefined && ownerName ? { displayName: ownerName } : {}),
+        ...(ownerEmail !== undefined ? { email: ownerEmail } : {}),
+      };
+      await hub.query('UPDATE tenant_databases SET pending_owner = $2, updated_at = now() WHERE tenant_id = $1', [tenantId, JSON.stringify(nextPending)]);
+    }
+  }
+
   const r = await hub.query(
     `UPDATE tenants SET name = COALESCE($2, name),
        phone = CASE WHEN $3::boolean THEN $4 ELSE phone END,
@@ -112,7 +160,7 @@ export async function updateTenantProfile(topo: Topology, adminId: string, tenan
        updated_at = now() WHERE id = $1 AND deleted_at IS NULL`,
     [tenantId, name ?? null, phone !== undefined, phone ?? null, ownerName !== undefined, ownerName ?? null, ownerEmail !== undefined, ownerEmail ?? null]);
   if (!r.rowCount) throw notFound();
-  await audit(topo, adminId, 'tenant.profile', 'tenant', tenantId, { name, phone, ownerName, ownerEmail }, ip, hub);
+  await audit(topo, adminId, 'tenant.profile', 'tenant', tenantId, { name, phone, ownerName, ownerEmail, ownerUsername }, ip, hub);
 }
 
 /** Sets a temporary password for the store owner (forgotten password). Forces a change and ends the owner's sessions. */

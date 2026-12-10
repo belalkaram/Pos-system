@@ -18,7 +18,7 @@ import {
   createBranch, createRole, createUser, deleteRole, listAudit, listBranches, listRoles, listUsers, permissionCatalog, resetUserPassword,
   updateBranch, updateRole, updateUser,
 } from '../tenant/admin';
-import { findTenantVertical, listTenants, loadPlans, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
+import { findTenantVertical, listTenants, loadPlans, loadTenantExtraDetails, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
 import { changes as bridgeChanges, clientIdOf, getState as bridgeState, kvAll, kvRemove, kvSet, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
 import { posPromotions } from '../pos/promotions';
@@ -193,13 +193,16 @@ export function createApp(deps: AppDeps) {
     }, `platform:${res.locals.admin!.adminId}`);
     const v = vertical(b.vertical) as Vertical;
     const s = await loadTenantState(await topo.hub(v), v, r.tenantId);
-    res.status(201).json({ data: s ? publicTenant(s, v) : { id: r.tenantId } });
+    const extra = s ? await loadTenantExtraDetails(topo, v, r.tenantId) : undefined;
+    res.status(201).json({ data: s ? publicTenant(s, v, extra) : { id: r.tenantId } });
   }));
   platform.get('/tenants/:id', ah(async (req, res) => {
-    const v = await findTenantVertical(topo, String(req.params.id));
-    const s = await loadTenantState(await topo.hub(v), v, String(req.params.id));
+    const id = String(req.params.id);
+    const v = await findTenantVertical(topo, id);
+    const s = await loadTenantState(await topo.hub(v), v, id);
     if (!s) throw new AppError(404, 'NOT_FOUND', 'غير موجود');
-    res.json({ data: publicTenant(s, v) });
+    const extra = await loadTenantExtraDetails(topo, v, id);
+    res.json({ data: publicTenant(s, v, extra) });
   }));
   platform.post('/tenants/:id/status', ah(async (req, res) => {
     const status = req.body?.status;

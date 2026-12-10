@@ -3,7 +3,7 @@
 // Every action is enforced and audited by /api/platform; this UI only presents it.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { Activity, ArrowRight, Building, LayoutDashboard, LogOut, Plus, RefreshCw, Search, ShieldAlert, Store } from 'lucide-react';
+import { Activity, ArrowRight, Building, Copy, ExternalLink, LayoutDashboard, LogOut, Plus, RefreshCw, Search, ShieldAlert, Store, User } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { DataTable, type Column } from '../../components/dynamic/DataTable';
 import { useAsync } from '../../components/dynamic/useAsync';
@@ -66,7 +66,7 @@ const PlatformApp: React.FC = () => {
     { to: '/platform/audit', end: false, label: 'سجل المنصة', icon: Activity },
   ];
   return (
-    <div className="min-h-screen bg-background text-textPrimary flex" dir="rtl">
+    <div className="platform-console min-h-screen bg-background text-textPrimary flex" dir="rtl">
       <aside className="w-60 shrink-0 bg-surface border-l border-cardAccent p-4 flex flex-col gap-1">
         <div className="mb-4">
           <p className="font-black text-primary text-lg">إدارة المنصة</p>
@@ -100,7 +100,7 @@ const PlatformApp: React.FC = () => {
 export default PlatformApp;
 
 const Centered: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-background flex items-center justify-center p-4" dir="rtl">{children}</div>
+  <div className="platform-console min-h-screen bg-background flex items-center justify-center p-4" dir="rtl">{children}</div>
 );
 
 const PlatformLogin: React.FC<{ onDone: () => void }> = ({ onDone }) => {
@@ -124,7 +124,7 @@ const PlatformLogin: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   };
   return (
     <Centered>
-      <form onSubmit={submit} noValidate className="w-full max-w-sm bg-surface border border-cardAccent rounded-3xl p-6 space-y-4">
+      <form onSubmit={submit} noValidate className="w-full max-w-sm bg-surface border border-cardAccent rounded-2xl p-6 space-y-4">
         <div className="text-center">
           <ShieldAlert className="mx-auto text-primary" size={36} />
           <h1 className="text-xl font-black text-textPrimary mt-2">دخول مدير المنصة</h1>
@@ -161,21 +161,21 @@ const PlatformDashboard: React.FC = () => {
         <p className="text-sm text-secondary font-bold">كل فئة نشاط لها قاعدة بيانات مركزية، ولكل متجر قاعدة بيانات مستقلة.</p>
       </div>
       {v.error ? (
-        <div role="alert" className="bg-red-500/10 border border-red-500/20 rounded-3xl p-4 text-red-400 font-black flex items-center justify-between">
+        <div role="alert" className="bg-red-500/10 border border-red-500/20 rounded-2xl p-5 text-red-400 font-black flex items-center justify-between">
           {v.error}<button className={btn} onClick={v.reload}>إعادة المحاولة</button>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[{ k: 'all', label: 'إجمالي المتاجر', n: all }, { k: 'active', label: 'نشط', n: totals.active ?? 0 }, { k: 'trial', label: 'تجربة', n: totals.trial ?? 0 },
               { k: 'suspended', label: 'موقوف / فشل', n: (totals.suspended ?? 0) + (totals.failed ?? 0) }].map((c) => (
-              <div key={c.k} className="bg-surface border border-cardAccent rounded-3xl p-4">
+              <div key={c.k} className="bg-surface border border-cardAccent rounded-2xl p-5">
                 <p className="text-xs text-secondary font-black">{c.label}</p>
-                <p className="text-3xl font-black mt-1">{v.loading && !v.data ? '…' : c.n}</p>
+                <p className="text-3xl font-black mt-1.5">{v.loading && !v.data ? '…' : c.n}</p>
               </div>
             ))}
           </div>
-          <div className="grid md:grid-cols-3 gap-3">
+          <div className="grid md:grid-cols-3 gap-4">
             {(v.data ?? []).map((x) => (
               <VerticalCard key={x.id} v={x} />
             ))}
@@ -189,20 +189,20 @@ const PlatformDashboard: React.FC = () => {
 const VerticalCard: React.FC<{ v: PlatformVertical }> = ({ v }) => {
   const n = Object.values(v.tenants).reduce((a, b) => a + (b ?? 0), 0);
   return (
-    <div className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-black text-lg flex items-center gap-2"><Building size={18} className="text-primary" /> {v.labelAr}</h2>
-        <Link to={`/platform/tenants?vertical=${v.id}`} className="text-xs font-black text-primary">{n} متجر</Link>
+    <div className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-black text-lg flex items-center gap-2"><Building size={18} className="text-primary shrink-0" /> {v.labelAr}</h2>
+        <Link to={`/platform/tenants?vertical=${v.id}`} className="text-xs font-black text-primary shrink-0">{n} متجر</Link>
       </div>
-      <div className="flex flex-wrap gap-1">
-        {(Object.entries(v.tenants) as [TenantStatus, number][]).map(([s, c]) => <span key={s} className={`px-2 py-0.5 rounded-lg text-xs font-black ${STATUS_LABELS[s]?.cls}`}>{STATUS_LABELS[s]?.label ?? s}: {c}</span>)}
+      <div className="flex flex-wrap gap-1.5">
+        {(Object.entries(v.tenants) as [TenantStatus, number][]).map(([s, c]) => <span key={s} className={`px-2.5 py-1 rounded-lg text-xs font-black ${STATUS_LABELS[s]?.cls}`}>{STATUS_LABELS[s]?.label ?? s}: {c}</span>)}
         {n === 0 && <span className="text-xs text-secondary font-bold">لا متاجر بعد</span>}
       </div>
       <div>
-        <p className="text-xs font-black text-secondary mb-1">الخطط</p>
-        <ul className="space-y-1">
+        <p className="text-xs font-black text-secondary mb-1.5">الخطط</p>
+        <ul className="space-y-1.5">
           {v.plans.map((p) => (
-            <li key={p.id} className="text-xs font-bold flex justify-between bg-background/50 rounded-xl px-2 py-1">
+            <li key={p.id} className="text-xs font-bold flex justify-between gap-2 bg-background/50 rounded-xl px-3 py-2">
               <span>{p.nameAr}</span>
               <span className="text-secondary">{lim(p.limits.maxUsers)} مستخدم · {lim(p.limits.maxBranches)} فرع</span>
             </li>
@@ -227,7 +227,12 @@ const TenantsPage: React.FC = () => {
   const navigate = useNavigate();
 
   const columns: Column<TenantListItem>[] = [
-    { key: 'name', label: 'المتجر', render: (t) => <div><p className="font-black">{t.name}</p><p className="text-xs text-secondary" dir="ltr">{t.slug}</p></div> },
+    { key: 'name', label: 'المتجر', render: (t) => (
+      <Link to={`/platform/tenants/${t.id}`} className="block group">
+        <p className="font-black group-hover:text-primary transition-colors">{t.name}</p>
+        <p className="text-xs text-secondary" dir="ltr">{t.slug}</p>
+      </Link>
+    ) },
     { key: 'vertical', label: 'الفئة', render: (t) => VLABEL[t.vertical] },
     { key: 'planId', label: 'الخطة', render: (t) => verticals.data?.find((v) => v.id === t.vertical)?.plans.find((p) => p.id === t.planId)?.nameAr ?? t.planId },
     { key: 'status', label: 'الحالة', render: (t) => <StatusBadge s={t.status} /> },
@@ -279,6 +284,7 @@ const CreateTenantDialog: React.FC<{ verticals: PlatformVertical[]; onClose: () 
     if (f.name.trim().length < 2) errs.name = 'اسم المتجر مطلوب';
     if (!/^[a-z0-9][a-z0-9-]{3,31}$/.test(f.slug.trim().toLowerCase())) errs.slug = 'رمز المتجر: 4-32 حرفاً إنجليزياً صغيراً/أرقام/شرطة';
     if (!f.planId) errs.planId = 'اختر الخطة';
+    if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(f.ownerUsername.trim().toLowerCase())) errs['owner.username'] = 'اسم الدخول: 3-32 حرفاً إنجليزياً صغيراً أو أرقاماً';
     if (f.ownerName.trim().length < 2) errs['owner.displayName'] = 'اسم المالك مطلوب';
     if (f.ownerPassword.length < 8) errs['owner.password'] = 'كلمة المرور 8 أحرف على الأقل';
     setErrors(errs);
@@ -324,7 +330,7 @@ const CreateTenantDialog: React.FC<{ verticals: PlatformVertical[]; onClose: () 
             {f.status === 'trial' && <div><L id="t-days">أيام التجربة</L><input id="t-days" dir="ltr" inputMode="numeric" className={inputCls} value={f.trialDays} onChange={set('trialDays')} /><Err k="trialDays" /></div>}
           </div>
           <div><L id="t-phone">الهاتف</L><input id="t-phone" dir="ltr" inputMode="tel" className={inputCls} value={f.phone} onChange={set('phone')} /></div>
-          <fieldset className="border border-cardAccent rounded-2xl p-3 space-y-2">
+          <fieldset className="border border-cardAccent rounded-2xl p-4 space-y-2.5">
             <legend className="text-xs font-black text-secondary px-1">حساب المالك</legend>
             <div className="grid grid-cols-2 gap-2">
               <div><L id="o-user">اسم الدخول</L><input id="o-user" dir="ltr" className={inputCls} value={f.ownerUsername} onChange={set('ownerUsername')} /><Err k="owner.username" /></div>
@@ -370,8 +376,33 @@ const TenantPage: React.FC = () => {
   if (!t.data) return <RefreshCw className="animate-spin text-primary" />;
   const d: TenantDetail = t.data;
   const plans = verticals.data?.find((v) => v.id === d.vertical)?.plans ?? [];
+  const currentPlan = plans.find((p) => p.id === d.planId);
   const modules = MODULES.filter((m) => !m.platform && m.verticals.includes(d.vertical));
   const enabled = new Set(d.modules);
+  const ownerUsername = d.ownerUsername ?? d.ownerAccount?.username ?? null;
+  const ownerDisplayName = d.ownerName ?? d.ownerAccount?.displayName ?? null;
+  const ownerEmail = d.ownerEmail ?? d.ownerAccount?.email ?? null;
+  const loginQuery = new URLSearchParams({ store: d.slug, ...(ownerUsername ? { username: ownerUsername } : {}) }).toString();
+  const loginHashPath = `/login?${loginQuery}`;
+  const loginFullUrl = `${window.location.origin}${window.location.pathname}#${loginHashPath}`;
+
+  const copyText = (value: string, label: string) => {
+    void navigator.clipboard?.writeText(value).then(
+      () => addToast(`تم نسخ ${label}`, 'success'),
+      () => addToast('تعذر النسخ إلى الحافظة', 'error'),
+    );
+  };
+
+  const copyLoginSummary = () => {
+    const lines = [
+      `المؤسسة: ${d.name}`,
+      `رمز المتجر: ${d.slug}`,
+      ...(ownerUsername ? [`اسم المستخدم: ${ownerUsername}`] : []),
+      ...(ownerEmail ? [`البريد الإلكتروني: ${ownerEmail}`] : []),
+      `رابط الدخول: ${loginFullUrl}`,
+    ];
+    copyText(lines.join('\n'), 'بيانات الدخول');
+  };
 
   const suspend = () => {
     const reason = window.prompt('سبب الإيقاف (يظهر في السجل):', '');
@@ -382,17 +413,21 @@ const TenantPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <Link to="/platform/tenants" className="text-sm font-black text-secondary inline-flex items-center gap-1"><ArrowRight size={14} /> العملاء</Link>
-      <div className="bg-surface border border-cardAccent rounded-3xl p-4 flex flex-wrap gap-4 justify-between">
+      <div className="bg-surface border border-cardAccent rounded-2xl p-5 flex flex-wrap gap-4 justify-between">
         <div>
           <h1 className="text-2xl font-black">{d.name}</h1>
           <p className="text-sm text-secondary font-bold"><span dir="ltr">{d.slug}</span> · {VLABEL[d.vertical]} · أنشئ {fmt(d.createdAt)}</p>
-          <p className="text-sm text-secondary font-bold mt-1">المالك: {d.ownerName ?? '—'} {d.ownerEmail ? <span dir="ltr">({d.ownerEmail})</span> : null}</p>
+          <p className="text-sm text-secondary font-bold mt-1">
+            المالك: {ownerDisplayName ?? '—'}
+            {ownerUsername ? <> · اسم المستخدم: <span dir="ltr" className="font-mono text-textPrimary">{ownerUsername}</span></> : null}
+            {ownerEmail ? <> · <span dir="ltr">{ownerEmail}</span></> : null}
+          </p>
           {d.status === 'suspended' && d.suspendedReason && <p className="text-sm text-red-400 font-bold mt-1">سبب الإيقاف: {d.suspendedReason}</p>}
           {d.status === 'trial' && <p className="text-sm text-amber-500 font-bold mt-1">تنتهي التجربة: {fmt(d.trialEndsAt)}</p>}
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusBadge s={d.status} />
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {d.status !== 'active' && d.status !== 'provisioning' && d.status !== 'failed' && (
               <button className={btn} disabled={!!busy} onClick={() => run('status', () => platformApi.setStatus(d.id, 'active'), 'تم تفعيل المتجر')}>تفعيل</button>
             )}
@@ -405,15 +440,122 @@ const TenantPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Full organization & owner login details */}
+      <div className="grid lg:grid-cols-2 gap-4">
+        <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-black flex items-center gap-2"><Building size={16} className="text-primary" /> بيانات المؤسسة</h2>
+            <span className="text-xs font-bold text-secondary">{VLABEL[d.vertical]}</span>
+          </div>
+          <dl className="grid sm:grid-cols-2 gap-2.5 text-sm">
+            <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+              <dt className="text-[11px] font-black text-secondary">اسم المؤسسة / المتجر</dt>
+              <dd className="font-black text-textPrimary mt-0.5 break-words">{d.name}</dd>
+            </div>
+            <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+              <dt className="text-[11px] font-black text-secondary">رمز المتجر (للدخول)</dt>
+              <dd className="mt-0.5 flex items-center justify-between gap-2">
+                <span dir="ltr" className="font-mono font-black text-primary select-all">{d.slug}</span>
+                <button type="button" className="text-secondary hover:text-primary" title="نسخ رمز المتجر" onClick={() => copyText(d.slug, 'رمز المتجر')}><Copy size={14} /></button>
+              </dd>
+            </div>
+            <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+              <dt className="text-[11px] font-black text-secondary">رقم الهاتف</dt>
+              <dd className="mt-0.5 flex items-center justify-between gap-2">
+                <span dir="ltr" className="font-bold text-textPrimary">{d.phone || '—'}</span>
+                {d.phone && <button type="button" className="text-secondary hover:text-primary" title="نسخ الهاتف" onClick={() => copyText(d.phone!, 'رقم الهاتف')}><Copy size={14} /></button>}
+              </dd>
+            </div>
+            <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+              <dt className="text-[11px] font-black text-secondary">الخطة الحالية</dt>
+              <dd className="font-black text-textPrimary mt-0.5">{currentPlan?.nameAr ?? d.planId}</dd>
+            </div>
+            <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+              <dt className="text-[11px] font-black text-secondary">تاريخ الإنشاء</dt>
+              <dd className="font-bold text-textPrimary mt-0.5">{fmt(d.createdAt)}</dd>
+            </div>
+            <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+              <dt className="text-[11px] font-black text-secondary">قاعدة البيانات</dt>
+              <dd dir="ltr" className="font-mono text-xs font-bold text-textPrimary mt-0.5 truncate" title={d.database?.name ?? ''}>
+                {d.database?.name ?? '—'}{d.database?.schemaVersion ? ` · v${d.database.schemaVersion}` : ''}
+              </dd>
+            </div>
+            <div className="sm:col-span-2 bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+              <dt className="text-[11px] font-black text-secondary">المعرّف الفريد (Tenant ID)</dt>
+              <dd className="mt-0.5 flex items-center justify-between gap-2">
+                <span dir="ltr" className="font-mono text-xs font-bold text-secondary select-all truncate">{d.id}</span>
+                <button type="button" className="text-secondary hover:text-primary shrink-0" title="نسخ المعرّف" onClick={() => copyText(d.id, 'معرّف المؤسسة')}><Copy size={14} /></button>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3 flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-black flex items-center gap-2"><User size={16} className="text-primary" /> بيانات المالك والدخول</h2>
+              {d.ownerAccount && (
+                <span className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${!d.ownerAccount.isActive || d.ownerAccount.locked ? 'bg-red-500/10 text-red-400' : 'bg-green-500/10 text-green-500'}`}>
+                  {!d.ownerAccount.isActive ? 'حساب موقوف' : d.ownerAccount.locked ? 'مقفل مؤقتاً' : 'حساب نشط'}
+                </span>
+              )}
+            </div>
+            <dl className="grid sm:grid-cols-2 gap-2.5 text-sm">
+              <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+                <dt className="text-[11px] font-black text-secondary">اسم المالك</dt>
+                <dd className="font-black text-textPrimary mt-0.5 break-words">{ownerDisplayName || '—'}</dd>
+              </div>
+              <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+                <dt className="text-[11px] font-black text-secondary">اسم المستخدم (Username)</dt>
+                <dd className="mt-0.5 flex items-center justify-between gap-2">
+                  <span dir="ltr" className="font-mono font-black text-primary select-all">{ownerUsername || '—'}</span>
+                  {ownerUsername && <button type="button" className="text-secondary hover:text-primary" title="نسخ اسم المستخدم" onClick={() => copyText(ownerUsername, 'اسم المستخدم')}><Copy size={14} /></button>}
+                </dd>
+              </div>
+              <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+                <dt className="text-[11px] font-black text-secondary">البريد الإلكتروني</dt>
+                <dd className="mt-0.5 flex items-center justify-between gap-2">
+                  <span dir="ltr" className="font-bold text-textPrimary truncate">{ownerEmail || '—'}</span>
+                  {ownerEmail && <button type="button" className="text-secondary hover:text-primary shrink-0" title="نسخ البريد" onClick={() => copyText(ownerEmail, 'البريد الإلكتروني')}><Copy size={14} /></button>}
+                </dd>
+              </div>
+              <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+                <dt className="text-[11px] font-black text-secondary">آخر دخول للمالك</dt>
+                <dd className="font-bold text-textPrimary mt-0.5">
+                  {d.ownerAccount?.lastLoginAt ? new Date(d.ownerAccount.lastLoginAt).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : 'لم يسجّل الدخول بعد'}
+                </dd>
+              </div>
+            </dl>
+            <p className="text-xs text-secondary font-bold">
+              كلمة المرور محفوظة مشفّرة ولا يمكن عرضها؛ للدخول بحساب المالك يمكنك تعيين كلمة مرور مؤقتة جديدة من زر «كلمة مرور المالك» أعلاه.
+              {d.ownerAccount?.mustChangePassword ? ' (سيُطلب تغيير كلمة المرور عند الدخول القادم)' : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-cardAccent/60">
+            <a
+              href={`#${loginHashPath}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-background text-xs font-black"
+            >
+              <ExternalLink size={14} /> فتح صفحة الدخول للمتجر
+            </a>
+            <button type="button" className={btn} onClick={copyLoginSummary}>
+              <Copy size={14} /> نسخ بيانات الدخول
+            </button>
+          </div>
+        </section>
+      </div>
+
       {d.status !== 'provisioning' && d.status !== 'failed' && <TenantUsageCard tenantId={d.id} />}
       {d.status !== 'provisioning' && d.status !== 'failed' && <TenantBackupsCard tenantId={d.id} />}
 
-      <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
+      <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
         <h2 className="font-black">الخطة</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           {plans.map((p) => (
             <button key={p.id} disabled={!!busy || p.id === d.planId} onClick={() => run('plan', () => platformApi.setPlan(d.id, p.id), `تم التحويل إلى ${p.nameAr}`)}
-              className={`px-4 py-2 rounded-2xl border text-sm font-black ${p.id === d.planId ? 'bg-primary text-background border-primary' : 'border-cardAccent text-secondary'}`}>
+              className={`px-4 py-2.5 rounded-xl border text-sm font-black ${p.id === d.planId ? 'bg-primary text-background border-primary' : 'border-cardAccent text-secondary'}`}>
               {p.nameAr}<span className="block text-[11px] font-bold opacity-80">{lim(p.limits.maxUsers)} مستخدم · {lim(p.limits.maxBranches)} فرع · {lim(p.limits.maxItems)} صنف</span>
             </button>
           ))}
@@ -421,16 +563,16 @@ const TenantPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
+      <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
         <h2 className="font-black">الموديولات</h2>
         <p className="text-xs text-secondary font-bold">تشغيل أو إيقاف أي موديول لهذا المتجر يطبَّق فوراً على صلاحيات كل مستخدميه. «افتراضي» يعيده لإعداد الخطة.</p>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {modules.map((m) => {
             const on = enabled.has(m.id);
             const override = d.moduleOverrides?.enable?.includes(m.id) ? true : d.moduleOverrides?.disable?.includes(m.id) ? false : undefined;
             const locked = !!m.core || m.status === 'planned';
             return (
-              <div key={m.id} className={`flex items-center justify-between gap-2 px-3 py-2 rounded-2xl border ${on ? 'border-primary/40 bg-primary/5' : 'border-cardAccent'}`}>
+              <div key={m.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border ${on ? 'border-primary/40 bg-primary/5' : 'border-cardAccent'}`}>
                 <div className="min-w-0">
                   <p className="font-black text-sm truncate">{m.labelAr}</p>
                   <p className="text-[11px] text-secondary font-bold">{m.core ? 'أساسي دائماً' : m.status === 'planned' ? 'قريباً' : override === undefined ? 'حسب الخطة' : 'مخصص'}</p>

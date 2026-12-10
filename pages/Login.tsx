@@ -2,13 +2,18 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AUTH_ERRORS } from '../security/authClient';
 import { Lock, User, Terminal, Store } from 'lucide-react';
 
 const Login: React.FC = () => {
-  const [username, setUsername] = useState('');
-  const [store, setStore] = useState(() => { try { return localStorage.getItem('web_last_store') || ''; } catch { return ''; } });
+  const [searchParams] = useSearchParams();
+  const [username, setUsername] = useState(() => searchParams.get('username')?.trim() || '');
+  const [store, setStore] = useState(() => {
+    const fromQuery = searchParams.get('store')?.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (fromQuery) return fromQuery;
+    try { return localStorage.getItem('web_last_store') || ''; } catch { return ''; }
+  });
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -99,7 +104,9 @@ const Login: React.FC = () => {
           </div>)}
 
           {mode !== 'change' && (<div className="space-y-2">
-            <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('username')}</label>
+            <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+              {mode === 'login' && isWeb ? 'اسم المستخدم أو البريد الإلكتروني' : t('username')}
+            </label>
             <div className="relative">
               <User className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={20} />
               <input
@@ -107,7 +114,7 @@ const Login: React.FC = () => {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full pr-12 pl-4 py-2.5 bg-background border border-white/5 rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-white placeholder:text-secondary/50"
-                placeholder="أدخل اسم المستخدم"
+                placeholder={mode === 'login' && isWeb ? 'أدخل اسم المستخدم أو البريد الإلكتروني' : 'أدخل اسم المستخدم'}
                 autoComplete="username"
               />
             </div>

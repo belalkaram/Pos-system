@@ -44,15 +44,15 @@ export const TenantUsageCard: React.FC<{ tenantId: string }> = ({ tenantId }) =>
     { label: 'أصناف', v: u.data.records.menuItems }, { label: 'عملاء', v: u.data.records.customers }, { label: 'موردون', v: u.data.records.suppliers ?? 0 }, { label: 'حجم القاعدة', v: fmtBytes(u.data.databaseBytes) },
   ] : [];
   return (
-    <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
+    <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
       <h2 className="font-black flex items-center gap-2"><Database size={16} className="text-primary" /> الاستخدام</h2>
       {u.error ? (
         <p role="alert" className="text-sm text-red-400 font-bold">{u.error} <button className={btn} onClick={u.reload}>إعادة المحاولة</button></p>
       ) : !u.data ? <p className="text-secondary text-sm">…</p> : (
         <>
-          <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5">
             {items.map((x) => (
-              <div key={x.label} className="bg-background/50 rounded-2xl p-2 text-center">
+              <div key={x.label} className="bg-background/50 rounded-xl p-3 text-center">
                 <p className="text-lg font-black">{x.v}</p><p className="text-[11px] text-secondary font-bold">{x.label}</p>
               </div>
             ))}
@@ -75,7 +75,7 @@ export const TenantBackupsCard: React.FC<{ tenantId: string }> = ({ tenantId }) 
     catch (e) { addToast(errText(e), 'error'); } finally { setBusy(false); }
   };
   return (
-    <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">
+    <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
       <div className="flex justify-between items-center gap-2">
         <h2 className="font-black flex items-center gap-2"><HardDriveDownload size={16} className="text-primary" /> النسخ الاحتياطي</h2>
         {b.data?.enabled && <button className={btn} disabled={busy} onClick={now}>{busy ? '...' : 'نسخة الآن'}</button>}
@@ -123,15 +123,34 @@ export const TenantAdminActions: React.FC<{ d: TenantDetail; busy: boolean; onCh
 
 const EditTenantDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSaved: () => void }> = ({ d, onClose, onSaved }) => {
   const { addToast } = useToastStore();
-  const [f, setF] = useState({ name: d.name, phone: d.phone ?? '', ownerName: d.ownerName ?? '', ownerEmail: d.ownerEmail ?? '' });
+  const initialOwnerUsername = d.ownerUsername ?? d.ownerAccount?.username ?? '';
+  const [f, setF] = useState({
+    name: d.name,
+    phone: d.phone ?? '',
+    ownerName: d.ownerName ?? '',
+    ownerEmail: d.ownerEmail ?? '',
+    ownerUsername: initialOwnerUsername,
+  });
   const [e, setE] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (f.name.trim().length < 2) { setE({ name: 'اسم المتجر مطلوب' }); return; }
+    const errs: Record<string, string> = {};
+    if (f.name.trim().length < 2) errs.name = 'اسم المتجر مطلوب';
+    const nextUser = f.ownerUsername.trim().toLowerCase();
+    if (nextUser && !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(nextUser)) {
+      errs.ownerUsername = 'اسم المستخدم: 3-32 حرفاً إنجليزياً صغيراً أو أرقاماً (. _ -)';
+    }
+    if (Object.keys(errs).length) { setE(errs); return; }
     setBusy(true);
     try {
-      await platformApi.updateTenant(d.id, { name: f.name.trim(), phone: f.phone.trim() || null, ownerName: f.ownerName.trim() || null, ownerEmail: f.ownerEmail.trim() || null });
+      await platformApi.updateTenant(d.id, {
+        name: f.name.trim(),
+        phone: f.phone.trim() || null,
+        ownerName: f.ownerName.trim() || null,
+        ownerEmail: f.ownerEmail.trim() || null,
+        ...(nextUser && nextUser !== initialOwnerUsername ? { ownerUsername: nextUser } : {}),
+      });
       addToast('تم حفظ بيانات المتجر', 'success'); onSaved();
     } catch (err) { setE(fieldErrors(err)); } finally { setBusy(false); }
   };
@@ -145,6 +164,7 @@ const EditTenantDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSaved
           <div><label htmlFor="te-name" className="text-xs font-black text-secondary">اسم المتجر *</label><input id="te-name" className={inputCls} value={f.name} onChange={set('name')} /><Err e={e} k="name" /></div>
           <div><label htmlFor="te-phone" className="text-xs font-black text-secondary">الهاتف</label><input id="te-phone" dir="ltr" className={inputCls} value={f.phone} onChange={set('phone')} /><Err e={e} k="phone" /></div>
           <div><label htmlFor="te-on" className="text-xs font-black text-secondary">اسم المالك</label><input id="te-on" className={inputCls} value={f.ownerName} onChange={set('ownerName')} /></div>
+          <div><label htmlFor="te-ou" className="text-xs font-black text-secondary">اسم مستخدم المالك (للدخول)</label><input id="te-ou" dir="ltr" className={inputCls} placeholder="owner" value={f.ownerUsername} onChange={set('ownerUsername')} /><Err e={e} k="ownerUsername" /></div>
           <div><label htmlFor="te-oe" className="text-xs font-black text-secondary">بريد المالك</label><input id="te-oe" dir="ltr" type="email" className={inputCls} value={f.ownerEmail} onChange={set('ownerEmail')} /><Err e={e} k="ownerEmail" /></div>
         </form>
       </Modal.Body>
@@ -354,13 +374,13 @@ export const TwoFactorDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
           {status.loading && !status.data ? <p className="text-secondary">...</p> : codes ? (
             <div className="space-y-2">
               <p>احفظ رموز الاسترداد هذه في مكان آمن (تُعرض مرة واحدة فقط). كل رمز يُستخدم مرة واحدة بدل رمز التطبيق إذا فقدت هاتفك.</p>
-              <div dir="ltr" className="grid grid-cols-2 gap-2 font-mono text-center bg-background border border-cardAccent rounded-2xl p-3">{codes.map((c) => <span key={c}>{c}</span>)}</div>
+              <div dir="ltr" className="grid grid-cols-2 gap-2 font-mono text-center bg-background border border-cardAccent rounded-2xl p-4">{codes.map((c) => <span key={c}>{c}</span>)}</div>
               <button type="button" className={btn} onClick={() => { void navigator.clipboard?.writeText(codes.join('\n')); addToast('تم النسخ', 'success'); }}>نسخ الرموز</button>
             </div>
           ) : setup ? (
             <form id="tf-enable" onSubmit={enable} noValidate className="space-y-3">
               <p>1. امسح الرمز بتطبيق مصادقة (Google Authenticator أو Microsoft Authenticator أو غيرهما).</p>
-              <div className="flex justify-center"><div className="bg-white p-3 rounded-2xl"><QRCodeSVG value={setup.otpauthUrl} size={176} /></div></div>
+              <div className="flex justify-center"><div className="bg-white p-4 rounded-2xl"><QRCodeSVG value={setup.otpauthUrl} size={176} /></div></div>
               <p className="text-xs text-secondary">أو أدخل المفتاح يدوياً: <span dir="ltr" className="font-mono select-all break-all">{setup.secret}</span></p>
               {codeInput('2. أدخل الرمز الظاهر في التطبيق')}
             </form>

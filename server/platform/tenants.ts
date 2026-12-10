@@ -51,13 +51,108 @@ export async function loadTenantState(hub: Db, vertical: Vertical, tenantId: str
   return { row, config, plans, modules: effectiveModules(config, plans) };
 }
 
-export function publicTenant(s: TenantState, vertical: Vertical) {
+export interface TenantOwnerAccount {
+  username: string;
+  displayName: string;
+  email: string | null;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  locked: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface TenantDatabaseInfo {
+  name: string | null;
+  status: string | null;
+  schemaVersion: string | null;
+  serverKey: string | null;
+  lastError: string | null;
+}
+
+export interface TenantExtraDetails {
+  ownerUsername: string | null;
+  ownerAccount: TenantOwnerAccount | null;
+  database: TenantDatabaseInfo | null;
+}
+
+export async function loadTenantExtraDetails(topo: Topology, vertical: Vertical, tenantId: string): Promise<TenantExtraDetails> {
+  const hub = await topo.hub(vertical);
+  const dbRes = await hub.query<{
+    db_name: string | null; server_key: string | null; status: string | null;
+    schema_version: string | null; last_error: string | null;
+    pending_owner: { username?: string; displayName?: string; email?: string | null; mustChangePassword?: boolean } | null;
+  }>(
+    'SELECT db_name, server_key, status, schema_version, last_error, pending_owner FROM tenant_databases WHERE tenant_id = $1',
+    [tenantId],
+  );
+  const dbRow = dbRes.rows[0];
+  const database: TenantDatabaseInfo | null = dbRow ? {
+    name: dbRow.db_name,
+    status: dbRow.status,
+    schemaVersion: dbRow.schema_version,
+    serverKey: dbRow.server_key,
+    lastError: dbRow.last_error,
+  } : null;
+
+  let ownerAccount: TenantOwnerAccount | null = null;
+  if (dbRow?.status === 'ready') {
+    try {
+      const db = await topo.tenant(tenantId, vertical);
+      const { rows } = await db.query<{
+        username: string; display_name: string; email: string | null;
+        is_active: boolean; must_change_password: boolean;
+        locked_until: string | Date | null; last_login_at: string | Date | null;
+      }>(
+        'SELECT username, display_name, email, is_active, must_change_password, locked_until, last_login_at FROM users WHERE is_owner ORDER BY created_at LIMIT 1',
+      );
+      const o = rows[0];
+      if (o) {
+        ownerAccount = {
+          username: o.username,
+          displayName: o.display_name,
+          email: o.email,
+          isActive: !!o.is_active,
+          mustChangePassword: !!o.must_change_password,
+          locked: !!o.locked_until && new Date(o.locked_until).getTime() > Date.now(),
+          lastLoginAt: iso(o.last_login_at),
+        };
+      }
+    } catch {
+      // Tenant database may be offline or unavailable; fall back to hub metadata.
+    }
+  }
+
+  if (!ownerAccount && dbRow?.pending_owner?.username) {
+    ownerAccount = {
+      username: dbRow.pending_owner.username,
+      displayName: dbRow.pending_owner.displayName ?? '',
+      email: dbRow.pending_owner.email ?? null,
+      isActive: true,
+      mustChangePassword: dbRow.pending_owner.mustChangePassword !== false,
+      locked: false,
+      lastLoginAt: null,
+    };
+  }
+
+  return {
+    ownerUsername: ownerAccount?.username ?? null,
+    ownerAccount,
+    database,
+  };
+}
+
+export function publicTenant(s: TenantState, vertical: Vertical, extra?: TenantExtraDetails) {
   return {
     id: s.row.id, slug: s.row.slug, name: s.row.name, vertical, status: s.row.status, planId: s.row.plan_id,
     trialEndsAt: iso(s.row.trial_ends_at), ownerName: s.row.owner_name, ownerEmail: s.row.owner_email, phone: s.row.phone,
     suspendedReason: s.row.suspended_reason, createdAt: iso(s.row.created_at),
     modules: [...s.modules].sort(),
     moduleOverrides: s.config.moduleOverrides,
+    ...(extra ? {
+      ownerUsername: extra.ownerUsername,
+      ownerAccount: extra.ownerAccount,
+      database: extra.database,
+    } : {}),
   };
 }
 

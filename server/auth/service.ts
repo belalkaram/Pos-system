@@ -43,11 +43,12 @@ async function recordFailure(db: Queryable, table: 'users' | 'platform_admins', 
 
 const isLocked = (lockedUntil: string | Date | null) => !!lockedUntil && new Date(lockedUntil).getTime() > Date.now();
 
-export async function tenantLogin(topo: Topology, tokens: TokenService, input: { tenant: unknown; username: unknown; password: unknown }) {
+export async function tenantLogin(topo: Topology, tokens: TokenService, input: { tenant: unknown; username?: unknown; email?: unknown; password: unknown }) {
   const slug = typeof input.tenant === 'string' ? input.tenant.trim().toLowerCase() : '';
-  const username = typeof input.username === 'string' ? input.username.trim().toLowerCase() : '';
+  const rawIdent = typeof input.username === 'string' && input.username.trim() ? input.username : input.email;
+  const identifier = typeof rawIdent === 'string' ? rawIdent.trim().toLowerCase() : '';
   const password = typeof input.password === 'string' ? input.password : '';
-  if (!slug || !username || !password || password.length > 256 || username.length > 64 || slug.length > 64) {
+  if (!slug || !identifier || !password || password.length > 256 || identifier.length > 254 || slug.length > 64) {
     await verifyPassword(password || 'x', await dummyHash());
     throw invalid();
   }
@@ -63,7 +64,13 @@ export async function tenantLogin(topo: Topology, tokens: TokenService, input: {
   if (blocked) throw blocked;
 
   const db = await topo.tenant(entry.tenant_id, entry.vertical);
-  const { rows } = await db.query<UserRow>('SELECT * FROM users WHERE lower(username) = $1', [username]);
+  const { rows } = await db.query<UserRow>(
+    `SELECT * FROM users
+      WHERE lower(username) = $1 OR (email IS NOT NULL AND lower(email) = $1)
+      ORDER BY (lower(username) = $1) DESC
+      LIMIT 1`,
+    [identifier],
+  );
   const user = rows[0];
   if (!user) { await verifyPassword(password, await dummyHash()); throw invalid(); }
   if (isLocked(user.locked_until)) throw locked();
