@@ -77,7 +77,7 @@ for (const backend of backends) {
     it.runIf(!!backend.real)('a store dump restores into a fresh database with its data', async () => {
       const store = h.client();
       await store.request('POST', '/api/auth/login', { tenant: 'bk-market', username: 'owner', password: 'Owner-Pass-2026' });
-      await store.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'r1', seq: 1, data: { id: 'r1', total: 42 } }] } }, values: {} });
+      await store.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'r1', seq: 1, data: { id: 'r1', items: [{ nameAr: 'x', totalItemPrice: 11.5, quantity: 1 }], subtotal: 10, discount: 0, serviceCharge: 0, tax: 1.5, total: 11.5, paymentMethod: 'cash', type: 'takeaway', status: 'completed' } }] } }, values: {} });
       const run = (await root.request('POST', `/api/platform/tenants/${ids[0]}/backups`)).body.data.run;
       const manifest = JSON.parse(fs.readFileSync(path.join(dir, run, 'manifest.json'), 'utf8'));
       const cluster = h.topo.cluster('main');

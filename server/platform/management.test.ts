@@ -98,7 +98,7 @@ for (const backend of backends) {
     it('reports usage from the store database without copying its data', async () => {
       const c = h.client();
       await c.request('POST', '/api/auth/login', { tenant: 'mgmt-market', username: 'owner', password: PW });
-      await c.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'o1', seq: 1, data: { id: 'o1', total: 10 } }] } }, values: {} });
+      await c.request('POST', '/api/bridge/sync', { collections: { orders: { upsert: [{ id: 'o1', seq: 1, data: { id: 'o1', items: [{ nameAr: 'x', totalItemPrice: 11.5, quantity: 1 }], subtotal: 10, discount: 0, serviceCharge: 0, tax: 1.5, total: 11.5, paymentMethod: 'cash', type: 'takeaway', status: 'completed' } }] } }, values: {} });
       const u = (await root.request('GET', `/api/platform/tenants/${tenantId}/usage`)).body.data;
       expect(u).toMatchObject({ users: 1, branches: 1, records: { orders: 1 } });
       expect(u.lastActivityAt).not.toBeNull();
