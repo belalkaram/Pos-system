@@ -8,6 +8,7 @@ import { AppError } from '../http/errors';
 import { loadTenantState, type TenantState } from '../platform/tenants';
 import { dummyHash, hashPassword, validateNewPassword, verifyPassword } from './passwords';
 import type { TokenService } from './tokens';
+import { hashRecovery, RECOVERY_PATTERN, verifyCode, type SecretBox } from './totp';
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_MINUTES = 15;
@@ -151,9 +152,34 @@ export async function changeTenantPassword(p: TenantPrincipal, oldPassword: unkn
 }
 
 // ---------------- platform admins ----------------
-interface AdminRow { id: string; email: string; name: string; password_hash: string; status: string; locked_until: string | Date | null; session_version: number }
+interface AdminRow {
+  id: string; email: string; name: string; password_hash: string; status: string; locked_until: string | Date | null; session_version: number;
+  totp_enabled?: boolean; totp_secret?: string | null; totp_last_step?: string | number | null;
+}
 
-export async function platformLogin(topo: Topology, tokens: TokenService, input: { email: unknown; password: unknown }) {
+/**
+ * Second factor of a platform admin: a 6-digit authenticator code (each 30 s step usable once) or one of the
+ * one-time recovery codes. Both are consumed atomically, so two parallel sign-ins cannot reuse the same code.
+ */
+export async function checkSecondFactor(db: Queryable, box: SecretBox, admin: AdminRow, rawCode: string): Promise<'totp' | 'recovery' | null> {
+  const code = rawCode.trim().toLowerCase();
+  if (RECOVERY_PATTERN.test(code)) {
+    const r = await db.query<{ id: string }>(
+      'UPDATE platform_admins SET recovery_codes = recovery_codes - $2::text WHERE id = $1 AND recovery_codes ? $2::text RETURNING id',
+      [admin.id, hashRecovery(code)]);
+    return r.rows.length ? 'recovery' : null;
+  }
+  const secret = box.open(admin.totp_secret);
+  if (!secret) return null;
+  const last = admin.totp_last_step == null ? null : Number(admin.totp_last_step);
+  const step = verifyCode(secret, code, Date.now(), last);
+  if (step === null) return null;
+  const r = await db.query<{ id: string }>(
+    'UPDATE platform_admins SET totp_last_step = $2 WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2) RETURNING id', [admin.id, step]);
+  return r.rows.length ? 'totp' : null;
+}
+
+export async function platformLogin(topo: Topology, tokens: TokenService, input: { email: unknown; password: unknown; code?: unknown }) {
   const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
   const password = typeof input.password === 'string' ? input.password : '';
   const dir = topo.directory();
@@ -168,8 +194,19 @@ export async function platformLogin(topo: Topology, tokens: TokenService, input:
     if (!ok) await recordFailure(dir, 'platform_admins', admin.id);
     throw invalid();
   }
+  let factor: 'totp' | 'recovery' | null = null;
+  if (admin.totp_enabled) {
+    const code = typeof input.code === 'string' ? input.code : '';
+    // the password was right: ask for the second step (the code never travels without the password)
+    if (!code.trim()) throw new AppError(401, 'TOTP_REQUIRED', 'أدخل رمز التحقق من تطبيق المصادقة');
+    factor = code.length <= 32 ? await checkSecondFactor(dir, tokens.box, admin, code) : null;
+    if (!factor) {
+      await recordFailure(dir, 'platform_admins', admin.id);
+      throw new AppError(401, 'TOTP_INVALID', 'رمز التحقق غير صحيح أو مستخدم من قبل');
+    }
+  }
   await dir.query('UPDATE platform_admins SET failed_attempts = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [admin.id]);
-  await dir.query('INSERT INTO platform_audit (admin_id, action) VALUES ($1, $2)', [admin.id, 'auth.login']);
+  await dir.query('INSERT INTO platform_audit (admin_id, action, meta) VALUES ($1, $2, $3)', [admin.id, 'auth.login', JSON.stringify({ secondFactor: factor })]);
   return { token: await tokens.sign({ kind: 'platform', aid: admin.id, sv: admin.session_version }) };
 }
 

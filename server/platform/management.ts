@@ -4,6 +4,8 @@ import type { Topology } from '../db/topology';
 import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
 import { hashPassword, validateNewPassword, verifyPassword } from '../auth/passwords';
+import { checkSecondFactor } from '../auth/service';
+import { hashRecovery, newRecoveryCodes, newSecret, otpauthUrl, verifyCode, type SecretBox } from '../auth/totp';
 import { findTenantVertical, setTenantPlan } from './tenants';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,10 +25,11 @@ async function audit(topo: Topology, adminId: string, action: string, entity: st
 interface AdminRow { id: string; email: string; name: string; status: string; last_login_at: unknown; created_at: unknown; locked_until: unknown }
 
 export async function listPlatformAdmins(topo: Topology) {
-  const { rows } = await topo.directory().query<AdminRow>('SELECT id, email, name, status, last_login_at, created_at, locked_until FROM platform_admins ORDER BY created_at');
+  const { rows } = await topo.directory().query<AdminRow>('SELECT id, email, name, status, last_login_at, created_at, locked_until, totp_enabled FROM platform_admins ORDER BY created_at');
   return rows.map((a) => ({
     id: a.id, email: a.email, name: a.name, isActive: a.status === 'active', lastLoginAt: iso(a.last_login_at), createdAt: iso(a.created_at),
     locked: !!a.locked_until && new Date(a.locked_until as string).getTime() > Date.now(),
+    twoFactor: !!(a as any).totp_enabled,
   }));
 }
 
@@ -174,4 +177,73 @@ export async function tenantUsage(topo: Topology, tenantId: string) {
     databaseBytes: dbBytes == null ? null : Number(dbBytes),
     records: { orders: records.orders ?? 0, menuItems: items, customers, suppliers, inventory: records.inventory ?? 0, purchases: records.purchases ?? 0 },
   };
+}
+
+// ---------------------------------------------------------------- two-step sign-in (TOTP) for platform admins
+
+const TOTP_ISSUER = 'Smart ERP';
+const totpInvalid = () => new AppError(422, 'VALIDATION_FAILED', 'رمز التحقق غير صحيح', { code: 'رمز التحقق غير صحيح أو انتهت صلاحيته' });
+
+async function adminRow(topo: Topology, adminId: string) {
+  const { rows } = await topo.directory().query<any>('SELECT * FROM platform_admins WHERE id = $1', [adminId]);
+  if (!rows[0]) throw notFound();
+  return rows[0];
+}
+
+export async function twoFactorStatus(topo: Topology, adminId: string) {
+  const a = await adminRow(topo, adminId);
+  return { enabled: !!a.totp_enabled, recoveryCodesLeft: Array.isArray(a.recovery_codes) ? a.recovery_codes.length : 0 };
+}
+
+/** Step 1: a new secret, kept pending (sealed) until a code from the app proves it was added. */
+export async function startTwoFactor(topo: Topology, box: SecretBox, adminId: string) {
+  const a = await adminRow(topo, adminId);
+  if (a.totp_enabled) throw new AppError(409, 'INVALID_STATE', 'التحقق بخطوتين مفعّل بالفعل');
+  const secret = newSecret();
+  await topo.directory().query('UPDATE platform_admins SET totp_pending = $2 WHERE id = $1', [adminId, box.seal(secret)]);
+  return { secret, otpauthUrl: otpauthUrl(TOTP_ISSUER, a.email, secret) };
+}
+
+/** Step 2: the first code turns it on; 10 one-time recovery codes are shown once; other sessions end. */
+export async function enableTwoFactor(topo: Topology, box: SecretBox, adminId: string, code: unknown, ip?: string) {
+  const a = await adminRow(topo, adminId);
+  if (a.totp_enabled) throw new AppError(409, 'INVALID_STATE', 'التحقق بخطوتين مفعّل بالفعل');
+  const pending = box.open(a.totp_pending);
+  if (!pending) throw new AppError(409, 'INVALID_STATE', 'ابدأ الإعداد أولاً');
+  const step = verifyCode(pending, typeof code === 'string' ? code : '', Date.now(), null);
+  if (step === null) throw totpInvalid();
+  const codes = newRecoveryCodes();
+  const { rows } = await topo.directory().query<{ session_version: number }>(
+    `UPDATE platform_admins SET totp_secret = totp_pending, totp_pending = NULL, totp_enabled = true, totp_last_step = $2,
+       recovery_codes = $3::jsonb, session_version = session_version + 1 WHERE id = $1 RETURNING session_version`,
+    [adminId, step, JSON.stringify(codes.map(hashRecovery))]);
+  await audit(topo, adminId, 'admin.2fa_enabled', 'platform_admin', adminId, {}, ip);
+  return { recoveryCodes: codes, sessionVersion: rows[0].session_version };
+}
+
+/** Turning it off needs the password AND a current code (or a recovery code). */
+export async function disableTwoFactor(topo: Topology, box: SecretBox, adminId: string, input: any, ip?: string) {
+  const a = await adminRow(topo, adminId);
+  if (!a.totp_enabled) throw new AppError(409, 'INVALID_STATE', 'التحقق بخطوتين غير مفعّل');
+  const okPw = typeof input?.password === 'string' && input.password.length <= 256 && await verifyPassword(input.password, a.password_hash);
+  if (!okPw) throw new AppError(422, 'VALIDATION_FAILED', 'تحقق من البيانات', { password: 'كلمة المرور غير صحيحة' });
+  const factor = typeof input?.code === 'string' && input.code.length <= 32 ? await checkSecondFactor(topo.directory(), box, a, input.code) : null;
+  if (!factor) throw totpInvalid();
+  await topo.directory().query(
+    `UPDATE platform_admins SET totp_enabled = false, totp_secret = NULL, totp_pending = NULL, totp_last_step = NULL,
+       recovery_codes = '[]'::jsonb WHERE id = $1`, [adminId]);
+  await audit(topo, adminId, 'admin.2fa_disabled', 'platform_admin', adminId, {}, ip);
+  return { ok: true };
+}
+
+/** Another admin lost their phone and their recovery codes: turn it off for them and end their sessions. */
+export async function resetAdminTwoFactor(topo: Topology, actorId: string, targetId: string, ip?: string) {
+  if (actorId === targetId) throw new AppError(403, 'SELF_CHANGE', 'لا يمكنك إلغاء التحقق بخطوتين لنفسك من هنا');
+  const t = await adminRow(topo, targetId);
+  if (!t.totp_enabled) throw new AppError(409, 'INVALID_STATE', 'التحقق بخطوتين غير مفعّل لهذا المشرف');
+  await topo.directory().query(
+    `UPDATE platform_admins SET totp_enabled = false, totp_secret = NULL, totp_pending = NULL, totp_last_step = NULL,
+       recovery_codes = '[]'::jsonb, session_version = session_version + 1 WHERE id = $1`, [targetId]);
+  await audit(topo, actorId, 'admin.2fa_reset', 'platform_admin', targetId, { email: t.email }, ip);
+  return { ok: true };
 }

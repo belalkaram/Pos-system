@@ -1,6 +1,7 @@
 // Super Admin: store profile / owner password / trial / usage, platform admins and own password.
 import React, { useState } from 'react';
-import { Database, HardDriveDownload, KeyRound, Pencil, Plus, ShieldCheck, UserCheck, Users, UserX } from 'lucide-react';
+import { Database, HardDriveDownload, KeyRound, Pencil, Plus, ShieldCheck, Smartphone, UserCheck, Users, UserX } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Modal } from '../../components/ui/Modal';
 import { DataTable, type Column } from '../../components/dynamic/DataTable';
 import { useAsync } from '../../components/dynamic/useAsync';
@@ -18,6 +19,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'auth.login': 'دخول مشرف', 'tenant.create': 'إنشاء متجر', 'tenant.active': 'تفعيل متجر', 'tenant.suspended': 'إيقاف متجر', 'tenant.cancelled': 'إلغاء متجر',
   'tenant.modules': 'تعديل الموديولات', 'tenant.plan': 'تغيير الخطة', 'tenant.profile': 'تعديل بيانات متجر', 'tenant.owner_password': 'كلمة مرور مؤقتة للمالك',
   'tenant.backup': 'نسخة احتياطية لمتجر', 'admin.create': 'إضافة مشرف', 'admin.disable': 'إيقاف مشرف', 'admin.activate': 'تفعيل مشرف', 'admin.password': 'تغيير كلمة مرور مشرف',
+  'admin.2fa_enabled': 'تفعيل التحقق بخطوتين', 'admin.2fa_disabled': 'إلغاء التحقق بخطوتين', 'admin.2fa_reset': 'إعادة ضبط التحقق بخطوتين لمشرف',
 };
 
 const Err: React.FC<{ e: Record<string, string>; k: string }> = ({ e, k }) => (e[k] ? <p className="text-xs font-bold text-red-400 mt-1">{e[k]}</p> : null);
@@ -222,11 +224,18 @@ export const PlatformAdminsPage: React.FC<{ myEmail: string }> = ({ myEmail }) =
     if (a.isActive && !window.confirm(`إيقاف ${a.name}؟ ستنتهي جلساته فوراً.`)) return;
     try { await platformApi.setAdminActive(a.id, !a.isActive); admins.reload(); } catch (e) { addToast(errText(e), 'error'); }
   };
+  const reset2fa = async (a: PlatformAdmin) => {
+    if (!window.confirm(`إلغاء التحقق بخطوتين لـ ${a.name}؟ استخدمه فقط إذا فقد هاتفه ورموز الاسترداد. ستنتهي جلساته، ويدخل بكلمة المرور ثم يفعّله من جديد.`)) return;
+    try { await platformApi.resetAdminTwoFactor(a.id); addToast('تم إلغاء التحقق بخطوتين للمشرف', 'success'); admins.reload(); } catch (e) { addToast(errText(e), 'error'); }
+  };
   const columns: Column<PlatformAdmin>[] = [
     { key: 'name', label: 'الاسم', render: (a) => <div><p className="font-black">{a.name}</p><p className="text-xs text-secondary" dir="ltr">{a.email}</p></div> },
     { key: 'state', label: 'الحالة', render: (a) => (
       <span className={`px-2 py-0.5 rounded-lg text-xs font-black ${a.isActive ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-400'}`}>{a.isActive ? 'نشط' : 'موقوف'}{a.locked ? ' · مقفل مؤقتاً' : ''}</span>
     ) },
+    { key: 'twoFactor', label: 'التحقق بخطوتين', render: (a) => a.twoFactor
+      ? <span className="px-2 py-0.5 rounded-lg text-xs font-black bg-green-500/10 text-green-500">مفعّل</span>
+      : <span className="px-2 py-0.5 rounded-lg text-xs font-black bg-amber-500/10 text-amber-500">غير مفعّل</span> },
     { key: 'lastLoginAt', label: 'آخر دخول', render: (a) => fmtDT(a.lastLoginAt) },
   ];
   return (
@@ -240,7 +249,10 @@ export const PlatformAdminsPage: React.FC<{ myEmail: string }> = ({ myEmail }) =
       </div>
       <DataTable columns={columns} rows={admins.data} rowKey={(a) => a.id} loading={admins.loading} error={admins.error} onRetry={admins.reload}
         actions={(a) => a.email === myEmail ? <span className="text-xs text-secondary font-bold">أنت</span> : (
-          <button className={btn} onClick={() => toggle(a)}>{a.isActive ? <><UserX size={13} /> إيقاف</> : <><UserCheck size={13} /> تفعيل</>}</button>
+          <div className="flex gap-1 justify-end">
+            {a.twoFactor && <button className={btn} onClick={() => reset2fa(a)}><Smartphone size={13} /> إلغاء التحقق بخطوتين</button>}
+            <button className={btn} onClick={() => toggle(a)}>{a.isActive ? <><UserX size={13} /> إيقاف</> : <><UserCheck size={13} /> تفعيل</>}</button>
+          </div>
         )} />
       {adding && <AddAdminDialog onClose={() => setAdding(false)} onSaved={() => { setAdding(false); admins.reload(); }} />}
     </div>
@@ -312,3 +324,65 @@ export const ChangeMyPasswordDialog: React.FC<{ onClose: () => void }> = ({ onCl
 };
 
 export const AdminsNavIcon = Users;
+
+// ---------------------------------------------------------------- my two-step sign-in
+export const TwoFactorDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { addToast } = useToastStore();
+  const status = useAsync(() => platformApi.twoFactor(), []);
+  const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [f, setF] = useState({ code: '', password: '' });
+  const [e, setE] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setE({}); try { await fn(); } catch (err) { setE(fieldErrors(err)); } finally { setBusy(false); } };
+  const start = () => run(async () => { setSetup(await platformApi.twoFactorSetup()); setF({ code: '', password: '' }); });
+  const enable = (ev: React.FormEvent) => { ev.preventDefault(); if (!/^\d{6}$/.test(f.code.trim())) { setE({ code: 'أدخل الرمز المكوّن من 6 أرقام' }); return; }
+    run(async () => { const r = await platformApi.twoFactorEnable(f.code.trim()); setCodes(r.recoveryCodes); setSetup(null); status.reload(); addToast('تم تفعيل التحقق بخطوتين', 'success'); }); };
+  const disable = (ev: React.FormEvent) => { ev.preventDefault(); if (!f.password || !f.code.trim()) { setE({ code: 'أدخل كلمة المرور والرمز' }); return; }
+    run(async () => { await platformApi.twoFactorDisable(f.password, f.code.trim()); setF({ code: '', password: '' }); status.reload(); addToast('تم إلغاء التحقق بخطوتين', 'success'); }); };
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ev.target.value });
+  const codeInput = (label: string) => (
+    <div><label htmlFor="tf-code" className="text-xs font-black text-secondary">{label}</label>
+      <input id="tf-code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={11} className={inputCls + ' tracking-widest text-center'} value={f.code} onChange={set('code')} /><Err e={e} k="code" /></div>
+  );
+  return (
+    <Modal isOpen onClose={onClose}>
+      <Modal.Header title="التحقق بخطوتين" />
+      <Modal.Body>
+        <div className="space-y-3 text-sm font-bold">
+          <FormError e={e} />
+          {status.loading && !status.data ? <p className="text-secondary">...</p> : codes ? (
+            <div className="space-y-2">
+              <p>احفظ رموز الاسترداد هذه في مكان آمن (تُعرض مرة واحدة فقط). كل رمز يُستخدم مرة واحدة بدل رمز التطبيق إذا فقدت هاتفك.</p>
+              <div dir="ltr" className="grid grid-cols-2 gap-2 font-mono text-center bg-background border border-cardAccent rounded-2xl p-3">{codes.map((c) => <span key={c}>{c}</span>)}</div>
+              <button type="button" className={btn} onClick={() => { void navigator.clipboard?.writeText(codes.join('\n')); addToast('تم النسخ', 'success'); }}>نسخ الرموز</button>
+            </div>
+          ) : setup ? (
+            <form id="tf-enable" onSubmit={enable} noValidate className="space-y-3">
+              <p>1. امسح الرمز بتطبيق مصادقة (Google Authenticator أو Microsoft Authenticator أو غيرهما).</p>
+              <div className="flex justify-center"><div className="bg-white p-3 rounded-2xl"><QRCodeSVG value={setup.otpauthUrl} size={176} /></div></div>
+              <p className="text-xs text-secondary">أو أدخل المفتاح يدوياً: <span dir="ltr" className="font-mono select-all break-all">{setup.secret}</span></p>
+              {codeInput('2. أدخل الرمز الظاهر في التطبيق')}
+            </form>
+          ) : status.data?.enabled ? (
+            <form id="tf-disable" onSubmit={disable} noValidate className="space-y-3">
+              <p className="text-green-500">التحقق بخطوتين مفعّل على حسابك. رموز الاسترداد المتبقية: {status.data.recoveryCodesLeft}</p>
+              <p className="text-secondary text-xs">لإلغائه أدخل كلمة مرورك ورمزاً من التطبيق (أو رمز استرداد).</p>
+              <div><label htmlFor="tf-pw" className="text-xs font-black text-secondary">كلمة المرور</label>
+                <input id="tf-pw" type="password" dir="ltr" autoComplete="current-password" className={inputCls} value={f.password} onChange={set('password')} /><Err e={e} k="password" /></div>
+              {codeInput('رمز التحقق')}
+            </form>
+          ) : (
+            <div className="space-y-3">
+              <p>بعد التفعيل يطلب الدخول كلمة المرور ثم رمزاً من تطبيق على هاتفك، فلا تكفي كلمة المرور وحدها لمن يسرقها. ننصح بتفعيله لكل مشرفي المنصة.</p>
+              <button type="button" disabled={busy} onClick={start} className="inline-flex items-center gap-2 bg-primary text-background px-4 py-2 rounded-2xl font-black text-sm disabled:opacity-60"><Smartphone size={16} /> ابدأ التفعيل</button>
+            </div>
+          )}
+        </div>
+      </Modal.Body>
+      {setup && !codes ? <Footer form="tf-enable" busy={busy} label="تفعيل" onClose={onClose} />
+        : status.data?.enabled && !codes ? <Footer form="tf-disable" busy={busy} label="إلغاء التحقق بخطوتين" onClose={onClose} />
+        : <Modal.Footer><button type="button" onClick={onClose} className={btn}>إغلاق</button></Modal.Footer>}
+    </Modal>
+  );
+};

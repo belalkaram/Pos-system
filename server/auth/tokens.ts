@@ -2,6 +2,7 @@
 import { createHmac } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import type { Vertical } from '../../core/modules/registry';
+import { SecretBox } from './totp';
 
 export interface TenantClaims { kind: 'tenant'; uid: string; tid: string; v: Vertical; sv: number }
 export interface PlatformClaims { kind: 'platform'; aid: string; sv: number }
@@ -12,12 +13,15 @@ export const SESSION_TTL_SECONDS = 8 * 60 * 60;
 export class TokenService {
   private readonly tenantKey: Uint8Array;
   private readonly platformKey: Uint8Array;
+  /** seals platform admins' TOTP secrets at rest (key derived from the same secret, separate label) */
+  readonly box: SecretBox;
 
   constructor(secret: string) {
     if (typeof secret !== 'string' || secret.length < 32) throw new Error('JWT_SECRET must be at least 32 characters');
     const derive = (label: string) => new Uint8Array(createHmac('sha256', secret).update(label).digest());
     this.tenantKey = derive('tenant-session-v1');
     this.platformKey = derive('platform-session-v1');
+    this.box = new SecretBox(secret);
   }
 
   sign(claims: TenantClaims | PlatformClaims): Promise<string> {

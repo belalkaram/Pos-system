@@ -11,7 +11,7 @@ import { changeTenantPassword, platformLogin, tenantLogin } from '../auth/servic
 import { createRecord, deleteRecord, getRecord, listRecords, updateRecord } from '../entities/crud';
 import { createTenant, retryProvisioning } from '../platform/provisioning';
 import {
-  addPlatformAdmin, changePlatformPassword, extendTrial, listPlatformAdmins, resetTenantOwnerPassword, setPlatformAdminActive, tenantUsage, updateTenantProfile,
+  addPlatformAdmin, changePlatformPassword, extendTrial, listPlatformAdmins, resetTenantOwnerPassword, setPlatformAdminActive, tenantUsage, updateTenantProfile, twoFactorStatus, startTwoFactor, enableTwoFactor, disableTwoFactor, resetAdminTwoFactor,
 } from '../platform/management';
 import { listBackupsFor, runBackup, tenantDbName } from '../ops/backup';
 import {
@@ -261,6 +261,23 @@ export function createApp(deps: AppDeps) {
     // every other session of this admin is now invalid; this one continues with a fresh token
     res.setHeader('Set-Cookie', cookie(PLATFORM_COOKIE, await tokens.sign({ kind: 'platform', aid: adminId, sv })));
     res.json({ ok: true });
+  }));
+  platform.get('/me/2fa', ah(async (_req, res) => { res.json({ data: await twoFactorStatus(topo, res.locals.admin!.adminId) }); }));
+  platform.post('/me/2fa/setup', passwordLimiter, ah(async (_req, res) => {
+    res.json({ data: await startTwoFactor(topo, tokens.box, res.locals.admin!.adminId) });
+  }));
+  platform.post('/me/2fa/enable', passwordLimiter, ah(async (req, res) => {
+    const adminId = res.locals.admin!.adminId;
+    const r = await enableTwoFactor(topo, tokens.box, adminId, req.body?.code, ip(req));
+    // other sessions end; this one continues with a fresh token
+    res.setHeader('Set-Cookie', cookie(PLATFORM_COOKIE, await tokens.sign({ kind: 'platform', aid: adminId, sv: r.sessionVersion })));
+    res.json({ data: { recoveryCodes: r.recoveryCodes } });
+  }));
+  platform.post('/me/2fa/disable', passwordLimiter, ah(async (req, res) => {
+    res.json(await disableTwoFactor(topo, tokens.box, res.locals.admin!.adminId, req.body ?? {}, ip(req)));
+  }));
+  platform.post('/admins/:id/reset-2fa', ah(async (req, res) => {
+    res.json(await resetAdminTwoFactor(topo, res.locals.admin!.adminId, String(req.params.id), ip(req)));
   }));
   platform.get('/audit', ah(async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);

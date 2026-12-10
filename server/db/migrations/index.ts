@@ -62,6 +62,18 @@ CREATE TABLE rate_limits (
 CREATE INDEX rate_limits_reset_idx ON rate_limits (reset_at);
 `,
   },
+  {
+    // two-step sign-in for platform admins (TOTP). Secrets are sealed (AES-GCM), recovery codes are SHA-256 hashes.
+    id: '0003_platform_2fa',
+    sql: `
+ALTER TABLE platform_admins
+  ADD COLUMN totp_secret TEXT,
+  ADD COLUMN totp_pending TEXT,
+  ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN totp_last_step BIGINT,
+  ADD COLUMN recovery_codes JSONB NOT NULL DEFAULT '[]'::jsonb;
+`,
+  },
 ];
 
 export const HUB_MIGRATIONS: readonly Migration[] = [

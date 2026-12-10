@@ -13,7 +13,7 @@ export interface TenantDetail {
   id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; planId: string; trialEndsAt: string | null; ownerName: string | null;
   ownerEmail: string | null; phone: string | null; suspendedReason: string | null; createdAt: string | null; modules: string[]; moduleOverrides: { enable?: string[]; disable?: string[] };
 }
-export interface PlatformAdmin { id: string; email: string; name: string; isActive: boolean; locked: boolean; lastLoginAt: string | null; createdAt: string | null }
+export interface PlatformAdmin { id: string; email: string; name: string; isActive: boolean; locked: boolean; lastLoginAt: string | null; createdAt: string | null; twoFactor?: boolean }
 export interface TenantUsage { users: number; branches: number; lastActivityAt: string | null; databaseBytes: number | null; records: Record<'orders' | 'menuItems' | 'customers' | 'suppliers' | 'inventory' | 'purchases', number> }
 export interface PlatformAuditRow { id: string | number; at: string; admin_id: string | null; admin_name?: string | null; admin_email?: string | null; action: string; entity: string | null; entity_id: string | null; meta: unknown; ip: string | null }
 export interface CreateTenantInput {
@@ -28,7 +28,7 @@ const q = (o: Record<string, string | undefined>) => {
 };
 
 export const platformApi = {
-  login: (email: string, password: string) => api('POST', '/api/platform/auth/login', { email, password }),
+  login: (email: string, password: string, code?: string) => api('POST', '/api/platform/auth/login', code ? { email, password, code } : { email, password }),
   logout: () => api('POST', '/api/platform/auth/logout'),
   me: () => api<{ admin: { adminId: string; email?: string; name?: string } }>('GET', '/api/platform/me'),
   verticals: () => data<PlatformVertical[]>(api('GET', '/api/platform/verticals')),
@@ -50,6 +50,11 @@ export const platformApi = {
   addAdmin: (body: { email: string; name: string; password: string }) => data<PlatformAdmin>(api('POST', '/api/platform/admins', body)),
   setAdminActive: (id: string, isActive: boolean) => api('PATCH', `/api/platform/admins/${encodeURIComponent(id)}`, { isActive }),
   changePassword: (oldPassword: string, newPassword: string) => api('POST', '/api/platform/me/password', { oldPassword, newPassword }),
+  twoFactor: () => data<{ enabled: boolean; recoveryCodesLeft: number }>(api('GET', '/api/platform/me/2fa')),
+  twoFactorSetup: () => data<{ secret: string; otpauthUrl: string }>(api('POST', '/api/platform/me/2fa/setup')),
+  twoFactorEnable: (code: string) => data<{ recoveryCodes: string[] }>(api('POST', '/api/platform/me/2fa/enable', { code })),
+  twoFactorDisable: (password: string, code: string) => api('POST', '/api/platform/me/2fa/disable', { password, code }),
+  resetAdminTwoFactor: (id: string) => api('POST', `/api/platform/admins/${encodeURIComponent(id)}/reset-2fa`),
 };
 
 export const STATUS_LABELS: Record<TenantStatus, { label: string; cls: string }> = {

@@ -13,8 +13,8 @@ import {
   STATUS_LABELS, platformApi, type CreateTenantInput, type PlatformAuditRow, type PlatformVertical, type TenantDetail, type TenantListItem, type TenantStatus,
 } from '../../services/web/platformApi';
 import { MODULES, type Vertical } from '../../core/modules/registry';
-import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, PlatformAdminsPage, TenantAdminActions, TenantBackupsCard, TenantUsageCard } from './PlatformExtras';
-import { KeyRound } from 'lucide-react';
+import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, TwoFactorDialog, PlatformAdminsPage, TenantAdminActions, TenantBackupsCard, TenantUsageCard } from './PlatformExtras';
+import { KeyRound, Smartphone } from 'lucide-react';
 
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
 const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
@@ -32,6 +32,7 @@ type AuthState = { kind: 'loading' } | { kind: 'out' } | { kind: 'in'; name: str
 const PlatformApp: React.FC = () => {
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
   const [changingPw, setChangingPw] = useState(false);
+  const [twoFactor, setTwoFactor] = useState(false);
   const check = () => {
     setAuth({ kind: 'loading' });
     platformApi.me().then(
@@ -78,8 +79,10 @@ const PlatformApp: React.FC = () => {
           </NavLink>
         ))}
         <button onClick={() => setChangingPw(true)} className="mt-auto flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-sm text-secondary hover:text-textPrimary"><KeyRound size={16} /> تغيير كلمة مروري</button>
+        <button onClick={() => setTwoFactor(true)} className="flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-sm text-secondary hover:text-textPrimary"><Smartphone size={16} /> التحقق بخطوتين</button>
         <button onClick={logout} className="flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-sm text-red-400 border border-red-500/20"><LogOut size={16} /> خروج</button>
         {changingPw && <ChangeMyPasswordDialog onClose={() => setChangingPw(false)} />}
+        {twoFactor && <TwoFactorDialog onClose={() => setTwoFactor(false)} />}
       </aside>
       <main className="flex-1 min-w-0 p-4 md:p-6 overflow-y-auto">
         <Routes>
@@ -103,13 +106,21 @@ const Centered: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const PlatformLogin: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [needCode, setNeedCode] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) { setErr('أدخل البريد وكلمة المرور'); return; }
+    if (needCode && !code.trim()) { setErr('أدخل رمز التحقق'); return; }
     setBusy(true); setErr('');
-    try { await platformApi.login(email.trim(), password); setPassword(''); onDone(); } catch (e2) { setErr(errText(e2)); } finally { setBusy(false); }
+    try { await platformApi.login(email.trim(), password, needCode ? code.trim() : undefined); setPassword(''); setCode(''); onDone(); }
+    catch (e2) {
+      // the password was right and the account has two-step sign-in: ask for the code (no error shown for this step)
+      if (e2 instanceof ApiError && e2.code === 'TOTP_REQUIRED') { setNeedCode(true); setErr(''); }
+      else { setErr(errText(e2)); if (e2 instanceof ApiError && e2.code === 'TOTP_INVALID') setCode(''); }
+    } finally { setBusy(false); }
   };
   return (
     <Centered>
@@ -124,6 +135,8 @@ const PlatformLogin: React.FC<{ onDone: () => void }> = ({ onDone }) => {
           <input id="pl-email" type="email" dir="ltr" autoComplete="username" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div><label htmlFor="pl-pass" className="text-xs font-black text-secondary">كلمة المرور</label>
           <input id="pl-pass" type="password" dir="ltr" autoComplete="current-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+        {needCode && <div><label htmlFor="pl-code" className="text-xs font-black text-secondary">رمز التحقق (من تطبيق المصادقة، أو رمز استرداد)</label>
+          <input id="pl-code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={11} className={inputCls + ' tracking-widest text-center'} value={code} onChange={(e) => setCode(e.target.value)} /></div>}
         <button type="submit" disabled={busy} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black disabled:opacity-60">{busy ? '...' : 'دخول'}</button>
         <Link to="/login" className="block text-center text-xs text-secondary font-bold">دخول موظفي المتجر</Link>
       </form>
