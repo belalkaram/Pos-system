@@ -828,6 +828,12 @@ export function printThermalReceipt(options: {
         </div>
         
         <div class="receipt-totals">
+          ${order.discount > 0 ? `
+            <div class="receipt-total-row">
+              <span>الخصم${order.promotions?.length ? ` (${order.promotions.map((p) => esc(p.name)).join('، ')})` : ''}:</span>
+              <span>-${order.discount.toFixed(2)}</span>
+            </div>
+          ` : ''}
           <div class="receipt-total-row">
             <span>المجموع:</span>
             <span>${order.subtotal.toFixed(2)}</span>

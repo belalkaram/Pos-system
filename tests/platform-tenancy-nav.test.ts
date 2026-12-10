@@ -18,6 +18,8 @@ describe('tenant modules', () => {
     const cafe = effectiveModules(tenant({ vertical: 'cafe' }));
     expect(market.has('tables')).toBe(false);
     expect(market.has('mobile-sales')).toBe(true);
+    expect(market.has('expiry')).toBe(true); // supermarket only
+    expect(rest.has('expiry')).toBe(false);
     expect(rest.has('tables')).toBe(true);
     expect(rest.has('kitchen')).toBe(true);
     expect(cafe.has('kitchen')).toBe(true);
@@ -25,7 +27,7 @@ describe('tenant modules', () => {
     for (const s of [market, rest, cafe]) {
       expect(s.has('pos')).toBe(true); // core
       expect(s.has('platform')).toBe(false); // never tenant-level
-      expect(s.has('promotions')).toBe(false); // planned
+      expect(s.has('promotions')).toBe(true); // R7: every vertical
     }
   });
 

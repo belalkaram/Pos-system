@@ -29,6 +29,8 @@ import { generateZatcaBase64 } from '../utils/zatca';
 import { repriceCart, customerDiscountAmount, PricingContext } from '../services/pricing';
 import { lineTotal } from '../services/totals';
 import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
+import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
+import { fromMinor, toMinor } from '../services/money';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -117,7 +119,11 @@ const POS: React.FC = () => {
     const pricedCart = useMemo(() => repriceCart(cart, pricingCtx), [cart, pricingCtx]);
     const itemsGross = pricedCart.reduce((n, i) => n + lineTotal(i.totalItemPrice, i.quantity), 0);
     const customerDiscount = customerDiscountAmount(itemsGross, customerId || undefined, pricingCtx.customerDiscounts);
-    const { subtotal, serviceCharge, tax, total } = useCartCalculation(pricedCart, settings, orderType, customerDiscount);
+    const promotions = useActivePromotions();
+    const promo = useCartPromotions(pricedCart, promotions);
+    // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
+    const orderDiscount = fromMinor(Math.min(toMinor(itemsGross), toMinor(customerDiscount) + toMinor(promo.discount)));
+    const { subtotal, serviceCharge, tax, total } = useCartCalculation(pricedCart, settings, orderType, orderDiscount);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
     const tender = cashTender(cashReceived, total);
     const receivedNum = tender.received;
@@ -229,7 +235,8 @@ const POS: React.FC = () => {
             id: nextOrderNumber.toString(),
             items: [...pricedCart],
             subtotal,
-            discount: customerDiscount,
+            discount: orderDiscount,
+            promotions: promo.applied.length ? promo.applied : undefined,
             customerId: customerId || undefined,
             serviceCharge,
             tax,
@@ -450,6 +457,7 @@ const POS: React.FC = () => {
                         <span className="font-black text-sm">الإجمالي ({currency})</span>
                         <small>شامل ضريبة {tax.toFixed(2)}{serviceCharge > 0 && ` · خدمة ${serviceCharge.toFixed(2)}`}</small>
                         {customerDiscount > 0 && <small>خصم العميل -{customerDiscount.toFixed(2)}</small>}
+                        {promo.applied.map((a) => <small key={a.promotionId} className="pos-promo">{a.name} -{a.amount.toFixed(2)}</small>)}
                     </div>
                     <strong>{total.toFixed(2)}</strong>
                 </div>

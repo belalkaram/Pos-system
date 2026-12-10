@@ -12,7 +12,7 @@ export const LEGACY_TENANT: TenantConfig = {
   vertical: 'restaurant',
   planId: 'enterprise',
   status: 'active',
-  moduleOverrides: { enable: ['sales-team', 'mobile-sales'] },
+  moduleOverrides: { enable: ['sales-team', 'mobile-sales', 'expiry'] },
 };
 
 const LEGACY_NAMES: Record<Role, [string, string]> = {

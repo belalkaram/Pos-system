@@ -76,6 +76,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
 
             {/* Totals - Modified for Inclusive Tax */}
             <div className="space-y-1.5 text-sm mb-6 border-t-2 border-dashed border-black pt-4">
+                {order.discount > 0 && <div className="flex justify-between"><span className="!text-gray-600 text-xs">الخصم{order.promotions?.length ? ` (${order.promotions.map((p) => p.name).join('، ')})` : ''}:</span><span className="!text-black">-{order.discount.toFixed(2)}</span></div>}
                 <div className="flex justify-between font-bold"><span className="!text-gray-600 text-xs">المجموع قبل الضريبة:</span><span className="!text-black">{order.subtotal.toFixed(2)}</span></div>
                 {order.serviceCharge > 0 && <div className="flex justify-between"><span className="!text-gray-600 text-xs">رسوم الخدمة (12%):</span><span className="!text-black">{order.serviceCharge.toFixed(2)}</span></div>}
                 <div className="flex justify-between font-bold"><span className="!text-gray-600 text-xs">ضريبة القيمة المضافة (شاملة):</span><span className="!text-black">{order.tax.toFixed(2)}</span></div>

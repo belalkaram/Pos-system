@@ -154,6 +154,7 @@ const MENU_GROUPS: MenuGroup[] = [
           { path: '/inventory/shortage', labelAr: 'نواقص المخزون', labelEn: 'Stock Shortage', icon: Bell },
           { path: '/inventory/barcode', labelAr: 'طباعة الباركود', labelEn: 'Print Barcode', icon: Grid },
           { path: '/inventory/profits', labelAr: 'أرباح الأصناف', labelEn: 'Item Profits', icon: DollarSign },
+          { path: '/inventory/expiry', labelAr: 'تواريخ الصلاحية', labelEn: 'Expiry Dates', icon: Bell },
         ]
       },
       {
@@ -210,6 +211,7 @@ const MENU_GROUPS: MenuGroup[] = [
           { path: '/pos/tables', labelAr: 'إدارة الطاولات', labelEn: 'Table Management', icon: LayoutGrid },
           { path: '/pos/shifts', labelAr: 'الورديات', labelEn: 'Shifts', icon: History },
           { path: '/pos/reports', labelAr: 'تقارير نقطة البيع', labelEn: 'POS Reports', icon: BarChart },
+          { path: '/pos/promotions', labelAr: 'العروض والخصومات', labelEn: 'Promotions', icon: TrendingUp },
         ]
       },
     ]

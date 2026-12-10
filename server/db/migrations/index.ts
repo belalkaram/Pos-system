@@ -493,4 +493,48 @@ DELETE FROM bridge_records WHERE collection IN ('categories', 'suppliers', 'menu
 DELETE FROM bridge_tombstones WHERE collection IN ('categories', 'suppliers', 'menuItems');
 `,
   },
+  {
+    // R7: promotions (all verticals) and expiry batches (supermarkets). Dates are local calendar days (YYYY-MM-DD).
+    id: '0006_promotions_batches',
+    sql: `
+CREATE TABLE promotions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('percent', 'amount', 'buy_get')),
+  value NUMERIC(12,2) CHECK (value IS NULL OR value >= 0),
+  buy_qty INT CHECK (buy_qty IS NULL OR buy_qty >= 1),
+  get_qty INT CHECK (get_qty IS NULL OR get_qty >= 1),
+  item_id UUID REFERENCES items(id),
+  category_id UUID REFERENCES categories(id),
+  starts_on TEXT CHECK (starts_on IS NULL OR starts_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  ends_on TEXT CHECK (ends_on IS NULL OR ends_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE batches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  item_id UUID NOT NULL REFERENCES items(id),
+  batch_no TEXT,
+  expires_on TEXT NOT NULL CHECK (expires_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  received_on TEXT CHECK (received_on IS NULL OR received_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  quantity NUMERIC(14,3) NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  notes TEXT,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE INDEX batches_expiry_idx ON batches (expires_on) WHERE deleted_at IS NULL;
+`,
+  },
 ];

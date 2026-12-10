@@ -21,6 +21,7 @@ import {
 import { findTenantVertical, listTenants, loadPlans, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
 import { changes as bridgeChanges, clientIdOf, getState as bridgeState, kvAll, kvRemove, kvSet, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
+import { posPromotions } from '../pos/promotions';
 import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -85,9 +86,9 @@ export function createApp(deps: AppDeps) {
 
   const tenantApi = express.Router();
   // scoped to tenant paths so /api/platform/* never hits tenant authentication
-  tenantApi.use(['/me', '/data', '/admin', '/bridge'], requireTenant(topo, tokens));
+  tenantApi.use(['/me', '/data', '/admin', '/bridge', '/pos'], requireTenant(topo, tokens));
   // an admin-set (temporary) password only allows reading /me and changing the password
-  tenantApi.use(['/data', '/admin', '/bridge'], (_req, res, next) => {
+  tenantApi.use(['/data', '/admin', '/bridge', '/pos'], (_req, res, next) => {
     if (res.locals.principal?.mustChangePassword) return next(new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'يجب تغيير كلمة المرور أولاً'));
     next();
   });
@@ -144,6 +145,7 @@ export function createApp(deps: AppDeps) {
   // ---- web bridge for the legacy screens (ADR-0008) ----
   const cid = (req: Request) => clientIdOf(req.headers['x-client-id']);
   tenantApi.get('/bridge/state', ah(async (_req, res) => { res.json(await bridgeState(P(res))); }));
+  tenantApi.get('/pos/promotions', ah(async (_req, res) => { res.json({ data: await posPromotions(P(res)) }); }));
   tenantApi.post('/bridge/sync', ah(async (req, res) => { res.json(await bridgeSync(P(res), req.body, cid(req), ip(req))); }));
   tenantApi.get('/bridge/changes', ah(async (req, res) => { res.json(await bridgeChanges(P(res), req.query.since, cid(req))); }));
   tenantApi.get('/bridge/kv', ah(async (_req, res) => { res.json({ data: await kvAll(P(res)) }); }));

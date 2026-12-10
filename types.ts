@@ -83,6 +83,8 @@ export interface Order {
   completedAt?: string;
   shiftId?: string;
   performedBy?: { name: string; role: string };
+  /** promotions included in `discount` (R7) */
+  promotions?: { promotionId: string; name: string; amount: number }[];
 }
 
 export interface Shift {

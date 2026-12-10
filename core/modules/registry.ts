@@ -304,18 +304,18 @@ export const MODULES: readonly ModuleManifest[] = [
     pages: [p('/super-admin', 'platform', 'لوحة المنصة', 'Platform Console', true)],
   },
 
-  // ---------- planned vertical modules (R7) — registered for plans/permissions only ----------
+  // ---------- vertical modules (R7) ----------
   {
-    id: 'retail-pos', labelAr: 'بيع التجزئة (باركود وميزان)', labelEn: 'Retail POS (barcode & scale)', group: 'sales', verticals: ['supermarket'], status: 'planned',
+    id: 'retail-pos', labelAr: 'بيع التجزئة (باركود وميزان)', labelEn: 'Retail POS (barcode & scale)', group: 'sales', verticals: ['supermarket'],
     requires: ['pos'], resources: [r('held_carts', 'السلال المعلّقة', 'Held Carts', ['view', 'create', 'delete']), r('scale_barcodes', 'باركود الميزان', 'Scale Barcodes')], pages: [],
   },
   {
-    id: 'promotions', labelAr: 'العروض والخصومات', labelEn: 'Promotions', group: 'sales', verticals: ALL_V, status: 'planned',
-    resources: [r('promotions', 'العروض', 'Promotions', [...CRUD, 'approve'])], pages: [],
+    id: 'promotions', labelAr: 'العروض والخصومات', labelEn: 'Promotions', group: 'sales', verticals: ALL_V, legacyGroup: 'pos',
+    resources: [r('promotions', 'العروض', 'Promotions', [...CRUD, 'approve'])], pages: [p('/pos/promotions', 'promotions', 'العروض والخصومات', 'Promotions')],
   },
   {
-    id: 'expiry', labelAr: 'تواريخ الصلاحية والدفعات', labelEn: 'Expiry & Batches', group: 'inventory', verticals: ['supermarket'], status: 'planned',
-    requires: ['inventory'], resources: [r('batches', 'الدفعات', 'Batches')], pages: [],
+    id: 'expiry', labelAr: 'تواريخ الصلاحية والدفعات', labelEn: 'Expiry & Batches', group: 'inventory', verticals: ['supermarket'], legacyGroup: 'inventory',
+    requires: ['inventory'], resources: [r('batches', 'الدفعات', 'Batches')], pages: [p('/inventory/expiry', 'batches', 'تواريخ الصلاحية', 'Expiry Dates')],
   },
   {
     id: 'online-orders', labelAr: 'الطلبات الإلكترونية والمتجر', labelEn: 'Online Orders & Store', group: 'sales', verticals: ALL_V, status: 'planned',

@@ -128,3 +128,4 @@ html:not(.dark) .pos-change.is-short { color: #b42318; }
   .pos-hide-narrow { display: none !important; }
   .pos-only-narrow { display: flex; }
 }
+.pos-total small.pos-promo { color: rgb(74 222 128); font-weight: 800; }

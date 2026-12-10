@@ -26,6 +26,7 @@ const Presentation = React.lazy(() => import('./pages/Presentation'));
 // ============================================
 // 1. البيانات الأساسية (Basic Data)
 // ============================================
+const PlaceholderPage = React.lazy(() => import('./components/PlaceholderPage'));
 const CustomersSetup = React.lazy(() => import('./pages/BasicData/CustomersSetup'));
 const SuppliersSetup = React.lazy(() => import('./pages/BasicData/SuppliersSetup'));
 const BranchesWarehouses = React.lazy(() => import('./pages/BasicData/BranchesWarehouses'));
@@ -152,6 +153,8 @@ const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'))
 const CustomersWeb = React.lazy(() => import('./pages/BasicData/CustomersWeb'));
 const ItemsWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.ItemsWeb })));
 const CategoriesWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.CategoriesWeb })));
+const PromotionsWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.PromotionsWeb })));
+const ExpiryWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.ExpiryWeb })));
 const SuppliersWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.SuppliersWeb })));
 /** Item card: supermarkets get the typed screen (barcode, scale PLU, weight); restaurants and cafes keep the
  *  menu card with variants, add-ons, images and recipes. Both write the same items table (migration 0005). */
@@ -306,6 +309,7 @@ const App: React.FC = () => {
                       <Route path="inventory/shortage" element={<StockShortage />} />
                       <Route path="inventory/barcode" element={<PrintBarcode />} />
                       <Route path="inventory/profits" element={<ItemProfits />} />
+                      <Route path="inventory/expiry" element={isWebRuntime() ? <ExpiryWeb /> : <PlaceholderPage titleAr="تواريخ الصلاحية" titleEn="Expiry Dates" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     {/* ======================================== */}
@@ -382,6 +386,7 @@ const App: React.FC = () => {
                       <Route path="pos/tables" element={<Tables />} />
                       <Route path="pos/shifts" element={<Shifts />} />
                       <Route path="pos/reports" element={<Reports />} />
+                      <Route path="pos/promotions" element={isWebRuntime() ? <PromotionsWeb /> : <PlaceholderPage titleAr="العروض والخصومات" titleEn="Promotions" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.kitchen} />}>
