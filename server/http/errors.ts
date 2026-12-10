@@ -40,6 +40,15 @@ export function errorHandler(log: Logger) {
       res.status(409).json({ error: { code: 'DUPLICATE', message: 'القيمة مستخدمة من قبل', requestId } });
       return;
     }
+    // a reference to a row that does not exist (or is not an id at all) / a value the table refuses: the input is wrong
+    if (anyErr?.code === '23503' || anyErr?.code === '22P02') {
+      res.status(422).json({ error: { code: 'INVALID_REFERENCE', message: 'العنصر المرتبط غير موجود', requestId } });
+      return;
+    }
+    if (anyErr?.code === '23514') {
+      res.status(422).json({ error: { code: 'VALIDATION_FAILED', message: 'قيمة غير مسموحة', requestId } });
+      return;
+    }
     log('error', anyErr?.message ?? 'unknown error', { requestId, path: req.path });
     res.status(500).json({ error: { code: 'INTERNAL', message: 'حدث خطأ غير متوقع', requestId } });
   };

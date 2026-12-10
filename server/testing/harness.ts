@@ -31,7 +31,9 @@ export async function startHarness(opts: { real?: { adminUrl: string; prefix: st
   const topo = new Topology({ clusters: { main }, prefix: opts.real?.prefix ?? 'test_', maxTenantPools: 3 });
   await bootstrapPlatform(topo);
   await createPlatformAdmin(topo, ADMIN);
-  const app = createApp({ topo, tokens: new TokenService(TEST_SECRET), allowedOrigins: [ORIGIN], secureCookies: false, loginRateLimit: 1000, backupDir: opts.backupDir });
+  const app = createApp({ topo, tokens: new TokenService(TEST_SECRET), allowedOrigins: [ORIGIN], secureCookies: false, loginRateLimit: 1000, backupDir: opts.backupDir,
+    // TEST_API_LOG=1 prints server-side errors (a 500 in a test otherwise only shows its requestId)
+    log: process.env.TEST_API_LOG ? (level, msg, meta) => console.error('[api]', level, msg, JSON.stringify(meta ?? {})) : undefined });
   const server: Server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
