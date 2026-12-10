@@ -16,6 +16,8 @@ interface Props {
   busy?: boolean;
   onSubmit: (value: Record<string, unknown>) => void;
   onCancel?: () => void;
+  /** choices for relation fields, by field name (value = target id) */
+  relationOptions?: Record<string, { value: string; label: string }[]>;
 }
 
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold disabled:opacity-60 aria-[invalid=true]:border-red-500/60';
@@ -25,7 +27,7 @@ function toInput(f: FieldDef, v: unknown): string | boolean {
   return v === undefined || v === null ? '' : String(v);
 }
 
-export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access, serverErrors, submitLabel, busy, onSubmit, onCancel }) => {
+export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access, serverErrors, submitLabel, busy, onSubmit, onCancel, relationOptions }) => {
   const fields = useMemo(() => entity.fields.filter((f) => !f.readOnly && (access ? access(f.name) !== 'hidden' : true)), [entity, access]);
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(fields.map((f) => [f.name, toInput(f, initial[f.name] ?? f.defaultValue)])));
@@ -58,6 +60,13 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
         let control: React.ReactNode;
         if (f.type === 'boolean') {
           control = <input type="checkbox" {...common} checked={!!values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.checked })} className="w-5 h-5 accent-primary" />;
+        } else if (f.type === 'relation' && relationOptions?.[f.name]) {
+          control = (
+            <select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
+              <option value="">—</option>
+              {relationOptions[f.name].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          );
         } else if (f.type === 'select' && f.options) {
           control = (
             <select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>

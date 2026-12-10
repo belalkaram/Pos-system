@@ -35,6 +35,7 @@ export const ITEM_ENTITY: EntityDef = {
     { name: 'price', type: 'money', labelAr: 'سعر البيع', labelEn: 'Sale price', required: true, showInTable: true },
     { name: 'costPrice', type: 'money', labelAr: 'سعر التكلفة', labelEn: 'Cost price', defaultValue: 0 },
     { name: 'taxRate', type: 'percent', labelAr: 'نسبة الضريبة', labelEn: 'VAT %', defaultValue: 15 },
+    { name: 'plu', type: 'text', labelAr: 'كود الميزان (PLU)', labelEn: 'Scale PLU', maxLength: 6, pattern: '^[0-9]{1,6}$', patternMessageAr: 'كود الميزان: أرقام فقط (حتى 6)' },
     { name: 'isWeighted', type: 'boolean', labelAr: 'يباع بالوزن', labelEn: 'Sold by weight', defaultValue: false },
     { name: 'minStock', type: 'number', labelAr: 'حد الطلب', labelEn: 'Reorder level', min: 0, defaultValue: 0 },
     { name: 'stock', type: 'number', labelAr: 'الرصيد', labelEn: 'Stock', readOnly: true, showInTable: true },

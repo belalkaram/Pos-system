@@ -13,13 +13,17 @@ import { ApiError } from '../../services/web/apiClient';
 import { dataApi } from '../../services/web/dataApi';
 import { can, fieldAccess, type FieldAccess } from '../../core/permissions/engine';
 import type { EntityDef, FieldDef } from '../../core/forms/schema';
+import { ENTITIES } from '../../core/forms/entities';
 
 type Row = Record<string, unknown> & { id: string; version?: number };
 const PAGE = 25;
 const btn = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
 
-function display(f: FieldDef, v: unknown): React.ReactNode {
+type Options = Record<string, { value: string; label: string }[]>;
+
+function display(f: FieldDef, v: unknown, rel?: Options): React.ReactNode {
   if (v === null || v === undefined || v === '') return <span className="text-secondary">—</span>;
+  if (f.type === 'relation') return rel?.[f.name]?.find((o) => o.value === v)?.label ?? '—';
   if (f.type === 'money') return <span dir="ltr">{Number(v).toLocaleString('ar-SA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>;
   if (f.type === 'boolean') return v ? 'نعم' : 'لا';
   if (f.type === 'select') return f.options?.find((o) => o.value === v)?.labelAr ?? String(v);
@@ -40,6 +44,20 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
   const [offset, setOffset] = useState(0);
   const [sort, setSort] = useState<{ field?: string; dir: 'asc' | 'desc' }>({ dir: 'asc' });
   const list = useAsync(() => dataApi.list<Row>(r, { q: query, limit: PAGE, offset, sort: sort.field, dir: sort.dir }), [r, query, offset, sort.field, sort.dir]);
+  // relation fields: the target's first listed text field is the label (one page of up to 200 is enough for lookups)
+  const relFields = entity.fields.filter((f) => f.type === 'relation' && f.relation && (!fieldRule || fieldRule(f.name) !== 'hidden'));
+  const rel = useAsync(async () => {
+    const out: Options = {};
+    for (const f of relFields) {
+      const target = ENTITIES[f.relation!];
+      const labelField = target?.fields.find((x) => x.showInTable && x.type === 'text')?.name ?? 'id';
+      try {
+        const res = await dataApi.list<Row>(f.relation!, { limit: 200 });
+        out[f.name] = res.data.map((x) => ({ value: x.id, label: String(x[labelField] ?? x.id) }));
+      } catch { /* no read access to the target: plain text field */ }
+    }
+    return out;
+  }, [r, relFields.length]);
   const [editing, setEditing] = useState<Row | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -48,7 +66,7 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
   const columns: Column<Row>[] = tableFields.map((f) => ({
     key: f.name,
     label: f.labelAr,
-    render: (row) => display(f, row[f.name]),
+    render: (row) => display(f, row[f.name], rel.data),
   }));
 
   const onSearch = (e: React.FormEvent) => { e.preventDefault(); setOffset(0); setQuery(q.trim()); };
@@ -136,7 +154,7 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
           <Modal.Body>
             <EntityForm key={editing === 'new' ? 'new' : editing.id} entity={entity} mode={editing === 'new' ? 'create' : 'update'}
               initial={editing === 'new' ? {} : editing} access={fieldRule} serverErrors={serverErrors} busy={busy}
-              submitLabel={editing === 'new' ? 'إضافة' : 'حفظ'} onSubmit={save} onCancel={close} />
+              submitLabel={editing === 'new' ? 'إضافة' : 'حفظ'} onSubmit={save} onCancel={close} relationOptions={rel.data} />
           </Modal.Body>
         </Modal>
       )}

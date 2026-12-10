@@ -150,6 +150,15 @@ const Backup = React.lazy(() => import('./pages/Settings/Backup'));
 // web (multi-tenant API): real users/roles/branches and audit log instead of the desktop screens
 const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'));
 const CustomersWeb = React.lazy(() => import('./pages/BasicData/CustomersWeb'));
+const ItemsWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.ItemsWeb })));
+const CategoriesWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.CategoriesWeb })));
+const SuppliersWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.SuppliersWeb })));
+/** Item card: supermarkets get the typed screen (barcode, scale PLU, weight); restaurants and cafes keep the
+ *  menu card with variants, add-ons, images and recipes. Both write the same items table (migration 0005). */
+const ItemsRoute: React.FC = () => {
+  const { tenant } = useAuth();
+  return isWebRuntime() && tenant?.vertical === 'supermarket' ? <ItemsWeb /> : <Menu />;
+};
 const WebAuditLog = React.lazy(() => import('./pages/Settings/WebAuditLog'));
 const PlatformApp = React.lazy(() => import('./pages/platform/PlatformApp'));
 
@@ -246,10 +255,10 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.basicData} />}>
                       <Route path="basic-data/customers" element={isWebRuntime() ? <CustomersWeb /> : <CustomersSetup />} />
-                      <Route path="basic-data/suppliers" element={<SuppliersSetup />} />
+                      <Route path="basic-data/suppliers" element={isWebRuntime() ? <SuppliersWeb /> : <SuppliersSetup />} />
                       <Route path="basic-data/branches" element={<BranchesWarehouses />} />
-                      <Route path="basic-data/categories" element={<Categories />} />
-                      <Route path="basic-data/items" element={<Menu />} />
+                      <Route path="basic-data/categories" element={isWebRuntime() ? <CategoriesWeb /> : <Categories />} />
+                      <Route path="basic-data/items" element={<ItemsRoute />} />
                       <Route path="basic-data/price-lists" element={<PriceLists />} />
                       <Route path="basic-data/banks" element={<Banks />} />
                       <Route path="basic-data/agents" element={<Agents />} />
