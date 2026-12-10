@@ -14,7 +14,7 @@ export interface TenantDetail {
   ownerEmail: string | null; phone: string | null; suspendedReason: string | null; createdAt: string | null; modules: string[]; moduleOverrides: { enable?: string[]; disable?: string[] };
 }
 export interface PlatformAdmin { id: string; email: string; name: string; isActive: boolean; locked: boolean; lastLoginAt: string | null; createdAt: string | null }
-export interface TenantUsage { users: number; branches: number; lastActivityAt: string | null; databaseBytes: number | null; records: Record<'orders' | 'menuItems' | 'customers' | 'inventory' | 'purchases', number> }
+export interface TenantUsage { users: number; branches: number; lastActivityAt: string | null; databaseBytes: number | null; records: Record<'orders' | 'menuItems' | 'customers' | 'suppliers' | 'inventory' | 'purchases', number> }
 export interface PlatformAuditRow { id: string | number; at: string; admin_id: string | null; admin_name?: string | null; admin_email?: string | null; action: string; entity: string | null; entity_id: string | null; meta: unknown; ip: string | null }
 export interface CreateTenantInput {
   vertical: Vertical; slug: string; name: string; planId: string; status: 'trial' | 'active'; trialDays?: number; phone?: string;

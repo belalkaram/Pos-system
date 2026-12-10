@@ -39,7 +39,7 @@ export const TenantUsageCard: React.FC<{ tenantId: string }> = ({ tenantId }) =>
   const u = useAsync(() => platformApi.usage(tenantId), [tenantId]);
   const items = u.data ? [
     { label: 'مستخدمون نشطون', v: u.data.users }, { label: 'فروع', v: u.data.branches }, { label: 'فواتير', v: u.data.records.orders },
-    { label: 'أصناف', v: u.data.records.menuItems }, { label: 'عملاء', v: u.data.records.customers }, { label: 'حجم القاعدة', v: fmtBytes(u.data.databaseBytes) },
+    { label: 'أصناف', v: u.data.records.menuItems }, { label: 'عملاء', v: u.data.records.customers }, { label: 'موردون', v: u.data.records.suppliers ?? 0 }, { label: 'حجم القاعدة', v: fmtBytes(u.data.databaseBytes) },
   ] : [];
   return (
     <section className="bg-surface border border-cardAccent rounded-3xl p-4 space-y-2">

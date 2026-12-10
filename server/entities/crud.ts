@@ -39,6 +39,7 @@ export const TABLES: Record<string, TableDef> = {
   customers: tableDef('customers', 'customers', ['name', 'phone'], 'name'),
   items: tableDef('items', 'items', ['nameAr', 'nameEn', 'barcode'], 'nameAr'),
   categories: tableDef('categories', 'categories', ['nameAr', 'nameEn'], 'sortOrder'),
+  suppliers: tableDef('suppliers', 'suppliers', ['name', 'phone', 'companyName'], 'name'),
 };
 
 /** Keys clients often echo back; they are ignored, never written. */

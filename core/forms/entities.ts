@@ -51,8 +51,24 @@ export const CATEGORY_ENTITY: EntityDef = {
   ],
 };
 
+export const SUPPLIER_ENTITY: EntityDef = {
+  resource: 'suppliers', labelAr: 'الموردون', labelEn: 'Suppliers',
+  fields: [
+    { name: 'id', type: 'text', labelAr: 'المعرّف', labelEn: 'ID', readOnly: true },
+    { name: 'name', type: 'text', labelAr: 'اسم المورد', labelEn: 'Name', required: true, minLength: 2, maxLength: 120, showInTable: true },
+    { name: 'companyName', type: 'text', labelAr: 'اسم الشركة', labelEn: 'Company', maxLength: 150, showInTable: true },
+    { name: 'phone', type: 'phone', labelAr: 'الجوال', labelEn: 'Phone', showInTable: true },
+    { name: 'address', type: 'text', labelAr: 'العنوان', labelEn: 'Address', maxLength: 300 },
+    { name: 'vatNumber', type: 'vatNumber', labelAr: 'الرقم الضريبي', labelEn: 'VAT Number' },
+    { name: 'crNumber', type: 'crNumber', labelAr: 'السجل التجاري', labelEn: 'CR Number' },
+    { name: 'notes', type: 'textarea', labelAr: 'ملاحظات', labelEn: 'Notes', maxLength: 1000 },
+    { name: 'balance', type: 'money', labelAr: 'الرصيد', labelEn: 'Balance', readOnly: true, showInTable: true },
+  ],
+};
+
 export const ENTITIES: Record<string, EntityDef> = {
   [CUSTOMER_ENTITY.resource]: CUSTOMER_ENTITY,
+  [SUPPLIER_ENTITY.resource]: SUPPLIER_ENTITY,
   [ITEM_ENTITY.resource]: ITEM_ENTITY,
   [CATEGORY_ENTITY.resource]: CATEGORY_ENTITY,
 };

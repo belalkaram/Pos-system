@@ -154,7 +154,7 @@ export async function tenantUsage(topo: Topology, tenantId: string) {
   const one = async <T>(sql: string, fallback: T): Promise<T> => {
     try { const r = await db.query<{ v: T }>(sql); return (r.rows[0]?.v ?? fallback) as T; } catch { return fallback; }
   };
-  const [users, branches, records, lastActivity, dbBytes, customers] = await Promise.all([
+  const [users, branches, records, lastActivity, dbBytes, customers, items, suppliers] = await Promise.all([
     one<number>('SELECT count(*)::int AS v FROM users WHERE is_active', 0),
     one<number>('SELECT count(*)::int AS v FROM branches WHERE is_active', 0),
     (async () => {
@@ -166,10 +166,12 @@ export async function tenantUsage(topo: Topology, tenantId: string) {
     one<string | null>('SELECT max(at)::text AS v FROM audit_log', null),
     one<number | null>('SELECT pg_database_size(current_database())::bigint AS v', null),
     one<number>('SELECT count(*)::int AS v FROM customers WHERE deleted_at IS NULL', 0),
+    one<number>('SELECT count(*)::int AS v FROM items WHERE deleted_at IS NULL', 0),
+    one<number>('SELECT count(*)::int AS v FROM suppliers WHERE deleted_at IS NULL', 0),
   ]);
   return {
     users, branches, lastActivityAt: lastActivity ? new Date(lastActivity).toISOString() : null,
     databaseBytes: dbBytes == null ? null : Number(dbBytes),
-    records: { orders: records.orders ?? 0, menuItems: records.menuItems ?? 0, customers, inventory: records.inventory ?? 0, purchases: records.purchases ?? 0 },
+    records: { orders: records.orders ?? 0, menuItems: items, customers, suppliers, inventory: records.inventory ?? 0, purchases: records.purchases ?? 0 },
   };
 }

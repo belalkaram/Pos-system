@@ -8,7 +8,7 @@ import { RESOURCE_MODULE } from '../../core/modules/registry';
 import type { TenantPrincipal } from '../auth/service';
 import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
-import { applyChanges, isTyped, readAll, readChanges } from './typedCollections';
+import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
 
 export const MAX_RECORD_BYTES = 256 * 1024;
 export const MAX_KV_BYTES = 2 * 1024 * 1024;
@@ -141,7 +141,8 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
   await p.db.tx(async (q) => {
     // typed tables stamp their writer through this transaction-local setting (trigger bridge_touch)
     await q.query("SELECT set_config('app.bridge_client', $1, true)", [clientId ?? '']);
-    for (const [name, ch] of Object.entries(parsed.collections ?? {})) {
+    const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => syncOrder(a) - syncOrder(b));
+    for (const [name, ch] of ordered) {
       if (!access.write.has(name)) { denied.push(name); continue; }
       if (isTyped(name)) {
         await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });

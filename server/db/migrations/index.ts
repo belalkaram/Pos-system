@@ -387,4 +387,110 @@ DELETE FROM bridge_records WHERE collection = 'customers';
 DELETE FROM bridge_tombstones WHERE collection = 'customers';
 `,
   },
+  {
+    // categories, suppliers and items move out of bridge_records the same way customers did (0004)
+    id: '0005_catalog_suppliers_typed',
+    sql: `
+ALTER TABLE categories
+  ADD COLUMN bridge_id TEXT,
+  ADD COLUMN bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN bridge_rev BIGINT,
+  ADD COLUMN bridge_client TEXT;
+CREATE UNIQUE INDEX categories_bridge_id_uq ON categories (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX categories_bridge_rev_idx ON categories (bridge_rev);
+CREATE TRIGGER categories_bridge_touch BEFORE INSERT OR UPDATE ON categories FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+INSERT INTO categories (name_ar, name_en, bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT coalesce(nullif(btrim(data->>'nameAr'), ''), nullif(btrim(data->>'name'), ''), '—'),
+       nullif(btrim(data->>'nameEn'), ''),
+       id, seq, data - 'id' - 'nameAr' - 'nameEn', updated_by, updated_at, updated_at
+FROM bridge_records WHERE collection = 'categories';
+
+CREATE TABLE suppliers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT,
+  address TEXT,
+  company_name TEXT,
+  vat_number TEXT,
+  cr_number TEXT,
+  notes TEXT,
+  balance BIGINT NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ,
+  bridge_id TEXT,
+  bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  bridge_rev BIGINT,
+  bridge_client TEXT
+);
+CREATE INDEX suppliers_name_idx ON suppliers (lower(name)) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX suppliers_bridge_id_uq ON suppliers (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX suppliers_bridge_rev_idx ON suppliers (bridge_rev);
+CREATE TRIGGER suppliers_bridge_touch BEFORE INSERT OR UPDATE ON suppliers FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+INSERT INTO suppliers (name, phone, address, company_name, notes, balance, bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT
+  coalesce(nullif(btrim(data->>'name'), ''), '—'),
+  nullif(btrim(data->>'phone'), ''),
+  nullif(btrim(data->>'address'), ''),
+  nullif(btrim(data->>'companyName'), ''),
+  nullif(data->>'notes', ''),
+  CASE WHEN (data->>'balance') ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN round((data->>'balance')::numeric * 100)::bigint ELSE 0 END,
+  id, seq, data - 'id' - 'name' - 'phone' - 'address' - 'companyName' - 'notes' - 'balance', updated_by, updated_at, updated_at
+FROM bridge_records WHERE collection = 'suppliers';
+
+ALTER TABLE items ALTER COLUMN price SET DEFAULT 0;
+ALTER TABLE items
+  ADD COLUMN plu TEXT,
+  ADD COLUMN bridge_id TEXT,
+  ADD COLUMN bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN bridge_rev BIGINT,
+  ADD COLUMN bridge_client TEXT;
+CREATE INDEX items_plu_idx ON items (plu) WHERE plu IS NOT NULL AND deleted_at IS NULL;
+CREATE UNIQUE INDEX items_bridge_id_uq ON items (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX items_bridge_rev_idx ON items (bridge_rev);
+CREATE TRIGGER items_bridge_touch BEFORE INSERT OR UPDATE ON items FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+-- a barcode used twice (allowed by the old screens) stays on the first item; the others keep it legacy-only
+WITH src AS (
+  SELECT r.id, r.seq, r.data, r.updated_by, r.updated_at,
+         nullif(btrim(r.data->>'barcode'), '') AS bc,
+         row_number() OVER (PARTITION BY nullif(btrim(r.data->>'barcode'), '') ORDER BY r.seq, r.id) AS bc_rank,
+         (SELECT c.id FROM categories c WHERE c.bridge_id = r.data->>'categoryId' AND c.deleted_at IS NULL LIMIT 1) AS cat
+  FROM bridge_records r WHERE r.collection = 'menuItems'
+), src2 AS (
+  SELECT s.*, (s.bc IS NOT NULL AND s.bc_rank = 1
+               AND NOT EXISTS (SELECT 1 FROM items i WHERE i.barcode = s.bc AND i.deleted_at IS NULL)) AS bc_ok
+  FROM src s
+)
+INSERT INTO items (name_ar, name_en, price, cost_price, barcode, plu, is_weighted, category_id,
+                   bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT
+  coalesce(nullif(btrim(data->>'nameAr'), ''), '—'),
+  nullif(btrim(data->>'nameEn'), ''),
+  CASE WHEN (data->>'basePrice') ~ '^[0-9]+(\\.[0-9]+)?$' THEN round((data->>'basePrice')::numeric * 100)::bigint ELSE 0 END,
+  CASE WHEN (data->>'cost') ~ '^[0-9]+(\\.[0-9]+)?$' THEN round((data->>'cost')::numeric * 100)::bigint ELSE 0 END,
+  CASE WHEN bc_ok THEN bc END,
+  nullif(btrim(data->>'plu'), ''),
+  coalesce(data->'isWeighted' = 'true'::jsonb, false),
+  cat,
+  id, seq,
+  data - 'id' - 'nameAr' - 'nameEn' - 'basePrice' - 'cost' - 'plu' - 'isWeighted'
+       - (CASE WHEN bc_ok THEN 'barcode' ELSE '' END)
+       - (CASE WHEN cat IS NOT NULL THEN 'categoryId' ELSE '' END),
+  updated_by, updated_at, updated_at
+FROM src2;
+
+DELETE FROM bridge_records WHERE collection IN ('categories', 'suppliers', 'menuItems');
+DELETE FROM bridge_tombstones WHERE collection IN ('categories', 'suppliers', 'menuItems');
+`,
+  },
 ];
