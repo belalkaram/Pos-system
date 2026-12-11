@@ -68,10 +68,10 @@ const StockOrders: React.FC = () => {
                             orders.map(o => (
                                 <tr key={o.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 text-secondary">{new Date(o.date).toLocaleDateString('ar-EG')}</td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${o.type === 'add' ? 'bg-accentGreen/10 text-accentGreen' : o.type === 'issue' ? 'bg-red-500/10 text-red-500' : 'bg-accentBlue/10 text-accentBlue'}`}>{o.type === 'add' ? (language === 'ar' ? 'إضافة' : 'Add') : o.type === 'issue' ? (language === 'ar' ? 'صرف' : 'Issue') : (language === 'ar' ? 'تحويل' : 'Transfer')}</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${o.type === 'add' ? 'bg-accentGreen/10 text-accentGreen' : o.type === 'issue' ? 'bg-red-500/10 text-red-500' : 'bg-accentBlue/10 text-accentBlue'}`}>{o.type === 'add' ? (language === 'ar' ? 'إضافة' : 'Add') : o.type === 'issue' ? (language === 'ar' ? 'صرف' : 'Issue') : (language === 'ar' ? 'تحويل' : 'Transfer')}</span></td>
                                     <td className="p-3 text-textPrimary">{o.items[0]?.itemName}</td>
                                     <td className="p-3 font-black">{o.items[0]?.qty}</td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${o.status === 'approved' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-primary/10 text-primary'}`}>{o.status === 'approved' ? (language === 'ar' ? 'معتمد' : 'Approved') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${o.status === 'approved' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-primary/10 text-primary'}`}>{o.status === 'approved' ? (language === 'ar' ? 'معتمد' : 'Approved') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
                                     <td className="p-3 text-center">{o.status === 'pending' && <button onClick={() => approve(o.id)} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={16} /></button>}</td>
                                 </tr>
                             ))}

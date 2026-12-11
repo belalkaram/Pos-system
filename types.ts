@@ -100,12 +100,28 @@ export interface Shift {
   status: 'open' | 'closed';
 }
 
+/** One round of items sent from a table to the kitchen (restaurant/cafe open tab). */
+export interface TableTabBatch {
+  id: string;
+  sentAt: string;
+  lines: CartItem[];
+  status: 'pending' | 'preparing' | 'ready' | 'served';
+}
+
+/** An open, unpaid bill sitting on a table: rounds are added, then paid in full or split. */
+export interface TableTab {
+  openedAt: string;
+  batches: TableTabBatch[];
+}
+
 export interface Table {
   id: string;
   name: string;
   capacity: number;
   status: 'available' | 'occupied' | 'reserved' | 'bill_requested';
   currentOrderId?: string;
+  /** open unpaid bill (see services/pos/tableTabs.ts) */
+  tab?: TableTab;
   x?: number;
   y?: number;
 }

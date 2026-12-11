@@ -64,7 +64,7 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
   },
   barista: {
     slug: 'barista', nameAr: 'باريستا', nameEn: 'Barista', isSystem: true,
-    grants: [...grantsFor(['kitchen']), ...grantsFor(['pos'], ['view', 'create', 'print'], 'own'), ...view(['items', 'categories'])],
+    grants: [...grantsFor(['kitchen']), ...grantsFor(['pos'], ['view', 'create', 'print'], 'own'), ...grantsFor(['tables'], ['view', 'update']), ...view(['items', 'categories'])],
     fieldRules: HIDE_COSTS,
   },
   accountant: {

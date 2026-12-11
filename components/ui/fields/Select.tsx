@@ -169,9 +169,9 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
             role="listbox"
             style={panelStyle}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-72 overflow-y-auto p-1 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary"
+            className="max-h-72 overflow-y-auto overflow-x-hidden p-1.5 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary custom-scrollbar"
           >
-            {items.length === 0 && <div className="px-3 py-2 text-xs font-bold text-secondary">{emptyText}</div>}
+            {items.length === 0 && <div className="px-3.5 py-2.5 text-xs font-bold text-secondary">{emptyText}</div>}
             {items.map((o, i) => {
               const isSelected = i === selectedIndex;
               const isActive = i === active;
@@ -186,13 +186,13 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => commit(i)}
                   className={[
-                    'flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold select-none',
+                    'flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-lg text-sm font-bold select-none transition-colors',
                     o.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
                     isActive ? 'bg-cardAccent/70' : '',
-                    isSelected ? 'text-primary' : '',
+                    isSelected ? 'text-primary bg-primary/10' : '',
                   ].join(' ')}
                 >
-                  <span className="truncate">{o.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
                   {isSelected && <Check size={14} className="shrink-0" />}
                 </div>
               );

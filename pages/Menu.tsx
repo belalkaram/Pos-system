@@ -14,12 +14,16 @@ import { useToastStore } from '../store/toastStore';
 import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
 import { EmptyState } from '../components/ui/Atoms';
 import { Select } from '../components/ui/fields';
+import { useAuth } from '../context/AuthContext';
 
 const Menu: React.FC = () => {
     const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem, categories, addCategory, settings, inventory } = useData();
     const { t, language } = useLanguage();
     const { addToast } = useToastStore();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    // scale codes and sold-by-weight are retail features: hidden for restaurants and cafes
+    const { tenant } = useAuth();
+    const isFood = tenant?.vertical === 'restaurant' || tenant?.vertical === 'cafe';
 
     const [showModal, setShowModal] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
@@ -473,26 +477,29 @@ const Menu: React.FC = () => {
                                     </div>
                                 </div>
                                 {/* retail scanning (R7): plain barcode, scale item code, sold by weight */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className={`grid grid-cols-1 gap-4 ${isFood ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
                                     <div className="space-y-2">
                                         <label htmlFor="mi-barcode" className="text-xs font-black text-secondary tracking-widest mr-2">{language === 'ar' ? 'الباركود' : 'Barcode'}</label>
                                         <input id="mi-barcode" dir="ltr" inputMode="numeric" maxLength={32} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                                             value={formData.barcode ?? ''} onChange={e => setFormData({ ...formData, barcode: e.target.value.trim() || undefined })} />
                                     </div>
-                                    <div className="space-y-2">
+                                    {!isFood && <div className="space-y-2">
                                         <label htmlFor="mi-plu" className="text-xs font-black text-secondary tracking-widest mr-2">{language === 'ar' ? 'كود الميزان (PLU)' : 'Scale code (PLU)'}</label>
                                         <input id="mi-plu" dir="ltr" inputMode="numeric" maxLength={5} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                                             value={formData.plu ?? ''} onChange={e => setFormData({ ...formData, plu: e.target.value.replace(/\D/g, '').slice(0, 5) || undefined })} />
-                                    </div>
-                                    <label className="flex items-center gap-2 mt-6 text-sm font-black text-textPrimary">
+                                    </div>}
+                                    {!isFood && <label className="flex items-center gap-2 mt-6 text-sm font-black text-textPrimary">
                                         <input type="checkbox" className="w-5 h-5 accent-primary" checked={!!formData.isWeighted} onChange={e => setFormData({ ...formData, isWeighted: e.target.checked })} />
                                         {language === 'ar' ? 'يُباع بالوزن (السعر للكيلو)' : 'Sold by weight (price per kg)'}
-                                    </label>
+                                    </label>}
                                 </div>
 
                                 <div className="bg-background/50 rounded-3xl p-4 border border-cardAccent">
                                     <div className="flex justify-between items-center mb-4">
-                                        <h4 className="text-xs font-black text-primary uppercase">{t('variants')}</h4>
+                                        <div>
+                                            <h4 className="text-xs font-black text-primary uppercase">{language === 'ar' ? 'الأحجام / الأنواع' : 'Sizes / types'}</h4>
+                                            <p className="text-xs text-secondary font-bold mt-1">{language === 'ar' ? 'المبلغ يُضاف على السعر الأساسي (صغير = 0، كبير = +4 مثلاً)' : 'Amount added to the base price (small = 0, large = +4)'}</p>
+                                        </div>
                                         <button onClick={addVariantField} className="p-2 bg-primary text-background rounded-lg hover:scale-110 transition-transform"><Plus size={16} /></button>
                                     </div>
                                     <div className="space-y-3">
@@ -501,12 +508,37 @@ const Menu: React.FC = () => {
                                                 <input placeholder="الاسم (عربي)" className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.nameAr} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].nameAr = e.target.value; setFormData({ ...formData, variants: newV });
                                                 }} />
-                                                <input type="number" placeholder="السعر" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
+                                                <input type="number" aria-label="زيادة السعر" placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].price = Number(e.target.value); setFormData({ ...formData, variants: newV });
                                                 }} />
-                                                <button onClick={() => removeVariantField(v.id)} className="p-2 text-red-500"><Trash size={16} /></button>
+                                                <span className="w-24 text-xs font-black text-secondary">= {(Number(formData.basePrice) + Number(v.price || 0)).toFixed(2)} {currency}</span>
+                                                <button aria-label="حذف الحجم" onClick={() => removeVariantField(v.id)} className="p-2 text-red-500"><Trash size={16} /></button>
                                             </div>
                                         ))}
+                                    </div>
+                                </div>
+
+                                <div className="bg-background/50 rounded-3xl p-4 border border-cardAccent">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <div>
+                                            <h4 className="text-xs font-black text-accentGreen uppercase">{language === 'ar' ? 'الإضافات' : 'Add-ons'}</h4>
+                                            <p className="text-xs text-secondary font-bold mt-1">{language === 'ar' ? 'يختار منها الكاشير أكثر من إضافة (شوت إسبريسو، صوص، جبن...)' : 'The cashier can pick several (extra shot, sauce, cheese...)'}</p>
+                                        </div>
+                                        <button aria-label="إضافة" onClick={addAddonField} className="p-2 bg-accentGreen text-background rounded-lg hover:scale-110 transition-transform"><Plus size={16} /></button>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {formData.addons.map((a, idx) => (
+                                            <div key={a.id} className="flex gap-2 items-center">
+                                                <input placeholder="اسم الإضافة" className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.nameAr} onChange={e => {
+                                                    const newA = [...formData.addons]; newA[idx] = { ...newA[idx], nameAr: e.target.value, nameEn: newA[idx].nameEn || e.target.value }; setFormData({ ...formData, addons: newA });
+                                                }} />
+                                                <input type="number" aria-label="سعر الإضافة" placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.price} onChange={e => {
+                                                    const newA = [...formData.addons]; newA[idx] = { ...newA[idx], price: Number(e.target.value) }; setFormData({ ...formData, addons: newA });
+                                                }} />
+                                                <button aria-label="حذف الإضافة" onClick={() => removeAddonField(a.id)} className="p-2 text-red-500"><Trash size={16} /></button>
+                                            </div>
+                                        ))}
+                                        {formData.addons.length === 0 && <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'لا توجد إضافات' : 'No add-ons'}</p>}
                                     </div>
                                 </div>
                             </div>
@@ -556,7 +588,20 @@ const Menu: React.FC = () => {
                             </div>
                         )}
 
-                        <button onClick={() => { if (isEdit) updateMenuItem(formData); else addMenuItem(formData); setShowModal(false); }} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-6 hover:scale-[1.02] transition-all">
+                        <button onClick={() => {
+                            const name = formData.nameAr.trim();
+                            if (!name) { addToast('اكتب اسم الصنف', 'error'); setActiveTab('info'); return; }
+                            if (!(Number(formData.basePrice) >= 0)) { addToast('السعر غير صحيح', 'error'); setActiveTab('info'); return; }
+                            if (!formData.categoryId) { addToast('اختر القسم (أضف قسماً من «فئات الأصناف» أولاً)', 'error'); setActiveTab('info'); return; }
+                            const clean: MenuItem = {
+                                ...formData, nameAr: name, nameEn: formData.nameEn.trim() || name,
+                                variants: formData.variants.filter(v => v.nameAr.trim()).map(v => ({ ...v, nameEn: v.nameEn || v.nameAr, price: Number(v.price) || 0 })),
+                                addons: formData.addons.filter(a => a.nameAr.trim()).map(a => ({ ...a, price: Number(a.price) || 0 })),
+                                recipe: (formData.recipe || []).filter(r => r.inventoryItemId && r.quantity > 0),
+                            };
+                            if (isEdit) updateMenuItem(clean); else addMenuItem(clean);
+                            setShowModal(false);
+                        }} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-6 hover:scale-[1.02] transition-all">
                             {t('save')}
                         </button>
                     </div>

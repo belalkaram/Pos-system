@@ -90,7 +90,7 @@ const Installments: React.FC = () => {
                                     <td className="p-3 text-textPrimary">{i.totalAmount.toLocaleString()}</td>
                                     <td className="p-3 text-accentGreen">{i.paidAmount.toLocaleString()}</td>
                                     <td className="p-3 text-primary">{i.monthlyAmount.toLocaleString()}</td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${i.status === 'active' ? 'bg-primary/10 text-primary' : 'bg-accentGreen/10 text-accentGreen'}`}>{i.status === 'active' ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'مكتمل' : 'Done')}</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${i.status === 'active' ? 'bg-primary/10 text-primary' : 'bg-accentGreen/10 text-accentGreen'}`}>{i.status === 'active' ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'مكتمل' : 'Done')}</span></td>
                                     <td className="p-3 text-center">{i.status === 'active' && <button onClick={() => makePayment(i.id)} className="px-4 py-2 bg-accentGreen text-white rounded-lg font-bold text-sm">{language === 'ar' ? 'دفع قسط' : 'Pay'}</button>}</td>
                                 </tr>
                             ))}

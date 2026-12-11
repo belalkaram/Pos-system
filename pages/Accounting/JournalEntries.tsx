@@ -288,7 +288,7 @@ const JournalEntries: React.FC = () => {
                                         <td className="p-3"><span className="font-black text-red-500">{totalDebit.toLocaleString()} {currency}</span></td>
                                         <td className="p-3"><span className="font-black text-accentGreen">{totalCredit.toLocaleString()} {currency}</span></td>
                                         <td className="p-3 text-center">
-                                            <span className={`px-3 py-1 rounded-full text-xs font-black ${entry.status === 'posted' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-secondary/10 text-secondary'}`}>
+                                            <span className={`px-3 py-1 rounded-lg text-xs font-black ${entry.status === 'posted' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-secondary/10 text-secondary'}`}>
                                                 {entry.status === 'posted' ? (language === 'ar' ? 'مرحّل' : 'Posted') : (language === 'ar' ? 'مسودة' : 'Draft')}
                                             </span>
                                         </td>

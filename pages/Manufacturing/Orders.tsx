@@ -266,7 +266,7 @@ const ManufacturingOrders: React.FC = () => {
                                     <td className="p-3"><span className="font-bold text-textPrimary">{order.recipeName}</span></td>
                                     <td className="p-3 text-center"><span className="font-black text-textPrimary">{order.quantity}</span></td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(order.status)}`}>
+                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(order.status)}`}>
                                             {getStatusName(order.status)}
                                         </span>
                                     </td>

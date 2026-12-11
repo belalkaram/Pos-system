@@ -239,7 +239,7 @@ const CustomerDiscounts: React.FC = () => {
                             )}
                             <button
                                 onClick={() => toggleActive(discount.id)}
-                                className={`px-3 py-1 rounded-full text-xs font-black ${discount.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                className={`px-3 py-1 rounded-lg text-xs font-black ${discount.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                             >
                                 {discount.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}
                             </button>

@@ -32,6 +32,12 @@ import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../servic
 import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
 import { fromMinor, toMinor } from '../services/money';
 import { Select } from '../components/ui/fields';
+import { confirmDialog } from '../store/dialogStore';
+import {
+    TAB_ERRORS, billTotals, equalShares, hasTab, mergeLines, mergeTabs, pendingBatches, removeFromTab,
+    sendToTable, tabLines, takeLines, transferTab, freeTable,
+} from '../services/pos/tableTabs';
+import { ArrowLeftRight, Combine, Send, SplitSquareHorizontal } from 'lucide-react';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -70,7 +76,7 @@ const CATEGORY_COLORS = [
 ];
 
 const POS: React.FC = () => {
-    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, activeShift, openShift, flushNow, customers } = useData();
+    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, flushNow, customers } = useData();
     const { t, language } = useLanguage();
     const { user, userRole, logout } = useAuth();
     const { theme, toggleTheme } = useTheme();
@@ -93,6 +99,10 @@ const POS: React.FC = () => {
     const [isCompactView, setIsCompactView] = useState(settings.defaultCompactView || false);
     const [isAutoPrint, setIsAutoPrint] = useState(settings.defaultAutoPrint || false);
     const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+    // table tabs: open bills on tables (send rounds to the kitchen, then pay in full or split / merge / move)
+    const [tableModal, setTableModal] = useState<null | 'split' | 'merge' | 'transfer'>(null);
+    const [splitPicks, setSplitPicks] = useState<number[]>([]);
+    const [splitPeople, setSplitPeople] = useState(2);
 
     const [showShiftModal, setShowShiftModal] = useState(!activeShift && userRole === 'cashier');
     const [shiftStartBalance, setShiftStartBalance] = useState<number>(0);
@@ -118,13 +128,18 @@ const POS: React.FC = () => {
         customerDiscounts: readList('customer_discounts'),
     }), [customerId, priceListId, cart]);
     const pricedCart = useMemo(() => repriceCart(cart, pricingCtx), [cart, pricingCtx]);
-    const itemsGross = pricedCart.reduce((n, i) => n + lineTotal(i.totalItemPrice, i.quantity), 0);
+    const selectedTable = orderType === 'dine-in' ? tables.find(tb => tb.id === selectedTableId) : undefined;
+    const tabOpen = hasTab(selectedTable);
+    const onTable = useMemo(() => (tabOpen ? tabLines(selectedTable) : []), [tabOpen, selectedTable]);
+    // what this payment settles: the table's open bill (if any) plus what is in the cart now
+    const billLines = useMemo(() => (tabOpen ? mergeLines([...onTable, ...pricedCart]) : pricedCart), [tabOpen, onTable, pricedCart]);
+    const itemsGross = billLines.reduce((n, i) => n + lineTotal(i.totalItemPrice, i.quantity), 0);
     const customerDiscount = customerDiscountAmount(itemsGross, customerId || undefined, pricingCtx.customerDiscounts);
     const promotions = useActivePromotions();
-    const promo = useCartPromotions(pricedCart, promotions);
+    const promo = useCartPromotions(billLines, promotions);
     // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
     const orderDiscount = fromMinor(Math.min(toMinor(itemsGross), toMinor(customerDiscount) + toMinor(promo.discount)));
-    const { subtotal, serviceCharge, tax, total } = useCartCalculation(pricedCart, settings, orderType, orderDiscount);
+    const { subtotal, serviceCharge, tax, total } = useCartCalculation(billLines, settings, orderType, orderDiscount);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
     const tender = cashTender(cashReceived, total);
     const receivedNum = tender.received;
@@ -196,7 +211,8 @@ const POS: React.FC = () => {
     const handleProductClick = (item: MenuItem) => {
         if (!item.available) return;
         if (item.variants.length > 0 || item.addons.length > 0) {
-            setSelectedVar(item.variants.length > 0 ? item.variants[0] : null);
+            // regular size (no surcharge) first; a 0-priced size stands for it when the menu defines one
+            setSelectedVar(item.variants.find(v => !v.price) ?? null);
             setSelectedAds([]);
             setSelectionModal({ show: true, product: item });
         } else {
@@ -217,12 +233,80 @@ const POS: React.FC = () => {
         addToast('تم تعليق الطلب', 'info');
     };
 
-    const finalizeOrder = (method: 'cash' | 'card' | 'credit') => {
+    const tableError = (r: { ok: boolean }) => { addToast(TAB_ERRORS[(r as { error?: string }).error ?? ''] ?? 'تعذر تنفيذ العملية', 'error'); };
+
+    /** Send the cart to the selected table's open bill (and to the kitchen) without payment. */
+    const sendCartToTable = () => {
+        if (!selectedTable || pricedCart.length === 0) return;
+        const r = sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`);
+        if (r.ok === false) { tableError(r); return; }
+        updateTable(r.value);
+        clearCart(); setMobileView('items');
+        addToast(`أُرسل إلى ${selectedTable.name} والمطبخ`, 'success');
+    };
+
+    const openSplit = () => {
+        if (!selectedTable || billLines.length === 0) return;
+        setSplitPicks(billLines.map(() => 0));
+        setTableModal('split');
+    };
+
+    /** Pay the picked part of the table's bill as its own invoice; the rest stays on the table. */
+    const paySplit = (method: 'cash' | 'card') => {
+        if (!selectedTable || saleDone.current) return;
+        if (!activeShift && userRole !== 'admin') { setShowShiftModal(true); return; }
+        const picked = takeLines(billLines, splitPicks);
+        if (picked.ok === false) { tableError(picked); return; }
+        const base = pricedCart.length ? sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
+        if (base.ok === false) { tableError(base); return; }
+        const after = removeFromTab(base.value, picked.value.taken);
+        if (after.ok === false) { tableError(after); return; }
+        const t = billTotals(picked.value.taken, settings, true);
+        const order: Order = {
+            id: nextOrderNumber.toString(), items: picked.value.taken, subtotal: t.subtotal, discount: 0, serviceCharge: t.serviceCharge,
+            tax: t.tax, total: t.total, paymentMethod: method, amountReceived: t.total, changeAmount: 0, type: 'dine-in',
+            tableId: selectedTable.id, status: 'completed', createdAt: new Date().toISOString(),
+            performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' },
+        };
+        const res = addOrder(order, { tableAfter: after.value });
+        if (res && !res.ok) { addToast(res.message || 'تعذر إتمام البيع', 'error'); return; }
+        clearCart();
+        setTableModal(null);
+        saleDone.current = true;
+        setLastOrder(order);
+        if (after.value.status === 'available') addToast(`تم إغلاق حساب ${selectedTable.name}`, 'success');
+        setShowSuccessModal(true);
+    };
+
+    const doMerge = (otherId: string) => {
+        const other = tables.find(tb => tb.id === otherId);
+        if (!selectedTable || !other) return;
+        // the cart goes on the bill first so nothing is lost
+        const base = pricedCart.length ? sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
+        if (base.ok === false) { tableError(base); return; }
+        const r = mergeTabs(base.value, other);
+        if (r.ok === false) { tableError(r); return; }
+        updateTable(r.value[0]); updateTable(r.value[1]);
+        clearCart(); setTableModal(null);
+        addToast(`دُمجت ${other.name} في ${selectedTable.name}`, 'success');
+    };
+
+    const doTransfer = (toId: string) => {
+        const to = tables.find(tb => tb.id === toId);
+        if (!selectedTable || !to) return;
+        const r = transferTab(selectedTable, to);
+        if (r.ok === false) { tableError(r); return; }
+        updateTable(r.value[0]); updateTable(r.value[1]);
+        setSelectedTableId(to.id); setTableModal(null);
+        addToast(`نُقل الحساب إلى ${to.name}`, 'success');
+    };
+
+    const finalizeOrder = async (method: 'cash' | 'card' | 'credit') => {
         if (!activeShift && userRole !== 'admin') {
             setShowShiftModal(true);
             return;
         }
-        if (cart.length === 0 || saleDone.current) return;
+        if (billLines.length === 0 || saleDone.current) return;
         if (method === 'credit' && !customerId) {
             addToast('اختر العميل أولاً للبيع الآجل', 'error');
             return;
@@ -232,9 +316,21 @@ const POS: React.FC = () => {
             return;
         }
 
+        // paying a table's open bill: its rounds were already sent to the kitchen, so the invoice is complete
+        // and the table is freed; unsent cart lines are part of the bill too.
+        let tableAfter: typeof selectedTable;
+        let kitchenBusy = false; // rounds not yet served stay on the kitchen screen as this paid invoice
+        if (tabOpen && selectedTable) {
+            const sent = pricedCart.length ? sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
+            if (sent.ok === false) { addToast(TAB_ERRORS[(sent as { error: string }).error] ?? 'تعذر الدفع', 'error'); return; }
+            kitchenBusy = pendingBatches(sent.value).length > 0;
+            if (kitchenBusy && !(await confirmDialog('بعض أصناف الطاولة لم تُجهَّز في المطبخ بعد. إغلاق الحساب الآن؟', { title: 'إغلاق حساب الطاولة' }))) return;
+            tableAfter = freeTable(sent.value);
+        }
+
         const order: Order = {
             id: nextOrderNumber.toString(),
-            items: [...pricedCart],
+            items: [...billLines],
             subtotal,
             discount: orderDiscount,
             promotions: promo.applied.length ? promo.applied : undefined,
@@ -247,12 +343,12 @@ const POS: React.FC = () => {
             changeAmount: method === 'cash' ? changeAmount : 0,
             type: orderType,
             tableId: selectedTableId || undefined,
-            status: 'pending',
+            status: tableAfter && !kitchenBusy ? 'completed' : 'pending',
             createdAt: new Date().toISOString(),
             performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' }
         };
 
-        const result = addOrder(order);
+        const result = addOrder(order, tableAfter ? { tableAfter } : undefined);
         if (result && !result.ok) {
             addToast(result.message || 'تعذر إتمام البيع', 'error');
             return;
@@ -271,7 +367,8 @@ const POS: React.FC = () => {
         saleDone.current = false;
         clearCart(); setMobileView("items");
         setCashReceived('');
-        setSelectedTableId(null);
+        // after a split payment the rest of the bill is still on the table: stay on it
+        setSelectedTableId(id => (id && hasTab(tables.find(tb => tb.id === id)) ? id : null));
         setCustomerId(''); setPriceListId('');
         setShowSuccessModal(false);
     };
@@ -421,7 +518,11 @@ const POS: React.FC = () => {
                     {orderType === 'dine-in' && (
                         <Select aria-label="الطاولة" className="pos-field" value={selectedTableId || ''} onChange={e => setSelectedTableId(e.target.value)}>
                             <option value="">اختر الطاولة</option>
-                            {tables.map(table => <option key={table.id} value={table.id} disabled={table.status === 'occupied'}>{table.name}</option>)}
+                            {tables.map(table => (
+                                <option key={table.id} value={table.id} disabled={table.status === 'occupied' && !hasTab(table)}>
+                                    {table.name}{hasTab(table) ? ' · مفتوحة' : table.status === 'occupied' ? ' · مشغولة' : ''}
+                                </option>
+                            ))}
                         </Select>
                     )}
                     <Select aria-label="العميل" className="pos-field" value={customerId} onChange={e => setCustomerId(e.target.value)}>
@@ -434,8 +535,29 @@ const POS: React.FC = () => {
                     </Select>
                 </div>
 
+                {orderType === 'dine-in' && selectedTable && (
+                    <div className="pos-row pos-table-actions">
+                        <button className="pos-pill" disabled={pricedCart.length === 0} onClick={sendCartToTable}><Send size={15} /> إرسال للمطبخ</button>
+                        <button className="pos-pill" disabled={billLines.length === 0} onClick={openSplit}><SplitSquareHorizontal size={15} /> تقسيم</button>
+                        <button className="pos-pill" disabled={!tabOpen && pricedCart.length === 0} onClick={() => setTableModal('merge')}><Combine size={15} /> دمج</button>
+                        <button className="pos-pill" disabled={!tabOpen} onClick={() => setTableModal('transfer')}><ArrowLeftRight size={15} /> نقل</button>
+                    </div>
+                )}
+
                 <div className="pos-lines custom-scrollbar">
-                    {cart.length === 0 ? <div className="pos-empty"><ShoppingBag size={28} /><p>السلة فارغة</p></div> : pricedCart.map((item, idx) => (
+                    {tabOpen && (
+                        <div className="pos-on-table">
+                            <p className="pos-on-table-title">على {selectedTable?.name} (مُرسل للمطبخ)</p>
+                            {onTable.map((l, i) => (
+                                <div key={i} className="pos-on-table-line">
+                                    <span>{l.quantity}×</span>
+                                    <span className="flex-1 truncate">{language === 'ar' ? l.nameAr : l.nameEn}{l.selectedVariant ? ` · ${l.selectedVariant.nameAr}` : ''}</span>
+                                    <span>{lineTotal(l.totalItemPrice, l.quantity).toFixed(2)}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    {cart.length === 0 ? (tabOpen ? null : <div className="pos-empty"><ShoppingBag size={28} /><p>السلة فارغة</p></div>) : pricedCart.map((item, idx) => (
                         <div key={idx} className="pos-line">
                             <button className="pos-round" aria-label="زيادة" onClick={() => updateQuantity(idx, 1)}><Plus size={16} /></button>
                             <span className="w-6 text-center text-sm font-black">{item.quantity}</span>
@@ -481,9 +603,9 @@ const POS: React.FC = () => {
                 </div>
 
                 <div className="pos-row">
-                    <button className="pos-pay cash" disabled={cart.length === 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> نقدي F1</button>
-                    <button className="pos-pay card" disabled={cart.length === 0} onClick={() => finalizeOrder('card')}><CreditCard size={18} /> بطاقة</button>
-                    <button className="pos-pay credit" disabled={cart.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> آجل</button>
+                    <button className="pos-pay cash" disabled={billLines.length === 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> نقدي F1</button>
+                    <button className="pos-pay card" disabled={billLines.length === 0} onClick={() => finalizeOrder('card')}><CreditCard size={18} /> بطاقة</button>
+                    <button className="pos-pay credit" disabled={billLines.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> آجل</button>
                 </div>
             </aside>
 
@@ -518,6 +640,15 @@ const POS: React.FC = () => {
                                 <div className="space-y-2">
                                     <h4 className="text-xs font-black text-secondary uppercase flex items-center gap-1"><Settings2 size={14} /> الحجم / النوع</h4>
                                     <div className="grid grid-cols-2 gap-2">
+                                        {!selectionModal.product.variants.some(v => !v.price) && (
+                                            <button
+                                                onClick={() => setSelectedVar(null)}
+                                                className={`p-3 rounded-xl border-2 text-right transition-all ${selectedVar === null ? 'border-primary bg-primary/5 text-textPrimary font-black' : 'border-cardAccent text-secondary'}`}
+                                            >
+                                                <p className="text-sm">عادي</p>
+                                                <p className="text-xs opacity-60 mt-0.5">{selectionModal.product.basePrice.toFixed(2)} {currency}</p>
+                                            </button>
+                                        )}
                                         {selectionModal.product.variants.map(v => (
                                             <button
                                                 key={v.id}
@@ -525,7 +656,7 @@ const POS: React.FC = () => {
                                                 className={`p-3 rounded-xl border-2 text-right transition-all ${selectedVar?.id === v.id ? 'border-primary bg-primary/5 text-textPrimary font-black' : 'border-cardAccent text-secondary'}`}
                                             >
                                                 <p className="text-sm">{v.nameAr}</p>
-                                                <p className="text-xs opacity-60 mt-0.5">{v.price} {currency}</p>
+                                                <p className="text-xs opacity-60 mt-0.5">{(selectionModal.product!.basePrice + (v.price || 0)).toFixed(2)} {currency}{v.price ? ` (+${v.price})` : ''}</p>
                                             </button>
                                         ))}
                                     </div>
@@ -555,7 +686,9 @@ const POS: React.FC = () => {
                         </div>
                     </Modal.Body>
                     <Modal.Footer>
-                        <Button fullWidth size="lg" onClick={handleConfirmSelection}>تأكيد الإضافة</Button>
+                        <Button fullWidth size="lg" onClick={handleConfirmSelection}>
+                            تأكيد الإضافة · {(selectionModal.product.basePrice + (selectedVar?.price || 0) + selectedAds.reduce((n, a) => n + a.price, 0)).toFixed(2)} {currency}
+                        </Button>
                     </Modal.Footer>
                 </Modal>
             )}
@@ -593,6 +726,75 @@ const POS: React.FC = () => {
                                 ))}
                             </div>
                         )}
+                    </Modal.Body>
+                </Modal>
+            )}
+
+            {/* Table bill: split by items */}
+            {tableModal === 'split' && selectedTable && (
+                <Modal isOpen onClose={() => setTableModal(null)}>
+                    <Modal.Header title={`تقسيم حساب ${selectedTable.name}`} subtitle="حدد ما يدفعه هذا الشخص الآن؛ الباقي يبقى على الطاولة" />
+                    <Modal.Body>
+                        <div className="space-y-2">
+                            {billLines.map((l, i) => (
+                                <div key={i} className="flex items-center gap-2 bg-background border border-cardAccent rounded-xl px-3 py-2">
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-black truncate">{language === 'ar' ? l.nameAr : l.nameEn}{l.selectedVariant ? ` · ${l.selectedVariant.nameAr}` : ''}</p>
+                                        <p className="text-xs text-secondary font-bold">{l.quantity} × {l.totalItemPrice.toFixed(2)}</p>
+                                    </div>
+                                    <button className="pos-round" aria-label="إنقاص" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? Math.max(0, v - 1) : v)))}><Minus size={14} /></button>
+                                    <span className="w-8 text-center font-black">{splitPicks[i] ?? 0}</span>
+                                    <button className="pos-round" aria-label="زيادة" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? Math.min(l.quantity, v + 1) : v)))}><Plus size={14} /></button>
+                                    <button className="text-xs font-black text-primary px-2" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? l.quantity : v)))}>الكل</button>
+                                </div>
+                            ))}
+                        </div>
+                        {(() => {
+                            const picked = takeLines(billLines, splitPicks);
+                            const part = picked.ok ? billTotals(picked.value.taken, settings, true).total : 0;
+                            return (
+                                <div className="mt-4 space-y-2">
+                                    <div className="flex justify-between font-black"><span>المحدد للدفع</span><span>{part.toFixed(2)} {currency}</span></div>
+                                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-secondary bg-background border border-cardAccent rounded-xl px-3 py-2">
+                                        <span>تقسيم بالتساوي على</span>
+                                        <input aria-label="عدد الأشخاص" inputMode="numeric" className="w-12 text-center bg-surface rounded-lg py-1 text-textPrimary font-black"
+                                            value={splitPeople} onChange={e => setSplitPeople(Math.max(1, Math.min(50, Number(e.target.value.replace(/\D/g, '')) || 1)))} />
+                                        <span>أشخاص: {equalShares(total, splitPeople).map(v => v.toFixed(2)).join(' / ')} {currency}</span>
+                                    </div>
+                                </div>
+                            );
+                        })()}
+                    </Modal.Body>
+                    <Modal.Footer>
+                        <div className="grid grid-cols-2 gap-2 w-full">
+                            <Button fullWidth onClick={() => paySplit('cash')}><Coins size={16} /> دفع نقدي</Button>
+                            <Button fullWidth variant="secondary" onClick={() => paySplit('card')}><CreditCard size={16} /> دفع بطاقة</Button>
+                        </div>
+                    </Modal.Footer>
+                </Modal>
+            )}
+
+            {/* Table bill: merge another table into this one / move this bill to an empty table */}
+            {(tableModal === 'merge' || tableModal === 'transfer') && selectedTable && (
+                <Modal isOpen onClose={() => setTableModal(null)}>
+                    <Modal.Header title={tableModal === 'merge' ? `دمج طاولة في ${selectedTable.name}` : `نقل حساب ${selectedTable.name}`}
+                        subtitle={tableModal === 'merge' ? 'تنتقل أصناف الطاولة المختارة إلى هذه الطاولة وتصبح فارغة' : 'اختر طاولة فارغة'} />
+                    <Modal.Body>
+                        {(() => {
+                            const list = tables.filter(tb => tb.id !== selectedTable.id && (tableModal === 'merge' ? hasTab(tb) : tb.status === 'available' && !hasTab(tb)));
+                            if (list.length === 0) return <p className="text-center py-8 text-secondary font-bold">{tableModal === 'merge' ? 'لا توجد طاولات أخرى عليها حساب مفتوح' : 'لا توجد طاولات فارغة'}</p>;
+                            return (
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                    {list.map(tb => (
+                                        <button key={tb.id} onClick={() => (tableModal === 'merge' ? doMerge(tb.id) : doTransfer(tb.id))}
+                                            className="bg-background border border-cardAccent rounded-xl px-3 py-3 text-sm font-black hover:border-primary transition-colors">
+                                            {tb.name}
+                                            {hasTab(tb) && <span className="block text-xs text-secondary mt-1">{billTotals(tabLines(tb), settings, true).total.toFixed(2)} {currency}</span>}
+                                        </button>
+                                    ))}
+                                </div>
+                            );
+                        })()}
                     </Modal.Body>
                 </Modal>
             )}

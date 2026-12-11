@@ -555,12 +555,13 @@ const Layout: React.FC = () => {
   };
 
   const getPageTitle = () => {
-    // البحث في الهيكل للحصول على العنوان الصحيح
+    // longest matching sidebar entry ("/pos/kitchen" beats "/pos")
+    const p = location.pathname;
+    const best = MENU_STRUCTURE.flatMap(m => m.subItems ?? [])
+      .filter(s => p === s.path || p.startsWith(s.path + '/'))
+      .sort((a, b) => b.path.length - a.path.length)[0];
+    if (best) return language === 'ar' ? best.labelAr : best.labelEn;
     for (const menu of MENU_STRUCTURE) {
-      if (menu.subItems) {
-        const sub = menu.subItems.find(s => location.pathname.startsWith(s.path));
-        if (sub) return language === 'ar' ? sub.labelAr : sub.labelEn;
-      }
       if (menu.path && location.pathname === menu.path) {
         return language === 'ar' ? menu.labelAr : menu.labelEn;
       }

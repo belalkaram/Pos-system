@@ -71,7 +71,7 @@ const ItemProfits: React.FC = () => {
                                     <td className="p-3 text-primary font-bold">{item.totalRevenue.toLocaleString()}</td>
                                     <td className="p-3 text-red-500">{item.totalCost.toLocaleString()}</td>
                                     <td className="p-3 font-black text-accentGreen">{item.profit.toLocaleString()} {currency}</td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${item.margin > 30 ? 'bg-accentGreen/10 text-accentGreen' : item.margin > 15 ? 'bg-accentBlue/10 text-accentBlue' : 'bg-red-500/10 text-red-500'}`}>{item.margin.toFixed(1)}%</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${item.margin > 30 ? 'bg-accentGreen/10 text-accentGreen' : item.margin > 15 ? 'bg-accentBlue/10 text-accentBlue' : 'bg-red-500/10 text-red-500'}`}>{item.margin.toFixed(1)}%</span></td>
                                 </tr>
                             ))
                         )}

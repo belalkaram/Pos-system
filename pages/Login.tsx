@@ -19,7 +19,7 @@ const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [confirm, setConfirm] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const { login, setupAdmin, changePassword, needsSetup, isAuthenticated, mustChangePassword, isDemoMode, isLoading, isWeb } = useAuth();
+  const { login, logout, setupAdmin, changePassword, needsSetup, isAuthenticated, mustChangePassword, isDemoMode, isLoading, isWeb } = useAuth();
   const mode: 'setup' | 'change' | 'login' = needsSetup ? 'setup' : (isAuthenticated && mustChangePassword) ? 'change' : 'login';
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -156,6 +156,12 @@ const Login: React.FC = () => {
           >
             {loading ? '...' : mode === 'setup' ? 'إنشاء الحساب والدخول' : mode === 'change' ? 'تغيير كلمة المرور' : t('signIn')}
           </button>
+
+          {mode === 'change' && (
+            <p className="text-center text-xs font-bold text-secondary pt-4">
+              <button type="button" onClick={() => logout()} className="underline hover:text-primary">الدخول بحساب أو متجر آخر</button>
+            </p>
+          )}
 
           {isWeb && mode === 'login' && (
             <p className="text-center text-xs font-bold text-secondary pt-4">

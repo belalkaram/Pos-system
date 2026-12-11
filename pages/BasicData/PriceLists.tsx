@@ -262,7 +262,7 @@ const PriceLists: React.FC = () => {
                             </div>
                             <button
                                 onClick={(e) => { e.stopPropagation(); toggleActive(list.id); }}
-                                className={`px-3 py-1 rounded-full text-xs font-black ${list.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                className={`px-3 py-1 rounded-lg text-xs font-black ${list.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                             >
                                 {list.isActive ? (language === 'ar' ? 'نشطة' : 'Active') : (language === 'ar' ? 'معطلة' : 'Inactive')}
                             </button>

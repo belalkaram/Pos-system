@@ -251,7 +251,7 @@ const Inventory: React.FC = () => {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">المادة الخام</label>
-                                    <Select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
+                                    <Select className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
                                         <option value="">اختر المادة...</option>
                                         {inventory.map(i => <option key={i.id} value={i.id}>{i.nameAr}</option>)}
                                     </Select>
@@ -265,14 +265,14 @@ const Inventory: React.FC = () => {
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">من موقع</label>
-                                    <Select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
+                                    <Select className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
                                         <option value="">المصدر</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                     </Select>
                                 </div>
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">إلى موقع</label>
-                                    <Select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
+                                    <Select className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
                                         <option value="">الوجهة</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                     </Select>

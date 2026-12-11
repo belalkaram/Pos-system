@@ -84,7 +84,7 @@ const StockCount: React.FC = () => {
                                         <td className="p-3 font-bold text-textPrimary">{item.name}</td>
                                         <td className="p-3 text-textPrimary">{item.quantity} {item.unit}</td>
                                         <td className="p-3"><input type="number" className="w-24 p-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={counts[item.id] ?? ''} onChange={e => handleCount(item.id, Number(e.target.value))} /></td>
-                                        <td className="p-3 text-center">{diff !== null && <span className={`px-3 py-1 rounded-full text-xs font-black ${diff === 0 ? 'bg-accentGreen/10 text-accentGreen' : diff > 0 ? 'bg-accentBlue/10 text-accentBlue' : 'bg-red-500/10 text-red-500'}`}>{diff > 0 ? '+' : ''}{diff}</span>}</td>
+                                        <td className="p-3 text-center">{diff !== null && <span className={`px-3 py-1 rounded-lg text-xs font-black ${diff === 0 ? 'bg-accentGreen/10 text-accentGreen' : diff > 0 ? 'bg-accentBlue/10 text-accentBlue' : 'bg-red-500/10 text-red-500'}`}>{diff > 0 ? '+' : ''}{diff}</span>}</td>
                                     </tr>
                                 );
                             })

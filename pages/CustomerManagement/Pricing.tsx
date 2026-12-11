@@ -222,7 +222,7 @@ const CustomerPricing: React.FC = () => {
                                         <td className="p-3"><span className="text-secondary line-through">{price.standardPrice.toLocaleString()} {currency}</span></td>
                                         <td className="p-3"><span className="font-black text-primary">{price.customPrice.toLocaleString()} {currency}</span></td>
                                         <td className="p-3 text-center">
-                                            <span className={`px-2 py-1 rounded-full text-xs font-black ${diff < 0 ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
+                                            <span className={`px-2 py-1 rounded-lg text-xs font-black ${diff < 0 ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
                                                 {diff > 0 ? '+' : ''}{diffPercent}%
                                             </span>
                                         </td>

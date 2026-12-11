@@ -55,8 +55,7 @@ export const DialogContainer: React.FC = () => {
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={cancel} />
       <form
         onSubmit={accept}
-        className="relative z-10 w-full max-w-md bg-surface border border-cardAccent rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
-        style={{ borderRadius: '20px' }}
+        className="relative z-10 w-full max-w-md bg-surface border border-cardAccent rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
       >
         <div className="p-5 flex items-start gap-3.5 border-b border-cardAccent/70">
           <div
@@ -95,7 +94,6 @@ export const DialogContainer: React.FC = () => {
               onChange={(e) => setValue(e.target.value)}
               placeholder={current.placeholder}
               className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-              style={{ borderRadius: '12px' }}
             />
           </div>
         )}
@@ -105,7 +103,6 @@ export const DialogContainer: React.FC = () => {
             type="button"
             onClick={cancel}
             className="px-5 py-2.5 rounded-xl border border-cardAccent bg-background/60 text-secondary hover:text-textPrimary font-black text-xs transition-colors"
-            style={{ borderRadius: '12px' }}
           >
             {current.cancelLabel}
           </button>
@@ -117,7 +114,6 @@ export const DialogContainer: React.FC = () => {
                 ? 'bg-red-500 text-white hover:bg-red-600'
                 : 'bg-primary text-background hover:opacity-95'
             }`}
-            style={{ borderRadius: '12px' }}
           >
             {current.confirmLabel}
           </button>

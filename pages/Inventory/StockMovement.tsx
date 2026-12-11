@@ -75,7 +75,7 @@ const StockMovement: React.FC = () => {
                             filtered.slice(0, 50).map((m: any) => (
                                 <tr key={m.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 text-secondary">{new Date(m.date).toLocaleDateString('ar-EG')}</td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${m.type === 'in' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{m.type === 'in' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${m.type === 'in' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{m.type === 'in' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
                                     <td className="p-3 font-bold text-textPrimary">{m.itemName}</td>
                                     <td className="p-3 font-black">{m.type === 'in' ? '+' : '-'}{m.quantity}</td>
                                     <td className="p-3 text-secondary text-sm">{m.ref}</td>

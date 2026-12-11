@@ -29,7 +29,8 @@ interface DataContextType {
 
   orders: Order[];
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
-  addOrder: (order: Order) => ActionResult;
+  /** `tableAfter`: the table's state after this sale (table tabs); otherwise a dine-in sale occupies its table. */
+  addOrder: (order: Order, opts?: { tableAfter?: Table }) => ActionResult;
   /** Delivered mobile-sales operation: sells strictly from the vehicle's own warehouse. */
   addVehicleSale: (order: Order, vehicleWarehouseId: string) => ActionResult;
   updateOrderStatus: (id: string, status: Order['status'], reason?: string) => ActionResult;
@@ -606,12 +607,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const transferStock = (itemId: string, fromWarehouseId: string, toWarehouseId: string, quantity: number, notes?: string): ActionResult =>
     run(processTransfer(currentBiz(), itemId, fromWarehouseId, toWarehouseId, quantity, notes, bizOptions()));
 
-  const addOrder = (order: Order): ActionResult => {
+  const addOrder = (order: Order, opts?: { tableAfter?: Table }): ActionResult => {
     const res = run(processSale(currentBiz(), { ...order, shiftId: activeShift ? activeShift.id : undefined }, bizOptions(order.performedBy)));
     if (!res.ok) return res;
     setNextOrderNumber(prev => prev + 1);
     if (activeShift) setActiveShift({ ...activeShift, totalSales: round2(activeShift.totalSales + order.total) });
-    if (order.type === 'dine-in' && order.tableId) {
+    if (opts?.tableAfter) {
+      const after = opts.tableAfter;
+      setTables(prev => prev.map(t => t.id === after.id ? after : t));
+    } else if (order.type === 'dine-in' && order.tableId) {
       setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'occupied', currentOrderId: order.id } : t));
     }
     return res;
@@ -634,7 +638,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
     }
     if ((status === 'completed' || status === 'cancelled') && order && order.tableId) {
-      setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'available', currentOrderId: undefined } : t));
+      // only the paid kitchen order that holds the table frees it; an open tab on the table stays
+      setTables(prev => prev.map(t => t.id === order.tableId && t.currentOrderId === id && !t.tab ? { ...t, status: 'available', currentOrderId: undefined } : t));
     }
     return { ok: true };
   };

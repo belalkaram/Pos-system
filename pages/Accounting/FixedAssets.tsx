@@ -304,7 +304,7 @@ const FixedAssets: React.FC = () => {
                                             </div>
                                         </td>
                                         <td className="p-3 text-center">
-                                            <span className="px-3 py-1 rounded-full text-xs font-black bg-accentBlue/10 text-accentBlue">
+                                            <span className="px-3 py-1 rounded-lg text-xs font-black bg-accentBlue/10 text-accentBlue">
                                                 {asset.category}
                                             </span>
                                         </td>

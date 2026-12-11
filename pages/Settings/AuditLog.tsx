@@ -66,7 +66,7 @@ const AuditLog: React.FC = () => {
                                 <tr key={l.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 text-secondary text-sm">{new Date(l.timestamp).toLocaleString('ar-EG')}</td>
                                     <td className="p-3"><div className="flex items-center gap-2"><User size={14} className="text-secondary" /><span className="font-bold text-textPrimary">{l.user}</span></div></td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-full text-xs font-black ${getActionColor(l.action)}`}>{actions.find(a => a.id === l.action)?.[language === 'ar' ? 'ar' : 'en'] || l.action}</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${getActionColor(l.action)}`}>{actions.find(a => a.id === l.action)?.[language === 'ar' ? 'ar' : 'en'] || l.action}</span></td>
                                     <td className="p-3 text-textPrimary">{l.entity}</td>
                                     <td className="p-3 text-secondary text-sm">{l.details || '-'}</td>
                                 </tr>

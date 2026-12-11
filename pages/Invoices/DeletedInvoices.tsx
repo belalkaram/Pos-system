@@ -37,7 +37,7 @@ const DeletedInvoices: React.FC = () => {
                             filtered.map(d => (
                                 <tr key={d.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 font-black text-primary">{d.number}</td>
-                                    <td className="p-3"><span className={`px-3 py-1 rounded-full text-xs font-black ${d.type === 'sale' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{d.type === 'sale' ? (ar ? 'مبيعات' : 'Sale') : (ar ? 'مشتريات' : 'Purchase')}</span></td>
+                                    <td className="p-3"><span className={`px-3 py-1 rounded-lg text-xs font-black ${d.type === 'sale' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{d.type === 'sale' ? (ar ? 'مبيعات' : 'Sale') : (ar ? 'مشتريات' : 'Purchase')}</span></td>
                                     <td className="p-3 text-secondary">{new Date(d.date).toLocaleDateString('ar-SA')}</td>
                                     <td className="p-3 font-bold text-textPrimary">{d.total.toLocaleString()} {currency}</td>
                                     <td className="p-3 text-secondary text-sm">{new Date(d.deletedAt).toLocaleDateString('ar-SA')}</td>
