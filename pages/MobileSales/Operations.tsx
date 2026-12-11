@@ -265,7 +265,7 @@ const Operations: React.FC = () => {
                                     <td className="p-3 text-center"><span className="font-black text-textPrimary">{op.items.length}</span></td>
                                     <td className="p-3"><span className="font-black text-primary">{op.total.toLocaleString()} {currency}</span></td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(op.status)}`}>
+                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(op.status)}`}>
                                             {getStatusName(op.status)}
                                         </span>
                                     </td>

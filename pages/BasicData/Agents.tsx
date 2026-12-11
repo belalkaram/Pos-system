@@ -226,13 +226,13 @@ const Agents: React.FC = () => {
 
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <span className="px-3 py-1 rounded-full text-xs font-black bg-accentBlue/10 text-accentBlue">
+                                    <span className="px-3 py-1 rounded-lg text-xs font-black bg-accentBlue/10 text-accentBlue">
                                         {agent.commissionRate}% {language === 'ar' ? 'عمولة' : 'commission'}
                                     </span>
                                 </div>
                                 <button
                                     onClick={() => toggleActive(agent.id)}
-                                    className={`px-3 py-1 rounded-full text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                    className={`px-3 py-1 rounded-lg text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                 >
                                     {agent.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}
                                 </button>
@@ -274,7 +274,7 @@ const Agents: React.FC = () => {
                                     <td className="p-3"><span className="text-secondary">{agent.area}</span></td>
                                     <td className="p-3 text-center"><span className="font-black text-accentBlue">{agent.commissionRate}%</span></td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
+                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
                                             {agent.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}
                                         </span>
                                     </td>

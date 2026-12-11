@@ -254,7 +254,7 @@ const Vehicles: React.FC = () => {
                                     <User size={14} /> <span className="font-bold">{vehicle.driverName || language === 'ar' ? 'بدون سائق' : 'No Driver'}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
-                                    <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(vehicle.status)}`}>
+                                    <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(vehicle.status)}`}>
                                         {getStatusName(vehicle.status)}
                                     </span>
                                 </div>
@@ -302,7 +302,7 @@ const Vehicles: React.FC = () => {
                                     <td className="p-3"><span className="text-secondary font-bold">{vehicle.model}</span></td>
                                     <td className="p-3"><span className="text-secondary font-bold">{vehicle.driverName || '-'}</span></td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(vehicle.status)}`}>
+                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(vehicle.status)}`}>
                                             {getStatusName(vehicle.status)}
                                         </span>
                                     </td>

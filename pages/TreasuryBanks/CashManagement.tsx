@@ -203,7 +203,7 @@ const CashManagement: React.FC = () => {
                                 <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
                                     <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString('ar-EG')}</span></td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black ${t.type === 'in' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
+                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${t.type === 'in' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
                                             {t.type === 'in' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}
                                         </span>
                                     </td>

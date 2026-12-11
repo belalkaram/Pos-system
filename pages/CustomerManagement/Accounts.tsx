@@ -201,7 +201,7 @@ const CustomerAccounts: React.FC = () => {
                                         </span>
                                     </td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black ${c.balance > 0 ? 'bg-red-500/10 text-red-500' :
+                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${c.balance > 0 ? 'bg-red-500/10 text-red-500' :
                                                 c.balance < 0 ? 'bg-accentGreen/10 text-accentGreen' :
                                                     'bg-secondary/10 text-secondary'
                                             }`}>

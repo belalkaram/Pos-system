@@ -24,7 +24,7 @@ export function usePopover({ width, estimatedHeight }: PopoverOptions) {
       const el = anchorRef.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const w = width === 'anchor' ? r.width : width;
+      const w = width === 'anchor' ? Math.min(Math.max(r.width, 160), window.innerWidth - 16) : width;
       const rtl = getComputedStyle(el).direction === 'rtl';
       const spaceBelow = window.innerHeight - r.bottom;
       const up = spaceBelow < estimatedHeight && r.top > spaceBelow;

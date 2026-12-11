@@ -248,7 +248,7 @@ const Loans: React.FC = () => {
                                     <td className="p-3"><span className="font-bold text-accentBlue">{loan.monthlyInstallment.toLocaleString()} {currency}</span></td>
                                     <td className="p-3"><span className="font-black text-red-500">{loan.remainingAmount.toLocaleString()} {currency}</span></td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black ${loan.status === 'completed' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-accentBlue/10 text-accentBlue'}`}>
+                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${loan.status === 'completed' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-accentBlue/10 text-accentBlue'}`}>
                                             {loan.status === 'completed' ? (language === 'ar' ? 'مكتملة' : 'Completed') : (language === 'ar' ? 'نشطة' : 'Active')}
                                         </span>
                                     </td>

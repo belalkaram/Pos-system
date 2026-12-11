@@ -232,7 +232,7 @@ const SalesTargets: React.FC = () => {
                                         <td className="p-3"><span className="font-black text-textPrimary">{target.targetAmount.toLocaleString()} {currency}</span></td>
                                         <td className="p-3"><span className="font-black text-accentGreen">{achieved.toLocaleString()} {currency}</span></td>
                                         <td className="p-3 text-center">
-                                            <span className={`px-3 py-1 rounded-full text-xs font-black ${rate >= 100 ? 'bg-accentGreen/10 text-accentGreen' : rate >= 70 ? 'bg-primary/10 text-primary' : 'bg-red-500/10 text-red-500'}`}>
+                                            <span className={`px-3 py-1 rounded-lg text-xs font-black ${rate >= 100 ? 'bg-accentGreen/10 text-accentGreen' : rate >= 70 ? 'bg-primary/10 text-primary' : 'bg-red-500/10 text-red-500'}`}>
                                                 {rate.toFixed(0)}%
                                             </span>
                                         </td>

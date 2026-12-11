@@ -27,7 +27,7 @@ export const VERTICALS: Record<Vertical, VerticalDef> = {
   },
   cafe: {
     id: 'cafe', labelAr: 'كافيه', labelEn: 'Cafe', posMode: 'quick-service',
-    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'kitchen', 'modifiers', 'order-display', 'loyalty', 'promotions'],
+    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'modifiers', 'order-display', 'loyalty', 'promotions'],
     roleTemplates: ['owner', 'branch_manager', 'cashier', 'barista', 'accountant', 'inventory_manager'],
   },
 };

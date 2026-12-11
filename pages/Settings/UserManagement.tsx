@@ -66,8 +66,8 @@ const UserManagement: React.FC = () => {
                                 <tr key={u.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 font-black text-textPrimary">{u.name}</td>
                                     <td className="p-3 text-secondary">{u.email}</td>
-                                    <td className="p-3 text-center"><span className="px-3 py-1 rounded-full text-xs font-black bg-primary/10 text-primary">{roles.find(r => r.id === u.role)?.[language === 'ar' ? 'ar' : 'en']}</span></td>
-                                    <td className="p-3 text-center"><button onClick={() => toggleActive(u.id)} className={`px-3 py-1 rounded-full text-xs font-black ${u.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{u.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}</button></td>
+                                    <td className="p-3 text-center"><span className="px-3 py-1 rounded-lg text-xs font-black bg-primary/10 text-primary">{roles.find(r => r.id === u.role)?.[language === 'ar' ? 'ar' : 'en']}</span></td>
+                                    <td className="p-3 text-center"><button onClick={() => toggleActive(u.id)} className={`px-3 py-1 rounded-lg text-xs font-black ${u.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{u.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}</button></td>
                                     <td className="p-3 text-center"><button onClick={() => deleteUser(u.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button></td>
                                 </tr>
                             ))}

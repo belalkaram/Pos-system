@@ -23,7 +23,7 @@ describe('tenant modules', () => {
     expect(rest.has('tables')).toBe(true);
     expect(rest.has('kitchen')).toBe(true);
     expect(cafe.has('kitchen')).toBe(true);
-    expect(cafe.has('tables')).toBe(false);
+    expect(cafe.has('tables')).toBe(true); // cafes seat guests too (2026-12-11)
     for (const s of [market, rest, cafe]) {
       expect(s.has('pos')).toBe(true); // core
       expect(s.has('platform')).toBe(false); // never tenant-level

@@ -285,7 +285,7 @@ const Attendance: React.FC = () => {
                                             <span className="font-bold text-red-400">{record.checkOut || '-'}</span>
                                         </td>
                                         <td className="p-3 text-center">
-                                            <span className={`px-3 py-1 rounded-full text-xs font-black ${getStatusColor(record.status)}`}>
+                                            <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(record.status)}`}>
                                                 {getStatusName(record.status)}
                                             </span>
                                         </td>
@@ -316,7 +316,7 @@ const Attendance: React.FC = () => {
                                         <td className="p-3 text-center"><span className="text-secondary">-</span></td>
                                         <td className="p-3 text-center"><span className="text-secondary">-</span></td>
                                         <td className="p-3 text-center">
-                                            <span className="px-3 py-1 rounded-full text-xs font-black bg-red-500/10 text-red-500">
+                                            <span className="px-3 py-1 rounded-lg text-xs font-black bg-red-500/10 text-red-500">
                                                 {language === 'ar' ? 'غائب' : 'Absent'}
                                             </span>
                                         </td>
