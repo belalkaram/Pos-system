@@ -66,7 +66,7 @@
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border: 1px solid var(--sa-border);
-    border-radius: 16px;
+    border-radius: var(--radius-panel, 24px);
     box-shadow: var(--sa-shadow);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -164,7 +164,7 @@
     gap: 14px;
     padding: 14px 20px;
     margin: 4px 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-control, 16px);
     color: var(--sa-text-secondary);
     text-decoration: none;
     font-weight: 600;
@@ -267,7 +267,7 @@
     justify-content: center;
     gap: 8px;
     padding: 12px 24px;
-    border-radius: 12px;
+    border-radius: var(--radius-control, 16px);
     font-weight: 700;
     font-size: 14px;
     border: none;
@@ -398,7 +398,7 @@
     align-items: center;
     gap: 6px;
     padding: 6px 12px;
-    border-radius: 10px;
+    border-radius: var(--radius-sm, 10px);
     font-weight: 700;
     font-size: 12px;
 }
@@ -489,10 +489,10 @@
 /* ===== INPUTS ===== */
 .sa-input {
     width: 100%;
-    padding: 14px 16px;
+    padding: 14px 18px;
     background: var(--sa-bg-surface);
     border: 1px solid var(--sa-border);
-    border-radius: 12px;
+    border-radius: var(--radius-control, 16px);
     color: var(--sa-text-primary);
     font-size: 14px;
     font-weight: 600;
@@ -557,7 +557,7 @@
     }
 
     .sa-glass-card {
-        border-radius: 16px;
+        border-radius: var(--radius-panel, 24px);
         padding: 16px !important;
     }
 
@@ -669,7 +669,7 @@
     }
 
     .sa-glass-card {
-        border-radius: 14px;
+        border-radius: var(--radius-panel, 24px);
         padding: 12px !important;
     }
 
@@ -733,7 +733,7 @@
     justify-content: center;
     background: var(--sa-bg-card);
     border: 1px solid var(--sa-border);
-    border-radius: 12px;
+    border-radius: var(--radius-control, 16px);
     color: var(--sa-text-primary);
     cursor: pointer;
     transition: all 0.2s ease;

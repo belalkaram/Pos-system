@@ -4,6 +4,15 @@
 
 /* Smart Accountant POS - Main Styles */
 
+/* ===== UNIFIED BORDER-RADIUS TOKENS (Heavily Rounded / Squircle) ===== */
+:root {
+  --radius-sm: 10px;
+  --radius-item: 14px;
+  --radius-control: 16px;
+  --radius-panel: 24px;
+  --radius-card: 28px;
+}
+
 /* ===== GLOBAL FONT SETTINGS ===== */
 /* Ensure Cairo font is applied consistently across all elements */
 * {
@@ -272,4 +281,58 @@ select:focus-visible {
 .fixed.inset-0 > .bg-surface {
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
+}
+
+/* ===== UNIFIED BORDER-RADIUS & HORIZONTAL PADDING OVERRIDES ===== */
+html .rounded-lg {
+  border-radius: var(--radius-item);
+}
+
+html .rounded-xl {
+  border-radius: var(--radius-control);
+}
+
+html .rounded-2xl {
+  border-radius: var(--radius-panel);
+}
+
+html .rounded-3xl,
+html aside.bg-surface,
+html .fixed.inset-0 > .bg-surface,
+html .fixed .bg-surface:is(.rounded-2xl, .rounded-3xl) {
+  border-radius: var(--radius-card);
+}
+
+html header.bg-surface {
+  border-radius: var(--radius-panel);
+}
+
+html input:not([type="checkbox"], [type="radio"]),
+html select,
+html textarea {
+  border-radius: var(--radius-control);
+}
+
+html input:not([type="checkbox"], [type="radio"], [class*="pr-9"], [class*="pr-10"], [class*="pr-11"], [class*="pr-12"], [class*="pl-9"], [class*="pl-10"], [class*="pl-11"], [class*="pl-12"], [class*="ps-9"], [class*="ps-10"], [class*="ps-11"], [class*="ps-12"], [class*="pe-9"], [class*="pe-10"], [class*="pe-11"], [class*="pe-12"]),
+html select,
+html textarea {
+  padding-inline: 18px;
+}
+
+html button[role="combobox"],
+html button[data-field-trigger] {
+  border-radius: var(--radius-control);
+  padding-inline: 18px;
+}
+
+/* Super Admin unified radii */
+.sa-glass-card {
+  border-radius: var(--radius-panel);
+}
+
+.sa-input,
+.sa-btn,
+.sa-nav-item,
+.sa-mobile-menu-btn {
+  border-radius: var(--radius-control);
 }

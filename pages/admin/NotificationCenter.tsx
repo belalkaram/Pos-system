@@ -325,7 +325,7 @@ const NotificationCenter: React.FC = () => {
                                     onChange={(e) => setNewNotification({ ...newNotification, title: e.target.value })}
                                     style={{
                                         width: '100%', padding: '14px', background: 'var(--sa-bg-surface)',
-                                        border: '1px solid var(--sa-border)', borderRadius: '12px',
+                                        border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)',
                                         color: 'var(--sa-text-primary)', fontSize: '14px', fontWeight: 600, outline: 'none'
                                     }}
                                     placeholder="عنوان الإشعار..."
@@ -342,7 +342,7 @@ const NotificationCenter: React.FC = () => {
                                     rows={4}
                                     style={{
                                         width: '100%', padding: '14px', background: 'var(--sa-bg-surface)',
-                                        border: '1px solid var(--sa-border)', borderRadius: '12px',
+                                        border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)',
                                         color: 'var(--sa-text-primary)', fontSize: '14px', fontWeight: 600, outline: 'none', resize: 'none'
                                     }}
                                     placeholder="محتوى الإشعار..."
@@ -359,7 +359,7 @@ const NotificationCenter: React.FC = () => {
                                         onChange={(e) => setNewNotification({ ...newNotification, type: e.target.value as NotificationType })}
                                         style={{
                                             width: '100%', padding: '14px', background: 'var(--sa-bg-surface)',
-                                            border: '1px solid var(--sa-border)', borderRadius: '12px',
+                                            border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)',
                                             color: 'var(--sa-text-primary)', fontSize: '14px', fontWeight: 600, outline: 'none'
                                         }}
                                     >
@@ -379,7 +379,7 @@ const NotificationCenter: React.FC = () => {
                                         onChange={(e) => setNewNotification({ ...newNotification, target: e.target.value as NotificationTarget })}
                                         style={{
                                             width: '100%', padding: '14px', background: 'var(--sa-bg-surface)',
-                                            border: '1px solid var(--sa-border)', borderRadius: '12px',
+                                            border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)',
                                             color: 'var(--sa-text-primary)', fontSize: '14px', fontWeight: 600, outline: 'none'
                                         }}
                                     >

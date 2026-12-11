@@ -129,7 +129,7 @@ const TenantManagement: React.FC = () => {
                             onChange={e => setSearchQuery(e.target.value)}
                             style={{
                                 width: '100%', padding: '12px 14px 12px 44px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)',
-                                borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', outline: 'none'
+                                borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px', outline: 'none'
                             }}
                         />
                     </div>
@@ -138,7 +138,7 @@ const TenantManagement: React.FC = () => {
                     <Select
                         value={statusFilter}
                         onChange={e => setStatusFilter(e.target.value as TenantStatus | 'all')}
-                        style={{ padding: '12px 16px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}
+                        style={{ padding: '12px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}
                     >
                         <option value="all">All Statuses</option>
                         <option value="active">Active</option>
@@ -151,7 +151,7 @@ const TenantManagement: React.FC = () => {
                     <Select
                         value={planFilter}
                         onChange={e => setPlanFilter(e.target.value)}
-                        style={{ padding: '12px 16px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}
+                        style={{ padding: '12px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}
                     >
                         <option value="all">All Plans</option>
                         <option value="basic">Basic</option>

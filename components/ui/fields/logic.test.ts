@@ -161,13 +161,13 @@ describe('field class names', () => {
     expect(plain).toContain('bg-background');
     expect(plain).toContain('border-cardAccent');
     expect(plain).toContain('rounded-xl');
-    expect(plain).toContain('px-3.5 py-2');
+    expect(plain).toContain('px-[18px] py-2.5');
     expect(plain).toContain('text-textPrimary');
 
     const custom = fieldClassName('bg-surface border rounded-2xl py-2.5 px-4 text-white');
     expect(custom).not.toContain('bg-background');
     expect(custom).not.toContain('rounded-xl');
-    expect(custom).not.toContain('px-3.5 py-2');
+    expect(custom).not.toContain('px-[18px] py-2.5');
     expect(custom).not.toContain('text-textPrimary');
     expect(custom).not.toContain('border-cardAccent');
   });

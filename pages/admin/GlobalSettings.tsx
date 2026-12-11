@@ -29,7 +29,7 @@ const GlobalSettingsPage: React.FC = () => {
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--sa-text-secondary)', marginBottom: '8px' }}>{label}</label>
             <div style={{ position: 'relative' }}>
                 <Icon size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--sa-text-secondary)' }} />
-                <input type={type} value={value} onChange={e => onChange(e.target.value)} style={{ width: '100%', padding: '14px 14px 14px 44px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', outline: 'none' }} />
+                <input type={type} value={value} onChange={e => onChange(e.target.value)} style={{ width: '100%', padding: '14px 18px 14px 44px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px', outline: 'none' }} />
             </div>
         </div>
     );
@@ -79,7 +79,7 @@ const GlobalSettingsPage: React.FC = () => {
                     <InputField label="Default Trial Days" value={settings.defaultTrialDays} onChange={v => updateSetting('defaultTrialDays', parseInt(v) || 0)} icon={Clock} type="number" />
                     <div style={{ marginBottom: '20px' }}>
                         <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--sa-text-secondary)', marginBottom: '8px' }}>Default Currency</label>
-                        <Select value={settings.defaultCurrency} onChange={e => updateSetting('defaultCurrency', e.target.value)} style={{ width: '100%', padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
+                        <Select value={settings.defaultCurrency} onChange={e => updateSetting('defaultCurrency', e.target.value)} style={{ width: '100%', padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
                             <option value="USD">USD ($)</option>
                             <option value="EUR">EUR (€)</option>
                             <option value="SAR">SAR (ر.س)</option>
@@ -101,7 +101,7 @@ const GlobalSettingsPage: React.FC = () => {
             {settings.maintenanceMode && (
                 <div className="sa-glass-card" style={{ padding: '24px', marginTop: '24px', borderColor: 'var(--sa-warning)' }}>
                     <h3 style={{ fontSize: '16px', fontWeight: 800, marginBottom: '16px', color: 'var(--sa-warning)' }}>⚠️ Maintenance Message</h3>
-                    <textarea value={settings.maintenanceMessage} onChange={e => updateSetting('maintenanceMessage', e.target.value)} rows={3} style={{ width: '100%', padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', resize: 'vertical' }} placeholder="Message shown to users during maintenance..." />
+                    <textarea value={settings.maintenanceMessage} onChange={e => updateSetting('maintenanceMessage', e.target.value)} rows={3} style={{ width: '100%', padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px', resize: 'vertical' }} placeholder="Message shown to users during maintenance..." />
                 </div>
             )}
         </div>

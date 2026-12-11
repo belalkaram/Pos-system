@@ -204,6 +204,7 @@ export const DateInput = React.forwardRef<HTMLButtonElement, DateInputProps>(fun
           }
         }}
         data-name={name}
+        data-field-trigger="true"
       >
         <span className={`truncate min-w-0 flex-1 ${iso ? '' : 'text-secondary/60'}`}>
           {iso ? formatDisplayDate(iso) : placeholder ?? L.pickDate}
@@ -220,9 +221,9 @@ export const DateInput = React.forwardRef<HTMLButtonElement, DateInputProps>(fun
             style={panelStyle}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={onPanelKeyDown}
-            className="p-3 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary"
+            className="p-2 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary"
           >
-            <div className="flex items-center justify-between gap-1 mb-2">
+            <div className="flex items-center justify-between gap-1 mb-2 px-1">
               <NavButton icon="prev" rtl={rtl} label={L.prevMonth} onClick={() => setView(addMonths(view, -1))} />
               <div className="text-sm font-black text-center truncate">
                 {monthName(locale, view.month)} {view.year}
@@ -356,6 +357,7 @@ export const MonthInput = React.forwardRef<HTMLButtonElement, MonthInputProps>(f
         className={fieldClassName(className)}
         onClick={() => (open ? setOpen(false) : openPanel())}
         data-name={name}
+        data-field-trigger="true"
       >
         <span className={`truncate min-w-0 flex-1 ${ym ? '' : 'text-secondary/60'}`}>{label || placeholder || L.pickMonth}</span>
         <CalendarDays size={14} className="shrink-0 opacity-60" />
@@ -376,9 +378,9 @@ export const MonthInput = React.forwardRef<HTMLButtonElement, MonthInputProps>(f
                 anchorRef.current?.focus();
               }
             }}
-            className="p-3 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary"
+            className="p-2 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary"
           >
-            <div className="flex items-center justify-between gap-1 mb-3">
+            <div className="flex items-center justify-between gap-1 mb-3 px-1">
               <NavButton icon="prev" rtl={rtl} label={L.prevYear} onClick={() => setYear(year - 1)} />
               <div className="text-sm font-black tabular-nums">{year}</div>
               <NavButton icon="next" rtl={rtl} label={L.nextYear} onClick={() => setYear(year + 1)} />
@@ -394,7 +396,7 @@ export const MonthInput = React.forwardRef<HTMLButtonElement, MonthInputProps>(f
                     onClick={() => pick(m)}
                     aria-pressed={selected}
                     className={[
-                      'py-2 px-1 rounded-xl text-xs font-bold truncate transition-colors',
+                      'py-2 px-2.5 rounded-[16px] text-xs font-bold truncate transition-colors',
                       selected ? 'bg-primary text-white shadow-md shadow-primary/30' : 'hover:bg-cardAccent/70',
                       !selected && isNow ? 'ring-1 ring-primary/60 text-primary' : '',
                     ].join(' ')}

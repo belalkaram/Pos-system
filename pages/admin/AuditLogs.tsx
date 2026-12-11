@@ -60,9 +60,9 @@ const AuditLogs: React.FC = () => {
                 <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
                     <div style={{ flex: 1, minWidth: '250px', position: 'relative' }}>
                         <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--sa-text-secondary)' }} />
-                        <input type="text" placeholder="Search actions, details, or users..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} style={{ width: '100%', padding: '12px 14px 12px 44px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', outline: 'none' }} />
+                        <input type="text" placeholder="Search actions, details, or users..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} style={{ width: '100%', padding: '12px 18px 12px 44px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px', outline: 'none' }} />
                     </div>
-                    <Select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ padding: '12px 16px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}>
+                    <Select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ padding: '12px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}>
                         <option value="all">All Types</option>
                         <option value="tenant">Tenant</option>
                         <option value="subscription">Subscription</option>
