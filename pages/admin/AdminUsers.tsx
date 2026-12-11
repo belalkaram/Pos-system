@@ -115,9 +115,9 @@ const AdminUsers: React.FC = () => {
                             <button onClick={() => setIsModalOpen(false)} className="sa-btn sa-btn-ghost" style={{ padding: '8px' }}><X size={20} /></button>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                            <input placeholder="Full Name" style={{ padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
-                            <input type="email" placeholder="Email" style={{ padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
-                            <Select style={{ padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
+                            <input placeholder="Full Name" style={{ padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
+                            <input type="email" placeholder="Email" style={{ padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
+                            <Select style={{ padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
                                 <option value="admin">Admin</option>
                                 <option value="support">Support</option>
                             </Select>

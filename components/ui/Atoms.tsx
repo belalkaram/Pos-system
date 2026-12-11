@@ -45,7 +45,7 @@ export const Button: React.FC<ButtonProps> = ({
 export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', ...props }) => {
   return (
     <input
-      className={`w-full px-3.5 py-2 text-sm bg-background border border-cardAccent rounded-xl text-textPrimary font-bold focus:ring-1 focus:ring-primary/50 outline-none transition-all placeholder:text-secondary/50 ${className}`}
+      className={`w-full px-[18px] py-2.5 text-sm bg-background border border-cardAccent rounded-xl text-textPrimary font-bold focus:ring-1 focus:ring-primary/50 outline-none transition-all placeholder:text-secondary/50 ${className}`}
       {...props}
     />
   );

@@ -81,18 +81,18 @@ html :is(.ps-glass, aside.bg-surface, header.bg-surface, .bg-surface:is(.rounded
     rgba(255, 255, 255, 0.05) 74%, rgba(255, 255, 255, 0.35) 100%);
 }
 
-/* ---- Unified soft border-radius scale across the entire app ---- */
+/* ---- Unified soft squircle border-radius scale (backed by index.css tokens) ---- */
 html .border-cardAccent { border-color: color-mix(in srgb, var(--color-text-primary) 7%, transparent); }
 
-html .rounded-lg  { border-radius: 10px; }
-html .rounded-xl  { border-radius: 12px; }
-html .rounded-2xl { border-radius: 16px; }
-html .rounded-3xl { border-radius: 20px; }
+html .rounded-lg  { border-radius: var(--radius-item, 14px); }
+html .rounded-xl  { border-radius: var(--radius-control, 16px); }
+html .rounded-2xl { border-radius: var(--radius-panel, 24px); }
+html .rounded-3xl { border-radius: var(--radius-card, 28px); }
 
 html input:not([type="checkbox"], [type="radio"]),
 html select,
 html textarea {
-  border-radius: 12px;
+  border-radius: var(--radius-control, 16px);
   border-color: color-mix(in srgb, var(--color-text-primary) 9%, transparent) !important;
 }
 html input:focus,
@@ -100,11 +100,12 @@ html select:focus,
 html textarea:focus { border-color: #FF9F43 !important; }
 
 /* sidebar and top bar float as soft rounded glass panels */
-html aside.bg-surface { border-radius: 20px; margin: 8px; }
-html header.bg-surface { border-radius: 16px; margin: 8px 8px 0; }
+html aside.bg-surface { border-radius: var(--radius-card, 28px); margin: 8px; }
+html header.bg-surface { border-radius: var(--radius-panel, 24px); margin: 8px 8px 0; }
 
-/* modals and floating overlays use consistent 20px corners */
-html .fixed .bg-surface:is(.rounded-2xl, .rounded-3xl) { border-radius: 20px; }
+/* modals and floating overlays use consistent 28px corners */
+html .fixed.inset-0 > .bg-surface,
+html .fixed .bg-surface:is(.rounded-2xl, .rounded-3xl) { border-radius: var(--radius-card, 28px); }
 
 /* receipt / invoice preview must show the whole page */
 html iframe.rounded-lg { border-radius: 6px !important; }

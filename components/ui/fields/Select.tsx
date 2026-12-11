@@ -151,6 +151,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
           if (!e.defaultPrevented) onKeyDown(e);
         }}
         data-name={name}
+        data-field-trigger="true"
       >
         <span className="truncate min-w-0 flex-1">
           {selected ? selected.label : <span className="text-secondary/60">{placeholder ?? '—'}</span>}
@@ -169,9 +170,9 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
             role="listbox"
             style={panelStyle}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-72 overflow-y-auto overflow-x-hidden p-1.5 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary custom-scrollbar"
+            className="max-h-72 overflow-y-auto overflow-x-hidden p-2 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary custom-scrollbar"
           >
-            {items.length === 0 && <div className="px-3.5 py-2.5 text-xs font-bold text-secondary">{emptyText}</div>}
+            {items.length === 0 && <div className="px-4 py-2.5 text-xs font-bold text-secondary">{emptyText}</div>}
             {items.map((o, i) => {
               const isSelected = i === selectedIndex;
               const isActive = i === active;
@@ -186,7 +187,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => commit(i)}
                   className={[
-                    'flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-lg text-sm font-bold select-none transition-colors',
+                    'flex items-center justify-between gap-2.5 px-4 py-2.5 rounded-[16px] text-sm font-bold select-none transition-colors',
                     o.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
                     isActive ? 'bg-cardAccent/70' : '',
                     isSelected ? 'text-primary bg-primary/10' : '',

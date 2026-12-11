@@ -258,7 +258,7 @@ export function fieldClassName(extra: string): string {
   if (!/(^|\s)bg-/.test(c)) parts.push('bg-background');
   if (!/(^|\s)border(\s|$|-)/.test(c)) parts.push('border border-cardAccent');
   if (!/(^|\s)rounded/.test(c)) parts.push('rounded-xl');
-  if (!/(^|\s)(p|px|py|pl|pr|pt|pb|ps|pe)-/.test(c)) parts.push('px-3.5 py-2');
+  if (!/(^|\s)(p|px|py|pl|pr|pt|pb|ps|pe)-/.test(c)) parts.push('px-[18px] py-2.5');
   if (!/(^|\s)text-(textPrimary|white|black|primary|secondary|red|green|emerald|amber|slate|gray|zinc|blue|accent\w*)(\s|\/|$)/.test(c)) {
     parts.push('text-textPrimary');
   }

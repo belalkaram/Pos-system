@@ -21,7 +21,7 @@ interface Props {
   relationOptions?: Record<string, { value: string; label: string }[]>;
 }
 
-const inputCls = 'w-full px-3.5 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold disabled:opacity-60 aria-[invalid=true]:border-red-500/60';
+const inputCls = 'w-full px-[18px] py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold disabled:opacity-60 aria-[invalid=true]:border-red-500/60';
 
 function toInput(f: FieldDef, v: unknown): string | boolean {
   if (f.type === 'boolean') return !!v;
