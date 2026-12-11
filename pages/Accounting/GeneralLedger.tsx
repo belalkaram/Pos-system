@@ -9,6 +9,7 @@ import {
     BookOpen, Search, Calendar, Filter,
     TrendingUp, TrendingDown, DollarSign
 } from 'lucide-react';
+import { Select, DateInput } from '../../components/ui/fields';
 
 interface LedgerEntry {
     id: string;
@@ -117,7 +118,7 @@ const GeneralLedger: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={selectedAccount}
                         onChange={(e) => setSelectedAccount(e.target.value)}
@@ -126,16 +127,14 @@ const GeneralLedger: React.FC = () => {
                         {uniqueAccounts.map(acc => (
                             <option key={acc} value={acc}>{acc}</option>
                         ))}
-                    </select>
+                    </Select>
 
-                    <input
-                        type="date"
+                    <DateInput
                         value={dateFrom}
                         onChange={(e) => setDateFrom(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
-                    <input
-                        type="date"
+                    <DateInput
                         value={dateTo}
                         onChange={(e) => setDateTo(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"

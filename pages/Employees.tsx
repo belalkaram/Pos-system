@@ -1,6 +1,10 @@
 
 import React, { useState } from 'react';
 import { saveEmployeeCredentials } from '../security/authClient';
+import { isWebRuntime } from '../services/web/runtime';
+
+// web: sign-in accounts are server users (Settings → Users & roles); an HR record carries no credentials
+const WEB_ACCOUNTS = isWebRuntime();
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -10,6 +14,8 @@ import {
   LayoutGrid, List
 } from 'lucide-react';
 import { Employee, Loan, AttendanceRecord, UserRole } from '../types';
+import { EmptyState } from '../components/ui/Atoms';
+import { showAlert } from '../store/toastStore';
 
 type Tab = 'list' | 'attendance' | 'loans' | 'payroll';
 
@@ -66,24 +72,24 @@ const Employees: React.FC = () => {
 
   const handleSaveEmployee = async () => {
     if (!formEmployee.nameAr || !formEmployee.role) {
-      alert(language === 'ar' ? 'يرجى إكمال البيانات الأساسية' : 'Please complete basic info');
+      showAlert(language === 'ar' ? 'يرجى إكمال البيانات الأساسية' : 'Please complete basic info');
       return;
     }
 
     // Password is mandatory for new employees; when editing, blank = keep the current one.
-    if (!formEmployee.username || (!isEdit && !formEmployee.password)) {
-      alert(language === 'ar' ? 'يرجى إدخال بيانات الدخول (اسم المستخدم وكلمة المرور)' : 'Please enter login credentials');
+    if (!WEB_ACCOUNTS && (!formEmployee.username || (!isEdit && !formEmployee.password))) {
+      showAlert(language === 'ar' ? 'يرجى إدخال بيانات الدخول (اسم المستخدم وكلمة المرور)' : 'Please enter login credentials');
       return;
     }
 
     // Credentials are hashed in the main process; the employee record never keeps the password.
-    const cred = await saveEmployeeCredentials({
+    const cred = WEB_ACCOUNTS ? { ok: true, keepPlain: false, reason: undefined } : await saveEmployeeCredentials({
       username: formEmployee.username,
       password: formEmployee.password || undefined,
       previousUsername: isEdit ? originalUsername : undefined,
     });
     if (!cred.ok) {
-      alert(cred.reason || 'تعذر حفظ بيانات الدخول');
+      showAlert(cred.reason || 'تعذر حفظ بيانات الدخول');
       return;
     }
     if (!cred.keepPlain) formEmployee.password = '';
@@ -166,7 +172,19 @@ const Employees: React.FC = () => {
         </div>
       </div>
 
-      {activeTab === 'list' && viewMode === 'grid' && (
+        { activeTab === 'list' && employees.length === 0 && (
+          <div className="bg-surface rounded-3xl border border-cardAccent">
+            <EmptyState
+              icon={UserPlus}
+              title={language === 'ar' ? 'لا يوجد موظفون بعد' : 'No employees yet'}
+              description={language === 'ar' ? 'أضف أول موظف لإدارة الصلاحيات والرواتب والحضور' : 'Add your first employee to manage roles, payroll, and attendance'}
+              actionLabel={t('add')}
+              onAction={handleOpenAdd}
+            />
+          </div>
+        )}
+
+      {activeTab === 'list' && employees.length > 0 && viewMode === 'grid' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 animate-in fade-in duration-500">
           {employees.map(emp => {
             const roleInfo = getRoleInfo(emp.role);
@@ -216,75 +234,75 @@ const Employees: React.FC = () => {
         </div>
       )}
 
-      {activeTab === 'list' && viewMode === 'list' && (
-        <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-cardAccent bg-background/50">
-                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الموظف</th>
-                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الوظيفة</th>
-                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الراتب</th>
-                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الهاتف</th>
-                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الحالة</th>
-                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {employees.map(emp => {
-                const roleInfo = getRoleInfo(emp.role);
-                const RoleIcon = roleInfo.icon;
-                return (
-                  <tr key={emp.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                    <td className="p-3">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center font-black text-lg text-primary border border-cardAccent">
-                          {emp.nameEn.charAt(0)}
+        { activeTab === 'list' && employees.length > 0 && viewMode === 'list' && (
+          <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-cardAccent bg-background/50">
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الموظف</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الوظيفة</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الراتب</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الهاتف</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الحالة</th>
+                  <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {employees.map(emp => {
+                  const roleInfo = getRoleInfo(emp.role);
+                  const RoleIcon = roleInfo.icon;
+                  return (
+                    <tr key={emp.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                      <td className="p-3">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center font-black text-lg text-primary border border-cardAccent">
+                            {emp.nameEn.charAt(0)}
+                          </div>
+                          <div>
+                            <p className="font-black text-textPrimary">{language === 'ar' ? emp.nameAr : emp.nameEn}</p>
+                            <p className="text-xs text-secondary">{emp.username}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-black text-textPrimary">{language === 'ar' ? emp.nameAr : emp.nameEn}</p>
-                          <p className="text-xs text-secondary">{emp.username}</p>
+                      </td>
+                      <td className="p-3">
+                        <div
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black"
+                          style={{
+                            backgroundColor: `${roleInfo.color}15`,
+                            color: roleInfo.color,
+                            border: `1px solid ${roleInfo.color}30`
+                          }}
+                        >
+                          <RoleIcon size={14} />
+                          {language === 'ar' ? roleInfo.labelAr : roleInfo.labelEn}
                         </div>
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <div
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black"
-                        style={{
-                          backgroundColor: `${roleInfo.color}15`,
-                          color: roleInfo.color,
-                          border: `1px solid ${roleInfo.color}30`
-                        }}
-                      >
-                        <RoleIcon size={14} />
-                        {language === 'ar' ? roleInfo.labelAr : roleInfo.labelEn}
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <span className="font-black text-textPrimary">{emp.baseSalary.toLocaleString()}</span>
-                      <span className="text-xs text-secondary mr-1">{currency}</span>
-                    </td>
-                    <td className="p-3">
-                      <span className="text-secondary font-bold">{emp.phone || '-'}</span>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-2">
-                        <div className={`w-2 h-2 rounded-full ${emp.status === 'active' ? 'bg-accentGreen' : 'bg-red-500'}`} />
-                        <span className="text-xs font-black text-textPrimary">{emp.status === 'active' ? t('active') : t('inactive')}</span>
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex justify-center gap-2">
-                        <button onClick={() => handleOpenEdit(emp)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
-                        <button onClick={() => deleteEmployee(emp.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      </td>
+                      <td className="p-3">
+                        <span className="font-black text-textPrimary">{emp.baseSalary.toLocaleString()}</span>
+                        <span className="text-xs text-secondary mr-1">{currency}</span>
+                      </td>
+                      <td className="p-3">
+                        <span className="text-secondary font-bold">{emp.phone || '-'}</span>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-2 h-2 rounded-full ${emp.status === 'active' ? 'bg-accentGreen' : 'bg-red-500'}`} />
+                          <span className="text-xs font-black text-textPrimary">{emp.status === 'active' ? t('active') : t('inactive')}</span>
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex justify-center gap-2">
+                          <button onClick={() => handleOpenEdit(emp)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
+                          <button onClick={() => deleteEmployee(emp.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
       {showAddModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
@@ -358,36 +376,43 @@ const Employees: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 bg-primary/5 rounded-3xl border border-primary/20">
-                <h4 className="text-xs font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-4">
-                  <Key size={14} /> بيانات الدخول للنظام (إلزامية)
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المستخدم</label>
-                    <input
-                      className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
-                      value={formEmployee.username}
-                      onChange={e => setFormEmployee({ ...formEmployee, username: e.target.value.toLowerCase().replace(/\s/g, '') })}
-                      placeholder="مثال: ahmed123"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">كلمة المرور</label>
-                    <input
-                      type="password"
-                      className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
-                      value={formEmployee.password}
-                      onChange={e => setFormEmployee({ ...formEmployee, password: e.target.value })}
-                      placeholder={isEdit ? 'اتركه فارغاً للإبقاء على كلمة المرور الحالية' : '8 أحرف على الأقل'}
-                      autoComplete="new-password"
-                    />
-                  </div>
-                </div>
-                <p className="text-xs text-secondary mt-4 text-center">
-                  سيستخدم الموظف هذه البيانات لتسجيل الدخول للنظام بصلاحيات {getRoleInfo(formEmployee.role || 'cashier').labelAr}
+              {WEB_ACCOUNTS ? (
+                <p className="p-4 bg-primary/5 rounded-3xl border border-primary/20 text-xs text-secondary text-center font-bold">
+                  <Key size={14} className="inline ml-1 text-primary" />
+                  حسابات الدخول وصلاحياتها تُدار من: الإعدادات ← المستخدمون والصلاحيات
                 </p>
-              </div>
+              ) : (
+                <div className="p-4 bg-primary/5 rounded-3xl border border-primary/20">
+                  <h4 className="text-xs font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-4">
+                    <Key size={14} /> بيانات الدخول للنظام (إلزامية)
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المستخدم</label>
+                      <input
+                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                        value={formEmployee.username}
+                        onChange={e => setFormEmployee({ ...formEmployee, username: e.target.value.toLowerCase().replace(/\s/g, '') })}
+                        placeholder="مثال: ahmed123"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">كلمة المرور</label>
+                      <input
+                        type="password"
+                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                        value={formEmployee.password}
+                        onChange={e => setFormEmployee({ ...formEmployee, password: e.target.value })}
+                        placeholder={isEdit ? 'اتركه فارغاً للإبقاء على كلمة المرور الحالية' : '8 أحرف على الأقل'}
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-secondary mt-4 text-center">
+                    سيستخدم الموظف هذه البيانات لتسجيل الدخول للنظام بصلاحيات {getRoleInfo(formEmployee.role || 'cashier').labelAr}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="mt-12 flex gap-4">

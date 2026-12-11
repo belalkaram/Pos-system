@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Order, Purchase, TreasuryTransaction, InventoryItem } from '../types';
 import { printTable, printFinancialReport } from '../utils/printService';
+import { DateInput } from '../components/ui/fields';
 
 const Reports: React.FC = () => {
   const { orders, purchases, treasury, inventory, settings } = useData();
@@ -237,8 +238,7 @@ const Reports: React.FC = () => {
           <div className="flex items-center gap-4 bg-background/80 px-6 py-2.5 rounded-2xl border border-white/10 shadow-inner group hover:border-primary/30 transition-all w-full sm:w-auto">
             <div className="flex flex-col">
               <span className="text-xs font-black text-primary uppercase mb-1">من تاريخ</span>
-              <input
-                type="date"
+              <DateInput
                 className="bg-transparent text-sm font-black text-white border-none outline-none focus:ring-0 p-0 cursor-pointer"
                 value={dateRange.start}
                 onChange={e => setDateRange({ ...dateRange, start: e.target.value })}
@@ -247,8 +247,7 @@ const Reports: React.FC = () => {
             <div className="h-8 w-px bg-white/10 mx-2" />
             <div className="flex flex-col">
               <span className="text-xs font-black text-primary uppercase mb-1">إلى تاريخ</span>
-              <input
-                type="date"
+              <DateInput
                 className="bg-transparent text-sm font-black text-white border-none outline-none focus:ring-0 p-0 cursor-pointer"
                 value={dateRange.end}
                 onChange={e => setDateRange({ ...dateRange, end: e.target.value })}

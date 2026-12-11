@@ -124,6 +124,56 @@ html div.bg-surface.rounded-3xl:is(.p-3, .p-4, .p-5):has(table) { padding-block:
 /* receipt / invoice preview must show the whole page */
 html iframe.rounded-lg { border-radius: 6px !important; }
 
+/* ---- Super Admin / Platform Console: clean card radii (16px–20px) instead of 9999px/56px pills ---- */
+html :is(.platform-console, .super-admin-container) .rounded-3xl:not(.__a):not(.__b),
+html :is(.platform-console, .super-admin-container) .fixed .bg-surface:is(.rounded-2xl, .rounded-3xl):not(.__a):not(.__b),
+html :is(.platform-console, .super-admin-container) aside.bg-surface:not(.__a):not(.__b) {
+  border-radius: 20px !important;
+}
+
+html :is(.platform-console, .super-admin-container) .rounded-2xl:not(.__a):not(.__b) {
+  border-radius: 18px !important;
+}
+
+html :is(.platform-console, .super-admin-container) .rounded-xl:not(.__a):not(.__b) {
+  border-radius: 12px !important;
+}
+
+html :is(.platform-console, .super-admin-container) .rounded-lg:not(.__a):not(.__b) {
+  border-radius: 10px !important;
+}
+
+html :is(.platform-console, .super-admin-container) :is(button, a):is(.rounded-lg, .rounded-xl, .rounded-2xl):not(.__a):not(.__b) {
+  border-radius: 12px !important;
+}
+
+html :is(.platform-console, .super-admin-container) input:not([type="checkbox"], [type="radio"]):not(.__a):not(.__b),
+html :is(.platform-console, .super-admin-container) select:not(.__a):not(.__b),
+html :is(.platform-console, .super-admin-container) textarea:not(.__a):not(.__b) {
+  border-radius: 12px !important;
+}
+
+/* Keep comfortable, balanced card & table padding inside Super Admin without 56px corner workarounds */
+html .platform-console aside.bg-surface {
+  margin: 12px;
+}
+
+html .platform-console :is(.rounded-2xl, .rounded-3xl) table tr > :first-child {
+  padding-inline-start: 1rem;
+}
+
+html .platform-console :is(.rounded-2xl, .rounded-3xl) table tr > :last-child {
+  padding-inline-end: 1rem;
+}
+
+html .platform-console div:is(.bg-surface, .bg-background):is(.rounded-2xl, .rounded-3xl):is(.p-3, .p-4, .p-5) {
+  padding-inline: 1.25rem;
+}
+
+html .platform-console div.bg-surface.rounded-3xl:is(.p-3, .p-4, .p-5):has(table) {
+  padding-block: 0;
+}
+
 @media print {
   html body, html .bg-background { background-image: none !important; }
   html .bg-surface { box-shadow: none; backdrop-filter: none; }

@@ -8,6 +8,7 @@ import {
     FileText, TrendingUp, TrendingDown, DollarSign,
     PieChart, BarChart3, Calendar, Download
 } from 'lucide-react';
+import { DateInput } from '../../components/ui/fields';
 
 const FinancialReports: React.FC = () => {
     const { customers, suppliers, orders, purchases, inventory, settings } = useData();
@@ -113,15 +114,13 @@ const FinancialReports: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                    <input
-                        type="date"
+                    <DateInput
                         value={dateRange.from}
                         onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
-                    <input
-                        type="date"
+                    <DateInput
                         value={dateRange.to}
                         onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"

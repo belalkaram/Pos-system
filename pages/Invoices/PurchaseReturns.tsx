@@ -4,6 +4,7 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { RotateCcw, Search, Plus, XCircle } from 'lucide-react';
 import type { PurchaseDoc } from '../../services/business';
+import { Select } from '../../components/ui/fields';
 
 interface PurchaseReturn { id: string; date: string; originalInvoice: string; supplierName: string; items: { itemId: string; name: string; qty: number }[]; total: number; reason: string }
 
@@ -80,10 +81,10 @@ const PurchaseReturns: React.FC = () => {
                 <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90dvh] overflow-y-auto">
                     <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{ar ? 'مرتجع جديد' : 'New Return'}</h3><button onClick={reset} className="text-secondary"><XCircle size={22} /></button></div>
                     <div className="space-y-4">
-                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={purchaseId} onChange={e => { setPurchaseId(e.target.value); setQtys({}); setError(''); }}>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={purchaseId} onChange={e => { setPurchaseId(e.target.value); setQtys({}); setError(''); }}>
                             <option value="">{ar ? 'اختر فاتورة الشراء' : 'Select purchase'}</option>
                             {eligible.map(p => <option key={p.id} value={p.id}>{p.docNumber ?? p.invoiceNumber} — {p.supplierName ?? '-'} — {p.totalAmount.toLocaleString()} {currency}</option>)}
-                        </select>
+                        </Select>
                         {purchase && purchase.items.map(it => {
                             const left = it.quantity - (purchase.returnedQty?.[it.inventoryItemId] ?? 0);
                             return (

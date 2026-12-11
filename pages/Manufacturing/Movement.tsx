@@ -8,6 +8,7 @@ import {
     ArrowRightLeft, Search, Calendar, Package,
     TrendingUp, TrendingDown, Factory
 } from 'lucide-react';
+import { Select, DateInput } from '../../components/ui/fields';
 
 interface ManufacturingMovement {
     id: string;
@@ -119,14 +120,13 @@ const ManufacturingMovement: React.FC = () => {
                         />
                     </div>
 
-                    <input
-                        type="date"
+                    <DateInput
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterType}
                         onChange={(e) => setFilterType(e.target.value)}
@@ -134,7 +134,7 @@ const ManufacturingMovement: React.FC = () => {
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="consumption">{language === 'ar' ? 'استهلاك' : 'Consumption'}</option>
                         <option value="production">{language === 'ar' ? 'إنتاج' : 'Production'}</option>
-                    </select>
+                    </Select>
                 </div>
             </div>
 

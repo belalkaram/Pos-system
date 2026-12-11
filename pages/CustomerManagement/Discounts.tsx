@@ -8,6 +8,9 @@ import {
     Percent, Search, Plus, XCircle, Trash2, Edit3,
     User, Package, DollarSign
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface CustomerDiscount {
     id: string;
@@ -52,7 +55,7 @@ const CustomerDiscounts: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.customerId || formData.discountValue <= 0) {
-            alert(language === 'ar' ? 'يرجى اختيار العميل وإدخال قيمة الخصم' : 'Please select customer and enter discount value');
+            showAlert(language === 'ar' ? 'يرجى اختيار العميل وإدخال قيمة الخصم' : 'Please select customer and enter discount value');
             return;
         }
 
@@ -109,8 +112,8 @@ const CustomerDiscounts: React.FC = () => {
         setFormData({ customerId: '', discountType: 'percentage', discountValue: 0, minPurchase: 0, maxDiscount: 0 });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الخصم؟' : 'Delete this discount?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الخصم؟' : 'Delete this discount?')) {
             saveDiscounts(discounts.filter(d => d.id !== id));
         }
     };
@@ -269,7 +272,7 @@ const CustomerDiscounts: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'العميل' : 'Customer'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.customerId}
                                     onChange={e => setFormData({ ...formData, customerId: e.target.value })}
@@ -278,7 +281,7 @@ const CustomerDiscounts: React.FC = () => {
                                     {customers.map(c => (
                                         <option key={c.id} value={c.id}>{c.name}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
@@ -286,14 +289,14 @@ const CustomerDiscounts: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نوع الخصم' : 'Type'}
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.discountType}
                                         onChange={e => setFormData({ ...formData, discountType: e.target.value as 'percentage' | 'fixed' })}
                                     >
                                         <option value="percentage">{language === 'ar' ? 'نسبة مئوية' : 'Percentage'}</option>
                                         <option value="fixed">{language === 'ar' ? 'مبلغ ثابت' : 'Fixed Amount'}</option>
-                                    </select>
+                                    </Select>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">

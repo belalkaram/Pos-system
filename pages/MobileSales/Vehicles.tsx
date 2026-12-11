@@ -10,6 +10,9 @@ import {
     Car, Search, Plus, XCircle, Trash2, Edit3,
     LayoutGrid, List, User, MapPin, Package
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface Vehicle {
     id: string;
@@ -56,7 +59,7 @@ const Vehicles: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.plateNumber || !formData.model) {
-            alert(language === 'ar' ? 'يرجى إدخال رقم اللوحة والموديل' : 'Please enter plate number and model');
+            showAlert(language === 'ar' ? 'يرجى إدخال رقم اللوحة والموديل' : 'Please enter plate number and model');
             return;
         }
 
@@ -113,13 +116,13 @@ const Vehicles: React.FC = () => {
         setFormData({ plateNumber: '', model: '', driverName: '', status: 'active', notes: '' });
     };
 
-    const handleDelete = (id: string) => {
+    const handleDelete = async (id: string) => {
         const wh = vehicleWarehouseId(id);
         if (inventory.some(i => (i.warehouseQuantities?.[wh] ?? 0) > 0)) {
             addToast('لا يمكن حذف سيارة بها مخزون — أرجع الكميات للمخزن الرئيسي أولاً', 'error');
             return;
         }
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذه السيارة؟' : 'Delete this vehicle?')) {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذه السيارة؟' : 'Delete this vehicle?')) {
             deleteWarehouse(wh);
             saveVehicles(vehicles.filter(v => v.id !== id));
         }
@@ -370,7 +373,7 @@ const Vehicles: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الحالة' : 'Status'}
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.status}
                                     onChange={e => setFormData({ ...formData, status: e.target.value as Vehicle['status'] })}
@@ -378,7 +381,7 @@ const Vehicles: React.FC = () => {
                                     <option value="active">{language === 'ar' ? 'نشطة' : 'Active'}</option>
                                     <option value="inactive">{language === 'ar' ? 'غير نشطة' : 'Inactive'}</option>
                                     <option value="maintenance">{language === 'ar' ? 'في الصيانة' : 'Maintenance'}</option>
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="space-y-2">

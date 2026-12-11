@@ -6,6 +6,7 @@ import { Plus, XCircle, Trash2, Edit, Activity, Warehouse as WarehouseIcon, Arro
 import { InventoryItem } from '../types';
 import { EmptyState, Button, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
+import { Select } from '../components/ui/fields';
 
 const Inventory: React.FC = () => {
     const { inventory, addInventoryItem, editInventoryItem, deleteInventoryItem, settings, warehouses, transferStock } = useData();
@@ -179,7 +180,7 @@ const Inventory: React.FC = () => {
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">وحدة القياس</label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
                                         value={formItem.unit}
                                         onChange={e => setFormItem({ ...formItem, unit: e.target.value })}
@@ -191,7 +192,7 @@ const Inventory: React.FC = () => {
                                         <option value="piece">قطعة (Piece)</option>
                                         <option value="box">كرتونة (Box)</option>
                                         <option value="sack">شوال (Sack)</option>
-                                    </select>
+                                    </Select>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">حد التنبيه (Low Stock Alert)</label>
@@ -250,10 +251,10 @@ const Inventory: React.FC = () => {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">المادة الخام</label>
-                                    <select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
+                                    <Select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
                                         <option value="">اختر المادة...</option>
                                         {inventory.map(i => <option key={i.id} value={i.id}>{i.nameAr}</option>)}
-                                    </select>
+                                    </Select>
                                 </div>
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">الكمية</label>
@@ -264,17 +265,17 @@ const Inventory: React.FC = () => {
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">من موقع</label>
-                                    <select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
+                                    <Select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
                                         <option value="">المصدر</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                                    </select>
+                                    </Select>
                                 </div>
                                 <div className="space-y-3">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">إلى موقع</label>
-                                    <select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
+                                    <Select className="w-full p-3 bg-background border border-cardAccent rounded-3xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
                                         <option value="">الوجهة</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 

@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { Supplier, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
+import { showAlert } from '../../store/toastStore';
+import { Select, DateInput } from '../../components/ui/fields';
 
 const SupplierPayments: React.FC = () => {
     const { suppliers, addTransaction, treasury, settings } = useData();
@@ -53,7 +55,7 @@ const SupplierPayments: React.FC = () => {
     // تسجيل سند صرف
     const handleAddPayment = () => {
         if (!selectedSupplier || formData.amount <= 0) {
-            alert(language === 'ar' ? 'يرجى اختيار المورد وإدخال المبلغ' : 'Please select supplier and enter amount');
+            showAlert(language === 'ar' ? 'يرجى اختيار المورد وإدخال المبلغ' : 'Please select supplier and enter amount');
             return;
         }
 
@@ -269,7 +271,7 @@ const SupplierPayments: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المورد' : 'Supplier'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={selectedSupplier?.id || ''}
                                     onChange={(e) => {
@@ -283,7 +285,7 @@ const SupplierPayments: React.FC = () => {
                                             {s.name} - {language === 'ar' ? 'المستحق:' : 'Due:'} {s.balance.toLocaleString()} {currency}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             {/* الرصيد الحالي */}
@@ -317,7 +319,7 @@ const SupplierPayments: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'طريقة الدفع' : 'Payment Method'}
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.paymentMethod}
                                     onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })}
@@ -325,7 +327,7 @@ const SupplierPayments: React.FC = () => {
                                     <option value="cash">{language === 'ar' ? 'نقداً' : 'Cash'}</option>
                                     <option value="bank">{language === 'ar' ? 'تحويل بنكي' : 'Bank Transfer'}</option>
                                     <option value="check">{language === 'ar' ? 'شيك' : 'Check'}</option>
-                                </select>
+                                </Select>
                             </div>
 
                             {/* التاريخ */}
@@ -333,8 +335,7 @@ const SupplierPayments: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'التاريخ' : 'Date'}
                                 </label>
-                                <input
-                                    type="date"
+                                <DateInput
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.date}
                                     onChange={e => setFormData({ ...formData, date: e.target.value })}

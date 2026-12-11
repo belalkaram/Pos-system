@@ -40,6 +40,9 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   );
 };
 
+/** Current UI language without throwing when no provider is mounted (used by shared UI kits such as the field library). */
+export const useLanguageCode = (): Language => useContext(LanguageContext)?.language ?? 'ar';
+
 export const useLanguage = () => {
   const context = useContext(LanguageContext);
   if (context === undefined) {

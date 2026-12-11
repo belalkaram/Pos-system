@@ -8,6 +8,9 @@ import {
     ClipboardList, Search, Plus, XCircle, Trash2, Edit3,
     Package, Calculator, ChefHat, LayoutGrid, List
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 // Type للوصفة
 interface BOMItem {
@@ -60,13 +63,13 @@ const BOM: React.FC = () => {
     // إضافة وصفة جديدة
     const handleAdd = () => {
         if (!formData.name || !formData.outputItemId) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم الوصفة والمنتج النهائي' : 'Please enter recipe name and output item');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم الوصفة والمنتج النهائي' : 'Please enter recipe name and output item');
             return;
         }
 
         const validIngredients = formData.ingredients.filter(i => i.itemId && i.quantity > 0);
         if (validIngredients.length === 0) {
-            alert(language === 'ar' ? 'يرجى إضافة مكون واحد على الأقل' : 'Please add at least one ingredient');
+            showAlert(language === 'ar' ? 'يرجى إضافة مكون واحد على الأقل' : 'Please add at least one ingredient');
             return;
         }
 
@@ -127,8 +130,8 @@ const BOM: React.FC = () => {
         });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذه الوصفة؟' : 'Delete this recipe?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذه الوصفة؟' : 'Delete this recipe?')) {
             saveRecipes(recipes.filter(r => r.id !== id));
         }
     };
@@ -398,7 +401,7 @@ const BOM: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'المنتج النهائي' : 'Output Product'} *
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                         value={formData.outputItemId}
                                         onChange={e => setFormData({ ...formData, outputItemId: e.target.value })}
@@ -407,7 +410,7 @@ const BOM: React.FC = () => {
                                         {menuItems.map(item => (
                                             <option key={item.id} value={item.id}>{language === 'ar' ? item.nameAr : item.nameEn}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
@@ -436,7 +439,7 @@ const BOM: React.FC = () => {
 
                                 {formData.ingredients.map((ing, index) => (
                                     <div key={index} className="flex gap-3 items-center bg-background p-4 rounded-2xl border border-cardAccent">
-                                        <select
+                                        <Select
                                             className="flex-1 p-3 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold focus:border-primary outline-none transition-colors text-sm"
                                             value={ing.itemId}
                                             onChange={e => updateIngredient(index, 'itemId', e.target.value)}
@@ -445,7 +448,7 @@ const BOM: React.FC = () => {
                                             {inventory.map(item => (
                                                 <option key={item.id} value={item.id}>{item.nameAr}</option>
                                             ))}
-                                        </select>
+                                        </Select>
                                         <input
                                             type="number"
                                             className="w-24 p-3 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold focus:border-primary outline-none transition-colors text-sm text-center"
@@ -453,7 +456,7 @@ const BOM: React.FC = () => {
                                             onChange={e => updateIngredient(index, 'quantity', Number(e.target.value))}
                                             placeholder={language === 'ar' ? 'الكمية' : 'Qty'}
                                         />
-                                        <select
+                                        <Select
                                             className="w-24 p-3 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold focus:border-primary outline-none transition-colors text-sm"
                                             value={ing.unit}
                                             onChange={e => updateIngredient(index, 'unit', e.target.value)}
@@ -463,7 +466,7 @@ const BOM: React.FC = () => {
                                             <option value="g">{language === 'ar' ? 'جرام' : 'g'}</option>
                                             <option value="l">{language === 'ar' ? 'لتر' : 'L'}</option>
                                             <option value="ml">{language === 'ar' ? 'مل' : 'ml'}</option>
-                                        </select>
+                                        </Select>
                                         <button onClick={() => removeIngredient(index)} className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors">
                                             <Trash2 size={18} />
                                         </button>

@@ -1,0 +1,552 @@
+// Schema for the three database tiers. NEVER edit an applied migration — add a new one (checksums enforce it).
+// Money columns are BIGINT minor units (halalas); quantities NUMERIC(14,3).
+import type { Migration } from '../migrate';
+
+export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
+  {
+    id: '0001_init',
+    sql: `
+CREATE TABLE platform_admins (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled')),
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  session_version INT NOT NULL DEFAULT 1,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX platform_admins_email_uq ON platform_admins (lower(email));
+
+CREATE TABLE hubs (
+  vertical TEXT PRIMARY KEY CHECK (vertical IN ('supermarket','restaurant','cafe')),
+  db_name TEXT NOT NULL UNIQUE,
+  server_key TEXT NOT NULL DEFAULT 'main',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','detached')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- login routing only: slug -> vertical. Tenant details live in the vertical hub.
+CREATE TABLE tenant_directory (
+  slug TEXT PRIMARY KEY,
+  tenant_id UUID NOT NULL UNIQUE,
+  vertical TEXT NOT NULL REFERENCES hubs(vertical),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE platform_audit (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  admin_id UUID,
+  action TEXT NOT NULL,
+  entity TEXT,
+  entity_id TEXT,
+  meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ip TEXT
+);
+CREATE INDEX platform_audit_at_idx ON platform_audit (at DESC);
+`,
+  },
+  {
+    // shared rate-limit counters: every API instance sees the same counts (fixed window per key)
+    id: '0002_rate_limits',
+    sql: `
+CREATE TABLE rate_limits (
+  key TEXT PRIMARY KEY,
+  hits INTEGER NOT NULL,
+  reset_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX rate_limits_reset_idx ON rate_limits (reset_at);
+`,
+  },
+  {
+    // two-step sign-in for platform admins (TOTP). Secrets are sealed (AES-GCM), recovery codes are SHA-256 hashes.
+    id: '0003_platform_2fa',
+    sql: `
+ALTER TABLE platform_admins
+  ADD COLUMN totp_secret TEXT,
+  ADD COLUMN totp_pending TEXT,
+  ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN totp_last_step BIGINT,
+  ADD COLUMN recovery_codes JSONB NOT NULL DEFAULT '[]'::jsonb;
+`,
+  },
+];
+
+export const HUB_MIGRATIONS: readonly Migration[] = [
+  {
+    id: '0001_init',
+    sql: `
+CREATE TABLE hub_info (
+  id INT PRIMARY KEY CHECK (id = 1),
+  vertical TEXT NOT NULL CHECK (vertical IN ('supermarket','restaurant','cafe')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE plans (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  modules JSONB,                 -- NULL = all modules
+  limits JSONB NOT NULL,         -- {"maxUsers":5,...}; null value = unlimited
+  price_monthly BIGINT NOT NULL DEFAULT 0 CHECK (price_monthly >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE tenants (
+  id UUID PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('provisioning','trial','active','past_due','suspended','cancelled','failed')),
+  plan_id TEXT NOT NULL REFERENCES plans(id),
+  trial_ends_at TIMESTAMPTZ,
+  owner_name TEXT,
+  owner_email TEXT,
+  phone TEXT,
+  suspended_reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE tenant_databases (
+  tenant_id UUID PRIMARY KEY REFERENCES tenants(id),
+  server_key TEXT NOT NULL DEFAULT 'main',
+  db_name TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('provisioning','ready','failed','archived')),
+  schema_version TEXT,
+  last_error TEXT,
+  -- owner account (username + scrypt hash, never plaintext) kept only until provisioning succeeds, so a failed run can be retried
+  pending_owner JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- super-admin decisions per tenant (enable beyond plan / disable)
+CREATE TABLE tenant_modules (
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  module_id TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL,
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, module_id)
+);
+
+CREATE TABLE hub_audit (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor TEXT,
+  action TEXT NOT NULL,
+  tenant_id UUID,
+  meta JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX hub_audit_tenant_idx ON hub_audit (tenant_id, at DESC);
+`,
+  },
+];
+
+export const TENANT_MIGRATIONS: readonly Migration[] = [
+  {
+    id: '0001_identity',
+    sql: `
+-- who am I: checked on every connection so a misrouted connection can never serve another tenant
+CREATE TABLE tenant_info (
+  id INT PRIMARY KEY CHECK (id = 1),
+  tenant_id UUID NOT NULL,
+  vertical TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE branches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  email TEXT,
+  password_hash TEXT NOT NULL,
+  is_owner BOOLEAN NOT NULL DEFAULT false,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  must_change_password BOOLEAN NOT NULL DEFAULT false,
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  session_version INT NOT NULL DEFAULT 1,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX users_username_uq ON users (lower(username));
+
+CREATE TABLE roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  is_system BOOLEAN NOT NULL DEFAULT false,
+  superuser BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE role_grants (
+  role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  resource TEXT NOT NULL,
+  action TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'all' CHECK (scope IN ('own','branch','all')),
+  PRIMARY KEY (role_id, resource, action)
+);
+
+CREATE TABLE role_field_rules (
+  role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  resource TEXT NOT NULL,
+  field TEXT NOT NULL,
+  access TEXT NOT NULL CHECK (access IN ('hidden','read','write')),
+  PRIMARY KEY (role_id, resource, field)
+);
+
+CREATE TABLE user_roles (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, role_id)
+);
+
+CREATE TABLE user_branches (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  branch_id UUID NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, branch_id)
+);
+
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  user_id UUID,
+  action TEXT NOT NULL,
+  resource TEXT,
+  record_id TEXT,
+  changes JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ip TEXT
+);
+CREATE INDEX audit_log_at_idx ON audit_log (at DESC);
+CREATE INDEX audit_log_record_idx ON audit_log (resource, record_id);
+`,
+  },
+  {
+    id: '0002_master_data',
+    sql: `
+CREATE TABLE customers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT,
+  email TEXT,
+  vat_number TEXT,
+  cr_number TEXT,
+  credit_limit BIGINT NOT NULL DEFAULT 0 CHECK (credit_limit >= 0),
+  type TEXT NOT NULL DEFAULT 'individual',
+  notes TEXT,
+  balance BIGINT NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE INDEX customers_name_idx ON customers (lower(name)) WHERE deleted_at IS NULL;
+
+CREATE TABLE categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  sort_order INT NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  barcode TEXT,
+  category_id UUID REFERENCES categories(id),
+  price BIGINT NOT NULL CHECK (price >= 0),
+  cost_price BIGINT NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
+  tax_rate NUMERIC(5,2) NOT NULL DEFAULT 15,
+  is_weighted BOOLEAN NOT NULL DEFAULT false,
+  min_stock NUMERIC(14,3) NOT NULL DEFAULT 0,
+  stock NUMERIC(14,3) NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX items_barcode_uq ON items (barcode) WHERE barcode IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX items_name_idx ON items (lower(name_ar)) WHERE deleted_at IS NULL;
+`,
+  },
+  {
+    // ADR-0008: transitional store for the legacy screens (DataContext collections + localStorage modules)
+    id: '0003_bridge',
+    sql: `
+CREATE SEQUENCE bridge_rev;
+
+CREATE TABLE bridge_records (
+  collection TEXT NOT NULL,
+  id TEXT NOT NULL,
+  seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  data JSONB NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  client_id TEXT,
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (collection, id)
+);
+CREATE INDEX bridge_records_rev_idx ON bridge_records (rev);
+CREATE INDEX bridge_records_updated_idx ON bridge_records (updated_at);
+
+CREATE TABLE bridge_tombstones (
+  collection TEXT NOT NULL,
+  id TEXT NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  client_id TEXT,
+  deleted_by UUID,
+  deleted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (collection, id)
+);
+CREATE INDEX bridge_tombstones_rev_idx ON bridge_tombstones (rev);
+
+CREATE TABLE bridge_values (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  client_id TEXT,
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE bridge_kv (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  updated_by UUID,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
+  {
+    // The legacy screens' customers live in the typed table: one source of truth for the bridge and /api/data.
+    // bridge_id keeps the legacy id (orders reference it); bridge_data keeps legacy-only fields (address ...).
+    // Every insert/update gets a new bridge_rev so other devices receive it; bridge_client marks the writer.
+    id: '0004_customers_typed',
+    sql: `
+ALTER TABLE customers
+  ADD COLUMN address TEXT,
+  ADD COLUMN bridge_id TEXT,
+  ADD COLUMN bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN bridge_rev BIGINT,
+  ADD COLUMN bridge_client TEXT;
+CREATE UNIQUE INDEX customers_bridge_id_uq ON customers (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX customers_bridge_rev_idx ON customers (bridge_rev);
+
+CREATE FUNCTION bridge_touch() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  NEW.bridge_rev := nextval('bridge_rev');
+  NEW.bridge_client := nullif(current_setting('app.bridge_client', true), '');
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER customers_bridge_touch BEFORE INSERT OR UPDATE ON customers FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+INSERT INTO customers (name, phone, email, address, notes, balance, bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT
+  coalesce(nullif(btrim(data->>'name'), ''), '—'),
+  nullif(btrim(data->>'phone'), ''),
+  nullif(btrim(data->>'email'), ''),
+  nullif(btrim(data->>'address'), ''),
+  nullif(data->>'notes', ''),
+  CASE WHEN (data->>'balance') ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN round((data->>'balance')::numeric * 100)::bigint ELSE 0 END,
+  id, seq, data - 'id' - 'name' - 'phone' - 'email' - 'address' - 'notes' - 'balance', updated_by, updated_at, updated_at
+FROM bridge_records WHERE collection = 'customers';
+DELETE FROM bridge_records WHERE collection = 'customers';
+DELETE FROM bridge_tombstones WHERE collection = 'customers';
+`,
+  },
+  {
+    // categories, suppliers and items move out of bridge_records the same way customers did (0004)
+    id: '0005_catalog_suppliers_typed',
+    sql: `
+ALTER TABLE categories
+  ADD COLUMN bridge_id TEXT,
+  ADD COLUMN bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN bridge_rev BIGINT,
+  ADD COLUMN bridge_client TEXT;
+CREATE UNIQUE INDEX categories_bridge_id_uq ON categories (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX categories_bridge_rev_idx ON categories (bridge_rev);
+CREATE TRIGGER categories_bridge_touch BEFORE INSERT OR UPDATE ON categories FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+INSERT INTO categories (name_ar, name_en, bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT coalesce(nullif(btrim(data->>'nameAr'), ''), nullif(btrim(data->>'name'), ''), '—'),
+       nullif(btrim(data->>'nameEn'), ''),
+       id, seq, data - 'id' - 'nameAr' - 'nameEn', updated_by, updated_at, updated_at
+FROM bridge_records WHERE collection = 'categories';
+
+CREATE TABLE suppliers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT,
+  address TEXT,
+  company_name TEXT,
+  vat_number TEXT,
+  cr_number TEXT,
+  notes TEXT,
+  balance BIGINT NOT NULL DEFAULT 0,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ,
+  bridge_id TEXT,
+  bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  bridge_rev BIGINT,
+  bridge_client TEXT
+);
+CREATE INDEX suppliers_name_idx ON suppliers (lower(name)) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX suppliers_bridge_id_uq ON suppliers (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX suppliers_bridge_rev_idx ON suppliers (bridge_rev);
+CREATE TRIGGER suppliers_bridge_touch BEFORE INSERT OR UPDATE ON suppliers FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+INSERT INTO suppliers (name, phone, address, company_name, notes, balance, bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT
+  coalesce(nullif(btrim(data->>'name'), ''), '—'),
+  nullif(btrim(data->>'phone'), ''),
+  nullif(btrim(data->>'address'), ''),
+  nullif(btrim(data->>'companyName'), ''),
+  nullif(data->>'notes', ''),
+  CASE WHEN (data->>'balance') ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN round((data->>'balance')::numeric * 100)::bigint ELSE 0 END,
+  id, seq, data - 'id' - 'name' - 'phone' - 'address' - 'companyName' - 'notes' - 'balance', updated_by, updated_at, updated_at
+FROM bridge_records WHERE collection = 'suppliers';
+
+ALTER TABLE items ALTER COLUMN price SET DEFAULT 0;
+ALTER TABLE items
+  ADD COLUMN plu TEXT,
+  ADD COLUMN bridge_id TEXT,
+  ADD COLUMN bridge_seq DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN bridge_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN bridge_rev BIGINT,
+  ADD COLUMN bridge_client TEXT;
+CREATE INDEX items_plu_idx ON items (plu) WHERE plu IS NOT NULL AND deleted_at IS NULL;
+CREATE UNIQUE INDEX items_bridge_id_uq ON items (bridge_id) WHERE bridge_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX items_bridge_rev_idx ON items (bridge_rev);
+CREATE TRIGGER items_bridge_touch BEFORE INSERT OR UPDATE ON items FOR EACH ROW EXECUTE FUNCTION bridge_touch();
+
+-- a barcode used twice (allowed by the old screens) stays on the first item; the others keep it legacy-only
+WITH src AS (
+  SELECT r.id, r.seq, r.data, r.updated_by, r.updated_at,
+         nullif(btrim(r.data->>'barcode'), '') AS bc,
+         row_number() OVER (PARTITION BY nullif(btrim(r.data->>'barcode'), '') ORDER BY r.seq, r.id) AS bc_rank,
+         (SELECT c.id FROM categories c WHERE c.bridge_id = r.data->>'categoryId' AND c.deleted_at IS NULL LIMIT 1) AS cat
+  FROM bridge_records r WHERE r.collection = 'menuItems'
+), src2 AS (
+  SELECT s.*, (s.bc IS NOT NULL AND s.bc_rank = 1
+               AND NOT EXISTS (SELECT 1 FROM items i WHERE i.barcode = s.bc AND i.deleted_at IS NULL)) AS bc_ok
+  FROM src s
+)
+INSERT INTO items (name_ar, name_en, price, cost_price, barcode, plu, is_weighted, category_id,
+                   bridge_id, bridge_seq, bridge_data, created_by, created_at, updated_at)
+SELECT
+  coalesce(nullif(btrim(data->>'nameAr'), ''), '—'),
+  nullif(btrim(data->>'nameEn'), ''),
+  CASE WHEN (data->>'basePrice') ~ '^[0-9]+(\\.[0-9]+)?$' THEN round((data->>'basePrice')::numeric * 100)::bigint ELSE 0 END,
+  CASE WHEN (data->>'cost') ~ '^[0-9]+(\\.[0-9]+)?$' THEN round((data->>'cost')::numeric * 100)::bigint ELSE 0 END,
+  CASE WHEN bc_ok THEN bc END,
+  nullif(btrim(data->>'plu'), ''),
+  coalesce(data->'isWeighted' = 'true'::jsonb, false),
+  cat,
+  id, seq,
+  data - 'id' - 'nameAr' - 'nameEn' - 'basePrice' - 'cost' - 'plu' - 'isWeighted'
+       - (CASE WHEN bc_ok THEN 'barcode' ELSE '' END)
+       - (CASE WHEN cat IS NOT NULL THEN 'categoryId' ELSE '' END),
+  updated_by, updated_at, updated_at
+FROM src2;
+
+DELETE FROM bridge_records WHERE collection IN ('categories', 'suppliers', 'menuItems');
+DELETE FROM bridge_tombstones WHERE collection IN ('categories', 'suppliers', 'menuItems');
+`,
+  },
+  {
+    // R7: promotions (all verticals) and expiry batches (supermarkets). Dates are local calendar days (YYYY-MM-DD).
+    id: '0006_promotions_batches',
+    sql: `
+CREATE TABLE promotions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('percent', 'amount', 'buy_get')),
+  value NUMERIC(12,2) CHECK (value IS NULL OR value >= 0),
+  buy_qty INT CHECK (buy_qty IS NULL OR buy_qty >= 1),
+  get_qty INT CHECK (get_qty IS NULL OR get_qty >= 1),
+  item_id UUID REFERENCES items(id),
+  category_id UUID REFERENCES categories(id),
+  starts_on TEXT CHECK (starts_on IS NULL OR starts_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  ends_on TEXT CHECK (ends_on IS NULL OR ends_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE batches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  item_id UUID NOT NULL REFERENCES items(id),
+  batch_no TEXT,
+  expires_on TEXT NOT NULL CHECK (expires_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  received_on TEXT CHECK (received_on IS NULL OR received_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+  quantity NUMERIC(14,3) NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  notes TEXT,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE INDEX batches_expiry_idx ON batches (expires_on) WHERE deleted_at IS NULL;
+`,
+  },
+];

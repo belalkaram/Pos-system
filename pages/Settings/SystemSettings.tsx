@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { Settings, Save, Globe, Palette, Bell, Printer } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
 
 const SystemSettings: React.FC = () => {
     const { language } = useLanguage();
@@ -21,7 +22,7 @@ const SystemSettings: React.FC = () => {
 
     const handleSave = () => {
         updateSettings({ ...settings, ...formData, taxRate: formData.taxRate / 100 });
-        alert(language === 'ar' ? 'تم حفظ الإعدادات' : 'Settings saved');
+        showAlert(language === 'ar' ? 'تم حفظ الإعدادات' : 'Settings saved');
     };
 
     return (

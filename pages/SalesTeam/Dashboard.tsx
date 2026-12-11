@@ -10,6 +10,7 @@ import {
     Users, TrendingUp, DollarSign, Target, Award,
     BarChart3, Calendar, User
 } from 'lucide-react';
+import { EmptyState } from '../../components/ui/Atoms';
 
 interface SalesAgent {
     id: string;
@@ -225,40 +226,53 @@ const SalesTeamDashboard: React.FC = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {agents.map(agent => {
-                            const rate = agent.target > 0 ? (agent.achieved / agent.target) * 100 : 0;
-                            return (
-                                <tr key={agent.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3">
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center font-black text-lg text-primary border border-primary/20">
-                                                {agent.name.charAt(0)}
-                                            </div>
-                                            <div>
-                                                <span className="font-black text-textPrimary block">{agent.name}</span>
-                                                <span className="text-xs text-secondary">{agent.phone}</span>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td className="p-3"><span className="font-bold text-secondary">{agent.target.toLocaleString()} {currency}</span></td>
-                                    <td className="p-3"><span className="font-black text-accentGreen">{agent.achieved.toLocaleString()} {currency}</span></td>
-                                    <td className="p-3 text-center">
-                                        <div className="flex items-center justify-center gap-2">
-                                            <div className="w-20 h-2 bg-cardAccent rounded-full overflow-hidden">
-                                                <div
-                                                    className={`h-full rounded-full ${rate >= 100 ? 'bg-accentGreen' : rate >= 70 ? 'bg-primary' : 'bg-red-500'}`}
-                                                    style={{ width: `${Math.min(rate, 100)}%` }}
-                                                />
-                                            </div>
-                                            <span className={`font-black text-sm ${rate >= 100 ? 'text-accentGreen' : 'text-textPrimary'}`}>
-                                                {rate.toFixed(0)}%
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td className="p-3"><span className="font-black text-primary">{agent.commission.toLocaleString()} {currency}</span></td>
-                                </tr>
-                            );
-                        })}
+                            {
+                                agents.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="p-2">
+                                            <EmptyState
+                                                compact
+                                                icon={Users}
+                                                title={language === 'ar' ? 'لا يوجد مندوبون نشطون بعد' : 'No active sales agents yet'}
+                                                description={language === 'ar' ? 'أضف المندوبين من البيانات الأساسية لمتابعة أدائهم وعمولاتهم' : 'Add sales agents from Basic Data to track their performance'}
+                                            />
+                                        </td>
+                                    </tr>
+                                ) : agents.map(agent => {
+                                    const rate = agent.target > 0 ? (agent.achieved / agent.target) * 100 : 0;
+                                    return (
+                                        <tr key={agent.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                                            <td className="p-3">
+                                                <div className="flex items-center gap-4">
+                                                    <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center font-black text-lg text-primary border border-primary/20">
+                                                        {agent.name.charAt(0)}
+                                                    </div>
+                                                    <div>
+                                                        <span className="font-black text-textPrimary block">{agent.name}</span>
+                                                        <span className="text-xs text-secondary">{agent.phone}</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="p-3"><span className="font-bold text-secondary">{agent.target.toLocaleString()} {currency}</span></td>
+                                            <td className="p-3"><span className="font-black text-accentGreen">{agent.achieved.toLocaleString()} {currency}</span></td>
+                                            <td className="p-3 text-center">
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <div className="w-20 h-2 bg-cardAccent rounded-full overflow-hidden">
+                                                        <div
+                                                            className={`h-full rounded-full ${rate >= 100 ? 'bg-accentGreen' : rate >= 70 ? 'bg-primary' : 'bg-red-500'}`}
+                                                            style={{ width: `${Math.min(rate, 100)}%` }}
+                                                        />
+                                                    </div>
+                                                    <span className={`font-black text-sm ${rate >= 100 ? 'text-accentGreen' : 'text-textPrimary'}`}>
+                                                        {rate.toFixed(0)}%
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td className="p-3"><span className="font-black text-primary">{agent.commission.toLocaleString()} {currency}</span></td>
+                                        </tr>
+                                    );
+                                })
+                            }
                     </tbody>
                 </table>
             </div>

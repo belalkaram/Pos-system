@@ -9,6 +9,8 @@ import {
     Search, LayoutGrid, List, Edit3, Truck, Building, FileText
 } from 'lucide-react';
 import { Supplier } from '../../types';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
 
 const SuppliersSetup: React.FC = () => {
     const { suppliers, addSupplier, updateSupplier, deleteSupplier, settings } = useData();
@@ -35,7 +37,7 @@ const SuppliersSetup: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.name) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم المورد' : 'Please enter supplier name');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم المورد' : 'Please enter supplier name');
             return;
         }
         addSupplier({
@@ -80,8 +82,8 @@ const SuppliersSetup: React.FC = () => {
         setFormData({ name: '', phone: '', address: '', companyName: '', balance: 0 });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا المورد؟' : 'Delete this supplier?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا المورد؟' : 'Delete this supplier?')) {
             deleteSupplier(id);
         }
     };

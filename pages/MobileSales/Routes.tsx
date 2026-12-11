@@ -8,6 +8,9 @@ import {
     MapPin, Search, Plus, XCircle, Trash2, Edit3,
     Car, Users, Calendar, Route
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface SalesRoute {
     id: string;
@@ -59,7 +62,7 @@ const Routes: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.name || !formData.vehicleId) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم الخط واختيار السيارة' : 'Please enter route name and select vehicle');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم الخط واختيار السيارة' : 'Please enter route name and select vehicle');
             return;
         }
 
@@ -120,8 +123,8 @@ const Routes: React.FC = () => {
         setFormData({ name: '', vehicleId: '', dayOfWeek: 0, customerIds: [] });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الخط؟' : 'Delete this route?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الخط؟' : 'Delete this route?')) {
             saveRoutes(routes.filter(r => r.id !== id));
         }
     };
@@ -292,7 +295,7 @@ const Routes: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'السيارة' : 'Vehicle'} *
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.vehicleId}
                                         onChange={e => setFormData({ ...formData, vehicleId: e.target.value })}
@@ -301,13 +304,13 @@ const Routes: React.FC = () => {
                                         {vehicles.map((v: any) => (
                                             <option key={v.id} value={v.id}>{v.plateNumber}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'اليوم' : 'Day'}
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.dayOfWeek}
                                         onChange={e => setFormData({ ...formData, dayOfWeek: Number(e.target.value) })}
@@ -315,7 +318,7 @@ const Routes: React.FC = () => {
                                         {(language === 'ar' ? DAYS : DAYS_EN).map((day, i) => (
                                             <option key={i} value={i}>{day}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 

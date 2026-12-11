@@ -5,6 +5,9 @@ import { useLanguage } from '../context/LanguageContext';
 import { Purchase, PurchaseItem } from '../types';
 import { Plus, Trash2, Truck, XCircle, ShoppingBag, Warehouse as WarehouseIcon, Printer, Eye, FileDown } from 'lucide-react';
 import { printPurchaseInvoice } from '../utils/printService';
+import { showAlert } from '../store/toastStore';
+import { promptDialog } from '../store/dialogStore';
+import { Select } from '../components/ui/fields';
 
 const Purchases: React.FC = () => {
   const { purchases, addPurchase, deletePurchase, inventory, settings, suppliers, warehouses } = useData();
@@ -33,7 +36,7 @@ const Purchases: React.FC = () => {
   const effectiveWarehouseId = warehouseId || warehouses[0]?.id || '';
 
   const handleSave = () => {
-    if (purchaseItems.length === 0) { alert('أضف صنفاً واحداً على الأقل'); return; }
+    if (purchaseItems.length === 0) { showAlert('أضف صنفاً واحداً على الأقل'); return; }
     const total = Math.round(purchaseItems.reduce((s, i) => s + Math.round(i.total * 100), 0)) / 100;
     const res = addPurchase({
       id: Date.now().toString(), supplierId: supplierId || undefined, supplierName: suppliers.find(s => s.id === supplierId)?.name,
@@ -42,17 +45,17 @@ const Purchases: React.FC = () => {
       totalAmount: Math.round(purchaseItems.reduce((s, i) => s + Math.round(i.quantity * i.cost * 100), 0)) / 100,
       paymentMethod,
     });
-    if (!res.ok) { alert(res.message || 'تعذر حفظ الفاتورة'); return; }
+    if (!res.ok) { showAlert(res.message || 'تعذر حفظ الفاتورة'); return; }
     setPurchaseItems([]); setInvoiceNumber(''); setSupplierId('');
     setShowModal(false);
   };
 
   // حذف = إلغاء بسبب (لا حذف فعلي): يعكس المخزون والخزينة وحساب المورد
-  const handleCancel = (id: string) => {
-    const reason = window.prompt('سبب إلغاء الفاتورة (مطلوب):');
+  const handleCancel = async (id: string) => {
+    const reason = await promptDialog('سبب إلغاء الفاتورة (مطلوب):');
     if (!reason || !reason.trim()) return;
     const res = deletePurchase(id, reason.trim());
-    if (!res.ok) alert(res.message || 'تعذر إلغاء الفاتورة');
+    if (!res.ok) showAlert(res.message || 'تعذر إلغاء الفاتورة');
   };
 
   // طباعة فاتورة شراء
@@ -135,10 +138,10 @@ const Purchases: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('supplier')}</label>
-                  <select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
                     <option value="">اختر مورد</option>
                     {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('invoiceNum')}</label>
@@ -149,26 +152,26 @@ const Purchases: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المخزن</label>
-                  <select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={effectiveWarehouseId} onChange={e => setWarehouseId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={effectiveWarehouseId} onChange={e => setWarehouseId(e.target.value)}>
                     {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">طريقة الدفع</label>
-                  <select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
+                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
                     <option value="cash">نقدي (من الخزينة)</option>
                     <option value="credit">آجل (على المورد)</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 
               <div className="bg-background rounded-3xl p-4 border border-white/5 space-y-4">
                 <h4 className="text-xs font-black text-primary uppercase">إضافة صنف للفاتورة</h4>
                 <div className="grid grid-cols-2 gap-4">
-                  <select className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={selectedInventoryId} onChange={e => setSelectedInventoryId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={selectedInventoryId} onChange={e => setSelectedInventoryId(e.target.value)}>
                     <option value="">اختر الصنف</option>
                     {inventory.map(inv => <option key={inv.id} value={inv.id}>{inv.nameAr}</option>)}
-                  </select>
+                  </Select>
                   <div className="flex gap-2">
                     <input type="number" placeholder="الكمية" className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={quantity || ''} onChange={e => setQuantity(Number(e.target.value))} />
                     <input type="number" placeholder="السعر" className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={cost || ''} onChange={e => setCost(Number(e.target.value))} />

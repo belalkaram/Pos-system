@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { Customer, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
+import { showAlert } from '../../store/toastStore';
+import { Select, DateInput } from '../../components/ui/fields';
 
 const CustomerReceipts: React.FC = () => {
     const { customers, addTransaction, treasury, settings } = useData();
@@ -52,7 +54,7 @@ const CustomerReceipts: React.FC = () => {
     // تسجيل سند قبض
     const handleAddReceipt = () => {
         if (!selectedCustomer || formData.amount <= 0) {
-            alert(language === 'ar' ? 'يرجى اختيار العميل وإدخال المبلغ' : 'Please select customer and enter amount');
+            showAlert(language === 'ar' ? 'يرجى اختيار العميل وإدخال المبلغ' : 'Please select customer and enter amount');
             return;
         }
 
@@ -268,7 +270,7 @@ const CustomerReceipts: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'العميل' : 'Customer'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={selectedCustomer?.id || ''}
                                     onChange={(e) => {
@@ -282,7 +284,7 @@ const CustomerReceipts: React.FC = () => {
                                             {c.name} - {language === 'ar' ? 'الرصيد:' : 'Balance:'} {c.balance.toLocaleString()} {currency}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             {/* الرصيد الحالي */}
@@ -316,8 +318,7 @@ const CustomerReceipts: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'التاريخ' : 'Date'}
                                 </label>
-                                <input
-                                    type="date"
+                                <DateInput
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.date}
                                     onChange={e => setFormData({ ...formData, date: e.target.value })}

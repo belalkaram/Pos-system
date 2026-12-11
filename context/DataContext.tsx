@@ -360,6 +360,39 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dbReady, orders.length, purchases.length, treasury.length, stockMovements.length]);
 
+  // Web: merge what other devices changed (cashier ↔ kitchen ↔ back office) every few seconds.
+  useEffect(() => {
+    const ipc = (window as any).ipcRenderer;
+    if (!dbReady || !ipc?.isWeb) return;
+    const setters: Record<string, React.Dispatch<React.SetStateAction<any[]>>> = {
+      categories: setCategories, menuItems: setMenuItems, orders: setOrders, tables: setTables, inventory: setInventory,
+      warehouses: setWarehouses, stockMovements: setStockMovements, customers: setCustomers, suppliers: setSuppliers,
+      treasury: setTreasury, employees: setEmployees, attendance: setAttendance, loans: setLoans, purchases: setPurchases,
+      notifications: setNotifications, shiftHistory: setShiftHistory,
+    };
+    let stopped = false;
+    let busy = false;
+    const tick = async () => {
+      if (busy || document.visibilityState === 'hidden') return;
+      busy = true;
+      try {
+        const ch = await ipc.invoke('db-changes');
+        if (stopped) return;
+        for (const [name, change] of Object.entries(ch.collections ?? {})) {
+          setters[name]?.((prev) => ipc.mergeInto(name, prev, change));
+        }
+        const v = ch.values ?? {};
+        if (v.settings) setSettings({ ...INITIAL_SETTINGS, ...(v.settings as any) });
+        if (typeof v.nextOrderNumber === 'number') setNextOrderNumber((n) => Math.max(n, v.nextOrderNumber as number));
+        if ('activeShift' in v) setActiveShift((v.activeShift as Shift | null) || null);
+      } catch { /* offline for a moment: try again on the next tick */ }
+      finally { busy = false; }
+    };
+    const handle = setInterval(tick, 4000);
+    return () => { stopped = true; clearInterval(handle); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbReady]);
+
   // Flush pending changes when the window is closing / hidden so the last second of work is not lost
   useEffect(() => {
     if (!dbReady) return;

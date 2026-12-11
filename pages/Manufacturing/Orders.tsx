@@ -8,6 +8,9 @@ import {
     ClipboardList, Search, Plus, XCircle, Trash2, Edit3,
     Package, CheckCircle, Clock, AlertCircle, Play, Pause
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface ManufacturingOrder {
     id: string;
@@ -60,7 +63,7 @@ const ManufacturingOrders: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.recipeName || formData.quantity <= 0) {
-            alert(language === 'ar' ? 'يرجى اختيار الوصفة وإدخال الكمية' : 'Please select recipe and enter quantity');
+            showAlert(language === 'ar' ? 'يرجى اختيار الوصفة وإدخال الكمية' : 'Please select recipe and enter quantity');
             return;
         }
 
@@ -84,13 +87,13 @@ const ManufacturingOrders: React.FC = () => {
             // completing consumes raw materials and adds the finished product to inventory
             const order = orders.find(o => o.id === id);
             const recipe = recipes.find((r: any) => r.name === order?.recipeName);
-            if (!order || !recipe) { alert(language === 'ar' ? 'الوصفة غير موجودة' : 'Recipe not found'); return; }
+            if (!order || !recipe) { showAlert(language === 'ar' ? 'الوصفة غير موجودة' : 'Recipe not found'); return; }
             const outName = menuItems.find(m => m.id === recipe.outputItemId)?.nameAr || recipe.name;
             const res = completeProduction({
                 orderId: order.id, outputItemId: recipe.outputItemId, outputName: outName,
                 recipeYield: recipe.outputQuantity || 1, ingredients: recipe.ingredients, quantity: order.quantity,
             });
-            if (!res.ok) { alert(res.message || (language === 'ar' ? 'تعذر إتمام أمر التصنيع' : 'Could not complete order')); return; }
+            if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر إتمام أمر التصنيع' : 'Could not complete order')); return; }
         }
         saveOrders(orders.map(o => {
             if (o.id === id) {
@@ -111,8 +114,8 @@ const ManufacturingOrders: React.FC = () => {
         setFormData({ recipeName: '', quantity: 1, notes: '' });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الأمر؟' : 'Delete this order?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الأمر؟' : 'Delete this order?')) {
             saveOrders(orders.filter(o => o.id !== id));
         }
     };
@@ -169,7 +172,7 @@ const ManufacturingOrders: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
@@ -178,7 +181,7 @@ const ManufacturingOrders: React.FC = () => {
                         <option value="pending">{language === 'ar' ? 'قيد الانتظار' : 'Pending'}</option>
                         <option value="in_progress">{language === 'ar' ? 'قيد التنفيذ' : 'In Progress'}</option>
                         <option value="completed">{language === 'ar' ? 'مكتمل' : 'Completed'}</option>
-                    </select>
+                    </Select>
 
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
@@ -310,7 +313,7 @@ const ManufacturingOrders: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الوصفة' : 'Recipe'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.recipeName}
                                     onChange={e => setFormData({ ...formData, recipeName: e.target.value })}
@@ -319,7 +322,7 @@ const ManufacturingOrders: React.FC = () => {
                                     {recipes.map((r: any) => (
                                         <option key={r.id} value={r.name}>{r.name}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="space-y-2">

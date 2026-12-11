@@ -10,6 +10,7 @@ import {
     Search, DollarSign, User, Calendar, FileSpreadsheet,
     TrendingUp, TrendingDown, Filter, ChevronDown, Printer
 } from 'lucide-react';
+import { Select, DateInput } from '../../components/ui/fields';
 
 const CustomerAccounts: React.FC = () => {
     const { customers, orders, treasury: transactions, settings } = useData();
@@ -134,7 +135,7 @@ const CustomerAccounts: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-background border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary min-w-[200px]"
                         value={selectedCustomerId}
                         onChange={(e) => setSelectedCustomerId(e.target.value)}
@@ -143,17 +144,15 @@ const CustomerAccounts: React.FC = () => {
                         {filteredCustomers.map(c => (
                             <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
-                    </select>
+                    </Select>
 
-                    <input
-                        type="date"
+                    <DateInput
                         placeholder={language === 'ar' ? 'من تاريخ' : 'From'}
                         value={dateFrom}
                         onChange={(e) => setDateFrom(e.target.value)}
                         className="bg-background border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
-                    <input
-                        type="date"
+                    <DateInput
                         placeholder={language === 'ar' ? 'إلى تاريخ' : 'To'}
                         value={dateTo}
                         onChange={(e) => setDateTo(e.target.value)}

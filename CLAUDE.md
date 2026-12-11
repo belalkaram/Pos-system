@@ -9,8 +9,9 @@
 - `npx tsc --noEmit` — فحص الأنواع (الحالي: 0 أخطاء)
 - `npm run build` — بناء Vite
 - `npm run build:exe` — مثبّت ويندوز
-- `npm test` — اختبارات Vitest (تحتاج نسخة Node من better-sqlite3: `npm run rebuild:node`)
-- `npm run rebuild:electron` — قبل `electron:dev`/`build:exe` (ABI الخاص بـ Electron)
+- `npm test` — اختبارات Vitest
+- Electron 45 + better-sqlite3 13 (ملف Node-API جاهز يعمل مع Node وElectron): لا حاجة لإعادة البناء ولا Visual Studio
+- `npm run dev:local` — المنصة كاملة محلياً (Postgres خاص + API + الواجهة)؛ كلمات المرور في `.data/dev.env`
 - `VITE_DEMO_DATA=true npm run dev` — تشغيل ببيانات تجريبية (افتراضياً لا توجد بيانات تجريبية)
 
 ## قواعد التنفيذ (إلزامية)
@@ -24,6 +25,7 @@
 8. **المنطق المالي** (مجاميع، ضريبة، قيود) يُحسب في طبقة خدمات قابلة للاختبار وليس داخل مكوّنات React، وبأرقام صحيحة بالهللة/بدون أخطاء floating point.
 9. **السعودية**: الضريبة 15% وعملة SAR وفاتورة ZATCA المرحلة الأولى كحد أدنى (QR مشفّر TLV). لا تُبقِ قيم مصر (14% / EGP) كإعدادات افتراضية.
 10. **اللغة**: التواصل مع المستخدم بالعربية؛ الكود والتعليقات التقنية بالإنجليزية أو عربي مختصر.
+11. **القوائم والتواريخ**: ممنوع `<select>` أو `<input type="date|month">` أو `<option>` في الكود. استخدم `Select` و`DateInput` و`MonthInput` من `components/ui/fields` (نفس الـ props والقيم). الاختبار `noNativeFields.test.ts` يفشل إذا خالفت ذلك.
 
 ## بنية المشروع
 - `App.tsx` — الـ routes وحماية الأدوار (`ProtectedRoute`)

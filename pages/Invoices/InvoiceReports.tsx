@@ -3,6 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { FileText, Calendar, TrendingUp, TrendingDown, DollarSign, BarChart } from 'lucide-react';
+import { DateInput } from '../../components/ui/fields';
 
 const InvoiceReports: React.FC = () => {
     const { settings } = useData();
@@ -36,9 +37,9 @@ const InvoiceReports: React.FC = () => {
             <div className="flex justify-between items-center flex-wrap gap-4">
                 <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'تقارير الفواتير' : 'Invoice Reports'}</h2>
                 <div className="flex flex-wrap items-center gap-3">
-                    <input type="date" value={dateRange.from} onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                    <DateInput value={dateRange.from} onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
-                    <input type="date" value={dateRange.to} onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                    <DateInput value={dateRange.to} onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
                 </div>
             </div>
 

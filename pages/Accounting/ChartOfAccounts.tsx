@@ -7,6 +7,10 @@ import {
     ClipboardList, Search, Plus, XCircle, Trash2, Edit3,
     ChevronDown, ChevronRight, Folder, FileText, LayoutGrid, List
 } from 'lucide-react';
+import { EmptyState } from '../../components/ui/Atoms';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 // Types للحسابات
 interface Account {
@@ -96,13 +100,13 @@ const ChartOfAccounts: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.code || !formData.nameAr) {
-            alert(language === 'ar' ? 'يرجى إدخال الكود والاسم' : 'Please enter code and name');
+            showAlert(language === 'ar' ? 'يرجى إدخال الكود والاسم' : 'Please enter code and name');
             return;
         }
 
         // التحقق من عدم تكرار الكود
         if (accounts.some(a => a.code === formData.code)) {
-            alert(language === 'ar' ? 'هذا الكود مستخدم مسبقاً' : 'This code is already in use');
+            showAlert(language === 'ar' ? 'هذا الكود مستخدم مسبقاً' : 'This code is already in use');
             return;
         }
 
@@ -163,13 +167,13 @@ const ChartOfAccounts: React.FC = () => {
         setFormData({ code: '', nameAr: '', nameEn: '', type: 'asset', parentId: null });
     };
 
-    const handleDelete = (id: string) => {
+    const handleDelete = async (id: string) => {
         const hasChildren = accounts.some(a => a.parentId === id);
         if (hasChildren) {
-            alert(language === 'ar' ? 'لا يمكن حذف حساب له حسابات فرعية' : 'Cannot delete account with sub-accounts');
+            showAlert(language === 'ar' ? 'لا يمكن حذف حساب له حسابات فرعية' : 'Cannot delete account with sub-accounts');
             return;
         }
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الحساب؟' : 'Delete this account?')) {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الحساب؟' : 'Delete this account?')) {
             saveAccounts(accounts.filter(a => a.id !== id));
         }
     };
@@ -332,7 +336,14 @@ const ChartOfAccounts: React.FC = () => {
             {/* Tree View */}
             {viewMode === 'tree' && (
                 <div className="bg-surface rounded-3xl border border-cardAccent p-4">
-                    {buildTree(null).map(account => renderTreeItem(account))}
+                    {buildTree(null).length === 0 ? (
+                        <EmptyState
+                            compact
+                            icon={ClipboardList}
+                            title={language === 'ar' ? 'لا توجد حسابات مطابقة' : 'No matching accounts'}
+                            description={language === 'ar' ? 'جرّب تعديل البحث أو أضف حساباً جديداً إلى شجرة الحسابات' : 'Try adjusting your search or add a new account'}
+                        />
+                    ) : buildTree(null).map(account => renderTreeItem(account))}
                 </div>
             )}
 
@@ -350,24 +361,37 @@ const ChartOfAccounts: React.FC = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredAccounts.sort((a, b) => a.code.localeCompare(b.code)).map(account => (
-                                <tr key={account.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="font-bold text-secondary">{account.code}</span></td>
-                                    <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? account.nameAr : account.nameEn}</span></td>
-                                    <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
-                                            {getTypeName(account.type)}
-                                        </span>
-                                    </td>
-                                    <td className="p-3 text-center"><span className="font-bold text-secondary">{account.level}</span></td>
-                                    <td className="p-3">
-                                        <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                            <button onClick={() => handleDelete(account.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
+                                {
+                                    filteredAccounts.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={5} className="p-2">
+                                                <EmptyState
+                                                    compact
+                                                    icon={ClipboardList}
+                                                    title={language === 'ar' ? 'لا توجد حسابات مطابقة' : 'No matching accounts'}
+                                                    description={language === 'ar' ? 'جرّب تعديل البحث أو أضف حساباً جديداً إلى شجرة الحسابات' : 'Try adjusting your search or add a new account'}
+                                                />
+                                            </td>
+                                        </tr>
+                                    ) : filteredAccounts.sort((a, b) => a.code.localeCompare(b.code)).map(account => (
+                                        <tr key={account.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                                            <td className="p-3"><span className="font-bold text-secondary">{account.code}</span></td>
+                                            <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? account.nameAr : account.nameEn}</span></td>
+                                            <td className="p-3 text-center">
+                                                <span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
+                                                    {getTypeName(account.type)}
+                                                </span>
+                                            </td>
+                                            <td className="p-3 text-center"><span className="font-bold text-secondary">{account.level}</span></td>
+                                            <td className="p-3">
+                                                <div className="flex justify-center gap-2">
+                                                    <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
+                                                    <button onClick={() => handleDelete(account.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                }
                         </tbody>
                     </table>
                 </div>
@@ -403,7 +427,7 @@ const ChartOfAccounts: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نوع الحساب' : 'Account Type'} *
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.type}
                                         onChange={e => setFormData({ ...formData, type: e.target.value as Account['type'] })}
@@ -413,7 +437,7 @@ const ChartOfAccounts: React.FC = () => {
                                         <option value="equity">{language === 'ar' ? 'حقوق ملكية' : 'Equity'}</option>
                                         <option value="revenue">{language === 'ar' ? 'إيرادات' : 'Revenue'}</option>
                                         <option value="expense">{language === 'ar' ? 'مصروفات' : 'Expense'}</option>
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 
@@ -443,7 +467,7 @@ const ChartOfAccounts: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الحساب الأب' : 'Parent Account'}
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.parentId || ''}
                                     onChange={e => setFormData({ ...formData, parentId: e.target.value || null })}
@@ -452,7 +476,7 @@ const ChartOfAccounts: React.FC = () => {
                                     {accounts.filter(a => a.id !== editingAccount?.id).map(a => (
                                         <option key={a.id} value={a.id}>{a.code} - {language === 'ar' ? a.nameAr : a.nameEn}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <button

@@ -6,7 +6,8 @@ import { CartItem, ProductVariant, ProductAddon, MenuItem } from '../types';
 interface CartState {
   cart: CartItem[];
   heldOrders: { id: string, cart: CartItem[], timestamp: string }[];
-  addToCart: (item: MenuItem, variant: ProductVariant | null, addons: ProductAddon[]) => void;
+  /** quantity defaults to 1; weighted items pass the scale weight in kg */
+  addToCart: (item: MenuItem, variant: ProductVariant | null, addons: ProductAddon[], quantity?: number) => void;
   removeFromCart: (index: number) => void;
   updateQuantity: (index: number, delta: number) => void;
   updateItemNote: (index: number, note: string) => void;
@@ -20,7 +21,8 @@ export const useCartStore = create<CartState>()(
     (set) => ({
       cart: [],
       heldOrders: [],
-      addToCart: (item, variant, addons) => set((state) => {
+      addToCart: (item, variant, addons, quantity = 1) => set((state) => {
+        const qty = Number.isFinite(quantity) && quantity > 0 ? Math.round(quantity * 1000) / 1000 : 1;
         // Variant prices are surcharges over the base price (seed data: small=0, large=+10)
         const itemPrice = item.basePrice + (variant ? variant.price : 0);
         const addonsPrice = addons.reduce((sum, a) => sum + a.price, 0);
@@ -36,14 +38,14 @@ export const useCartStore = create<CartState>()(
           const newCart = [...state.cart];
           newCart[existingIdx] = { 
             ...newCart[existingIdx], 
-            quantity: newCart[existingIdx].quantity + 1 
+            quantity: Math.round((newCart[existingIdx].quantity + qty) * 1000) / 1000
           };
           return { cart: newCart };
         }
 
         const newItem: CartItem = { 
           ...item, 
-          quantity: 1, 
+          quantity: qty,
           notes: '',
           selectedVariant: variant || undefined, 
           selectedAddons: addons, 

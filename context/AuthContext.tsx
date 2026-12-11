@@ -5,7 +5,7 @@ import { AuthBackend, AuthResult, AuthSession, selectBackend } from '../security
 interface AuthContextType {
   isAuthenticated: boolean;
   userRole: UserRole | null;
-  login: (u: string, p: string) => Promise<AuthResult>;
+  login: (u: string, p: string, tenant?: string) => Promise<AuthResult>;
   setupAdmin: (u: string, p: string) => Promise<AuthResult>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<AuthResult>;
   logout: () => void;
@@ -16,6 +16,11 @@ interface AuthContextType {
   mustChangePassword: boolean;
   /** true only for the insecure browser-only demo (no Electron main process). */
   isDemoMode: boolean;
+  /** web app on the API server */
+  isWeb: boolean;
+  /** web: server permissions + modules for this session */
+  access: AuthSession['access'] | null;
+  tenant: AuthSession['tenant'] | null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -58,8 +63,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return r;
   };
 
-  const login = async (u: string, p: string) => {
-    try { return apply(await backend.login(u, p)); } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
+  const login = async (u: string, p: string, tenant?: string) => {
+    try { return apply(await backend.login(u, p, tenant)); } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
   };
   const setupAdmin = async (u: string, p: string) => {
     try { return apply(await backend.setup(u, p)); } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
@@ -67,11 +72,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const changePassword = async (o: string, n: string) => {
     try {
       const r = await backend.changePassword(o, n);
-      if (r.ok) setSession((s) => (s ? { ...s, mustChangePassword: false } : s));
+      // web: the server ended every session of the user and the bridge signed in again -> take the new session
+      if (r.ok && r.session) setSession(r.session);
+      else if (r.ok) setSession((s) => (s ? { ...s, mustChangePassword: false } : s));
+      else if ((r as { code?: string }).code === 'RELOGIN') setSession(null);
       return r;
     } catch { return { ok: false, code: 'INVALID' } as AuthResult; }
   };
-  const logout = () => { setSession(null); backend.logout().catch(() => {}); };
+  const logout = () => {
+    setSession(null);
+    const done = backend.logout().catch(() => {});
+    // web: drop every in-memory trace of the store (contexts, caches) with a clean reload
+    if (backend.isWeb) void done.then(() => { window.location.hash = '#/login'; window.location.reload(); });
+  };
 
   return (
     <AuthContext.Provider value={{
@@ -83,6 +96,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       isLoading, needsSetup,
       mustChangePassword: !!session?.mustChangePassword,
       isDemoMode: backend.isDemo,
+      isWeb: !!backend.isWeb,
+      access: session?.access ?? null,
+      tenant: session?.tenant ?? null,
     }}>
       {children}
     </AuthContext.Provider>

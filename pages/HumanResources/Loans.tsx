@@ -8,6 +8,9 @@ import {
     Banknote, Search, Plus, XCircle, Trash2,
     User, Calendar, DollarSign, CheckCircle
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface Loan {
     id: string;
@@ -53,7 +56,7 @@ const Loans: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.employeeId || formData.amount <= 0 || formData.monthlyInstallment <= 0) {
-            alert(language === 'ar' ? 'يرجى إدخال جميع البيانات' : 'Please fill all fields');
+            showAlert(language === 'ar' ? 'يرجى إدخال جميع البيانات' : 'Please fill all fields');
             return;
         }
 
@@ -73,7 +76,7 @@ const Loans: React.FC = () => {
         };
 
         const posted = postHrCash({ kind: 'loan_issue', id: newLoan.id, employeeName: newLoan.employeeName, amount: newLoan.amount });
-        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل السلفة'); return; }
+        if (!posted.ok) { showAlert(posted.message || 'تعذر تسجيل السلفة'); return; }
         saveLoans([...loans, newLoan]);
         closeModal();
     };
@@ -82,7 +85,7 @@ const Loans: React.FC = () => {
         const loan = loans.find(l => l.id === loanId);
         if (!loan || loan.status !== 'active') return;
         const posted = postHrCash({ kind: 'loan_repay', id: `${loanId}-${loan.payments.length + 1}`, employeeName: loan.employeeName, amount: Math.min(loan.monthlyInstallment, loan.remainingAmount) });
-        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل السداد'); return; }
+        if (!posted.ok) { showAlert(posted.message || 'تعذر تسجيل السداد'); return; }
         saveLoans(loans.map(l => {
             if (l.id === loanId && l.status === 'active') {
                 const paymentAmount = Math.min(l.monthlyInstallment, l.remainingAmount);
@@ -103,8 +106,8 @@ const Loans: React.FC = () => {
         setFormData({ employeeId: '', amount: 0, monthlyInstallment: 0 });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذه السلفة؟' : 'Delete this loan?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذه السلفة؟' : 'Delete this loan?')) {
             saveLoans(loans.filter(l => l.id !== id));
         }
     };
@@ -141,7 +144,7 @@ const Loans: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
@@ -149,7 +152,7 @@ const Loans: React.FC = () => {
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="active">{language === 'ar' ? 'نشطة' : 'Active'}</option>
                         <option value="completed">{language === 'ar' ? 'مكتملة' : 'Completed'}</option>
-                    </select>
+                    </Select>
 
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
@@ -289,7 +292,7 @@ const Loans: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الموظف' : 'Employee'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.employeeId}
                                     onChange={e => setFormData({ ...formData, employeeId: e.target.value })}
@@ -298,7 +301,7 @@ const Loans: React.FC = () => {
                                     {employees.map(e => (
                                         <option key={e.id} value={e.id}>{e.nameAr}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">

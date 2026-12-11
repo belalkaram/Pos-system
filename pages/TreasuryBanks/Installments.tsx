@@ -5,6 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
 import { round2 } from '../../services/money';
 import { CreditCard, Search, Plus, XCircle, Trash2, User, Calendar, DollarSign } from 'lucide-react';
+import { Select } from '../../components/ui/fields';
 
 interface Installment { id: string; customerId: string; customerName: string; totalAmount: number; paidAmount: number; monthlyAmount: number; startDate: string; months: number; status: 'active' | 'completed'; }
 
@@ -101,7 +102,7 @@ const Installments: React.FC = () => {
                 <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5">
                     <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'خطة تقسيط جديدة' : 'New Plan'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                     <div className="space-y-5">
-                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.customerId} onChange={e => setFormData({ ...formData, customerId: e.target.value })}><option value="">{language === 'ar' ? 'اختر العميل' : 'Select Customer'}</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.customerId} onChange={e => setFormData({ ...formData, customerId: e.target.value })}><option value="">{language === 'ar' ? 'اختر العميل' : 'Select Customer'}</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
                         <input type="number" placeholder={language === 'ar' ? 'المبلغ الإجمالي' : 'Total Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.totalAmount || ''} onChange={e => setFormData({ ...formData, totalAmount: Number(e.target.value) })} />
                         <input type="number" placeholder={language === 'ar' ? 'عدد الأقساط' : 'Months'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.months} onChange={e => setFormData({ ...formData, months: Number(e.target.value) })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>

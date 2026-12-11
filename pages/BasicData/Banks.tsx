@@ -8,6 +8,8 @@ import {
     Building2, Search, Plus, XCircle, Trash2, Edit3,
     CreditCard, DollarSign, Grid, List
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
 
 interface Bank {
     id: string;
@@ -53,7 +55,7 @@ const Banks: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.name || !formData.accountNumber) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم البنك ورقم الحساب' : 'Please enter bank name and account number');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم البنك ورقم الحساب' : 'Please enter bank name and account number');
             return;
         }
 
@@ -103,8 +105,8 @@ const Banks: React.FC = () => {
         setFormData({ name: '', accountNumber: '', iban: '', balance: 0, branch: '' });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا البنك؟' : 'Delete this bank?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا البنك؟' : 'Delete this bank?')) {
             saveBanks(banks.filter(b => b.id !== id));
         }
     };

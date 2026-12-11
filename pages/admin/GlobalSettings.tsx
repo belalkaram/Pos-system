@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Save, Globe, Mail, Phone, Shield, Bell, Palette, Clock, ToggleLeft, ToggleRight } from 'lucide-react';
 import { GlobalSettings as GlobalSettingsType } from '../../types/superAdminTypes';
+import { Select } from '../../components/ui/fields';
 
 const mockSettings: GlobalSettingsType = {
     platformName: 'Smart Accountant POS',
@@ -78,13 +79,13 @@ const GlobalSettingsPage: React.FC = () => {
                     <InputField label="Default Trial Days" value={settings.defaultTrialDays} onChange={v => updateSetting('defaultTrialDays', parseInt(v) || 0)} icon={Clock} type="number" />
                     <div style={{ marginBottom: '20px' }}>
                         <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--sa-text-secondary)', marginBottom: '8px' }}>Default Currency</label>
-                        <select value={settings.defaultCurrency} onChange={e => updateSetting('defaultCurrency', e.target.value)} style={{ width: '100%', padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
+                        <Select value={settings.defaultCurrency} onChange={e => updateSetting('defaultCurrency', e.target.value)} style={{ width: '100%', padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
                             <option value="USD">USD ($)</option>
                             <option value="EUR">EUR (€)</option>
                             <option value="SAR">SAR (ر.س)</option>
                             <option value="EGP">EGP (ج.م)</option>
                             <option value="AED">AED (د.إ)</option>
-                        </select>
+                        </Select>
                     </div>
                 </div>
 

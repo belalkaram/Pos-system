@@ -10,6 +10,7 @@ import {
     DollarSign, Search, Calculator, User, Calendar,
     TrendingUp, Percent, FileText
 } from 'lucide-react';
+import { Select, MonthInput } from '../../components/ui/fields';
 
 interface Commission {
     id: string;
@@ -89,14 +90,13 @@ const Commissions: React.FC = () => {
                         />
                     </div>
 
-                    <input
-                        type="month"
+                    <MonthInput
                         value={selectedMonth}
                         onChange={(e) => setSelectedMonth(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
@@ -104,7 +104,7 @@ const Commissions: React.FC = () => {
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="pending">{language === 'ar' ? 'قيد الانتظار' : 'Pending'}</option>
                         <option value="paid">{language === 'ar' ? 'مدفوع' : 'Paid'}</option>
-                    </select>
+                    </Select>
                 </div>
             </div>
 

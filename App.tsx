@@ -1,17 +1,21 @@
 
 import React from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext';
 import { DataProvider } from './context/DataContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { DEMO_MODE } from './seedData';
 import { ToastContainer } from './components/ui/ToastContainer';
+import { DialogContainer } from './components/ui/DialogContainer';
 import Layout from './components/Layout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DocumentViewer } from './components/DocumentViewer';
 import { UserRole } from './types';
 import { ROUTE_GROUPS, ROLE_HOME, isRoleAllowed } from './security/routeGuard';
+import { usePermissions } from './security/usePermissions';
+import { WebSessionGate } from './components/web/WebSessionGate';
+import { isWebRuntime } from './services/web/runtime';
 
 // صفحة الدخول
 import Login from './pages/Login';
@@ -23,6 +27,7 @@ const Presentation = React.lazy(() => import('./pages/Presentation'));
 // ============================================
 // 1. البيانات الأساسية (Basic Data)
 // ============================================
+const PlaceholderPage = React.lazy(() => import('./components/PlaceholderPage'));
 const CustomersSetup = React.lazy(() => import('./pages/BasicData/CustomersSetup'));
 const SuppliersSetup = React.lazy(() => import('./pages/BasicData/SuppliersSetup'));
 const BranchesWarehouses = React.lazy(() => import('./pages/BasicData/BranchesWarehouses'));
@@ -144,6 +149,22 @@ const SystemSettings = React.lazy(() => import('./pages/Settings/SystemSettings'
 const ImportData = React.lazy(() => import('./pages/Settings/ImportData'));
 const AuditLog = React.lazy(() => import('./pages/Settings/AuditLog'));
 const Backup = React.lazy(() => import('./pages/Settings/Backup'));
+// web (multi-tenant API): real users/roles/branches and audit log instead of the desktop screens
+const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'));
+const CustomersWeb = React.lazy(() => import('./pages/BasicData/CustomersWeb'));
+const ItemsWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.ItemsWeb })));
+const CategoriesWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.CategoriesWeb })));
+const PromotionsWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.PromotionsWeb })));
+const ExpiryWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.ExpiryWeb })));
+const SuppliersWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.SuppliersWeb })));
+/** Item card: supermarkets get the typed screen (barcode, scale PLU, weight); restaurants and cafes keep the
+ *  menu card with variants, add-ons, images and recipes. Both write the same items table (migration 0005). */
+const ItemsRoute: React.FC = () => {
+  const { tenant } = useAuth();
+  return isWebRuntime() && tenant?.vertical === 'supermarket' ? <ItemsWeb /> : <Menu />;
+};
+const WebAuditLog = React.lazy(() => import('./pages/Settings/WebAuditLog'));
+const PlatformApp = React.lazy(() => import('./pages/platform/PlatformApp'));
 
 // ============================================
 // Super Admin
@@ -166,7 +187,9 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
-  const { isAuthenticated, userRole, isLoading, mustChangePassword } = useAuth();
+  const { isAuthenticated, userRole, isLoading, mustChangePassword, access, isWeb } = useAuth();
+  const perms = usePermissions();
+  const { pathname } = useLocation();
 
   if (isLoading) {
     return <div className="min-h-dvh flex items-center justify-center bg-background text-secondary font-cairo">...</div>;
@@ -176,15 +199,31 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (!isRoleAllowed(userRole, allowedRoles)) {
+  // web: the server's permissions + enabled modules decide (same engine the API enforces with);
+  // desktop: legacy roles (proved equivalent by tests/platform-legacy.test.ts)
+  if (access) {
+    if (allowedRoles && !perms.canAccessPath(pathname)) {
+      return perms.homePath === pathname ? <NoAccess /> : <Navigate to={perms.homePath} replace />;
+    }
+  } else if (!isRoleAllowed(userRole, allowedRoles)) {
     const home = userRole ? ROLE_HOME[userRole] : '/login';
     return <Navigate to={home} replace />;
   }
 
   // DataProvider loads/saves via IPC, which the main process only allows for a logged-in session.
   // Mounting it here (and not above the router) prevents a pre-login load/save of stale data.
-  return withData ? <DataProvider><Outlet /></DataProvider> : <Outlet />;
+  if (!withData) return <Outlet />;
+  return isWeb
+    ? <WebSessionGate><DataProvider><Outlet /></DataProvider></WebSessionGate>
+    : <DataProvider><Outlet /></DataProvider>;
 };
+
+const NoAccess = () => (
+  <div className="min-h-dvh flex flex-col items-center justify-center gap-3 bg-background text-secondary font-cairo p-6 text-center">
+    <p className="text-white font-black text-lg">لا توجد شاشات متاحة لحسابك</p>
+    <p className="text-sm">اطلب من مدير المتجر منحك الصلاحيات المناسبة.</p>
+  </div>
+);
 
 const App: React.FC = () => {
   return (
@@ -196,6 +235,8 @@ const App: React.FC = () => {
               <React.Suspense fallback={<div className="p-5 text-center text-secondary font-cairo">...</div>}>
               <Routes>
                 <Route path="/login" element={<Login />} />
+                {/* Super Admin console (web): own login + session, outside the store's routes */}
+                <Route path="/platform/*" element={isWebRuntime() ? <PlatformApp /> : <Navigate to="/login" replace />} />
 
                 <Route element={<ProtectedRoute withData />}>
                   {/* Cashier screen: full window, outside the system layout */}
@@ -217,11 +258,11 @@ const App: React.FC = () => {
                     {/* 1. البيانات الأساسية (Basic Data) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.basicData} />}>
-                      <Route path="basic-data/customers" element={<CustomersSetup />} />
-                      <Route path="basic-data/suppliers" element={<SuppliersSetup />} />
+                      <Route path="basic-data/customers" element={isWebRuntime() ? <CustomersWeb /> : <CustomersSetup />} />
+                      <Route path="basic-data/suppliers" element={isWebRuntime() ? <SuppliersWeb /> : <SuppliersSetup />} />
                       <Route path="basic-data/branches" element={<BranchesWarehouses />} />
-                      <Route path="basic-data/categories" element={<Categories />} />
-                      <Route path="basic-data/items" element={<Menu />} />
+                      <Route path="basic-data/categories" element={isWebRuntime() ? <CategoriesWeb /> : <Categories />} />
+                      <Route path="basic-data/items" element={<ItemsRoute />} />
                       <Route path="basic-data/price-lists" element={<PriceLists />} />
                       <Route path="basic-data/banks" element={<Banks />} />
                       <Route path="basic-data/agents" element={<Agents />} />
@@ -269,6 +310,7 @@ const App: React.FC = () => {
                       <Route path="inventory/shortage" element={<StockShortage />} />
                       <Route path="inventory/barcode" element={<PrintBarcode />} />
                       <Route path="inventory/profits" element={<ItemProfits />} />
+                      <Route path="inventory/expiry" element={isWebRuntime() ? <ExpiryWeb /> : <PlaceholderPage titleAr="تواريخ الصلاحية" titleEn="Expiry Dates" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     {/* ======================================== */}
@@ -345,6 +387,7 @@ const App: React.FC = () => {
                       <Route path="pos/tables" element={<Tables />} />
                       <Route path="pos/shifts" element={<Shifts />} />
                       <Route path="pos/reports" element={<Reports />} />
+                      <Route path="pos/promotions" element={isWebRuntime() ? <PromotionsWeb /> : <PlaceholderPage titleAr="العروض والخصومات" titleEn="Promotions" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.kitchen} />}>
@@ -356,10 +399,10 @@ const App: React.FC = () => {
                     {/* 13. الإعدادات (Settings) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.settings} />}>
-                      <Route path="settings/users" element={<UserManagement />} />
+                      <Route path="settings/users" element={isWebRuntime() ? <AccessControl /> : <UserManagement />} />
                       <Route path="settings/system" element={<SystemSettings />} />
                       <Route path="settings/import" element={<ImportData />} />
-                      <Route path="settings/audit" element={<AuditLog />} />
+                      <Route path="settings/audit" element={isWebRuntime() ? <WebAuditLog /> : <AuditLog />} />
                       <Route path="settings/backup" element={<Backup />} />
                     </Route>
 
@@ -418,6 +461,7 @@ const App: React.FC = () => {
               </React.Suspense>
             </Router>
             <ToastContainer />
+            <DialogContainer />
           </>
         </LanguageProvider>
       </AuthProvider>

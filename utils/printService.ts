@@ -4,6 +4,7 @@
 import { AppSettings, Order } from '../types';
 import { escapeHtml as esc } from '../security/escapeHtml';
 import { presentDocument } from './documentViewer';
+import { lineTotal } from '../services/totals';
 
 // أنماط الطباعة المضغوطة (للطباعة في صفحة واحدة)
 const compactPrintStyles = `
@@ -725,7 +726,7 @@ export function printTaxInvoiceA4(options: {
               <td>${esc(language === 'ar' ? item.nameAr : item.nameEn)}${item.selectedVariant ? ` (${esc(item.selectedVariant.nameAr)})` : ''}</td>
               <td>${item.quantity}</td>
               <td>${item.totalItemPrice.toFixed(2)}</td>
-              <td>${(item.totalItemPrice * item.quantity).toFixed(2)}</td>
+              <td>${lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -821,12 +822,18 @@ export function printThermalReceipt(options: {
           ${order.items.map((item: any) => `
             <div class="receipt-item">
               <span>${esc(language === 'ar' ? item.nameAr : item.nameEn)} x${item.quantity}</span>
-              <span>${(item.totalItemPrice * item.quantity).toFixed(2)}</span>
+              <span>${lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</span>
             </div>
           `).join('')}
         </div>
         
         <div class="receipt-totals">
+          ${order.discount > 0 ? `
+            <div class="receipt-total-row">
+              <span>الخصم${order.promotions?.length ? ` (${order.promotions.map((p) => esc(p.name)).join('، ')})` : ''}:</span>
+              <span>-${order.discount.toFixed(2)}</span>
+            </div>
+          ` : ''}
           <div class="receipt-total-row">
             <span>المجموع:</span>
             <span>${order.subtotal.toFixed(2)}</span>

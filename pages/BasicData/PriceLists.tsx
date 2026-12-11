@@ -8,6 +8,8 @@ import {
     Tag, Search, Plus, XCircle, Trash2, Edit3,
     Percent, Package, Grid, List
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
 
 interface PriceList {
     id: string;
@@ -88,7 +90,7 @@ const PriceLists: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.name) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم القائمة' : 'Please enter list name');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم القائمة' : 'Please enter list name');
             return;
         }
 
@@ -133,8 +135,8 @@ const PriceLists: React.FC = () => {
         setFormData({ name: '', description: '', discountPercent: 0 });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذه القائمة؟' : 'Delete this price list?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذه القائمة؟' : 'Delete this price list?')) {
             savePriceLists(priceLists.filter(p => p.id !== id));
         }
     };

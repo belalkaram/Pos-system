@@ -5,12 +5,24 @@ import './styles/fonts';
 import './styles/glass.css'; // glass design trial
 import { DEMO_MODE, loadSeedData } from './seedData';
 import { initKvBridge } from './utils/kvBridge';
+import { installWebRuntime } from './services/web/runtime';
+import { showAlert } from './store/toastStore';
+
+// Route any stray window.alert() through the styled frontend toast system
+if (typeof window !== 'undefined') {
+  window.alert = (message?: unknown) => {
+    showAlert(message === undefined ? '' : String(message));
+  };
+}
+
+// Web app on the API server: must be installed before anything reads window.ipcRenderer.
+const WEB = installWebRuntime();
 
 // Electron only: make SQLite the source of truth for the localStorage-based modules BEFORE anything reads them.
 // (Import existing localStorage once, hydrate from SQLite, then mirror every later write.)
 const initPersistence = async () => {
   const ipc = (window as any).ipcRenderer;
-  if (!ipc) return;
+  if (!ipc || WEB) return; // web: loaded after sign-in by WebSessionGate
   try {
     const h = await initKvBridge(ipc, window.localStorage, Storage.prototype);
     console.log(`✅ kv bridge ready (hydrated ${h.hydrated} keys, migrated ${h.migrated} from localStorage)`);
@@ -21,7 +33,7 @@ const initPersistence = async () => {
 
 // تحميل البيانات التجريبية عند أول مرة يتم فيها تشغيل التطبيق
 const initializeSeedData = () => {
-  if (!DEMO_MODE) return; // production: start with no demo data (enable with VITE_DEMO_DATA=true)
+  if (!DEMO_MODE || WEB) return; // never mix demo data into a real store // production: start with no demo data (enable with VITE_DEMO_DATA=true)
   const isDataLoaded = localStorage.getItem('seed_data_initialized');
 
   if (!isDataLoaded) {

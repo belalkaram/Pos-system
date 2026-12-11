@@ -1,5 +1,5 @@
 import type { AppSettings, CartItem, MenuItem, Order } from '../types';
-import { calculateTotals } from './totals';
+import { calculateTotals, lineTotal } from './totals';
 import { effectiveBasePrice, PricingContext } from './pricing';
 
 /** A mobile-sales vehicle is a warehouse: its stock lives in warehouseQuantities[vehicleWarehouseId(vehicleId)]. */
@@ -27,7 +27,7 @@ export const buildVehicleOrder = (a: {
     const price = a.pricing ? effectiveBasePrice(m.id, m.basePrice, a.pricing) : m.basePrice;
     items.push({ ...m, quantity: l.qty, selectedAddons: [], totalItemPrice: price });
   }
-  const gross = items.reduce((s, i) => s + i.totalItemPrice * i.quantity, 0);
+  const gross = items.reduce((s, i) => s + lineTotal(i.totalItemPrice, i.quantity), 0);
   const t = calculateTotals({ itemsGross: gross, discount: 0, serviceRate: a.settings.serviceRate, applyService: false, taxRate: a.settings.taxRate, pricesIncludeTax: true });
   return {
     ok: true,

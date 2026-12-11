@@ -11,6 +11,8 @@ import {
     Calculator, Search, Car, Calendar, DollarSign,
     CheckCircle, Clock, FileText, Plus, XCircle
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { Select } from '../../components/ui/fields';
 
 interface Settlement {
     id: string;
@@ -78,7 +80,7 @@ const Settlements: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.vehicleId) {
-            alert(language === 'ar' ? 'يرجى اختيار السيارة' : 'Please select vehicle');
+            showAlert(language === 'ar' ? 'يرجى اختيار السيارة' : 'Please select vehicle');
             return;
         }
 
@@ -157,7 +159,7 @@ const Settlements: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
@@ -165,7 +167,7 @@ const Settlements: React.FC = () => {
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="pending">{language === 'ar' ? 'معلق' : 'Pending'}</option>
                         <option value="approved">{language === 'ar' ? 'معتمد' : 'Approved'}</option>
-                    </select>
+                    </Select>
 
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
@@ -304,7 +306,7 @@ const Settlements: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'السيارة' : 'Vehicle'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.vehicleId}
                                     onChange={e => setFormData({ ...formData, vehicleId: e.target.value })}
@@ -313,7 +315,7 @@ const Settlements: React.FC = () => {
                                     {vehicles.map((v: any) => (
                                         <option key={v.id} value={v.id}>{v.plateNumber} - {v.driverName}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">

@@ -26,6 +26,7 @@ export const LOCAL_ONLY_KEYS = new Set([
   'app-theme', 'sidebarCollapsed', 'selectedTableId', 'language',  // UI preferences
   'pos_encryption_key',                                            // device key - never put keys in backups
   'last_backup',                                                   // derived from the backups folder now
+  'smart-pos-cart-storage-v2',                                     // the open cart belongs to this till, not the store
 ]);
 
 export function isKvKey(key: string): boolean {

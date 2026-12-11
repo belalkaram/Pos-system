@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useToastStore } from '../store/toastStore';
 import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
+import { EmptyState } from '../components/ui/Atoms';
+import { Select } from '../components/ui/fields';
 
 const Menu: React.FC = () => {
     const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem, categories, addCategory, settings, inventory } = useData();
@@ -241,98 +243,112 @@ const Menu: React.FC = () => {
                 </div>
             </div>
 
-            {/* Grid View */}
-            {viewMode === 'grid' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                    {menuItems.map((item) => {
-                        const category = categories.find(c => c.id === item.categoryId);
-                        return (
-                            <div key={item.id} className="bg-surface rounded-3xl border border-cardAccent p-4 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
-                                <div className="flex justify-between items-start mb-4 relative z-10">
-                                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white bg-primary/20 shadow-lg">
-                                        <UtensilsCrossed size={20} className="text-primary" />
-                                    </div>
-                                    <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                        <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-primary rounded-xl transition-all"><Edit3 size={16} /></button>
-                                        <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-red-500 rounded-xl transition-all"><Trash2 size={16} /></button>
-                                    </div>
-                                </div>
-                                <div className="relative z-10">
-                                    <h3 className="font-black text-textPrimary text-lg mb-1 truncate">{language === 'ar' ? item.nameAr : item.nameEn}</h3>
-                                    <div className="flex items-center gap-2 mb-4">
-                                        <span className="text-xs font-black text-secondary uppercase tracking-widest bg-background px-2 py-1 rounded-md border border-cardAccent">
-                                            {category ? (language === 'ar' ? category.nameAr : category.nameEn) : 'بدون قسم'}
-                                        </span>
-                                    </div>
-                                    <p className="text-xl font-black text-primary">{item.basePrice} <span className="text-xs text-secondary font-bold">{currency}</span></p>
-                                    <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar">
-                                        {item.variants.length > 0 && <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg border border-accentBlue/20">+{item.variants.length} أحجام</span>}
-                                        {item.addons.length > 0 && <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg border border-accentGreen/20">+{item.addons.length} إضافات</span>}
-                                    </div>
-                                </div>
-                                <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-colors" />
-                            </div>
-                        );
-                    })}
+            {menuItems.length === 0 ? (
+                <div className="bg-surface rounded-3xl border border-cardAccent">
+                    <EmptyState
+                        icon={UtensilsCrossed}
+                        title={language === 'ar' ? 'لا توجد أصناف بعد' : 'No menu items yet'}
+                        description={language === 'ar' ? 'ابدأ بإضافة أول صنف أو استيراد القائمة من ملف إكسيل' : 'Add your first item or import from Excel'}
+                        actionLabel={t('addItem')}
+                        onAction={handleOpenAdd}
+                    />
                 </div>
-            )}
-
-            {/* List View */}
-            {viewMode === 'list' && (
-                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
-                    <table className="w-full">
-                        <thead>
-                            <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الصنف</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">القسم</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">السعر</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الأحجام</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الإضافات</th>
-                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+            ) : (
+                <>
+                    {/* Grid View */}
+                    {viewMode === 'grid' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                             {menuItems.map((item) => {
                                 const category = categories.find(c => c.id === item.categoryId);
                                 return (
-                                    <tr key={item.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                        <td className="p-3">
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
-                                                    <UtensilsCrossed size={16} className="text-primary" />
-                                                </div>
-                                                <span className="font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</span>
+                                    <div key={item.id} className="bg-surface rounded-3xl border border-cardAccent p-4 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
+                                        <div className="flex justify-between items-start mb-4 relative z-10">
+                                            <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white bg-primary/20 shadow-lg">
+                                                <UtensilsCrossed size={20} className="text-primary" />
                                             </div>
-                                        </td>
-                                        <td className="p-3">
-                                            <span className="text-xs font-bold text-secondary">{category ? (language === 'ar' ? category.nameAr : category.nameEn) : '-'}</span>
-                                        </td>
-                                        <td className="p-3">
-                                            <span className="font-black text-primary">{item.basePrice}</span>
-                                            <span className="text-xs text-secondary mr-1">{currency}</span>
-                                        </td>
-                                        <td className="p-3">
-                                            {item.variants.length > 0 ? (
-                                                <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg">{item.variants.length}</span>
-                                            ) : <span className="text-secondary">-</span>}
-                                        </td>
-                                        <td className="p-3">
-                                            {item.addons.length > 0 ? (
-                                                <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg">{item.addons.length}</span>
-                                            ) : <span className="text-secondary">-</span>}
-                                        </td>
-                                        <td className="p-3">
-                                            <div className="flex justify-center gap-2">
-                                                <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
-                                                <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                                                <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-primary rounded-xl transition-all"><Edit3 size={16} /></button>
+                                                <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-red-500 rounded-xl transition-all"><Trash2 size={16} /></button>
                                             </div>
-                                        </td>
-                                    </tr>
+                                        </div>
+                                        <div className="relative z-10">
+                                            <h3 className="font-black text-textPrimary text-lg mb-1 truncate">{language === 'ar' ? item.nameAr : item.nameEn}</h3>
+                                            <div className="flex items-center gap-2 mb-4">
+                                                <span className="text-xs font-black text-secondary uppercase tracking-widest bg-background px-2 py-1 rounded-md border border-cardAccent">
+                                                    {category ? (language === 'ar' ? category.nameAr : category.nameEn) : 'بدون قسم'}
+                                                </span>
+                                            </div>
+                                            <p className="text-xl font-black text-primary">{item.basePrice} <span className="text-xs text-secondary font-bold">{currency}</span></p>
+                                            <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar">
+                                                {item.variants.length > 0 && <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg border border-accentBlue/20">+{item.variants.length} أحجام</span>}
+                                                {item.addons.length > 0 && <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg border border-accentGreen/20">+{item.addons.length} إضافات</span>}
+                                            </div>
+                                        </div>
+                                        <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-colors" />
+                                    </div>
                                 );
                             })}
-                        </tbody>
-                    </table>
-                </div>
+                        </div>
+                    )}
+
+                    {/* List View */}
+                    {viewMode === 'list' && (
+                        <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="border-b border-cardAccent bg-background/50">
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الصنف</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">القسم</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">السعر</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الأحجام</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الإضافات</th>
+                                        <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {menuItems.map((item) => {
+                                        const category = categories.find(c => c.id === item.categoryId);
+                                        return (
+                                            <tr key={item.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                                                <td className="p-3">
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+                                                            <UtensilsCrossed size={16} className="text-primary" />
+                                                        </div>
+                                                        <span className="font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="p-3">
+                                                    <span className="text-xs font-bold text-secondary">{category ? (language === 'ar' ? category.nameAr : category.nameEn) : '-'}</span>
+                                                </td>
+                                                <td className="p-3">
+                                                    <span className="font-black text-primary">{item.basePrice}</span>
+                                                    <span className="text-xs text-secondary mr-1">{currency}</span>
+                                                </td>
+                                                <td className="p-3">
+                                                    {item.variants.length > 0 ? (
+                                                        <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg">{item.variants.length}</span>
+                                                    ) : <span className="text-secondary">-</span>}
+                                                </td>
+                                                <td className="p-3">
+                                                    {item.addons.length > 0 ? (
+                                                        <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg">{item.addons.length}</span>
+                                                    ) : <span className="text-secondary">-</span>}
+                                                </td>
+                                                <td className="p-3">
+                                                    <div className="flex justify-center gap-2">
+                                                        <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
+                                                        <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </>
             )}
 
             {/* Import Modal */}
@@ -451,10 +467,27 @@ const Menu: React.FC = () => {
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('category')}</label>
-                                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
+                                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
                                             {categories.map(c => <option key={c.id} value={c.id}>{language === 'ar' ? c.nameAr : c.nameEn}</option>)}
-                                        </select>
+                                        </Select>
                                     </div>
+                                </div>
+                                {/* retail scanning (R7): plain barcode, scale item code, sold by weight */}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div className="space-y-2">
+                                        <label htmlFor="mi-barcode" className="text-xs font-black text-secondary tracking-widest mr-2">{language === 'ar' ? 'الباركود' : 'Barcode'}</label>
+                                        <input id="mi-barcode" dir="ltr" inputMode="numeric" maxLength={32} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                            value={formData.barcode ?? ''} onChange={e => setFormData({ ...formData, barcode: e.target.value.trim() || undefined })} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label htmlFor="mi-plu" className="text-xs font-black text-secondary tracking-widest mr-2">{language === 'ar' ? 'كود الميزان (PLU)' : 'Scale code (PLU)'}</label>
+                                        <input id="mi-plu" dir="ltr" inputMode="numeric" maxLength={5} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                            value={formData.plu ?? ''} onChange={e => setFormData({ ...formData, plu: e.target.value.replace(/\D/g, '').slice(0, 5) || undefined })} />
+                                    </div>
+                                    <label className="flex items-center gap-2 mt-6 text-sm font-black text-textPrimary">
+                                        <input type="checkbox" className="w-5 h-5 accent-primary" checked={!!formData.isWeighted} onChange={e => setFormData({ ...formData, isWeighted: e.target.checked })} />
+                                        {language === 'ar' ? 'يُباع بالوزن (السعر للكيلو)' : 'Sold by weight (price per kg)'}
+                                    </label>
                                 </div>
 
                                 <div className="bg-background/50 rounded-3xl p-4 border border-cardAccent">
@@ -491,7 +524,7 @@ const Menu: React.FC = () => {
                                 <div className="space-y-3">
                                     {(formData.recipe || []).map((item, idx) => (
                                         <div key={idx} className="flex gap-3 items-center bg-surface p-3 rounded-xl border border-cardAccent">
-                                            <select
+                                            <Select
                                                 className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                 value={item.inventoryItemId}
                                                 onChange={(e) => updateRecipeItem(idx, 'inventoryItemId', e.target.value)}
@@ -500,7 +533,7 @@ const Menu: React.FC = () => {
                                                 {inventory.map(inv => (
                                                     <option key={inv.id} value={inv.id}>{inv.nameAr} ({inv.unit})</option>
                                                 ))}
-                                            </select>
+                                            </Select>
                                             <div className="flex items-center gap-2">
                                                 <input
                                                     type="number"

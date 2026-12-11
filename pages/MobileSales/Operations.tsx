@@ -10,6 +10,7 @@ import {
     ShoppingCart, Search, Calendar, Car, User,
     CheckCircle, Clock, XCircle, MapPin, DollarSign, Plus
 } from 'lucide-react';
+import { Select, DateInput } from '../../components/ui/fields';
 
 interface SalesOperation {
     id: string;
@@ -153,14 +154,13 @@ const Operations: React.FC = () => {
                         />
                     </div>
 
-                    <input
-                        type="date"
+                    <DateInput
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
@@ -169,7 +169,7 @@ const Operations: React.FC = () => {
                         <option value="pending">{language === 'ar' ? 'قيد التوصيل' : 'Pending'}</option>
                         <option value="delivered">{language === 'ar' ? 'تم التسليم' : 'Delivered'}</option>
                         <option value="cancelled">{language === 'ar' ? 'ملغي' : 'Cancelled'}</option>
-                    </select>
+                    </Select>
                 </div>
             </div>
 
@@ -302,24 +302,24 @@ const Operations: React.FC = () => {
                     <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                         <div className="space-y-4">
-                            <select aria-label="السيارة" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
+                            <Select aria-label="السيارة" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
                                 <option value="">اختر السيارة...</option>
                                 {vehicles.map(v => <option key={v.id} value={v.id}>{v.plateNumber} - {v.model}</option>)}
-                            </select>
-                            <select aria-label="العميل" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
+                            </Select>
+                            <Select aria-label="العميل" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
                                 <option value="">عميل نقدي</option>
                                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
+                            </Select>
                             <div className="flex gap-3">
                                 <button onClick={() => setForm({ ...form, paymentMethod: 'cash' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'cash' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>نقدي</button>
                                 <button onClick={() => setForm({ ...form, paymentMethod: 'credit' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'credit' ? 'bg-primary text-background' : 'bg-background border border-cardAccent text-secondary'}`}>آجل</button>
                             </div>
                             {form.lines.map((l, i) => (
                                 <div key={i} className="flex gap-2">
-                                    <select aria-label="الصنف" className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
+                                    <Select aria-label="الصنف" className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
                                         <option value="">الصنف...</option>
                                         {menuItems.map(m => <option key={m.id} value={m.id}>{m.nameAr}</option>)}
-                                    </select>
+                                    </Select>
                                     <input aria-label="الكمية" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
                                     {form.lines.length > 1 && <button onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })} className="text-red-500 px-1"><XCircle size={20} /></button>}
                                 </div>

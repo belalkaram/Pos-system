@@ -14,6 +14,9 @@ import {
     FileText, Search, Plus, XCircle, Trash2, Edit3,
     Calendar, DollarSign, CheckCircle, Eye
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog, promptDialog } from '../../store/dialogStore';
+import { Select, DateInput } from '../../components/ui/fields';
 
 interface JournalEntry {
     id: string;
@@ -78,7 +81,7 @@ const JournalEntries: React.FC = () => {
             );
             assertDateOpen(loadLedger().lock, formData.date);
         } catch (err) {
-            alert((language === 'ar' ? 'القيد مرفوض: ' : 'Entry rejected: ') + (err as Error).message);
+            showAlert((language === 'ar' ? 'القيد مرفوض: ' : 'Entry rejected: ') + (err as Error).message);
             return;
         }
 
@@ -102,17 +105,17 @@ const JournalEntries: React.FC = () => {
         try {
             if (!isBalanced(entry.lines)) throw new Error(language === 'ar' ? 'القيد غير متوازن' : 'Unbalanced');
             assertDateOpen(loadLedger().lock, entry.date);
-        } catch (err) { alert((err as Error).message); return; }
+        } catch (err) { showAlert((err as Error).message); return; }
         saveEntries(entries.map(e => e.id === id ? { ...e, status: 'posted' as const } : e));
     };
 
     // إقفال فترة: قيد إقفال يرحّل الإيرادات/المصروفات للأرباح المحتجزة ثم يُقفل التاريخ فلا يُقبل أي قيد بتاريخ أقدم
-    const closePeriod = () => {
+    const closePeriod = async () => {
         const lg = loadLedger();
-        const through = window.prompt(language === 'ar' ? 'إقفال الفترة حتى تاريخ (YYYY-MM-DD):' : 'Close period through (YYYY-MM-DD):', new Date().toISOString().slice(0, 10));
+        const through = await promptDialog(language === 'ar' ? 'إقفال الفترة حتى تاريخ (YYYY-MM-DD):' : 'Close period through (YYYY-MM-DD):', new Date().toISOString().slice(0, 10));
         if (!through || !/^\d{4}-\d{2}-\d{2}$/.test(through)) return;
-        if (lg.lock.closedThrough && through <= lg.lock.closedThrough) { alert(language === 'ar' ? 'الفترة مقفلة مسبقاً' : 'Already closed'); return; }
-        if (!window.confirm((language === 'ar' ? 'سيتم إقفال كل القيود حتى ' : 'All entries will be locked through ') + through)) return;
+        if (lg.lock.closedThrough && through <= lg.lock.closedThrough) { showAlert(language === 'ar' ? 'الفترة مقفلة مسبقاً' : 'Already closed'); return; }
+        if (!(await confirmDialog((language === 'ar' ? 'سيتم إقفال كل القيود حتى ' : 'All entries will be locked through ') + through))) return;
         const alloc = allocateNumber(loadCounters(), 'journal');
         const closing = buildClosingEntry(lg.accounts, lg.entries, through, { id: `je-${alloc.seq}`, entryNumber: alloc.number });
         const nextEntries = closing ? [...lg.entries, closing] : lg.entries;
@@ -133,13 +136,13 @@ const JournalEntries: React.FC = () => {
         });
     };
 
-    const handleDelete = (id: string) => {
+    const handleDelete = async (id: string) => {
         const entry = entries.find(e => e.id === id);
         if (entry?.status === 'posted') {
-            alert(language === 'ar' ? 'لا يمكن حذف قيد مرحّل' : 'Cannot delete posted entry');
+            showAlert(language === 'ar' ? 'لا يمكن حذف قيد مرحّل' : 'Cannot delete posted entry');
             return;
         }
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا القيد؟' : 'Delete this entry?')) {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا القيد؟' : 'Delete this entry?')) {
             saveEntries(entries.filter(e => e.id !== id));
         }
     };
@@ -196,7 +199,7 @@ const JournalEntries: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
@@ -204,7 +207,7 @@ const JournalEntries: React.FC = () => {
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="draft">{language === 'ar' ? 'مسودة' : 'Draft'}</option>
                         <option value="posted">{language === 'ar' ? 'مرحّل' : 'Posted'}</option>
-                    </select>
+                    </Select>
 
                     <button onClick={closePeriod} className="flex items-center gap-2 bg-surface border border-cardAccent text-textPrimary px-6 py-2.5 rounded-2xl font-black text-sm">{language === 'ar' ? 'إقفال فترة' : 'Close period'}</button>
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
@@ -329,8 +332,7 @@ const JournalEntries: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'التاريخ' : 'Date'}
                                     </label>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.date}
                                         onChange={e => setFormData({ ...formData, date: e.target.value })}
@@ -374,7 +376,7 @@ const JournalEntries: React.FC = () => {
                                             {formData.lines.map((line, index) => (
                                                 <tr key={index} className="border-b border-cardAccent/50">
                                                     <td className="p-2">
-                                                        <select
+                                                        <Select
                                                             className="w-full p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-sm"
                                                             value={line.accountCode}
                                                             onChange={e => {
@@ -390,7 +392,7 @@ const JournalEntries: React.FC = () => {
                                                                     {a.code} - {language === 'ar' ? a.nameAr : a.nameEn}
                                                                 </option>
                                                             ))}
-                                                        </select>
+                                                        </Select>
                                                     </td>
                                                     <td className="p-2">
                                                         <input

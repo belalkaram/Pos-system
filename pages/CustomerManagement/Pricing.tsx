@@ -8,6 +8,9 @@ import {
     Tag, Search, Plus, XCircle, Trash2,
     User, Package, DollarSign
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface CustomerPrice {
     id: string;
@@ -52,7 +55,7 @@ const CustomerPricing: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.customerId || !formData.itemId || formData.customPrice <= 0) {
-            alert(language === 'ar' ? 'يرجى اختيار العميل والصنف وإدخال السعر' : 'Please select customer, item and enter price');
+            showAlert(language === 'ar' ? 'يرجى اختيار العميل والصنف وإدخال السعر' : 'Please select customer, item and enter price');
             return;
         }
 
@@ -88,8 +91,8 @@ const CustomerPricing: React.FC = () => {
         setFormData({ customerId: '', itemId: '', customPrice: 0 });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا السعر؟' : 'Delete this price?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا السعر؟' : 'Delete this price?')) {
             savePrices(prices.filter(p => p.id !== id));
         }
     };
@@ -125,7 +128,7 @@ const CustomerPricing: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={selectedCustomer}
                         onChange={(e) => setSelectedCustomer(e.target.value)}
@@ -134,7 +137,7 @@ const CustomerPricing: React.FC = () => {
                         {customers.map(c => (
                             <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
-                    </select>
+                    </Select>
 
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
@@ -254,7 +257,7 @@ const CustomerPricing: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'العميل' : 'Customer'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.customerId}
                                     onChange={e => setFormData({ ...formData, customerId: e.target.value })}
@@ -263,14 +266,14 @@ const CustomerPricing: React.FC = () => {
                                     {customers.map(c => (
                                         <option key={c.id} value={c.id}>{c.name}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الصنف' : 'Item'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.itemId}
                                     onChange={e => {
@@ -282,7 +285,7 @@ const CustomerPricing: React.FC = () => {
                                     {inventory.map(item => (
                                         <option key={item.id} value={item.id}>{item.nameAr} ({item.basePrice} {currency})</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="space-y-2">

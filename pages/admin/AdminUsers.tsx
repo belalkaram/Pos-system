@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, Shield, Mail, Key, ToggleLeft, ToggleRight, X, Check } from 'lucide-react';
+import { Select } from '../../components/ui/fields';
 
 interface AdminUser {
     id: string;
@@ -116,10 +117,10 @@ const AdminUsers: React.FC = () => {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                             <input placeholder="Full Name" style={{ padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
                             <input type="email" placeholder="Email" style={{ padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
-                            <select style={{ padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
+                            <Select style={{ padding: '14px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
                                 <option value="admin">Admin</option>
                                 <option value="support">Support</option>
-                            </select>
+                            </Select>
                             <button className="sa-btn sa-btn-primary" style={{ marginTop: '8px' }}><Plus size={18} /> Create Admin</button>
                         </div>
                     </div>

@@ -9,6 +9,9 @@ import {
     Target, Search, Plus, XCircle, Trash2, Edit3,
     Calendar, TrendingUp, User
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { MonthInput } from '../../components/ui/fields';
 
 interface SalesTarget {
     id: string;
@@ -57,7 +60,7 @@ const SalesTargets: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.agentName || formData.targetAmount <= 0) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم المندوب والهدف' : 'Please enter agent name and target');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم المندوب والهدف' : 'Please enter agent name and target');
             return;
         }
 
@@ -105,8 +108,8 @@ const SalesTargets: React.FC = () => {
         setFormData({ agentName: '', month: new Date().toISOString().slice(0, 7), targetAmount: 0, notes: '' });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الهدف؟' : 'Delete this target?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الهدف؟' : 'Delete this target?')) {
             saveTargets(targets.filter(t => t.id !== id));
         }
     };
@@ -136,8 +139,7 @@ const SalesTargets: React.FC = () => {
                         />
                     </div>
 
-                    <input
-                        type="month"
+                    <MonthInput
                         value={selectedMonth}
                         onChange={(e) => setSelectedMonth(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
@@ -280,8 +282,7 @@ const SalesTargets: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الشهر' : 'Month'}
                                     </label>
-                                    <input
-                                        type="month"
+                                    <MonthInput
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.month}
                                         onChange={e => setFormData({ ...formData, month: e.target.value })}

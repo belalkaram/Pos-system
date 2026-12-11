@@ -15,6 +15,9 @@ import { Modal } from '../components/ui/Modal';
 import { downloadXlsx, recordsToRows } from '../utils/spreadsheet';
 import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
+import { showAlert } from '../store/toastStore';
+import { promptDialog } from '../store/dialogStore';
+import { DateInput } from '../components/ui/fields';
 
 const Sales: React.FC = () => {
     const { orders, settings, updateOrderStatus } = useData();
@@ -77,11 +80,11 @@ const Sales: React.FC = () => {
     };
 
     // إلغاء فاتورة = حالة ملغاة بسبب + عكس المخزون والخزينة والقيد (لا حذف فعلي)
-    const handleCancelOrder = (order: Order) => {
-        const reason = window.prompt('سبب إلغاء الفاتورة (مطلوب):');
+    const handleCancelOrder = async (order: Order) => {
+        const reason = await promptDialog('سبب إلغاء الفاتورة (مطلوب):');
         if (!reason || !reason.trim()) return;
         const res = updateOrderStatus(order.id, 'cancelled', reason.trim());
-        if (!res.ok) alert(res.message || 'تعذر إلغاء الفاتورة');
+        if (!res.ok) showAlert(res.message || 'تعذر إلغاء الفاتورة');
     };
 
     const resetFilters = () => {
@@ -170,8 +173,7 @@ const Sales: React.FC = () => {
                         {/* Dates */}
                         <div className="space-y-2">
                             <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
-                            <Input
-                                type="date"
+                            <DateInput
                                 className="h-12"
                                 value={dateFrom}
                                 onChange={(e) => setDateFrom(e.target.value)}
@@ -179,8 +181,7 @@ const Sales: React.FC = () => {
                         </div>
                         <div className="space-y-2">
                             <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
-                            <Input
-                                type="date"
+                            <DateInput
                                 className="h-12"
                                 value={dateTo}
                                 onChange={(e) => setDateTo(e.target.value)}

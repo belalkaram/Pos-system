@@ -2,6 +2,7 @@
 // happen in the main process). The demo backend exists ONLY for plain-browser
 // hosting (Vite dev in a normal browser / Vercel preview) and is NOT secure.
 import type { Employee, UserRole } from '../types';
+import type { PermissionSet } from '../core/permissions/engine';
 
 export interface AuthSession {
   username: string;
@@ -9,6 +10,10 @@ export interface AuthSession {
   displayName: string;
   employee: Employee | null;
   mustChangePassword: boolean;
+  /** web: permissions + enabled modules from the server (/api/me). Absent = legacy role mapping. */
+  access?: { permissions: PermissionSet; modules: string[]; roles?: string[] };
+  /** web: the store this session belongs to */
+  tenant?: { id: string; name: string; slug: string; vertical: string; posMode: string; status: string };
 }
 export type AuthResult =
   | { ok: true; session?: AuthSession }
@@ -16,23 +21,26 @@ export type AuthResult =
 
 export interface AuthBackend {
   isDemo: boolean;
+  /** web app on the API server (store code + server session) */
+  isWeb?: boolean;
   status(): Promise<{ needsSetup: boolean }>;
   session(): Promise<AuthSession | null>;
-  login(username: string, password: string): Promise<AuthResult>;
+  login(username: string, password: string, tenant?: string): Promise<AuthResult>;
   setup(username: string, password: string): Promise<AuthResult>;
   logout(): Promise<void>;
   changePassword(oldPassword: string, newPassword: string): Promise<AuthResult>;
 }
 
-type Bridge = { invoke: (channel: string, ...args: any[]) => Promise<any> };
+type Bridge = { invoke: (channel: string, ...args: any[]) => Promise<any>; isWeb?: boolean };
 const getBridge = (): Bridge | undefined => (typeof window !== 'undefined' ? (window as any).ipcRenderer : undefined);
 
 export function createElectronBackend(bridge: Bridge): AuthBackend {
   return {
     isDemo: false,
+    isWeb: !!bridge.isWeb,
     status: () => bridge.invoke('auth-status'),
     session: async () => (await bridge.invoke('auth-session')).session ?? null,
-    login: (username, password) => bridge.invoke('auth-login', { username, password }),
+    login: (username, password, tenant) => bridge.invoke('auth-login', { username, password, tenant }),
     setup: (username, password) => bridge.invoke('auth-setup', { username, password }),
     logout: async () => { await bridge.invoke('auth-logout'); },
     changePassword: (oldPassword, newPassword) => bridge.invoke('auth-change-password', { oldPassword, newPassword }),
@@ -138,6 +146,9 @@ export const AUTH_ERRORS: Record<string, string> = {
   SETUP_REQUIRED: 'يجب إعداد حساب المدير أولاً',
   ALREADY_SETUP: 'تم إعداد النظام مسبقاً',
   NO_BRIDGE: 'تعذر الاتصال بالنواة الآمنة للتطبيق',
+  NETWORK: 'تعذر الاتصال بالخادم؛ تحقق من الاتصال بالإنترنت',
+  RATE_LIMITED: 'محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً',
+  TENANT_REQUIRED: 'أدخل رمز المتجر',
 };
 
 /**

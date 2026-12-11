@@ -3,6 +3,8 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ClipboardList, Plus, Search, XCircle, CheckCircle } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { Select } from '../../components/ui/fields';
 
 interface StockOrder { id: string; date: string; type: 'add' | 'issue' | 'transfer'; items: { itemId: string; itemName: string; qty: number }[]; status: 'pending' | 'approved'; notes?: string; }
 
@@ -28,12 +30,12 @@ const StockOrders: React.FC = () => {
     const approve = (id: string) => {
         const order = orders.find(o => o.id === id);
         if (!order || order.status === 'approved') return;
-        if (order.type === 'transfer') { alert(language === 'ar' ? 'استخدم "نقل مخزون" من شاشة أرصدة المخزن لتحويل الكميات بين المخازن' : 'Use stock transfer from the balances screen'); return; }
+        if (order.type === 'transfer') { showAlert(language === 'ar' ? 'استخدم "نقل مخزون" من شاشة أرصدة المخزن لتحويل الكميات بين المخازن' : 'Use stock transfer from the balances screen'); return; }
         const res = adjustStock(order.items.map(it => ({
             id: order.id, itemId: it.itemId, delta: order.type === 'add' ? it.qty : -it.qty,
             reason: order.type === 'add' ? 'إذن إضافة مخزون' : 'إذن صرف مخزون',
         })));
-        if (!res.ok) { alert(res.message || 'تعذر اعتماد الإذن'); return; }
+        if (!res.ok) { showAlert(res.message || 'تعذر اعتماد الإذن'); return; }
         save(orders.map(o => o.id === id ? { ...o, status: 'approved' } : o));
     };
 
@@ -81,8 +83,8 @@ const StockOrders: React.FC = () => {
                 <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5">
                     <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'إذن جديد' : 'New Order'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                     <div className="space-y-4">
-                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value as any })}><option value="add">{language === 'ar' ? 'إذن إضافة' : 'Add'}</option><option value="issue">{language === 'ar' ? 'إذن صرف' : 'Issue'}</option><option value="transfer">{language === 'ar' ? 'إذن تحويل' : 'Transfer'}</option></select>
-                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.itemId} onChange={e => setFormData({ ...formData, itemId: e.target.value })}><option value="">{language === 'ar' ? 'اختر الصنف' : 'Select Item'}</option>{inventory.map(i => <option key={i.id} value={i.id}>{language === 'ar' ? i.nameAr : i.nameEn}</option>)}</select>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value as any })}><option value="add">{language === 'ar' ? 'إذن إضافة' : 'Add'}</option><option value="issue">{language === 'ar' ? 'إذن صرف' : 'Issue'}</option><option value="transfer">{language === 'ar' ? 'إذن تحويل' : 'Transfer'}</option></Select>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.itemId} onChange={e => setFormData({ ...formData, itemId: e.target.value })}><option value="">{language === 'ar' ? 'اختر الصنف' : 'Select Item'}</option>{inventory.map(i => <option key={i.id} value={i.id}>{language === 'ar' ? i.nameAr : i.nameEn}</option>)}</Select>
                         <input type="number" placeholder={language === 'ar' ? 'الكمية' : 'Quantity'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.qty || ''} onChange={e => setFormData({ ...formData, qty: Number(e.target.value) })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
                     </div>

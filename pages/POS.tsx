@@ -22,11 +22,16 @@ import {
     Settings2, Trash2, PauseCircle, PlayCircle, MessageSquare,
     Coins, DoorOpen, FileText, Menu as MenuIcon, X, Sun, Moon, LogOut,
     LayoutDashboard, History, ChefHat, Receipt, BarChart3, Delete,
-    Coffee, CupSoda, Pizza, Sandwich, CakeSlice, Salad, Beef
+    Coffee, CupSoda, Pizza, Sandwich, CakeSlice, Salad, Beef, ScanBarcode
 } from 'lucide-react';
 import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
 import { repriceCart, customerDiscountAmount, PricingContext } from '../services/pricing';
+import { lineTotal } from '../services/totals';
+import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
+import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
+import { fromMinor, toMinor } from '../services/money';
+import { Select } from '../components/ui/fields';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -97,6 +102,9 @@ const POS: React.FC = () => {
     const [selectedVar, setSelectedVar] = useState<ProductVariant | null>(null);
     const [selectedAds, setSelectedAds] = useState<ProductAddon[]>([]);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
+    // retail scanning (R7): typed/scanned code in the bar, or a hardware scanner anywhere on the screen
+    const [scanText, setScanText] = useState('');
+    const scanDetector = useRef(createScanDetector());
     const [showHeldModal, setShowHeldModal] = useState(false);
     const [lastOrder, setLastOrder] = useState<Order | null>(null);
 
@@ -110,9 +118,13 @@ const POS: React.FC = () => {
         customerDiscounts: readList('customer_discounts'),
     }), [customerId, priceListId, cart]);
     const pricedCart = useMemo(() => repriceCart(cart, pricingCtx), [cart, pricingCtx]);
-    const itemsGross = pricedCart.reduce((n, i) => n + i.totalItemPrice * i.quantity, 0);
+    const itemsGross = pricedCart.reduce((n, i) => n + lineTotal(i.totalItemPrice, i.quantity), 0);
     const customerDiscount = customerDiscountAmount(itemsGross, customerId || undefined, pricingCtx.customerDiscounts);
-    const { subtotal, serviceCharge, tax, total } = useCartCalculation(pricedCart, settings, orderType, customerDiscount);
+    const promotions = useActivePromotions();
+    const promo = useCartPromotions(pricedCart, promotions);
+    // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
+    const orderDiscount = fromMinor(Math.min(toMinor(itemsGross), toMinor(customerDiscount) + toMinor(promo.discount)));
+    const { subtotal, serviceCharge, tax, total } = useCartCalculation(pricedCart, settings, orderType, orderDiscount);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
     const tender = cashTender(cashReceived, total);
     const receivedNum = tender.received;
@@ -134,6 +146,29 @@ const POS: React.FC = () => {
         if (!activeShift && userRole !== 'admin') return;
         if (e.key === 'F1') finalizeOrder('cash'); else handleHold();
     };
+    const handleScan = (code: string) => {
+        const r = resolveScan(code, menuItems, settings.scaleBarcode ?? DEFAULT_SCALE_CONFIG);
+        if (r.ok === false) { addToast((r as { message: string }).message, 'error'); return false; }
+        const { item, quantity, source } = r as { item: MenuItem; quantity: number; source: string };
+        if (source !== 'scale' && (item.variants.length > 0 || item.addons.length > 0)) { handleProductClick(item); return true; }
+        addToCart(item, null, [], quantity);
+        if (source === 'scale') addToast(`${language === 'ar' ? item.nameAr : item.nameEn}: ${quantity.toFixed(3)} كغ`, 'success');
+        return true;
+    };
+    const scanner = useRef<(e: KeyboardEvent) => void>(() => {});
+    scanner.current = (e: KeyboardEvent) => {
+        const el = e.target as HTMLElement | null;
+        // typing in a field (other than the scan bar, which submits itself) or a dialog open: not a scan
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        if (documentOpen || showMenu || showHeldModal || showShiftModal || showSuccessModal || noteModal.show || selectionModal.show) return;
+        const code = scanDetector.current(e.key, e.timeStamp || performance.now());
+        if (code) { e.preventDefault(); handleScan(code); }
+    };
+    useEffect(() => {
+        const onScanKey = (e: KeyboardEvent) => scanner.current(e);
+        window.addEventListener('keydown', onScanKey);
+        return () => window.removeEventListener('keydown', onScanKey);
+    }, []);
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => shortcuts.current(e);
         window.addEventListener('keydown', onKey);
@@ -201,7 +236,8 @@ const POS: React.FC = () => {
             id: nextOrderNumber.toString(),
             items: [...pricedCart],
             subtotal,
-            discount: customerDiscount,
+            discount: orderDiscount,
+            promotions: promo.applied.length ? promo.applied : undefined,
             customerId: customerId || undefined,
             serviceCharge,
             tax,
@@ -259,10 +295,13 @@ const POS: React.FC = () => {
     };
 
     const filteredItems = useMemo(() => {
+        const q = scanText.trim().toLowerCase();
         return menuItems.filter(item => {
-            return selectedCategoryId === 'all' || item.categoryId === selectedCategoryId;
+            if (selectedCategoryId !== 'all' && item.categoryId !== selectedCategoryId) return false;
+            if (!q) return true;
+            return item.nameAr.toLowerCase().includes(q) || item.nameEn.toLowerCase().includes(q) || (item.barcode ?? '').startsWith(q) || item.plu === q;
         });
-    }, [menuItems, selectedCategoryId]);
+    }, [menuItems, selectedCategoryId, scanText]);
 
     const pressKey = (key: string) => {
         if (key === 'exact') { setCashReceived(total.toFixed(2)); setCashIsPreset(true); return; }
@@ -310,6 +349,12 @@ const POS: React.FC = () => {
                         <h1 className="font-black text-base truncate">{language === 'ar' ? settings.restaurantNameAr : settings.restaurantNameEn}</h1>
                         <p className="text-xs font-bold truncate" style={{ color: 'var(--pos-muted)' }}>{user}</p>
                     </div>
+                    <form role="search" className="pos-scan" onSubmit={(e) => { e.preventDefault(); if (scanText.trim() && handleScan(scanText.trim())) setScanText(''); }}>
+                        <label htmlFor="pos-scan" className="sr-only">باركود أو بحث</label>
+                        <ScanBarcode size={16} aria-hidden />
+                        <input id="pos-scan" value={scanText} onChange={(e) => setScanText(e.target.value)} placeholder="باركود / بحث" autoComplete="off" dir="auto"
+                            onKeyDown={(e) => { if (e.key === 'Escape') setScanText(''); }} />
+                    </form>
                     <button className={`pos-pill ${isCompactView ? 'is-on' : ''}`} aria-label="عرض مصغر" aria-pressed={isCompactView} onClick={() => setIsCompactView(!isCompactView)}><LayoutGrid size={18} /></button>
                     <button className="pos-pill" aria-label="تغيير المظهر" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
                     <button className="pos-pill" onClick={() => setShowHeldModal(true)}>
@@ -374,19 +419,19 @@ const POS: React.FC = () => {
 
                 <div className="pos-row">
                     {orderType === 'dine-in' && (
-                        <select aria-label="الطاولة" className="pos-field" value={selectedTableId || ''} onChange={e => setSelectedTableId(e.target.value)}>
+                        <Select aria-label="الطاولة" className="pos-field" value={selectedTableId || ''} onChange={e => setSelectedTableId(e.target.value)}>
                             <option value="">اختر الطاولة</option>
                             {tables.map(table => <option key={table.id} value={table.id} disabled={table.status === 'occupied'}>{table.name}</option>)}
-                        </select>
+                        </Select>
                     )}
-                    <select aria-label="العميل" className="pos-field" value={customerId} onChange={e => setCustomerId(e.target.value)}>
+                    <Select aria-label="العميل" className="pos-field" value={customerId} onChange={e => setCustomerId(e.target.value)}>
                         <option value="">عميل نقدي</option>
                         {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                    <select aria-label="قائمة الأسعار" className="pos-field" value={priceListId} onChange={e => setPriceListId(e.target.value)}>
+                    </Select>
+                    <Select aria-label="قائمة الأسعار" className="pos-field" value={priceListId} onChange={e => setPriceListId(e.target.value)}>
                         <option value="">السعر العادي</option>
                         {readList<any>('price_lists').filter(l => l.isActive !== false).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </select>
+                    </Select>
                 </div>
 
                 <div className="pos-lines custom-scrollbar">
@@ -401,7 +446,7 @@ const POS: React.FC = () => {
                                     <small>{[item.selectedVariant?.nameAr, ...item.selectedAddons.map(a => a.nameAr), item.notes].filter(Boolean).join(' · ')}</small>
                                 )}
                             </div>
-                            <span className="text-sm font-black">{(item.totalItemPrice * item.quantity).toFixed(2)}</span>
+                            <span className="text-sm font-black">{lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</span>
                             <button className="pos-round" aria-label="ملاحظة" onClick={() => setNoteModal({ show: true, index: idx, value: item.notes || '' })}><MessageSquare size={14} /></button>
                             <button className="pos-round" aria-label="حذف" onClick={() => removeFromCart(idx)}><Trash2 size={14} /></button>
                         </div>
@@ -413,6 +458,7 @@ const POS: React.FC = () => {
                         <span className="font-black text-sm">الإجمالي ({currency})</span>
                         <small>شامل ضريبة {tax.toFixed(2)}{serviceCharge > 0 && ` · خدمة ${serviceCharge.toFixed(2)}`}</small>
                         {customerDiscount > 0 && <small>خصم العميل -{customerDiscount.toFixed(2)}</small>}
+                        {promo.applied.map((a) => <small key={a.promotionId} className="pos-promo">{a.name} -{a.amount.toFixed(2)}</small>)}
                     </div>
                     <strong>{total.toFixed(2)}</strong>
                 </div>

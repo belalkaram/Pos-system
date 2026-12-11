@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateTotals } from './totals';
+import { calculateTotals, lineTotal } from './totals';
 import { toMinor, fromMinor, round2, mulBp } from './money';
 
 describe('money', () => {
@@ -48,5 +48,20 @@ describe('calculateTotals', () => {
   });
   it('exclusive prices add VAT on top', () => {
     expect(calculateTotals({ itemsGross: 100, taxRate: 0.15, pricesIncludeTax: false })).toMatchObject({ subtotal: 100, tax: 15, total: 115 });
+  });
+});
+
+describe('lineTotal (weighted lines)', () => {
+  it('rounds each line to the halala, as printed', () => {
+    expect(lineTotal(7.95, 0.84)).toBe(6.68);   // 6.678
+    expect(lineTotal(7.95, 1)).toBe(7.95);
+    expect(lineTotal(12.5, 3)).toBe(37.5);
+    expect(lineTotal(0.1, 3)).toBe(0.3);        // no floating point drift
+    expect(lineTotal(19.99, 0.333)).toBe(6.66); // 6.65667
+  });
+  it('the sum of rounded lines equals what the receipt shows', () => {
+    const lines = [[7.95, 0.84], [3.25, 1.237], [1.1, 3]] as const;
+    const receipt = lines.map(([p, q]) => lineTotal(p, q).toFixed(2)).reduce((s, v) => s + Number(v), 0);
+    expect(lines.reduce((s, [p, q]) => s + lineTotal(p, q), 0)).toBeCloseTo(receipt, 10);
   });
 });
