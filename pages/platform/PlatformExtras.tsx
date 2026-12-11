@@ -8,6 +8,8 @@ import { useAsync } from '../../components/dynamic/useAsync';
 import { useToastStore } from '../../store/toastStore';
 import { ApiError } from '../../services/web/apiClient';
 import { platformApi, type PlatformAdmin, type TenantDetail } from '../../services/web/platformApi';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 export const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
 export const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
@@ -103,7 +105,7 @@ export const TenantAdminActions: React.FC<{ d: TenantDetail; busy: boolean; onCh
   const [dialog, setDialog] = useState<'edit' | 'password' | 'trial' | null>(null);
   const { addToast } = useToastStore();
   const cancel = async () => {
-    if (!window.confirm(`إلغاء اشتراك «${d.name}»؟ لن يتمكن مستخدموه من الدخول. تبقى بياناته محفوظة ويمكن إعادة التفعيل لاحقاً.`)) return;
+    if (!(await confirmDialog(`إلغاء اشتراك «${d.name}»؟ لن يتمكن مستخدموه من الدخول. تبقى بياناته محفوظة ويمكن إعادة التفعيل لاحقاً.`))) return;
     try { await platformApi.setStatus(d.id, 'cancelled', 'إلغاء من مدير المنصة'); addToast('تم إلغاء الاشتراك', 'success'); onChanged(); } catch (e) { addToast(errText(e), 'error'); }
   };
   return (
@@ -224,9 +226,9 @@ const ExtendTrialDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSave
         <form id="trial-ext" onSubmit={submit} noValidate className="space-y-2">
           <FormError e={e} />
           <label htmlFor="tr-days" className="text-xs font-black text-secondary">عدد الأيام</label>
-          <select id="tr-days" className={inputCls} value={days} onChange={(ev) => setDays(ev.target.value)}>
+          <Select id="tr-days" className={inputCls} value={days} onChange={(ev) => setDays(ev.target.value)}>
             {[3, 7, 14, 30, 60, 90].map((n) => <option key={n} value={n}>{n} يوم</option>)}
-          </select>
+          </Select>
           <Err e={e} k="days" />
         </form>
       </Modal.Body>
@@ -241,11 +243,11 @@ export const PlatformAdminsPage: React.FC<{ myEmail: string }> = ({ myEmail }) =
   const admins = useAsync(() => platformApi.admins(), []);
   const [adding, setAdding] = useState(false);
   const toggle = async (a: PlatformAdmin) => {
-    if (a.isActive && !window.confirm(`إيقاف ${a.name}؟ ستنتهي جلساته فوراً.`)) return;
+    if (a.isActive && !(await confirmDialog(`إيقاف ${a.name}؟ ستنتهي جلساته فوراً.`))) return;
     try { await platformApi.setAdminActive(a.id, !a.isActive); admins.reload(); } catch (e) { addToast(errText(e), 'error'); }
   };
   const reset2fa = async (a: PlatformAdmin) => {
-    if (!window.confirm(`إلغاء التحقق بخطوتين لـ ${a.name}؟ استخدمه فقط إذا فقد هاتفه ورموز الاسترداد. ستنتهي جلساته، ويدخل بكلمة المرور ثم يفعّله من جديد.`)) return;
+    if (!(await confirmDialog(`إلغاء التحقق بخطوتين لـ ${a.name}؟ استخدمه فقط إذا فقد هاتفه ورموز الاسترداد. ستنتهي جلساته، ويدخل بكلمة المرور ثم يفعّله من جديد.`))) return;
     try { await platformApi.resetAdminTwoFactor(a.id); addToast('تم إلغاء التحقق بخطوتين للمشرف', 'success'); admins.reload(); } catch (e) { addToast(errText(e), 'error'); }
   };
   const columns: Column<PlatformAdmin>[] = [

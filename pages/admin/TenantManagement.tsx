@@ -5,6 +5,7 @@ import {
     LogIn, Download, AlertTriangle, CheckCircle2
 } from 'lucide-react';
 import { Tenant, TenantStatus } from '../../types/superAdminTypes';
+import { Select } from '../../components/ui/fields';
 
 // Mock Data - Extended Tenants
 const mockTenants: Tenant[] = [
@@ -134,7 +135,7 @@ const TenantManagement: React.FC = () => {
                     </div>
 
                     {/* Status Filter */}
-                    <select
+                    <Select
                         value={statusFilter}
                         onChange={e => setStatusFilter(e.target.value as TenantStatus | 'all')}
                         style={{ padding: '12px 16px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}
@@ -144,10 +145,10 @@ const TenantManagement: React.FC = () => {
                         <option value="trial">Trial</option>
                         <option value="suspended">Suspended</option>
                         <option value="expired">Expired</option>
-                    </select>
+                    </Select>
 
                     {/* Plan Filter */}
-                    <select
+                    <Select
                         value={planFilter}
                         onChange={e => setPlanFilter(e.target.value)}
                         style={{ padding: '12px 16px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}
@@ -156,7 +157,7 @@ const TenantManagement: React.FC = () => {
                         <option value="basic">Basic</option>
                         <option value="pro">Pro</option>
                         <option value="enterprise">Enterprise</option>
-                    </select>
+                    </Select>
 
                     {/* Export */}
                     <button className="sa-btn sa-btn-ghost">

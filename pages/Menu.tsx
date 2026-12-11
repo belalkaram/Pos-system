@@ -13,6 +13,7 @@ import {
 import { useToastStore } from '../store/toastStore';
 import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
 import { EmptyState } from '../components/ui/Atoms';
+import { Select } from '../components/ui/fields';
 
 const Menu: React.FC = () => {
     const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem, categories, addCategory, settings, inventory } = useData();
@@ -466,9 +467,9 @@ const Menu: React.FC = () => {
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('category')}</label>
-                                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
+                                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
                                             {categories.map(c => <option key={c.id} value={c.id}>{language === 'ar' ? c.nameAr : c.nameEn}</option>)}
-                                        </select>
+                                        </Select>
                                     </div>
                                 </div>
                                 {/* retail scanning (R7): plain barcode, scale item code, sold by weight */}
@@ -523,7 +524,7 @@ const Menu: React.FC = () => {
                                 <div className="space-y-3">
                                     {(formData.recipe || []).map((item, idx) => (
                                         <div key={idx} className="flex gap-3 items-center bg-surface p-3 rounded-xl border border-cardAccent">
-                                            <select
+                                            <Select
                                                 className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                 value={item.inventoryItemId}
                                                 onChange={(e) => updateRecipeItem(idx, 'inventoryItemId', e.target.value)}
@@ -532,7 +533,7 @@ const Menu: React.FC = () => {
                                                 {inventory.map(inv => (
                                                     <option key={inv.id} value={inv.id}>{inv.nameAr} ({inv.unit})</option>
                                                 ))}
-                                            </select>
+                                            </Select>
                                             <div className="flex items-center gap-2">
                                                 <input
                                                     type="number"

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { validateRecord, type EntityDef, type FieldDef } from '../../core/forms/schema';
 import type { FieldAccess } from '../../core/permissions/engine';
+import { DateInput, Select } from '../ui/fields';
 
 interface Props {
   entity: EntityDef;
@@ -62,26 +63,35 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
           control = <input type="checkbox" {...common} checked={!!values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.checked })} className="w-5 h-5 accent-primary" />;
         } else if (f.type === 'relation' && relationOptions?.[f.name]) {
           control = (
-            <select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
+            <Select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
               <option value="">—</option>
               {relationOptions[f.name].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            </Select>
           );
         } else if (f.type === 'select' && f.options) {
           control = (
-            <select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
+            <Select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
               <option value="">—</option>
               {f.options.map((o) => <option key={o.value} value={o.value}>{o.labelAr}</option>)}
-            </select>
+            </Select>
           );
         } else if (f.type === 'textarea') {
           control = <textarea {...common} rows={3} maxLength={f.maxLength} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls} />;
+        } else if (f.type === 'date') {
+          control = (
+            <DateInput
+              {...common}
+              value={String(values[f.name] ?? '')}
+              onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+              className={inputCls}
+            />
+          );
         } else {
           const numeric = ['number', 'integer', 'money', 'percent'].includes(f.type);
           control = (
             <input
               {...common}
-              type={f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : 'text'}
+              type={f.type === 'email' ? 'email' : 'text'}
               inputMode={numeric ? 'decimal' : f.type === 'phone' ? 'tel' : undefined}
               dir={numeric || ['email', 'phone', 'vatNumber', 'crNumber', 'barcode'].includes(f.type) ? 'ltr' : undefined}
               maxLength={f.maxLength}

@@ -9,6 +9,7 @@ import {
   Building, ChevronLeft, Download, RotateCcw
 } from 'lucide-react';
 import { Button, Input } from '../components/ui/Atoms';
+import { Select, DateInput } from '../components/ui/fields';
 
 const SupplierAccounts: React.FC = () => {
   const { purchases, treasury, suppliers, settings } = useData();
@@ -110,24 +111,24 @@ const SupplierAccounts: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="space-y-2">
                     <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المورد المستهدف</label>
-                    <select 
+                    <Select 
                       className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold outline-none focus:border-primary/50 transition-all"
                       value={selectedSupplierId}
                       onChange={(e) => setSelectedSupplierId(e.target.value)}
                     >
                         <option value="all">جميع الموردين</option>
                         {suppliers.map(s => <option key={s.id} value={s.id}>{s.name} ({s.companyName})</option>)}
-                    </select>
+                    </Select>
                 </div>
 
                 <div className="space-y-2">
                     <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
-                    <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-[56px]" />
+                    <DateInput value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-[56px]" />
                 </div>
 
                 <div className="space-y-2">
                     <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
-                    <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-[56px]" />
+                    <DateInput value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-[56px]" />
                 </div>
 
                 <div className="flex items-end">

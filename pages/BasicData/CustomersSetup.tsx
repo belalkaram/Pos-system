@@ -9,6 +9,8 @@ import {
     UserPlus, Search, LayoutGrid, List, Edit3, User, FileText
 } from 'lucide-react';
 import { Customer } from '../../types';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
 
 const CustomersSetup: React.FC = () => {
     const { customers, addCustomer, updateCustomer, deleteCustomer, settings } = useData();
@@ -36,7 +38,7 @@ const CustomersSetup: React.FC = () => {
     // إضافة عميل جديد
     const handleAdd = () => {
         if (!formData.name) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم العميل' : 'Please enter customer name');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم العميل' : 'Please enter customer name');
             return;
         }
         addCustomer({
@@ -82,8 +84,8 @@ const CustomersSetup: React.FC = () => {
     };
 
     // حذف عميل
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا العميل؟' : 'Delete this customer?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا العميل؟' : 'Delete this customer?')) {
             deleteCustomer(id);
         }
     };

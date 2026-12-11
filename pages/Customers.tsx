@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { Plus, Trash2, Phone, DollarSign, MapPin, Printer, XCircle, FileText, UserPlus, Search, LayoutGrid, List, Edit3 } from 'lucide-react';
 import { Customer } from '../types';
 import { EmptyState } from '../components/ui/Atoms';
+import { showAlert } from '../store/toastStore';
 
 const Customers: React.FC = () => {
     const { customers, addCustomer, updateCustomer, deleteCustomer, addTransaction, settings } = useData();
@@ -19,7 +20,7 @@ const Customers: React.FC = () => {
 
     const handleAdd = () => {
         if (!formCustomer.name) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم العميل' : 'Please enter customer name');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم العميل' : 'Please enter customer name');
             return;
         }
         addCustomer({

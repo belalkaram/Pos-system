@@ -4,6 +4,7 @@ import {
     CheckCircle2, Clock, Power, Shield, HardDrive, Server,
     Calendar, Play, Pause, Settings, Trash2
 } from 'lucide-react';
+import { confirmDialog } from '../../store/dialogStore';
 
 interface BackupRecord {
     id: string;
@@ -34,9 +35,9 @@ const MaintenancePage: React.FC = () => {
         activeSessions: 127
     };
 
-    const handleToggleMaintenance = () => {
+    const handleToggleMaintenance = async () => {
         if (!isMaintenanceMode) {
-            if (window.confirm('هل أنت متأكد من تفعيل وضع الصيانة؟ سيتم تعليق جميع خدمات النظام.')) {
+            if (await confirmDialog('هل أنت متأكد من تفعيل وضع الصيانة؟ سيتم تعليق جميع خدمات النظام.')) {
                 setIsMaintenanceMode(true);
             }
         } else {

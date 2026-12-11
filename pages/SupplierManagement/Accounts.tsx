@@ -10,6 +10,7 @@ import {
     FileText, Search, Calendar, User,
     TrendingUp, TrendingDown, DollarSign
 } from 'lucide-react';
+import { Select, DateInput } from '../../components/ui/fields';
 
 const SupplierAccountsPage: React.FC = () => {
     const { suppliers, settings } = useData();
@@ -72,7 +73,7 @@ const SupplierAccountsPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={selectedSupplier}
                         onChange={(e) => setSelectedSupplier(e.target.value)}
@@ -81,17 +82,15 @@ const SupplierAccountsPage: React.FC = () => {
                         {suppliers.map(s => (
                             <option key={s.id} value={s.id}>{s.name}</option>
                         ))}
-                    </select>
+                    </Select>
 
-                    <input
-                        type="date"
+                    <DateInput
                         value={dateFrom}
                         onChange={(e) => setDateFrom(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         placeholder={language === 'ar' ? 'من' : 'From'}
                     />
-                    <input
-                        type="date"
+                    <DateInput
                         value={dateTo}
                         onChange={(e) => setDateTo(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"

@@ -9,6 +9,8 @@ import {
     CheckCircle, XIcon, AlertCircle
 } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
+import { showAlert } from '../../store/toastStore';
+import { Select, DateInput } from '../../components/ui/fields';
 
 interface AttendanceRecord {
     id: string;
@@ -66,7 +68,7 @@ const Attendance: React.FC = () => {
     // تسجيل حضور
     const handleAdd = () => {
         if (!formData.employeeId) {
-            alert(language === 'ar' ? 'يرجى اختيار الموظف' : 'Please select employee');
+            showAlert(language === 'ar' ? 'يرجى اختيار الموظف' : 'Please select employee');
             return;
         }
 
@@ -75,7 +77,7 @@ const Attendance: React.FC = () => {
             a.employeeId === formData.employeeId && a.date === selectedDate
         );
         if (exists) {
-            alert(language === 'ar' ? 'تم تسجيل حضور هذا الموظف مسبقاً' : 'This employee already has attendance record for today');
+            showAlert(language === 'ar' ? 'تم تسجيل حضور هذا الموظف مسبقاً' : 'This employee already has attendance record for today');
             return;
         }
 
@@ -170,8 +172,7 @@ const Attendance: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                    <input
-                        type="date"
+                    <DateInput
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
@@ -353,7 +354,7 @@ const Attendance: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الموظف' : 'Employee'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.employeeId}
                                     onChange={e => setFormData({ ...formData, employeeId: e.target.value })}
@@ -362,7 +363,7 @@ const Attendance: React.FC = () => {
                                     {absentEmployees.map(emp => (
                                         <option key={emp.id} value={emp.id}>{getEmployeeDisplayName(emp)}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
@@ -394,7 +395,7 @@ const Attendance: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الحالة' : 'Status'}
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.status}
                                     onChange={e => setFormData({ ...formData, status: e.target.value as AttendanceRecord['status'] })}
@@ -402,7 +403,7 @@ const Attendance: React.FC = () => {
                                     <option value="present">{language === 'ar' ? 'حاضر' : 'Present'}</option>
                                     <option value="late">{language === 'ar' ? 'متأخر' : 'Late'}</option>
                                     <option value="leave">{language === 'ar' ? 'إجازة' : 'Leave'}</option>
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="space-y-2">

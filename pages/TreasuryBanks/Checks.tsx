@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { useToastStore } from '../../store/toastStore';
 import { CreditCard, Plus, Search, XCircle, CheckCircle } from 'lucide-react';
+import { Select, DateInput } from '../../components/ui/fields';
 
 interface Check { id: string; number: string; bank: string; amount: number; date: string; dueDate: string; type: 'received' | 'issued'; status: 'pending' | 'collected' | 'bounced'; party: string; }
 
@@ -46,11 +47,11 @@ const CheckManagement: React.FC = () => {
             <div className="flex justify-between items-center flex-wrap gap-4">
                 <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
                 <div className="flex gap-3">
-                    <select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
+                    <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="received">{language === 'ar' ? 'واردة' : 'Received'}</option>
                         <option value="issued">{language === 'ar' ? 'صادرة' : 'Issued'}</option>
-                    </select>
+                    </Select>
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'شيك جديد' : 'New Check'}</button>
                 </div>
             </div>
@@ -103,7 +104,7 @@ const CheckManagement: React.FC = () => {
                         <input list="check-parties" placeholder={language === 'ar' ? 'اسم الطرف (اختر عميلاً/مورداً لربط الرصيد)' : 'Party Name'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.party} onChange={e => setFormData({ ...formData, party: e.target.value })} />
                         <datalist id="check-parties">{(formData.type === 'received' ? customers : suppliers).map(p => <option key={p.id} value={p.name} />)}</datalist>
                         <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
-                        <input type="date" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
+                        <DateInput className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
                     </div>
                 </div>

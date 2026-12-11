@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Download, Upload, Clock, AlertCircle, ShieldCheck, RefreshCw } from 'lucide-react';
 import { createBackupDetailed, restoreBackupDetailed, runAutoBackupNow, listBackups, BackupFileInfo } from '../../utils/backup';
+import { confirmDialog } from '../../store/dialogStore';
 
 const Backup: React.FC = () => {
     const { language } = useLanguage();
@@ -30,7 +31,7 @@ const Backup: React.FC = () => {
     };
 
     const handleRestore = async () => {
-        if (!window.confirm(ar ? 'سيتم استبدال جميع البيانات الحالية بالنسخة المختارة (مع حفظ نسخة أمان تلقائياً). متابعة؟' : 'All current data will be replaced by the selected backup (a safety copy is taken first). Continue?')) return;
+        if (!(await confirmDialog(ar ? 'سيتم استبدال جميع البيانات الحالية بالنسخة المختارة (مع حفظ نسخة أمان تلقائياً). متابعة؟' : 'All current data will be replaced by the selected backup (a safety copy is taken first). Continue?'))) return;
         setRestoring(true);
         setMessage(null);
         const r = await restoreBackupDetailed();

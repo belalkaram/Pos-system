@@ -14,6 +14,8 @@ import { dataApi } from '../../services/web/dataApi';
 import { can, fieldAccess, type FieldAccess } from '../../core/permissions/engine';
 import type { EntityDef, FieldDef } from '../../core/forms/schema';
 import { ENTITIES } from '../../core/forms/entities';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../ui/fields';
 
 type Row = Record<string, unknown> & { id: string; version?: number };
 const PAGE = 25;
@@ -88,7 +90,7 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
 
   const remove = async (row: Row) => {
     const name = String(row[entity.fields.find((f) => f.showInTable)?.name ?? 'id'] ?? '');
-    if (!window.confirm(`حذف «${name}»؟`)) return;
+    if (!(await confirmDialog(`حذف «${name}»؟`))) return;
     try { await dataApi.remove(r, row.id); addToast('تم الحذف', 'success'); list.reload(); }
     catch (e) { addToast(e instanceof Error ? e.message : 'تعذر الحذف', 'error'); }
   };
@@ -121,14 +123,14 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
         </form>
         <label className="text-xs font-black text-secondary flex items-center gap-1">
           ترتيب
-          <select className="px-2 py-1.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={`${sort.field ?? ''}:${sort.dir}`}
+          <Select className="px-2 py-1.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={`${sort.field ?? ''}:${sort.dir}`}
             onChange={(e) => { const [field, dir] = e.target.value.split(':'); setOffset(0); setSort({ field: field || undefined, dir: dir as 'asc' | 'desc' }); }}>
             <option value=":asc">الافتراضي</option>
             {sortable.flatMap((f) => [
               <option key={`${f.name}a`} value={`${f.name}:asc`}>{f.labelAr} ↑</option>,
               <option key={`${f.name}d`} value={`${f.name}:desc`}>{f.labelAr} ↓</option>,
             ])}
-          </select>
+          </Select>
         </label>
       </div>
       <DataTable columns={columns} rows={list.data?.data} rowKey={(x) => x.id} loading={list.loading} error={list.error} onRetry={list.reload}

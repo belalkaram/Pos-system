@@ -8,6 +8,8 @@ import {
     Wallet, Search, Calculator, User, Calendar,
     DollarSign, TrendingUp, CheckCircle, Clock
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { MonthInput } from '../../components/ui/fields';
 
 interface PayrollRecord {
     id: string;
@@ -71,7 +73,7 @@ const Payroll: React.FC = () => {
     // records a salary in treasury + journal; returns true when it was posted
     const paySalaryRecord = (p: PayrollRecord, date: string): boolean => {
         const res = postHrCash({ kind: 'salary', id: p.id, employeeName: p.employeeName, gross: p.baseSalary + p.allowances, advancesRecovered: p.deductions, date });
-        if (!res.ok) { alert(res.message || 'تعذر صرف الراتب'); return false; }
+        if (!res.ok) { showAlert(res.message || 'تعذر صرف الراتب'); return false; }
         if (p.deductions > 0) applyLoanRecovery(p.employeeId, p.deductions, date);
         return true;
     };
@@ -93,7 +95,7 @@ const Payroll: React.FC = () => {
             }));
 
         if (newRecords.length === 0) {
-            alert(language === 'ar' ? 'تم إعداد مرتبات جميع الموظفين لهذا الشهر' : 'Payroll already generated for all employees');
+            showAlert(language === 'ar' ? 'تم إعداد مرتبات جميع الموظفين لهذا الشهر' : 'Payroll already generated for all employees');
             return;
         }
 
@@ -140,8 +142,7 @@ const Payroll: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                    <input
-                        type="month"
+                    <MonthInput
                         value={selectedMonth}
                         onChange={(e) => setSelectedMonth(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"

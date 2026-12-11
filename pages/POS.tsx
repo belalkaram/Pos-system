@@ -31,6 +31,7 @@ import { lineTotal } from '../services/totals';
 import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
 import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
 import { fromMinor, toMinor } from '../services/money';
+import { Select } from '../components/ui/fields';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -418,19 +419,19 @@ const POS: React.FC = () => {
 
                 <div className="pos-row">
                     {orderType === 'dine-in' && (
-                        <select aria-label="الطاولة" className="pos-field" value={selectedTableId || ''} onChange={e => setSelectedTableId(e.target.value)}>
+                        <Select aria-label="الطاولة" className="pos-field" value={selectedTableId || ''} onChange={e => setSelectedTableId(e.target.value)}>
                             <option value="">اختر الطاولة</option>
                             {tables.map(table => <option key={table.id} value={table.id} disabled={table.status === 'occupied'}>{table.name}</option>)}
-                        </select>
+                        </Select>
                     )}
-                    <select aria-label="العميل" className="pos-field" value={customerId} onChange={e => setCustomerId(e.target.value)}>
+                    <Select aria-label="العميل" className="pos-field" value={customerId} onChange={e => setCustomerId(e.target.value)}>
                         <option value="">عميل نقدي</option>
                         {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                    <select aria-label="قائمة الأسعار" className="pos-field" value={priceListId} onChange={e => setPriceListId(e.target.value)}>
+                    </Select>
+                    <Select aria-label="قائمة الأسعار" className="pos-field" value={priceListId} onChange={e => setPriceListId(e.target.value)}>
                         <option value="">السعر العادي</option>
                         {readList<any>('price_lists').filter(l => l.isActive !== false).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </select>
+                    </Select>
                 </div>
 
                 <div className="pos-lines custom-scrollbar">

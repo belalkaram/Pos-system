@@ -7,6 +7,7 @@ import { EmptyState } from '../../components/ui/Atoms';
 import { useLedger } from '../../services/useLedger';
 import { incomeStatement } from '../../services/accounting/reports';
 import { ACC } from '../../services/accounting/chart';
+import { DateInput } from '../../components/ui/fields';
 
 const IncomeStatement: React.FC = () => {
     const { settings } = useData();
@@ -42,9 +43,9 @@ const IncomeStatement: React.FC = () => {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                     <Calendar size={18} className="text-secondary" />
-                    <input type="date" value={dateRange.from} onChange={e => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                    <DateInput value={dateRange.from} onChange={e => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
-                    <input type="date" value={dateRange.to} onChange={e => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                    <DateInput value={dateRange.to} onChange={e => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
                 </div>
             </div>
 

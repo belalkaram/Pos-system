@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Employee, Loan, AttendanceRecord, UserRole } from '../types';
 import { EmptyState } from '../components/ui/Atoms';
+import { showAlert } from '../store/toastStore';
 
 type Tab = 'list' | 'attendance' | 'loans' | 'payroll';
 
@@ -71,13 +72,13 @@ const Employees: React.FC = () => {
 
   const handleSaveEmployee = async () => {
     if (!formEmployee.nameAr || !formEmployee.role) {
-      alert(language === 'ar' ? 'يرجى إكمال البيانات الأساسية' : 'Please complete basic info');
+      showAlert(language === 'ar' ? 'يرجى إكمال البيانات الأساسية' : 'Please complete basic info');
       return;
     }
 
     // Password is mandatory for new employees; when editing, blank = keep the current one.
     if (!WEB_ACCOUNTS && (!formEmployee.username || (!isEdit && !formEmployee.password))) {
-      alert(language === 'ar' ? 'يرجى إدخال بيانات الدخول (اسم المستخدم وكلمة المرور)' : 'Please enter login credentials');
+      showAlert(language === 'ar' ? 'يرجى إدخال بيانات الدخول (اسم المستخدم وكلمة المرور)' : 'Please enter login credentials');
       return;
     }
 
@@ -88,7 +89,7 @@ const Employees: React.FC = () => {
       previousUsername: isEdit ? originalUsername : undefined,
     });
     if (!cred.ok) {
-      alert(cred.reason || 'تعذر حفظ بيانات الدخول');
+      showAlert(cred.reason || 'تعذر حفظ بيانات الدخول');
       return;
     }
     if (!cred.keepPlain) formEmployee.password = '';

@@ -3,6 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Calculator, CheckCircle, AlertCircle, Search } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
 
 const StockCount: React.FC = () => {
     const { inventory, warehouses, adjustStock } = useData();
@@ -42,9 +43,9 @@ const StockCount: React.FC = () => {
         const items = inventoryWithTotals
             .map(i => ({ id: `CNT-${Date.now()}`, itemId: i.id, delta: Math.round(((getDifference(i) ?? 0)) * 1000) / 1000, reason: 'تسوية جرد' }))
             .filter(x => x.delta !== 0);
-        if (!items.length) { alert(language === 'ar' ? 'لا توجد فروقات لاعتمادها' : 'No differences to approve'); return; }
+        if (!items.length) { showAlert(language === 'ar' ? 'لا توجد فروقات لاعتمادها' : 'No differences to approve'); return; }
         const res = adjustStock(items);
-        if (!res.ok) { alert(res.message || 'تعذر اعتماد الجرد'); return; }
+        if (!res.ok) { showAlert(res.message || 'تعذر اعتماد الجرد'); return; }
         setCounts({});
     };
 

@@ -9,6 +9,8 @@ import {
     Warehouse, MapPin, Package, Plus
 } from 'lucide-react';
 import { Warehouse as WarehouseType } from '../../types';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
 
 const BranchesWarehouses: React.FC = () => {
     const { warehouses, addWarehouse, updateWarehouse, deleteWarehouse, inventory } = useData();
@@ -44,7 +46,7 @@ const BranchesWarehouses: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.name) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم المخزن' : 'Please enter warehouse name');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم المخزن' : 'Please enter warehouse name');
             return;
         }
         addWarehouse({
@@ -80,8 +82,8 @@ const BranchesWarehouses: React.FC = () => {
         setFormData({ name: '', location: '' });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا المخزن؟' : 'Delete this warehouse?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا المخزن؟' : 'Delete this warehouse?')) {
             deleteWarehouse(id);
         }
     };

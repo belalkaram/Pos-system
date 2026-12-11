@@ -2,6 +2,8 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Users, Plus, Search, XCircle, Edit3, Trash2, Shield } from 'lucide-react';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface User { id: string; name: string; email: string; role: string; isActive: boolean; createdAt: string; }
 
@@ -29,7 +31,7 @@ const UserManagement: React.FC = () => {
     };
 
     const toggleActive = (id: string) => save(users.map(u => u.id === id ? { ...u, isActive: !u.isActive } : u));
-    const deleteUser = (id: string) => { if (confirm(language === 'ar' ? 'حذف المستخدم؟' : 'Delete user?')) save(users.filter(u => u.id !== id)); };
+    const deleteUser = async (id: string) => { if (await confirmDialog(language === 'ar' ? 'حذف المستخدم؟' : 'Delete user?')) save(users.filter(u => u.id !== id)); };
 
     const filtered = users.filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || u.email.toLowerCase().includes(searchQuery.toLowerCase()));
     const stats = useMemo(() => ({ total: users.length, active: users.filter(u => u.isActive).length }), [users]);
@@ -80,7 +82,7 @@ const UserManagement: React.FC = () => {
                         <input placeholder={language === 'ar' ? 'الاسم' : 'Name'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} />
                         <input placeholder={language === 'ar' ? 'البريد الإلكتروني' : 'Email'} type="email" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} />
                         <input placeholder={language === 'ar' ? 'كلمة المرور' : 'Password'} type="password" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} />
-                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>{roles.map(r => <option key={r.id} value={r.id}>{language === 'ar' ? r.ar : r.en}</option>)}</select>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>{roles.map(r => <option key={r.id} value={r.id}>{language === 'ar' ? r.ar : r.en}</option>)}</Select>
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
                     </div>
                 </div>

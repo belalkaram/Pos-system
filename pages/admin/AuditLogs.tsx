@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Filter, Download, Activity, Building2, CreditCard, Settings, Shield, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AuditLog } from '../../types/superAdminTypes';
+import { Select } from '../../components/ui/fields';
 
 const mockLogs: AuditLog[] = [
     { id: '1', action: 'Tenant Suspended', performedBy: 'Super Admin', targetType: 'tenant', targetId: 't-001', details: 'Suspended "مطعم الأصيل" for non-payment', timestamp: '2026-01-12T22:00:00', ipAddress: '192.168.1.1' },
@@ -61,13 +62,13 @@ const AuditLogs: React.FC = () => {
                         <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--sa-text-secondary)' }} />
                         <input type="text" placeholder="Search actions, details, or users..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} style={{ width: '100%', padding: '12px 14px 12px 44px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', outline: 'none' }} />
                     </div>
-                    <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ padding: '12px 16px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}>
+                    <Select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ padding: '12px 16px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: '12px', color: 'var(--sa-text-primary)', fontSize: '14px', cursor: 'pointer' }}>
                         <option value="all">All Types</option>
                         <option value="tenant">Tenant</option>
                         <option value="subscription">Subscription</option>
                         <option value="setting">Setting</option>
                         <option value="admin">Admin</option>
-                    </select>
+                    </Select>
                 </div>
             </div>
 

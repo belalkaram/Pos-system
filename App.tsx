@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { DEMO_MODE } from './seedData';
 import { ToastContainer } from './components/ui/ToastContainer';
+import { DialogContainer } from './components/ui/DialogContainer';
 import Layout from './components/Layout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DocumentViewer } from './components/DocumentViewer';
@@ -460,6 +461,7 @@ const App: React.FC = () => {
               </React.Suspense>
             </Router>
             <ToastContainer />
+            <DialogContainer />
           </>
         </LanguageProvider>
       </AuthProvider>

@@ -9,6 +9,9 @@ import {
     Percent, Search, Plus, XCircle, Trash2,
     User, DollarSign, Calendar
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 interface EarnedDiscount {
     id: string;
@@ -51,7 +54,7 @@ const SupplierDiscounts: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.supplierId || formData.amount <= 0) {
-            alert(language === 'ar' ? 'يرجى اختيار المورد وإدخال قيمة الخصم' : 'Please select supplier and enter discount amount');
+            showAlert(language === 'ar' ? 'يرجى اختيار المورد وإدخال قيمة الخصم' : 'Please select supplier and enter discount amount');
             return;
         }
 
@@ -80,8 +83,8 @@ const SupplierDiscounts: React.FC = () => {
         setFormData({ supplierId: '', amount: 0, reason: '', type: 'volume' });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الخصم؟' : 'Delete this discount?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الخصم؟' : 'Delete this discount?')) {
             const d = discounts.find(x => x.id === id);
             if (d) undoSupplierDiscount(`SD-${d.id}`, d.amount, d.supplierId);
             saveDiscounts(discounts.filter(x => x.id !== id));
@@ -243,7 +246,7 @@ const SupplierDiscounts: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المورد' : 'Supplier'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.supplierId}
                                     onChange={e => setFormData({ ...formData, supplierId: e.target.value })}
@@ -252,7 +255,7 @@ const SupplierDiscounts: React.FC = () => {
                                     {suppliers.map(s => (
                                         <option key={s.id} value={s.id}>{s.name}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
@@ -260,7 +263,7 @@ const SupplierDiscounts: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نوع الخصم' : 'Type'}
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.type}
                                         onChange={e => setFormData({ ...formData, type: e.target.value as any })}
@@ -269,7 +272,7 @@ const SupplierDiscounts: React.FC = () => {
                                         <option value="early_payment">{language === 'ar' ? 'سداد مبكر' : 'Early Payment'}</option>
                                         <option value="promotional">{language === 'ar' ? 'ترويجي' : 'Promotional'}</option>
                                         <option value="other">{language === 'ar' ? 'أخرى' : 'Other'}</option>
-                                    </select>
+                                    </Select>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">

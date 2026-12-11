@@ -3,6 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { TrendingUp, TrendingDown, Search, Calendar, Package } from 'lucide-react';
+import { Select } from '../../components/ui/fields';
 
 const StockMovement: React.FC = () => {
     const { inventory, settings, stockMovements } = useData();
@@ -46,11 +47,11 @@ const StockMovement: React.FC = () => {
                 <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'حركة المخزن' : 'Stock Movement'}</h2>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-48" /></div>
-                    <select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
+                    <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="in">{language === 'ar' ? 'وارد' : 'In'}</option>
                         <option value="out">{language === 'ar' ? 'صادر' : 'Out'}</option>
-                    </select>
+                    </Select>
                 </div>
             </div>
 

@@ -4,6 +4,7 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { RotateCcw, Search, Plus, XCircle } from 'lucide-react';
 import type { SaleOrder } from '../../services/business';
+import { Select } from '../../components/ui/fields';
 
 interface SalesReturn { id: string; date: string; originalInvoice: string; customerName: string; items: { itemId: string; name: string; qty: number; price: number }[]; total: number; reason: string }
 
@@ -83,10 +84,10 @@ const SalesReturns: React.FC = () => {
                 <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90dvh] overflow-y-auto">
                     <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{ar ? 'مرتجع جديد' : 'New Return'}</h3><button onClick={reset} className="text-secondary"><XCircle size={22} /></button></div>
                     <div className="space-y-4">
-                        <select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={orderId} onChange={e => { setOrderId(e.target.value); setQtys({}); setError(''); }}>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={orderId} onChange={e => { setOrderId(e.target.value); setQtys({}); setError(''); }}>
                             <option value="">{ar ? 'اختر الفاتورة' : 'Select invoice'}</option>
                             {eligible.map(o => <option key={o.id} value={o.id}>{o.invoiceNumber ?? `#${o.id}`} — {o.total.toLocaleString()} {currency}</option>)}
-                        </select>
+                        </Select>
                         {order && pooled(order).map(it => {
                             const left = remaining(order, it.id, it.quantity);
                             return (

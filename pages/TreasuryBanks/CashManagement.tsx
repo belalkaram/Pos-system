@@ -8,6 +8,8 @@ import {
     Banknote, Search, Plus, XCircle, Wallet,
     TrendingUp, TrendingDown, ArrowUpDown, Calendar
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { Select } from '../../components/ui/fields';
 
 interface CashTransaction {
     id: string;
@@ -49,7 +51,7 @@ const CashManagement: React.FC = () => {
 
     const handleAdd = () => {
         if (formData.amount <= 0 || !formData.description) {
-            alert(language === 'ar' ? 'يرجى إدخال المبلغ والوصف' : 'Please enter amount and description');
+            showAlert(language === 'ar' ? 'يرجى إدخال المبلغ والوصف' : 'Please enter amount and description');
             return;
         }
 
@@ -107,7 +109,7 @@ const CashManagement: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterType}
                         onChange={(e) => setFilterType(e.target.value)}
@@ -115,7 +117,7 @@ const CashManagement: React.FC = () => {
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="in">{language === 'ar' ? 'وارد' : 'In'}</option>
                         <option value="out">{language === 'ar' ? 'صادر' : 'Out'}</option>
-                    </select>
+                    </Select>
 
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />

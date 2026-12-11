@@ -4,6 +4,7 @@ import {
     X, Search, Filter, Plus, Trash2, Eye, ChevronDown,
     Mail, Smartphone, AlertCircle, Info, CheckCircle2, AlertTriangle
 } from 'lucide-react';
+import { Select } from '../../components/ui/fields';
 
 type NotificationType = 'info' | 'success' | 'warning' | 'error';
 type NotificationTarget = 'all' | 'company' | 'branch' | 'user';
@@ -353,7 +354,7 @@ const NotificationCenter: React.FC = () => {
                                     <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 700, color: 'var(--sa-text-secondary)' }}>
                                         نوع الإشعار
                                     </label>
-                                    <select
+                                    <Select
                                         value={newNotification.type}
                                         onChange={(e) => setNewNotification({ ...newNotification, type: e.target.value as NotificationType })}
                                         style={{
@@ -366,14 +367,14 @@ const NotificationCenter: React.FC = () => {
                                         <option value="success">نجاح</option>
                                         <option value="warning">تحذير</option>
                                         <option value="error">خطأ</option>
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 <div>
                                     <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 700, color: 'var(--sa-text-secondary)' }}>
                                         إرسال إلى
                                     </label>
-                                    <select
+                                    <Select
                                         value={newNotification.target}
                                         onChange={(e) => setNewNotification({ ...newNotification, target: e.target.value as NotificationTarget })}
                                         style={{
@@ -386,7 +387,7 @@ const NotificationCenter: React.FC = () => {
                                         <option value="company">شركة محددة</option>
                                         <option value="branch">فرع محدد</option>
                                         <option value="user">مستخدم محدد</option>
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
                         </div>

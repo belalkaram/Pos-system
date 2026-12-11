@@ -8,6 +8,7 @@ import {
     FileText, Search, Calendar, Wallet,
     TrendingUp, TrendingDown, DollarSign
 } from 'lucide-react';
+import { DateInput } from '../../components/ui/fields';
 
 const DailyJournal: React.FC = () => {
     const { orders, customers, settings } = useData();
@@ -59,8 +60,7 @@ const DailyJournal: React.FC = () => {
 
                 <div className="flex items-center gap-3">
                     <Calendar className="text-secondary" size={20} />
-                    <input
-                        type="date"
+                    <DateInput
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"

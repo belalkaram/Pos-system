@@ -3,6 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { BarChart, TrendingUp, DollarSign, Calendar } from 'lucide-react';
+import { Select } from '../../components/ui/fields';
 
 const MonthlyProfits: React.FC = () => {
     const { orders, settings } = useData();
@@ -34,9 +35,9 @@ const MonthlyProfits: React.FC = () => {
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'الأرباح الشهرية' : 'Monthly Profits'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'تقرير الأرباح' : 'Profit report'}</p>
                 </div>
-                <select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
                     {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-                </select>
+                </Select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

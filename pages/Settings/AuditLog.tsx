@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { FileText, Search, Calendar, User, Activity } from 'lucide-react';
+import { Select } from '../../components/ui/fields';
 
 interface AuditLog { id: string; timestamp: string; user: string; action: string; entity: string; details?: string; }
 
@@ -46,7 +47,7 @@ const AuditLog: React.FC = () => {
                 <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'سجل المراقبة' : 'Audit Log'}</h2>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-48" /></div>
-                    <select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterAction} onChange={e => setFilterAction(e.target.value)}>{actions.map(a => <option key={a.id} value={a.id}>{language === 'ar' ? a.ar : a.en}</option>)}</select>
+                    <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterAction} onChange={e => setFilterAction(e.target.value)}>{actions.map(a => <option key={a.id} value={a.id}>{language === 'ar' ? a.ar : a.en}</option>)}</Select>
                 </div>
             </div>
 

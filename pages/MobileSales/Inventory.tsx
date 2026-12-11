@@ -10,6 +10,7 @@ import {
     Package, Search, Car, Plus, XCircle, Minus,
     TrendingUp, AlertTriangle
 } from 'lucide-react';
+import { Select } from '../../components/ui/fields';
 
 const VehicleInventoryPage: React.FC = () => {
     const { inventory, settings, warehouses, transferStock } = useData();
@@ -81,7 +82,7 @@ const VehicleInventoryPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary min-w-[200px]"
                         value={selectedVehicle}
                         onChange={(e) => setSelectedVehicle(e.target.value)}
@@ -90,7 +91,7 @@ const VehicleInventoryPage: React.FC = () => {
                         {vehicles.map((v: any) => (
                             <option key={v.id} value={v.id}>{v.plateNumber} - {v.model}</option>
                         ))}
-                    </select>
+                    </Select>
 
                     {selectedVehicle && (
                         <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
@@ -229,7 +230,7 @@ const VehicleInventoryPage: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الصنف' : 'Item'} *
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.itemId}
                                     onChange={e => setFormData({ ...formData, itemId: e.target.value })}
@@ -238,7 +239,7 @@ const VehicleInventoryPage: React.FC = () => {
                                     {inventory.map(item => (
                                         <option key={item.id} value={item.id}>{item.nameAr} (المتاح: {item.warehouseQuantities?.[mainWarehouse] ?? 0})</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="space-y-2">

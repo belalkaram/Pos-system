@@ -8,6 +8,9 @@ import {
     ChevronDown, ChevronRight, Folder, FileText, LayoutGrid, List
 } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 // Types للحسابات
 interface Account {
@@ -97,13 +100,13 @@ const ChartOfAccounts: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.code || !formData.nameAr) {
-            alert(language === 'ar' ? 'يرجى إدخال الكود والاسم' : 'Please enter code and name');
+            showAlert(language === 'ar' ? 'يرجى إدخال الكود والاسم' : 'Please enter code and name');
             return;
         }
 
         // التحقق من عدم تكرار الكود
         if (accounts.some(a => a.code === formData.code)) {
-            alert(language === 'ar' ? 'هذا الكود مستخدم مسبقاً' : 'This code is already in use');
+            showAlert(language === 'ar' ? 'هذا الكود مستخدم مسبقاً' : 'This code is already in use');
             return;
         }
 
@@ -164,13 +167,13 @@ const ChartOfAccounts: React.FC = () => {
         setFormData({ code: '', nameAr: '', nameEn: '', type: 'asset', parentId: null });
     };
 
-    const handleDelete = (id: string) => {
+    const handleDelete = async (id: string) => {
         const hasChildren = accounts.some(a => a.parentId === id);
         if (hasChildren) {
-            alert(language === 'ar' ? 'لا يمكن حذف حساب له حسابات فرعية' : 'Cannot delete account with sub-accounts');
+            showAlert(language === 'ar' ? 'لا يمكن حذف حساب له حسابات فرعية' : 'Cannot delete account with sub-accounts');
             return;
         }
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الحساب؟' : 'Delete this account?')) {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الحساب؟' : 'Delete this account?')) {
             saveAccounts(accounts.filter(a => a.id !== id));
         }
     };
@@ -424,7 +427,7 @@ const ChartOfAccounts: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نوع الحساب' : 'Account Type'} *
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.type}
                                         onChange={e => setFormData({ ...formData, type: e.target.value as Account['type'] })}
@@ -434,7 +437,7 @@ const ChartOfAccounts: React.FC = () => {
                                         <option value="equity">{language === 'ar' ? 'حقوق ملكية' : 'Equity'}</option>
                                         <option value="revenue">{language === 'ar' ? 'إيرادات' : 'Revenue'}</option>
                                         <option value="expense">{language === 'ar' ? 'مصروفات' : 'Expense'}</option>
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 
@@ -464,7 +467,7 @@ const ChartOfAccounts: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الحساب الأب' : 'Parent Account'}
                                 </label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.parentId || ''}
                                     onChange={e => setFormData({ ...formData, parentId: e.target.value || null })}
@@ -473,7 +476,7 @@ const ChartOfAccounts: React.FC = () => {
                                     {accounts.filter(a => a.id !== editingAccount?.id).map(a => (
                                         <option key={a.id} value={a.id}>{a.code} - {language === 'ar' ? a.nameAr : a.nameEn}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </div>
 
                             <button

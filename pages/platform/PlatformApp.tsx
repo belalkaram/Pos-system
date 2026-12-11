@@ -15,6 +15,8 @@ import {
 import { MODULES, type Vertical } from '../../core/modules/registry';
 import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, TwoFactorDialog, PlatformAdminsPage, TenantAdminActions, TenantBackupsCard, TenantUsageCard } from './PlatformExtras';
 import { KeyRound, Smartphone } from 'lucide-react';
+import { promptDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
 const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
@@ -246,14 +248,14 @@ const TenantsPage: React.FC = () => {
         <button disabled={!verticals.data} onClick={() => setCreating(true)} className="inline-flex items-center gap-2 bg-primary text-background px-4 py-2 rounded-2xl font-black text-sm disabled:opacity-50"><Plus size={16} /> متجر جديد</button>
       </div>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); }}>
-        <select aria-label="الفئة" value={vertical} onChange={(e) => setVertical(e.target.value)} className="px-3 py-2 bg-surface border border-cardAccent rounded-2xl font-bold text-sm">
+        <Select aria-label="الفئة" value={vertical} onChange={(e) => setVertical(e.target.value)} className="px-3 py-2 bg-surface border border-cardAccent rounded-2xl font-bold text-sm">
           <option value="">كل الفئات</option>
           {(Object.keys(VLABEL) as Vertical[]).map((v) => <option key={v} value={v}>{VLABEL[v]}</option>)}
-        </select>
-        <select aria-label="الحالة" value={status} onChange={(e) => setStatus(e.target.value)} className="px-3 py-2 bg-surface border border-cardAccent rounded-2xl font-bold text-sm">
+        </Select>
+        <Select aria-label="الحالة" value={status} onChange={(e) => setStatus(e.target.value)} className="px-3 py-2 bg-surface border border-cardAccent rounded-2xl font-bold text-sm">
           <option value="">كل الحالات</option>
           {(Object.keys(STATUS_LABELS) as TenantStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABELS[s].label}</option>)}
-        </select>
+        </Select>
         <div className="flex-1 min-w-[200px] flex gap-2">
           <input aria-label="بحث" placeholder="بحث بالاسم أو الرمز" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={80} className="flex-1 px-3 py-2 bg-surface border border-cardAccent rounded-2xl font-bold text-sm" />
           <button type="submit" className={btn}><Search size={14} /> بحث</button>
@@ -313,20 +315,20 @@ const CreateTenantDialog: React.FC<{ verticals: PlatformVertical[]; onClose: () 
           {errors._ && <p role="alert" className="text-sm font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-2xl p-3">{errors._}</p>}
           <div className="grid grid-cols-2 gap-2">
             <div><L id="t-v">الفئة</L>
-              <select id="t-v" className={inputCls} value={f.vertical} onChange={(e) => setF({ ...f, vertical: e.target.value as Vertical, planId: '' })}>
+              <Select id="t-v" className={inputCls} value={f.vertical} onChange={(e) => setF({ ...f, vertical: e.target.value as Vertical, planId: '' })}>
                 {verticals.map((v) => <option key={v.id} value={v.id}>{v.labelAr}</option>)}
-              </select></div>
+              </Select></div>
             <div><L id="t-plan">الخطة *</L>
-              <select id="t-plan" className={inputCls} value={f.planId} onChange={set('planId')}>
+              <Select id="t-plan" className={inputCls} value={f.planId} onChange={set('planId')}>
                 <option value="">—</option>
                 {plans.map((p) => <option key={p.id} value={p.id}>{p.nameAr}</option>)}
-              </select><Err k="planId" /></div>
+              </Select><Err k="planId" /></div>
           </div>
           <div><L id="t-name">اسم المتجر *</L><input id="t-name" className={inputCls} value={f.name} onChange={set('name')} /><Err k="name" /></div>
           <div><L id="t-slug">رمز المتجر (يُكتب عند الدخول) *</L><input id="t-slug" dir="ltr" className={inputCls} value={f.slug} onChange={set('slug')} /><Err k="slug" /></div>
           <div className="grid grid-cols-2 gap-2">
             <div><L id="t-status">الحالة</L>
-              <select id="t-status" className={inputCls} value={f.status} onChange={set('status')}><option value="trial">تجربة</option><option value="active">نشط</option></select></div>
+              <Select id="t-status" className={inputCls} value={f.status} onChange={set('status')}><option value="trial">تجربة</option><option value="active">نشط</option></Select></div>
             {f.status === 'trial' && <div><L id="t-days">أيام التجربة</L><input id="t-days" dir="ltr" inputMode="numeric" className={inputCls} value={f.trialDays} onChange={set('trialDays')} /><Err k="trialDays" /></div>}
           </div>
           <div><L id="t-phone">الهاتف</L><input id="t-phone" dir="ltr" inputMode="tel" className={inputCls} value={f.phone} onChange={set('phone')} /></div>
@@ -404,8 +406,8 @@ const TenantPage: React.FC = () => {
     copyText(lines.join('\n'), 'بيانات الدخول');
   };
 
-  const suspend = () => {
-    const reason = window.prompt('سبب الإيقاف (يظهر في السجل):', '');
+  const suspend = async () => {
+    const reason = await promptDialog('سبب الإيقاف (يظهر في السجل):', '');
     if (reason === null) return;
     void run('status', () => platformApi.setStatus(d.id, 'suspended', reason), 'تم إيقاف المتجر؛ لن يتمكن مستخدموه من العمل حتى إعادة التفعيل');
   };

@@ -6,6 +6,14 @@ import './styles/glass.css'; // glass design trial
 import { DEMO_MODE, loadSeedData } from './seedData';
 import { initKvBridge } from './utils/kvBridge';
 import { installWebRuntime } from './services/web/runtime';
+import { showAlert } from './store/toastStore';
+
+// Route any stray window.alert() through the styled frontend toast system
+if (typeof window !== 'undefined') {
+  window.alert = (message?: unknown) => {
+    showAlert(message === undefined ? '' : String(message));
+  };
+}
 
 // Web app on the API server: must be installed before anything reads window.ipcRenderer.
 const WEB = installWebRuntime();

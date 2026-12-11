@@ -7,6 +7,8 @@ import {
     Users, Search, Plus, XCircle, Trash2, Edit3,
     Phone, MapPin, Grid, List, Percent
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
 
 interface Agent {
     id: string;
@@ -48,7 +50,7 @@ const Agents: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.name || !formData.phone) {
-            alert(language === 'ar' ? 'يرجى إدخال اسم المندوب ورقم الهاتف' : 'Please enter agent name and phone');
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم المندوب ورقم الهاتف' : 'Please enter agent name and phone');
             return;
         }
 
@@ -95,8 +97,8 @@ const Agents: React.FC = () => {
         setFormData({ name: '', phone: '', area: '', commissionRate: 5 });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا المندوب؟' : 'Delete this agent?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا المندوب؟' : 'Delete this agent?')) {
             saveAgents(agents.filter(a => a.id !== id));
         }
     };

@@ -6,6 +6,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useToastStore } from '../store/toastStore';
 import { createBackup, restoreBackup } from '../utils/backup';
 import { Save, Printer, Database, Building2, Download, Upload, ShieldCheck, Lock, UserCog, MapPin, Phone, Hash, Store, Calculator, Loader2 } from 'lucide-react';
+import { confirmDialog } from '../store/dialogStore';
+import { Select } from '../components/ui/fields';
 
 const Settings: React.FC = () => {
     const { settings, updateSettings } = useData();
@@ -83,7 +85,7 @@ const Settings: React.FC = () => {
     };
 
     const handleRestoreBackup = async () => {
-        if (!confirm('هل أنت متأكد؟ سيتم استبدال البيانات الحالية بالنسخة الاحتياطية.')) {
+        if (!(await confirmDialog('هل أنت متأكد؟ سيتم استبدال البيانات الحالية بالنسخة الاحتياطية.'))) {
             return;
         }
         setIsRestoring(true);
@@ -277,10 +279,10 @@ const Settings: React.FC = () => {
                             <Printer className="text-primary" /> خيارات الطباعة
                         </h3>
                         <div className="space-y-4">
-                            <select name="printFormat" value={formData.printFormat} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold">
+                            <Select name="printFormat" value={formData.printFormat} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold">
                                 <option value="thermal">{t('thermal')}</option>
                                 <option value="a4">{t('a4')}</option>
-                            </select>
+                            </Select>
                         </div>
                     </div>
                 </div>
@@ -297,9 +299,9 @@ const Settings: React.FC = () => {
                     </p>
                 </div>
                 <button
-                    onClick={() => {
-                        if (confirm('تحذير هام جداً!\n\nهل أنت متأكد تماماً أنك تريد مسح جميع البيانات؟\nلن تتمكن من استرجاع البيانات بعد هذا الإجراء.')) {
-                            if (confirm('تأكيد نهائي: هل تريد حقاً تصفير النظام بالكامل؟')) {
+                    onClick={async () => {
+                        if (await confirmDialog('تحذير هام جداً!\n\nهل أنت متأكد تماماً أنك تريد مسح جميع البيانات؟\nلن تتمكن من استرجاع البيانات بعد هذا الإجراء.')) {
+                            if (await confirmDialog('تأكيد نهائي: هل تريد حقاً تصفير النظام بالكامل؟')) {
                                 localStorage.clear();
                                 window.location.reload();
                             }

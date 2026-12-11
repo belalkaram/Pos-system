@@ -8,6 +8,9 @@ import {
     Building2, Search, Plus, XCircle, Trash2, Edit3,
     DollarSign, TrendingDown, Calendar, Package
 } from 'lucide-react';
+import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select, DateInput } from '../../components/ui/fields';
 
 interface FixedAsset {
     id: string;
@@ -66,7 +69,7 @@ const FixedAssets: React.FC = () => {
 
     const handleAdd = () => {
         if (!formData.code || !formData.name || formData.purchaseValue <= 0) {
-            alert(language === 'ar' ? 'يرجى إدخال البيانات المطلوبة' : 'Please fill required fields');
+            showAlert(language === 'ar' ? 'يرجى إدخال البيانات المطلوبة' : 'Please fill required fields');
             return;
         }
 
@@ -84,7 +87,7 @@ const FixedAssets: React.FC = () => {
         };
 
         const posted = postAssetPurchase({ id: newAsset.id, name: newAsset.name, value: newAsset.purchaseValue, date: newAsset.purchaseDate });
-        if (!posted.ok) { alert(posted.message || 'تعذر تسجيل شراء الأصل'); return; }
+        if (!posted.ok) { showAlert(posted.message || 'تعذر تسجيل شراء الأصل'); return; }
         saveAssets([...assets, newAsset]);
         closeModal();
     };
@@ -125,8 +128,8 @@ const FixedAssets: React.FC = () => {
         setFormData({ code: '', name: '', category: CATEGORIES[0], purchaseDate: new Date().toISOString().split('T')[0], purchaseValue: 0, depreciationRate: 10, location: '' });
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(language === 'ar' ? 'هل تريد حذف هذا الأصل؟' : 'Delete this asset?')) {
+    const handleDelete = async (id: string) => {
+        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الأصل؟' : 'Delete this asset?')) {
             saveAssets(assets.filter(a => a.id !== id));
         }
     };
@@ -150,7 +153,7 @@ const FixedAssets: React.FC = () => {
             return { ...a, accumulatedDepreciation: acc, depreciatedPeriods: [...(a.depreciatedPeriods || []), period], status: acc >= a.purchaseValue ? 'fully_depreciated' as const : a.status };
         });
         saveAssets(updated);
-        alert(posted > 0 ? (language === 'ar' ? `تم ترحيل إهلاك ${period} لعدد ${posted} أصل` : `Depreciation ${period} posted for ${posted} assets`) : (language === 'ar' ? 'لا يوجد إهلاك جديد لهذا الشهر' : 'No new depreciation this month'));
+        showAlert(posted > 0 ? (language === 'ar' ? `تم ترحيل إهلاك ${period} لعدد ${posted} أصل` : `Depreciation ${period} posted for ${posted} assets`) : (language === 'ar' ? 'لا يوجد إهلاك جديد لهذا الشهر' : 'No new depreciation this month'));
     };
 
     const stats = useMemo(() => {
@@ -192,7 +195,7 @@ const FixedAssets: React.FC = () => {
                         />
                     </div>
 
-                    <select
+                    <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterCategory}
                         onChange={(e) => setFilterCategory(e.target.value)}
@@ -201,7 +204,7 @@ const FixedAssets: React.FC = () => {
                         {categories.map((cat, i) => (
                             <option key={i} value={CATEGORIES[i]}>{cat}</option>
                         ))}
-                    </select>
+                    </Select>
 
                     <button onClick={postMonthlyDepreciation} className="flex items-center gap-2 bg-surface text-textPrimary border border-cardAccent px-5 py-2.5 rounded-2xl hover:border-primary transition-all font-black text-sm">
                         {language === 'ar' ? 'ترحيل إهلاك الشهر' : 'Post monthly depreciation'}
@@ -353,7 +356,7 @@ const FixedAssets: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الفئة' : 'Category'}
                                     </label>
-                                    <select
+                                    <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.category}
                                         onChange={e => setFormData({ ...formData, category: e.target.value })}
@@ -361,7 +364,7 @@ const FixedAssets: React.FC = () => {
                                         {CATEGORIES.map((cat, i) => (
                                             <option key={i} value={cat}>{language === 'ar' ? cat : CATEGORIES_EN[i]}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 
@@ -381,8 +384,7 @@ const FixedAssets: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'تاريخ الشراء' : 'Purchase Date'}
                                     </label>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.purchaseDate}
                                         onChange={e => setFormData({ ...formData, purchaseDate: e.target.value })}

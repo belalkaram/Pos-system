@@ -7,6 +7,7 @@ import { useToastStore } from '../store/toastStore';
 import { TrendingUp, TrendingDown, Plus, XCircle, Receipt, HandCoins, Landmark, Calculator, CheckCircle2, Lock, Unlock, Banknote, User } from 'lucide-react';
 import { Button, EmptyState, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
+import { Select } from '../components/ui/fields';
 
 /* 
  * Treasury management view for monitoring cash flow, shift closures, and financial transactions
@@ -249,13 +250,13 @@ const Treasury: React.FC = () => {
 
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">التصنيف</label>
-                                <select
+                                <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
                                     value={category}
                                     onChange={e => setCategory(e.target.value)}
                                 >
                                     {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-                                </select>
+                                </Select>
                             </div>
 
                             <div className="space-y-2">

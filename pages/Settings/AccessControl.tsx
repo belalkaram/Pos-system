@@ -17,6 +17,8 @@ import type { Action, FieldAccess, Scope } from '../../core/permissions/engine';
 import {
   ACTION_LABELS, FIELD_ACCESS_LABELS, SCOPE_LABELS, fieldRuleOf, hasGrant, pruneToCatalog, scopeOf, setAllActions, setFieldRule, setScope, slugify, toggleGrant,
 } from '../../services/web/roleMatrix';
+import { confirmDialog } from '../../store/dialogStore';
+import { Select } from '../../components/ui/fields';
 
 type Tab = 'users' | 'roles' | 'branches';
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
@@ -264,7 +266,7 @@ const RolesTab: React.FC = () => {
   const myRoles = new Set<string>(access?.roles ?? []);
 
   const remove = async (r: AdminRole) => {
-    if (!window.confirm(`حذف الدور «${r.nameAr}»؟`)) return;
+    if (!(await confirmDialog(`حذف الدور «${r.nameAr}»؟`))) return;
     try { await adminApi.deleteRole(r.id); addToast('تم حذف الدور', 'success'); roles.reload(); } catch (e) { addToast(errText(e), 'error'); }
   };
 
@@ -366,10 +368,10 @@ const RoleEditor: React.FC<{ role: AdminRole | null; catalog: CatalogModule[]; o
                       ))}
                     </div>
                     {any && (
-                      <select aria-label={`نطاق ${res.labelAr}`} value={scopeOf(grants, res.id)} onChange={(e) => setGrants(setScope(grants, res.id, e.target.value as Scope))}
+                      <Select aria-label={`نطاق ${res.labelAr}`} value={scopeOf(grants, res.id)} onChange={(e) => setGrants(setScope(grants, res.id, e.target.value as Scope))}
                         className="px-2 py-1 rounded-xl bg-background border border-cardAccent text-xs font-bold text-textPrimary">
                         {(Object.keys(SCOPE_LABELS) as Scope[]).map((s) => <option key={s} value={s}>النطاق: {SCOPE_LABELS[s]}</option>)}
-                      </select>
+                      </Select>
                     )}
                     {any && res.fields.length > 0 && (
                       <button type="button" className={btn} aria-expanded={openFields === res.id} onClick={() => setOpenFields(openFields === res.id ? null : res.id)}>
@@ -382,10 +384,10 @@ const RoleEditor: React.FC<{ role: AdminRole | null; catalog: CatalogModule[]; o
                       {res.fields.map((fd) => (
                         <label key={fd.name} className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-background/50 text-xs font-bold text-textPrimary">
                           {fd.labelAr}
-                          <select value={fieldRuleOf(rules, res.id, fd.name)} onChange={(e) => setRules(setFieldRule(rules, res.id, fd.name, e.target.value as FieldAccess))}
+                          <Select value={fieldRuleOf(rules, res.id, fd.name)} onChange={(e) => setRules(setFieldRule(rules, res.id, fd.name, e.target.value as FieldAccess))}
                             className="px-2 py-0.5 rounded-lg bg-surface border border-cardAccent">
                             {(Object.keys(FIELD_ACCESS_LABELS) as FieldAccess[]).map((fa) => <option key={fa} value={fa}>{FIELD_ACCESS_LABELS[fa]}</option>)}
-                          </select>
+                          </Select>
                         </label>
                       ))}
                     </div>
