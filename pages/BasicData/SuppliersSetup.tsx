@@ -314,6 +314,7 @@ const SuppliersSetup: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.name}
                                     onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم المورد...' : 'Enter supplier name...'}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -324,6 +325,7 @@ const SuppliersSetup: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.companyName}
                                     onChange={e => setFormData({ ...formData, companyName: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم الشركة...' : 'Enter company name...'}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -334,6 +336,7 @@ const SuppliersSetup: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.phone}
                                     onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                                    placeholder="05xxxxxxxx"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -344,6 +347,7 @@ const SuppliersSetup: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.address}
                                     onChange={e => setFormData({ ...formData, address: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل عنوان المورد...' : 'Enter supplier address...'}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -355,6 +359,7 @@ const SuppliersSetup: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.balance}
                                     onChange={e => setFormData({ ...formData, balance: Number(e.target.value) })}
+                                    placeholder="0.00"
                                 />
                             </div>
 

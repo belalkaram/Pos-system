@@ -384,13 +384,13 @@ const Suppliers: React.FC = () => {
                         {!isEdit && (
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">رصيد افتتاحي</label>
-                                <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formSupplier.balance} onChange={e => setFormSupplier({...formSupplier, balance: Number(e.target.value)})} />
+                                <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formSupplier.balance} placeholder="0.00" onChange={e => setFormSupplier({...formSupplier, balance: Number(e.target.value)})} />
                             </div>
                         )}
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'العنوان' : 'Address'}</label>
-                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formSupplier.address} onChange={e => setFormSupplier({...formSupplier, address: e.target.value})} />
+                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formSupplier.address} placeholder={language === 'ar' ? 'أدخل العنوان...' : 'Enter address...'} onChange={e => setFormSupplier({...formSupplier, address: e.target.value})} />
                     </div>
                     <button onClick={handleSave} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-transform">
                         {isEdit ? 'تحديث البيانات' : 'حفظ بيانات المورد'}
@@ -416,7 +416,7 @@ const Suppliers: React.FC = () => {
                     <div className="space-y-2">
                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المبلغ المسدد</label>
                         <div className="relative">
-                            <input type="number" autoFocus className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-2xl text-center" value={payAmount || ''} onChange={e => setPayAmount(Number(e.target.value))} />
+                            <input type="number" autoFocus className="w-full p-4 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-2xl text-center" value={payAmount || ''} placeholder="0.00" onChange={e => setPayAmount(Number(e.target.value))} />
                             <span className="absolute left-6 top-1/2 -translate-y-1/2 text-secondary font-black">{currency}</span>
                         </div>
                     </div>

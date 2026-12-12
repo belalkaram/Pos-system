@@ -59,8 +59,8 @@ const MENU_GROUPS: MenuGroup[] = [
       },
       {
         id: 'presentation',
-        labelAr: 'تعرف علينا',
-        labelEn: 'About Us',
+        labelAr: 'عن النظام',
+        labelEn: 'About System',
         icon: InfoIcon,
         path: '/presentation'
       },
@@ -69,8 +69,8 @@ const MENU_GROUPS: MenuGroup[] = [
   // المجموعة 2: البيانات الأساسية
   {
     id: 'basic',
-    labelAr: 'البيانات الأساسية',
-    labelEn: 'Basic Data',
+    labelAr: 'التأسيس والإعداد',
+    labelEn: 'Setup & Master Data',
     items: [
       {
         id: 'basic-data',
@@ -78,14 +78,14 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Basic Data',
         icon: Database,
         subItems: [
-          { path: '/basic-data/customers', labelAr: 'تعريف العملاء', labelEn: 'Customers Setup', icon: Users },
-          { path: '/basic-data/suppliers', labelAr: 'تعريف الموردين', labelEn: 'Suppliers Setup', icon: Truck },
+          { path: '/basic-data/customers', labelAr: 'دليل العملاء', labelEn: 'Customers Directory', icon: Users },
+          { path: '/basic-data/suppliers', labelAr: 'دليل الموردين', labelEn: 'Suppliers Directory', icon: Truck },
           { path: '/basic-data/branches', labelAr: 'الفروع والمخازن', labelEn: 'Branches & Warehouses', icon: Building2 },
-          { path: '/basic-data/categories', labelAr: 'فئات الأصناف', labelEn: 'Categories', icon: Grid },
-          { path: '/basic-data/items', labelAr: 'كارت الصنف', labelEn: 'Item Card', icon: Package },
+          { path: '/basic-data/categories', labelAr: 'أقسام وفئات الأصناف', labelEn: 'Categories', icon: Grid },
+          { path: '/basic-data/items', labelAr: 'قائمة الأصناف', labelEn: 'Items List', icon: Package },
           { path: '/basic-data/price-lists', labelAr: 'قوائم الأسعار', labelEn: 'Price Lists', icon: FileText },
-          { path: '/basic-data/banks', labelAr: 'البنوك', labelEn: 'Banks', icon: Landmark },
-          { path: '/basic-data/agents', labelAr: 'المندوبين', labelEn: 'Sales Agents', icon: UserCheck },
+          { path: '/basic-data/banks', labelAr: 'الحسابات البنكية', labelEn: 'Bank Accounts', icon: Landmark },
+          { path: '/basic-data/agents', labelAr: 'مندوبو المبيعات', labelEn: 'Sales Agents', icon: UserCheck },
         ]
       },
     ]
@@ -102,10 +102,10 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Customers',
         icon: Wallet,
         subItems: [
-          { path: '/customers/receipts', labelAr: 'مقبوضات العملاء', labelEn: 'Customer Receipts', icon: Receipt },
-          { path: '/customers/accounts', labelAr: 'حسابات العملاء', labelEn: 'Customer Accounts', icon: FileSpreadsheet },
-          { path: '/customers/pricing', labelAr: 'أسعار العملاء', labelEn: 'Customer Pricing', icon: DollarSign },
-          { path: '/customers/discounts', labelAr: 'الخصم المسموح به', labelEn: 'Allowed Discounts', icon: TrendingUp },
+          { path: '/customers/receipts', labelAr: 'تحصيلات العملاء', labelEn: 'Customer Collections', icon: Receipt },
+          { path: '/customers/accounts', labelAr: 'كشف حساب العملاء', labelEn: 'Customer Statements', icon: FileSpreadsheet },
+          { path: '/customers/pricing', labelAr: 'أسعار خاصة للعملاء', labelEn: 'Customer Pricing', icon: DollarSign },
+          { path: '/customers/discounts', labelAr: 'خصومات العملاء', labelEn: 'Customer Discounts', icon: TrendingUp },
         ]
       },
       {
@@ -115,8 +115,8 @@ const MENU_GROUPS: MenuGroup[] = [
         icon: Truck,
         subItems: [
           { path: '/suppliers/payments', labelAr: 'مدفوعات الموردين', labelEn: 'Supplier Payments', icon: CreditCard },
-          { path: '/suppliers/accounts', labelAr: 'حسابات الموردين', labelEn: 'Supplier Accounts', icon: FileSpreadsheet },
-          { path: '/suppliers/discounts', labelAr: 'الخصم المكتسب', labelEn: 'Earned Discounts', icon: TrendingUp },
+          { path: '/suppliers/accounts', labelAr: 'كشف حساب الموردين', labelEn: 'Supplier Statements', icon: FileSpreadsheet },
+          { path: '/suppliers/discounts', labelAr: 'خصومات الموردين', labelEn: 'Supplier Discounts', icon: TrendingUp },
         ]
       },
       {
@@ -125,8 +125,8 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Invoices',
         icon: Receipt,
         subItems: [
-          { path: '/invoices/sales', labelAr: 'فواتير البيع', labelEn: 'Sales Invoices', icon: BarChart3 },
-          { path: '/invoices/purchases', labelAr: 'فواتير الشراء', labelEn: 'Purchase Invoices', icon: ClipboardList },
+          { path: '/invoices/sales', labelAr: 'فواتير المبيعات', labelEn: 'Sales Invoices', icon: BarChart3 },
+          { path: '/invoices/purchases', labelAr: 'فواتير المشتريات', labelEn: 'Purchase Invoices', icon: ClipboardList },
           { path: '/invoices/sales-returns', labelAr: 'مرتجعات المبيعات', labelEn: 'Sales Returns', icon: Trash },
           { path: '/invoices/purchase-returns', labelAr: 'مرتجعات المشتريات', labelEn: 'Purchase Returns', icon: Trash },
           { path: '/invoices/reports', labelAr: 'تقارير الفواتير', labelEn: 'Invoice Reports', icon: FileText },
@@ -147,10 +147,10 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Inventory',
         icon: Archive,
         subItems: [
-          { path: '/inventory/balances', labelAr: 'أرصدة المخزن', labelEn: 'Stock Balances', icon: Package },
-          { path: '/inventory/movement', labelAr: 'حركة المخزن', labelEn: 'Stock Movement', icon: TrendingUp },
-          { path: '/inventory/orders', labelAr: 'أذونات المخزن', labelEn: 'Stock Orders', icon: ClipboardList },
-          { path: '/inventory/count', labelAr: 'الجرد المخزني', labelEn: 'Stock Count', icon: Calculator },
+          { path: '/inventory/balances', labelAr: 'أرصدة المخزون', labelEn: 'Stock Balances', icon: Package },
+          { path: '/inventory/movement', labelAr: 'حركة المخزون', labelEn: 'Stock Movement', icon: TrendingUp },
+          { path: '/inventory/orders', labelAr: 'أذونات الصرف والإضافة', labelEn: 'Stock Vouchers', icon: ClipboardList },
+          { path: '/inventory/count', labelAr: 'جرد المخزون', labelEn: 'Stock Count', icon: Calculator },
           { path: '/inventory/shortage', labelAr: 'نواقص المخزون', labelEn: 'Stock Shortage', icon: Bell },
           { path: '/inventory/barcode', labelAr: 'طباعة الباركود', labelEn: 'Print Barcode', icon: Grid },
           { path: '/inventory/profits', labelAr: 'أرباح الأصناف', labelEn: 'Item Profits', icon: DollarSign },
@@ -159,13 +159,13 @@ const MENU_GROUPS: MenuGroup[] = [
       },
       {
         id: 'manufacturing',
-        labelAr: 'التصنيع',
-        labelEn: 'Manufacturing',
+        labelAr: 'التصنيع والوصفات',
+        labelEn: 'Manufacturing & Recipes',
         icon: Factory,
         subItems: [
-          { path: '/manufacturing/bom', labelAr: 'قوائم المواد (BOM)', labelEn: 'Bill of Materials', icon: ClipboardList },
-          { path: '/manufacturing/orders', labelAr: 'أوامر التصنيع', labelEn: 'Manufacturing Orders', icon: Settings },
-          { path: '/manufacturing/movement', labelAr: 'حركة مخزون التصنيع', labelEn: 'Manufacturing Stock', icon: TrendingUp },
+          { path: '/manufacturing/bom', labelAr: 'مكونات التصنيع والوصفات', labelEn: 'Recipes & Materials', icon: ClipboardList },
+          { path: '/manufacturing/orders', labelAr: 'أوامر الإنتاج والتصنيع', labelEn: 'Production Orders', icon: Settings },
+          { path: '/manufacturing/movement', labelAr: 'حركة خامات التصنيع', labelEn: 'Production Stock', icon: TrendingUp },
         ]
       },
     ]
@@ -182,9 +182,9 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Sales Team',
         icon: Target,
         subItems: [
-          { path: '/sales-team/dashboard', labelAr: 'لوحة المتابعة', labelEn: 'Dashboard', icon: LayoutDashboard },
+          { path: '/sales-team/dashboard', labelAr: 'متابعة المبيعات', labelEn: 'Sales Overview', icon: LayoutDashboard },
           { path: '/sales-team/targets', labelAr: 'أهداف المندوبين', labelEn: 'Agent Targets', icon: Target },
-          { path: '/sales-team/commissions', labelAr: 'تقارير الأداء والعمولات', labelEn: 'Performance & Commissions', icon: DollarSign },
+          { path: '/sales-team/commissions', labelAr: 'العمولات والأداء', labelEn: 'Performance & Commissions', icon: DollarSign },
         ]
       },
       {
@@ -193,24 +193,24 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Mobile Sales',
         icon: Car,
         subItems: [
-          { path: '/mobile-sales/vehicles', labelAr: 'السيارات', labelEn: 'Vehicles', icon: Car },
-          { path: '/mobile-sales/inventory', labelAr: 'جرد السيارات', labelEn: 'Vehicle Inventory', icon: Package },
-          { path: '/mobile-sales/operations', labelAr: 'العمليات والزيارات', labelEn: 'Operations & Visits', icon: ClipboardList },
-          { path: '/mobile-sales/routes', labelAr: 'خط السير', labelEn: 'Routes', icon: Route },
-          { path: '/mobile-sales/settlements', labelAr: 'التسويات والتقارير', labelEn: 'Settlements & Reports', icon: FileSpreadsheet },
+          { path: '/mobile-sales/vehicles', labelAr: 'سيارات التوزيع', labelEn: 'Delivery Vehicles', icon: Car },
+          { path: '/mobile-sales/inventory', labelAr: 'مخزون السيارات', labelEn: 'Vehicle Stock', icon: Package },
+          { path: '/mobile-sales/operations', labelAr: 'زيارات المندوبين', labelEn: 'Field Visits & Sales', icon: ClipboardList },
+          { path: '/mobile-sales/routes', labelAr: 'خطوط السير', labelEn: 'Sales Routes', icon: Route },
+          { path: '/mobile-sales/settlements', labelAr: 'تسويات العهدة', labelEn: 'Settlements & Reports', icon: FileSpreadsheet },
         ]
       },
       {
         id: 'pos',
-        labelAr: 'نقطة البيع',
+        labelAr: 'نقطة البيع والكاشير',
         labelEn: 'Point of Sale',
         icon: ShoppingCart,
         subItems: [
-          { path: '/pos', labelAr: 'شاشة البيع', labelEn: 'Sales Screen', icon: ShoppingCart },
-          { path: '/pos/kitchen', labelAr: 'شاشة المطبخ (KDS)', labelEn: 'Kitchen Display', icon: ChefHat },
-          { path: '/pos/tables', labelAr: 'إدارة الطاولات', labelEn: 'Table Management', icon: LayoutGrid },
-          { path: '/pos/shifts', labelAr: 'الورديات', labelEn: 'Shifts', icon: History },
-          { path: '/pos/reports', labelAr: 'تقارير نقطة البيع', labelEn: 'POS Reports', icon: BarChart },
+          { path: '/pos', labelAr: 'شاشة الكاشير', labelEn: 'Cashier Screen', icon: ShoppingCart },
+          { path: '/pos/kitchen', labelAr: 'شاشة طلبات المطبخ', labelEn: 'Kitchen Orders', icon: ChefHat },
+          { path: '/pos/tables', labelAr: 'الطاولات والصالة', labelEn: 'Tables & Hall', icon: LayoutGrid },
+          { path: '/pos/shifts', labelAr: 'الورديات وتقفيل الكاشير', labelEn: 'Cashier Shifts', icon: History },
+          { path: '/pos/reports', labelAr: 'تقارير الكاشير', labelEn: 'POS Reports', icon: BarChart },
           { path: '/pos/promotions', labelAr: 'العروض والخصومات', labelEn: 'Promotions', icon: TrendingUp },
         ]
       },
@@ -228,14 +228,14 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Treasury & Banks',
         icon: Landmark,
         subItems: [
-          { path: '/treasury/cash', labelAr: 'إدارة النقدية', labelEn: 'Cash Management', icon: Banknote },
-          { path: '/treasury/daily', labelAr: 'اليومية', labelEn: 'Daily Journal', icon: FileText },
-          { path: '/treasury/monthly-profits', labelAr: 'تقارير الأرباح الشهرية', labelEn: 'Monthly Profits', icon: BarChart },
-          { path: '/treasury/installments', labelAr: 'إدارة التقسيط', labelEn: 'Installments', icon: CreditCard },
-          { path: '/treasury/transfers', labelAr: 'التحويلات الداخلية', labelEn: 'Internal Transfers', icon: TrendingUp },
+          { path: '/treasury/cash', labelAr: 'الخزينة والنقدية', labelEn: 'Cash Management', icon: Banknote },
+          { path: '/treasury/daily', labelAr: 'حركة الخزينة اليومية', labelEn: 'Daily Cashbook', icon: FileText },
+          { path: '/treasury/monthly-profits', labelAr: 'الأرباح الشهرية', labelEn: 'Monthly Profits', icon: BarChart },
+          { path: '/treasury/installments', labelAr: 'الأقساط والتحصيل', labelEn: 'Installments', icon: CreditCard },
+          { path: '/treasury/transfers', labelAr: 'تحويلات بين الخزائن', labelEn: 'Internal Transfers', icon: TrendingUp },
           { path: '/treasury/bank-statements', labelAr: 'كشوف حساب البنوك', labelEn: 'Bank Statements', icon: FileSpreadsheet },
-          { path: '/treasury/reconciliation', labelAr: 'التسويات البنكية', labelEn: 'Bank Reconciliation', icon: Calculator },
-          { path: '/treasury/checks', labelAr: 'إدارة الشيكات', labelEn: 'Check Management', icon: CreditCard },
+          { path: '/treasury/reconciliation', labelAr: 'مطابقة الحسابات البنكية', labelEn: 'Bank Reconciliation', icon: Calculator },
+          { path: '/treasury/checks', labelAr: 'الشيكات والأوراق المالية', labelEn: 'Check Management', icon: CreditCard },
         ]
       },
       {
@@ -244,14 +244,14 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Accounting',
         icon: Calculator,
         subItems: [
-          { path: '/accounting/chart', labelAr: 'شجرة الحسابات', labelEn: 'Chart of Accounts', icon: ClipboardList },
-          { path: '/accounting/journal', labelAr: 'قيود اليومية', labelEn: 'Journal Entries', icon: FileText },
-          { path: '/accounting/ledger', labelAr: 'الأستاذ العام', labelEn: 'General Ledger', icon: BookOpen },
+          { path: '/accounting/chart', labelAr: 'دليل الحسابات', labelEn: 'Chart of Accounts', icon: ClipboardList },
+          { path: '/accounting/journal', labelAr: 'القيود المحاسبية', labelEn: 'Journal Entries', icon: FileText },
+          { path: '/accounting/ledger', labelAr: 'دفتر الأستاذ العام', labelEn: 'General Ledger', icon: BookOpen },
           { path: '/accounting/cost-centers', labelAr: 'مراكز التكلفة', labelEn: 'Cost Centers', icon: Target },
           { path: '/accounting/fixed-assets', labelAr: 'الأصول الثابتة', labelEn: 'Fixed Assets', icon: Building2 },
           { path: '/accounting/trial-balance', labelAr: 'ميزان المراجعة', labelEn: 'Trial Balance', icon: BarChart },
           { path: '/accounting/balance-sheet', labelAr: 'الميزانية العمومية', labelEn: 'Balance Sheet', icon: FileSpreadsheet },
-          { path: '/accounting/income-statement', labelAr: 'قائمة الدخل', labelEn: 'Income Statement', icon: TrendingUp },
+          { path: '/accounting/income-statement', labelAr: 'قائمة الدخل والأرباح', labelEn: 'Income Statement', icon: TrendingUp },
         ]
       },
     ]
@@ -259,8 +259,8 @@ const MENU_GROUPS: MenuGroup[] = [
   // المجموعة 7: الموارد البشرية
   {
     id: 'hr-group',
-    labelAr: 'الموارد البشرية',
-    labelEn: 'Human Resources',
+    labelAr: 'شؤون العاملين',
+    labelEn: 'Staff & HR',
     items: [
       {
         id: 'hr',
@@ -268,10 +268,10 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Human Resources',
         icon: Users,
         subItems: [
-          { path: '/hr/employees', labelAr: 'إدارة الموظفين', labelEn: 'Employees', icon: UserCog },
+          { path: '/hr/employees', labelAr: 'شؤون الموظفين', labelEn: 'Employees', icon: UserCog },
           { path: '/hr/attendance', labelAr: 'الحضور والانصراف', labelEn: 'Attendance', icon: Clock },
-          { path: '/hr/payroll', labelAr: 'مسير الرواتب', labelEn: 'Payroll', icon: DollarSign },
-          { path: '/hr/loans', labelAr: 'السلف والقروض', labelEn: 'Loans & Advances', icon: CreditCard },
+          { path: '/hr/payroll', labelAr: 'الرواتب والأجور', labelEn: 'Payroll', icon: DollarSign },
+          { path: '/hr/loans', labelAr: 'سلف الموظفين', labelEn: 'Loans & Advances', icon: CreditCard },
         ]
       },
     ]
@@ -288,11 +288,11 @@ const MENU_GROUPS: MenuGroup[] = [
         labelEn: 'Settings',
         icon: Settings,
         subItems: [
-          { path: '/settings/users', labelAr: 'إدارة المستخدمين', labelEn: 'User Management', icon: Shield },
-          { path: '/settings/system', labelAr: 'إعدادات النظام', labelEn: 'System Settings', icon: Settings },
+          { path: '/settings/users', labelAr: 'المستخدمون والصلاحيات', labelEn: 'Users & Permissions', icon: Shield },
+          { path: '/settings/system', labelAr: 'إعدادات المنشأة والنظام', labelEn: 'System Settings', icon: Settings },
           { path: '/settings/import', labelAr: 'استيراد البيانات', labelEn: 'Import Data', icon: Database },
-          { path: '/settings/audit', labelAr: 'سجل المراقبة', labelEn: 'Audit Log', icon: FileText },
-          { path: '/settings/backup', labelAr: 'النسخ الاحتياطي', labelEn: 'Backup', icon: HardDrive },
+          { path: '/settings/audit', labelAr: 'سجل النشاط والمراجعة', labelEn: 'Activity Log', icon: FileText },
+          { path: '/settings/backup', labelAr: 'النسخ الاحتياطي والاستعادة', labelEn: 'Backup & Restore', icon: HardDrive },
         ]
       },
     ]
@@ -570,8 +570,8 @@ const Layout: React.FC = () => {
     const extra: Record<string, [string, string]> = {
       '/settings': ['الإعدادات', 'Settings'], '/treasury': ['الخزينة', 'Treasury'], '/reports': ['التقارير', 'Reports'],
       '/inventory': ['المخزون', 'Inventory'], '/warehouses': ['المخازن', 'Warehouses'], '/sales': ['المبيعات', 'Sales'],
-      '/purchases': ['المشتريات', 'Purchases'], '/employees': ['الموظفون', 'Employees'], '/menu': ['قائمة الأصناف', 'Menu'],
-      '/kitchen': ['المطبخ', 'Kitchen'], '/tables': ['الطاولات', 'Tables'],
+      '/purchases': ['المشتريات', 'Purchases'], '/employees': ['شؤون الموظفين', 'Employees'], '/menu': ['قائمة الأصناف', 'Items List'],
+      '/kitchen': ['شاشة طلبات المطبخ', 'Kitchen Orders'], '/tables': ['الطاولات والصالة', 'Tables & Hall'],
     };
     const t = extra[location.pathname];
     if (t) return language === 'ar' ? t[0] : t[1];

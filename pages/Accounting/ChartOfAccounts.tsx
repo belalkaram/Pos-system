@@ -430,6 +430,7 @@ const ChartOfAccounts: React.FC = () => {
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.type}
+                                        placeholder={language === 'ar' ? 'اختر نوع الحساب...' : 'Select account type...'}
                                         onChange={e => setFormData({ ...formData, type: e.target.value as Account['type'] })}
                                     >
                                         <option value="asset">{language === 'ar' ? 'أصول' : 'Asset'}</option>
@@ -449,6 +450,7 @@ const ChartOfAccounts: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.nameAr}
                                     onChange={e => setFormData({ ...formData, nameAr: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم الحساب بالعربية...' : 'Enter Arabic account name...'}
                                 />
                             </div>
 
@@ -460,6 +462,7 @@ const ChartOfAccounts: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.nameEn}
                                     onChange={e => setFormData({ ...formData, nameEn: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم الحساب بالإنجليزية...' : 'Enter English account name...'}
                                 />
                             </div>
 
@@ -470,6 +473,7 @@ const ChartOfAccounts: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.parentId || ''}
+                                    placeholder={language === 'ar' ? 'اختر الحساب الأب...' : 'Select parent account...'}
                                     onChange={e => setFormData({ ...formData, parentId: e.target.value || null })}
                                 >
                                     <option value="">{language === 'ar' ? 'حساب رئيسي (بدون أب)' : 'Main Account (No Parent)'}</option>

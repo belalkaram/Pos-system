@@ -83,11 +83,11 @@ const Categories: React.FC = () => {
             <div className="space-y-4">
               <div className="space-y-2">
                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (عربي)</label>
-                <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
+                <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={formData.nameAr} placeholder="أدخل اسم القسم بالعربية..." onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (إنجليزي)</label>
-                <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={formData.nameEn} onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
+                <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={formData.nameEn} placeholder="أدخل اسم القسم بالإنجليزية..." onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
               </div>
               <button onClick={handleSave} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-all">
                 {t('save')}

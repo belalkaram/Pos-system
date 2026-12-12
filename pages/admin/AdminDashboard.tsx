@@ -146,6 +146,10 @@ const AdminDashboard: React.FC = () => {
 
     return (
         <div>
+            <div style={{ marginBottom: '24px' }}>
+                <h1 className="sa-page-title" style={{ marginBottom: '4px' }}>Platform Overview</h1>
+                <p style={{ color: 'var(--sa-text-secondary)', fontSize: '14px' }}>Monitor registered stores, active subscriptions, and platform revenue</p>
+            </div>
             {/* Stats Grid */}
             <div className="sa-stats-grid">
                 <StatCard

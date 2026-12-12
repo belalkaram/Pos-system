@@ -359,6 +359,7 @@ const FixedAssets: React.FC = () => {
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.category}
+                                        placeholder={language === 'ar' ? 'اختر الفئة...' : 'Select category...'}
                                         onChange={e => setFormData({ ...formData, category: e.target.value })}
                                     >
                                         {CATEGORIES.map((cat, i) => (
@@ -376,6 +377,7 @@ const FixedAssets: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.name}
                                     onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم الأصل الثابت...' : 'Enter asset name...'}
                                 />
                             </div>
 
@@ -387,6 +389,7 @@ const FixedAssets: React.FC = () => {
                                     <DateInput
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.purchaseDate}
+                                        placeholder={language === 'ar' ? 'اختر تاريخ الشراء' : 'Pick purchase date'}
                                         onChange={e => setFormData({ ...formData, purchaseDate: e.target.value })}
                                     />
                                 </div>
@@ -398,6 +401,7 @@ const FixedAssets: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.location}
                                         onChange={e => setFormData({ ...formData, location: e.target.value })}
+                                        placeholder={language === 'ar' ? 'مثال: الفرع الرئيسي' : 'e.g. Main Branch'}
                                     />
                                 </div>
                             </div>
@@ -412,6 +416,7 @@ const FixedAssets: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.purchaseValue || ''}
                                         onChange={e => setFormData({ ...formData, purchaseValue: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -423,6 +428,7 @@ const FixedAssets: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.depreciationRate}
                                         onChange={e => setFormData({ ...formData, depreciationRate: Number(e.target.value) })}
+                                        placeholder="10"
                                         min={0}
                                         max={100}
                                     />

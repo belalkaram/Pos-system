@@ -138,27 +138,27 @@ const Purchases: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('supplier')}</label>
-                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={supplierId} placeholder="اختر المورد..." onChange={e => setSupplierId(e.target.value)}>
                     <option value="">اختر مورد</option>
                     {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('invoiceNum')}</label>
-                  <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} />
+                  <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={invoiceNumber} placeholder="رقم الفاتورة المرجعي..." onChange={e => setInvoiceNumber(e.target.value)} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المخزن</label>
-                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={effectiveWarehouseId} onChange={e => setWarehouseId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={effectiveWarehouseId} placeholder="اختر المخزن..." onChange={e => setWarehouseId(e.target.value)}>
                     {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">طريقة الدفع</label>
-                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
+                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={paymentMethod} placeholder="اختر طريقة الدفع..." onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
                     <option value="cash">نقدي (من الخزينة)</option>
                     <option value="credit">آجل (على المورد)</option>
                   </Select>
@@ -168,7 +168,7 @@ const Purchases: React.FC = () => {
               <div className="bg-background rounded-3xl p-4 border border-white/5 space-y-4">
                 <h4 className="text-xs font-black text-primary uppercase">إضافة صنف للفاتورة</h4>
                 <div className="grid grid-cols-2 gap-4">
-                  <Select className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={selectedInventoryId} onChange={e => setSelectedInventoryId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={selectedInventoryId} placeholder="اختر الصنف..." onChange={e => setSelectedInventoryId(e.target.value)}>
                     <option value="">اختر الصنف</option>
                     {inventory.map(inv => <option key={inv.id} value={inv.id}>{inv.nameAr}</option>)}
                   </Select>

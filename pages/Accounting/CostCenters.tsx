@@ -287,6 +287,7 @@ const CostCenters: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.name}
                                         onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                        placeholder={language === 'ar' ? 'أدخل اسم مركز التكلفة...' : 'Enter cost center name...'}
                                     />
                                 </div>
                             </div>
@@ -299,6 +300,7 @@ const CostCenters: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
+                                    placeholder={language === 'ar' ? 'وصف مختصر لمركز التكلفة...' : 'Brief description...'}
                                 />
                             </div>
 
@@ -311,6 +313,7 @@ const CostCenters: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.budget || ''}
                                     onChange={e => setFormData({ ...formData, budget: Number(e.target.value) })}
+                                    placeholder="0.00"
                                 />
                             </div>
 

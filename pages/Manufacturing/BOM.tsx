@@ -404,6 +404,7 @@ const BOM: React.FC = () => {
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                         value={formData.outputItemId}
+                                        placeholder={language === 'ar' ? 'اختر المنتج...' : 'Select product...'}
                                         onChange={e => setFormData({ ...formData, outputItemId: e.target.value })}
                                     >
                                         <option value="">{language === 'ar' ? 'اختر المنتج...' : 'Select product...'}</option>
@@ -420,6 +421,7 @@ const BOM: React.FC = () => {
                                         type="number"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                         value={formData.outputQuantity}
+                                        placeholder="1"
                                         onChange={e => setFormData({ ...formData, outputQuantity: Number(e.target.value) })}
                                         min={1}
                                     />
@@ -442,6 +444,7 @@ const BOM: React.FC = () => {
                                         <Select
                                             className="flex-1 p-3 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold focus:border-primary outline-none transition-colors text-sm"
                                             value={ing.itemId}
+                                            placeholder={language === 'ar' ? 'اختر المكون...' : 'Select ingredient...'}
                                             onChange={e => updateIngredient(index, 'itemId', e.target.value)}
                                         >
                                             <option value="">{language === 'ar' ? 'اختر المكون...' : 'Select...'}</option>
@@ -459,6 +462,7 @@ const BOM: React.FC = () => {
                                         <Select
                                             className="w-24 p-3 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold focus:border-primary outline-none transition-colors text-sm"
                                             value={ing.unit}
+                                            placeholder={language === 'ar' ? 'الوحدة' : 'Unit'}
                                             onChange={e => updateIngredient(index, 'unit', e.target.value)}
                                         >
                                             <option value="unit">{language === 'ar' ? 'وحدة' : 'Unit'}</option>

@@ -52,6 +52,10 @@ const MaintenancePage: React.FC = () => {
 
     return (
         <div style={{ color: 'var(--sa-text-primary)' }}>
+            <div style={{ marginBottom: '24px' }}>
+                <h1 className="sa-page-title" style={{ marginBottom: '4px' }}>صيانة النظام</h1>
+                <p style={{ color: 'var(--sa-text-secondary)', fontSize: '14px' }}>إدارة وضع الصيانة والنسخ الاحتياطي ومراقبة صحة الخوادم</p>
+            </div>
             {/* Maintenance Mode Alert */}
             {isMaintenanceMode && (
                 <div style={{

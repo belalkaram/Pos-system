@@ -249,6 +249,7 @@ const SupplierDiscounts: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.supplierId}
+                                    placeholder={language === 'ar' ? 'اختر المورد...' : 'Select Supplier...'}
                                     onChange={e => setFormData({ ...formData, supplierId: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر المورد...' : 'Select Supplier...'}</option>
@@ -266,6 +267,7 @@ const SupplierDiscounts: React.FC = () => {
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.type}
+                                        placeholder={language === 'ar' ? 'اختر نوع الخصم...' : 'Select type...'}
                                         onChange={e => setFormData({ ...formData, type: e.target.value as any })}
                                     >
                                         <option value="volume">{language === 'ar' ? 'خصم كمية' : 'Volume'}</option>
@@ -283,6 +285,7 @@ const SupplierDiscounts: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.amount || ''}
                                         onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                             </div>
@@ -295,6 +298,7 @@ const SupplierDiscounts: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.reason}
                                     onChange={e => setFormData({ ...formData, reason: e.target.value })}
+                                    placeholder={language === 'ar' ? 'سبب الخصم أو ملاحظات...' : 'Discount reason or notes...'}
                                 />
                             </div>
 

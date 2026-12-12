@@ -290,6 +290,7 @@ const Banks: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.name}
                                     onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                    placeholder={language === 'ar' ? 'مثال: مصرف الراجحي' : 'e.g. National Bank'}
                                 />
                             </div>
 
@@ -302,6 +303,7 @@ const Banks: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-mono focus:border-primary outline-none"
                                         value={formData.accountNumber}
                                         onChange={e => setFormData({ ...formData, accountNumber: e.target.value })}
+                                        placeholder="1234567890"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -312,6 +314,7 @@ const Banks: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.branch}
                                         onChange={e => setFormData({ ...formData, branch: e.target.value })}
+                                        placeholder={language === 'ar' ? 'مثال: الفرع الرئيسي' : 'e.g. Main Branch'}
                                     />
                                 </div>
                             </div>
@@ -325,6 +328,7 @@ const Banks: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-mono focus:border-primary outline-none"
                                         value={formData.iban}
                                         onChange={e => setFormData({ ...formData, iban: e.target.value })}
+                                        placeholder="SA0000000000000000000000"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -336,6 +340,7 @@ const Banks: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.balance || ''}
                                         onChange={e => setFormData({ ...formData, balance: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                             </div>

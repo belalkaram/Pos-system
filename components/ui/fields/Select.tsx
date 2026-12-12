@@ -154,7 +154,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
         data-field-trigger="true"
       >
         <span className="truncate min-w-0 flex-1">
-          {selected ? selected.label : <span className="text-secondary/60">{placeholder ?? '—'}</span>}
+          {selected ? selected.label : <span className="text-secondary/60">{placeholder ?? (lang === 'en' ? 'Select...' : 'اختر...')}</span>}
         </span>
         <ChevronDown size={14} className={`shrink-0 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>

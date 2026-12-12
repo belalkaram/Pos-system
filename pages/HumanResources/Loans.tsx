@@ -295,6 +295,7 @@ const Loans: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.employeeId}
+                                    placeholder={language === 'ar' ? 'اختر الموظف...' : 'Select Employee...'}
                                     onChange={e => setFormData({ ...formData, employeeId: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الموظف...' : 'Select Employee...'}</option>
@@ -314,6 +315,7 @@ const Loans: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.amount || ''}
                                         onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -325,6 +327,7 @@ const Loans: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.monthlyInstallment || ''}
                                         onChange={e => setFormData({ ...formData, monthlyInstallment: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                             </div>

@@ -275,6 +275,7 @@ const CustomerDiscounts: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.customerId}
+                                    placeholder={language === 'ar' ? 'اختر العميل...' : 'Select Customer...'}
                                     onChange={e => setFormData({ ...formData, customerId: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر العميل...' : 'Select Customer...'}</option>
@@ -292,6 +293,7 @@ const CustomerDiscounts: React.FC = () => {
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.discountType}
+                                        placeholder={language === 'ar' ? 'اختر نوع الخصم...' : 'Select type...'}
                                         onChange={e => setFormData({ ...formData, discountType: e.target.value as 'percentage' | 'fixed' })}
                                     >
                                         <option value="percentage">{language === 'ar' ? 'نسبة مئوية' : 'Percentage'}</option>
@@ -307,6 +309,7 @@ const CustomerDiscounts: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.discountValue || ''}
                                         onChange={e => setFormData({ ...formData, discountValue: Number(e.target.value) })}
+                                        placeholder="0"
                                     />
                                 </div>
                             </div>
@@ -321,6 +324,7 @@ const CustomerDiscounts: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.minPurchase || ''}
                                         onChange={e => setFormData({ ...formData, minPurchase: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -332,6 +336,7 @@ const CustomerDiscounts: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.maxDiscount || ''}
                                         onChange={e => setFormData({ ...formData, maxDiscount: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                             </div>

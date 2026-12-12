@@ -28,7 +28,10 @@ const BankReconciliation: React.FC = () => {
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
-            <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2></div>
+            <div>
+                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'التسويات البنكية' : 'Bank Reconciliation'}</h2>
+                <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'مطابقة رصيد كشف الحساب البنكي مع الرصيد الدفتري وتحديد الفروقات' : 'Reconcile bank statement balance with book balance'}</p>
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent">

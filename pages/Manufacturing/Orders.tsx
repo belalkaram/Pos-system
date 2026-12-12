@@ -316,6 +316,7 @@ const ManufacturingOrders: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.recipeName}
+                                    placeholder={language === 'ar' ? 'اختر الوصفة...' : 'Select Recipe...'}
                                     onChange={e => setFormData({ ...formData, recipeName: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الوصفة...' : 'Select Recipe...'}</option>
@@ -333,6 +334,7 @@ const ManufacturingOrders: React.FC = () => {
                                     type="number"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.quantity}
+                                    placeholder="1"
                                     onChange={e => setFormData({ ...formData, quantity: Number(e.target.value) })}
                                     min={1}
                                 />
@@ -346,6 +348,7 @@ const ManufacturingOrders: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
+                                    placeholder={language === 'ar' ? 'ملاحظات أمر الإنتاج...' : 'Production notes...'}
                                 />
                             </div>
 
