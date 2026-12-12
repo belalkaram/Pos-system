@@ -313,7 +313,7 @@ html textarea {
   border-radius: var(--radius-control);
 }
 
-html input:not([type="checkbox"], [type="radio"], [class*="pr-9"], [class*="pr-10"], [class*="pr-11"], [class*="pr-12"], [class*="pl-9"], [class*="pl-10"], [class*="pl-11"], [class*="pl-12"], [class*="ps-9"], [class*="ps-10"], [class*="ps-11"], [class*="ps-12"], [class*="pe-9"], [class*="pe-10"], [class*="pe-11"], [class*="pe-12"]),
+html input:not([type="checkbox"], [type="radio"], [class*="pr-9"], [class*="pr-10"], [class*="pr-11"], [class*="pr-12"], [class*="pl-9"], [class*="pl-10"], [class*="pl-11"], [class*="pl-12"], [class*="ps-9"], [class*="ps-10"], [class*="ps-11"], [class*="ps-12"], [class*="pe-9"], [class*="pe-10"], [class*="pe-11"], [class*="pe-12"], [class*="px-9"], [class*="px-10"], [class*="px-11"], [class*="px-12"], [class*="px-14"], [class*="pr-14"], [class*="pl-14"]),
 html select,
 html textarea {
   padding-inline: 18px;
