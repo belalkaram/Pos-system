@@ -298,6 +298,7 @@ const Routes: React.FC = () => {
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.vehicleId}
+                                        placeholder={language === 'ar' ? 'اختر السيارة...' : 'Select vehicle...'}
                                         onChange={e => setFormData({ ...formData, vehicleId: e.target.value })}
                                     >
                                         <option value="">{language === 'ar' ? 'اختر...' : 'Select...'}</option>
@@ -313,6 +314,7 @@ const Routes: React.FC = () => {
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.dayOfWeek}
+                                        placeholder={language === 'ar' ? 'اختر اليوم...' : 'Select day...'}
                                         onChange={e => setFormData({ ...formData, dayOfWeek: Number(e.target.value) })}
                                     >
                                         {(language === 'ar' ? DAYS : DAYS_EN).map((day, i) => (

@@ -44,7 +44,10 @@ const StockOrders: React.FC = () => {
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'أذونات المخزن' : 'Stock Orders'}</h2>
+                <div>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'أذونات المخزن' : 'Stock Orders'}</h2>
+                    <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'إصدار واعتماد أذونات الإضافة والصرف والتحويل المخزني' : 'Create and approve stock addition, issue, and transfer vouchers'}</p>
+                </div>
                 <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'إذن جديد' : 'New Order'}</button>
             </div>
 
@@ -83,8 +86,8 @@ const StockOrders: React.FC = () => {
                 <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5">
                     <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'إذن جديد' : 'New Order'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                     <div className="space-y-4">
-                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value as any })}><option value="add">{language === 'ar' ? 'إذن إضافة' : 'Add'}</option><option value="issue">{language === 'ar' ? 'إذن صرف' : 'Issue'}</option><option value="transfer">{language === 'ar' ? 'إذن تحويل' : 'Transfer'}</option></Select>
-                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.itemId} onChange={e => setFormData({ ...formData, itemId: e.target.value })}><option value="">{language === 'ar' ? 'اختر الصنف' : 'Select Item'}</option>{inventory.map(i => <option key={i.id} value={i.id}>{language === 'ar' ? i.nameAr : i.nameEn}</option>)}</Select>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.type} placeholder={language === 'ar' ? 'اختر نوع الإذن...' : 'Select order type...'} onChange={e => setFormData({ ...formData, type: e.target.value as any })}><option value="add">{language === 'ar' ? 'إذن إضافة' : 'Add'}</option><option value="issue">{language === 'ar' ? 'إذن صرف' : 'Issue'}</option><option value="transfer">{language === 'ar' ? 'إذن تحويل' : 'Transfer'}</option></Select>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.itemId} placeholder={language === 'ar' ? 'اختر الصنف...' : 'Select Item...'} onChange={e => setFormData({ ...formData, itemId: e.target.value })}><option value="">{language === 'ar' ? 'اختر الصنف' : 'Select Item'}</option>{inventory.map(i => <option key={i.id} value={i.id}>{language === 'ar' ? i.nameAr : i.nameEn}</option>)}</Select>
                         <input type="number" placeholder={language === 'ar' ? 'الكمية' : 'Quantity'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.qty || ''} onChange={e => setFormData({ ...formData, qty: Number(e.target.value) })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
                     </div>

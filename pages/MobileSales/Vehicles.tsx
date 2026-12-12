@@ -366,6 +366,7 @@ const Vehicles: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.driverName}
                                     onChange={e => setFormData({ ...formData, driverName: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم السائق...' : 'Enter driver name...'}
                                 />
                             </div>
 
@@ -376,6 +377,7 @@ const Vehicles: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.status}
+                                    placeholder={language === 'ar' ? 'اختر الحالة...' : 'Select status...'}
                                     onChange={e => setFormData({ ...formData, status: e.target.value as Vehicle['status'] })}
                                 >
                                     <option value="active">{language === 'ar' ? 'نشطة' : 'Active'}</option>
@@ -392,6 +394,7 @@ const Vehicles: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
+                                    placeholder={language === 'ar' ? 'ملاحظات إضافية...' : 'Additional notes...'}
                                 />
                             </div>
 

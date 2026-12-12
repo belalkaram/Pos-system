@@ -274,6 +274,7 @@ const SupplierPayments: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={selectedSupplier?.id || ''}
+                                    placeholder={language === 'ar' ? 'اختر المورد...' : 'Select Supplier...'}
                                     onChange={(e) => {
                                         const supplier = suppliers.find(s => s.id === e.target.value);
                                         setSelectedSupplier(supplier || null);
@@ -322,6 +323,7 @@ const SupplierPayments: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.paymentMethod}
+                                    placeholder={language === 'ar' ? 'اختر طريقة الدفع...' : 'Select payment method...'}
                                     onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })}
                                 >
                                     <option value="cash">{language === 'ar' ? 'نقداً' : 'Cash'}</option>
@@ -338,6 +340,7 @@ const SupplierPayments: React.FC = () => {
                                 <DateInput
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.date}
+                                    placeholder={language === 'ar' ? 'اختر التاريخ' : 'Pick date'}
                                     onChange={e => setFormData({ ...formData, date: e.target.value })}
                                 />
                             </div>

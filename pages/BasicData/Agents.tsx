@@ -313,6 +313,7 @@ const Agents: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.name}
                                     onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم المندوب...' : 'Enter agent name...'}
                                 />
                             </div>
 
@@ -325,6 +326,7 @@ const Agents: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.phone}
                                         onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                                        placeholder="05xxxxxxxx"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -335,6 +337,7 @@ const Agents: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.area}
                                         onChange={e => setFormData({ ...formData, area: e.target.value })}
+                                        placeholder={language === 'ar' ? 'مثال: الرياض - الشمال' : 'e.g. North District'}
                                     />
                                 </div>
                             </div>
@@ -348,6 +351,7 @@ const Agents: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.commissionRate}
                                     onChange={e => setFormData({ ...formData, commissionRate: Number(e.target.value) })}
+                                    placeholder="5"
                                     min={0}
                                     max={100}
                                 />

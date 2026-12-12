@@ -44,7 +44,10 @@ const AuditLog: React.FC = () => {
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'سجل المراقبة' : 'Audit Log'}</h2>
+                <div>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'سجل المراقبة' : 'Audit Log'}</h2>
+                    <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'تتبع جميع العمليات والتعديلات التي قام بها المستخدمون داخل النظام' : 'Track all user actions and system changes'}</p>
+                </div>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-48" /></div>
                     <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterAction} onChange={e => setFilterAction(e.target.value)}>{actions.map(a => <option key={a.id} value={a.id}>{language === 'ar' ? a.ar : a.en}</option>)}</Select>

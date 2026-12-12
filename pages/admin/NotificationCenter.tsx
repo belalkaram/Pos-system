@@ -168,6 +168,10 @@ const NotificationCenter: React.FC = () => {
 
     return (
         <div style={{ color: 'var(--sa-text-primary)' }}>
+            <div style={{ marginBottom: '24px' }}>
+                <h1 className="sa-page-title" style={{ marginBottom: '4px' }}>مركز الإشعارات</h1>
+                <p style={{ color: 'var(--sa-text-secondary)', fontSize: '14px' }}>إرسال وإدارة التنبيهات والإشعارات للمطاعم والمتاجر المشتركة</p>
+            </div>
             {/* Stats Row */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '32px' }}>
                 {[

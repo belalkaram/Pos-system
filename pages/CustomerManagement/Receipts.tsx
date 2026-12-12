@@ -273,6 +273,7 @@ const CustomerReceipts: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={selectedCustomer?.id || ''}
+                                    placeholder={language === 'ar' ? 'اختر العميل...' : 'Select Customer...'}
                                     onChange={(e) => {
                                         const customer = customers.find(c => c.id === e.target.value);
                                         setSelectedCustomer(customer || null);
@@ -321,6 +322,7 @@ const CustomerReceipts: React.FC = () => {
                                 <DateInput
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.date}
+                                    placeholder={language === 'ar' ? 'اختر التاريخ' : 'Pick date'}
                                     onChange={e => setFormData({ ...formData, date: e.target.value })}
                                 />
                             </div>

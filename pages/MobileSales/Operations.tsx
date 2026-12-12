@@ -302,11 +302,11 @@ const Operations: React.FC = () => {
                     <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                         <div className="space-y-4">
-                            <Select aria-label="السيارة" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
+                            <Select aria-label="السيارة" placeholder="اختر السيارة..." className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
                                 <option value="">اختر السيارة...</option>
                                 {vehicles.map(v => <option key={v.id} value={v.id}>{v.plateNumber} - {v.model}</option>)}
                             </Select>
-                            <Select aria-label="العميل" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
+                            <Select aria-label="العميل" placeholder="اختر العميل (أو عميل نقدي)..." className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
                                 <option value="">عميل نقدي</option>
                                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </Select>
@@ -316,11 +316,11 @@ const Operations: React.FC = () => {
                             </div>
                             {form.lines.map((l, i) => (
                                 <div key={i} className="flex gap-2">
-                                    <Select aria-label="الصنف" className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
+                                    <Select aria-label="الصنف" placeholder="اختر الصنف..." className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
                                         <option value="">الصنف...</option>
                                         {menuItems.map(m => <option key={m.id} value={m.id}>{m.nameAr}</option>)}
                                     </Select>
-                                    <input aria-label="الكمية" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
+                                    <input aria-label="الكمية" placeholder="1" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
                                     {form.lines.length > 1 && <button onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })} className="text-red-500 px-1"><XCircle size={20} /></button>}
                                 </div>
                             ))}

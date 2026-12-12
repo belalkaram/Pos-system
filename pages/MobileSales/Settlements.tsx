@@ -309,6 +309,7 @@ const Settlements: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.vehicleId}
+                                    placeholder={language === 'ar' ? 'اختر السيارة...' : 'Select Vehicle...'}
                                     onChange={e => setFormData({ ...formData, vehicleId: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر السيارة...' : 'Select Vehicle...'}</option>
@@ -328,6 +329,7 @@ const Settlements: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.cashCollected || ''}
                                         onChange={e => setFormData({ ...formData, cashCollected: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -349,6 +351,7 @@ const Settlements: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.expenses || ''}
                                     onChange={e => setFormData({ ...formData, expenses: Number(e.target.value) })}
+                                    placeholder="0.00"
                                 />
                             </div>
 
@@ -368,6 +371,7 @@ const Settlements: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
+                                    placeholder={language === 'ar' ? 'ملاحظات التسوية...' : 'Settlement notes...'}
                                 />
                             </div>
 

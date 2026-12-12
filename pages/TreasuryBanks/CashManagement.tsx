@@ -259,6 +259,7 @@ const CashManagement: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.amount || ''}
                                     onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })}
+                                    placeholder="0.00"
                                 />
                             </div>
 
@@ -270,6 +271,7 @@ const CashManagement: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل وصف الحركة...' : 'Enter description...'}
                                 />
                             </div>
 

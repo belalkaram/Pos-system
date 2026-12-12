@@ -299,6 +299,7 @@ const BranchesWarehouses: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.name}
                                     onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم المخزن أو الفرع...' : 'Enter warehouse name...'}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -309,6 +310,7 @@ const BranchesWarehouses: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.location}
                                     onChange={e => setFormData({ ...formData, location: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل العنوان أو الموقع...' : 'Enter location...'}
                                 />
                             </div>
 

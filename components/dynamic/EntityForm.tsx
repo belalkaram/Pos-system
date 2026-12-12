@@ -63,24 +63,25 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
           control = <input type="checkbox" {...common} checked={!!values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.checked })} className="w-5 h-5 accent-primary" />;
         } else if (f.type === 'relation' && relationOptions?.[f.name]) {
           control = (
-            <Select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
+            <Select {...common} placeholder={`اختر ${f.labelAr}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
               <option value="">—</option>
               {relationOptions[f.name].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </Select>
           );
         } else if (f.type === 'select' && f.options) {
           control = (
-            <Select {...common} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
+            <Select {...common} placeholder={`اختر ${f.labelAr}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
               <option value="">—</option>
               {f.options.map((o) => <option key={o.value} value={o.value}>{o.labelAr}</option>)}
             </Select>
           );
         } else if (f.type === 'textarea') {
-          control = <textarea {...common} rows={3} maxLength={f.maxLength} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls} />;
+          control = <textarea {...common} rows={3} maxLength={f.maxLength} placeholder={`أدخل ${f.labelAr}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls} />;
         } else if (f.type === 'date') {
           control = (
             <DateInput
               {...common}
+              placeholder={`اختر ${f.labelAr}`}
               value={String(values[f.name] ?? '')}
               onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
               className={inputCls}
@@ -88,6 +89,13 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
           );
         } else {
           const numeric = ['number', 'integer', 'money', 'percent'].includes(f.type);
+          const autoPlaceholder = f.type === 'email'
+            ? 'example@domain.com'
+            : f.type === 'phone'
+              ? '05xxxxxxxx'
+              : numeric
+                ? '0.00'
+                : `أدخل ${f.labelAr}...`;
           control = (
             <input
               {...common}
@@ -95,6 +103,7 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
               inputMode={numeric ? 'decimal' : f.type === 'phone' ? 'tel' : undefined}
               dir={numeric || ['email', 'phone', 'vatNumber', 'crNumber', 'barcode'].includes(f.type) ? 'ltr' : undefined}
               maxLength={f.maxLength}
+              placeholder={autoPlaceholder}
               value={String(values[f.name] ?? '')}
               onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
               className={`${inputCls} ${numeric ? 'text-left' : ''}`}

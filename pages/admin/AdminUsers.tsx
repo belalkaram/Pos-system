@@ -117,7 +117,7 @@ const AdminUsers: React.FC = () => {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                             <input placeholder="Full Name" style={{ padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
                             <input type="email" placeholder="Email" style={{ padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }} />
-                            <Select style={{ padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
+                            <Select placeholder="Select Role..." style={{ padding: '14px 18px', background: 'var(--sa-bg-surface)', border: '1px solid var(--sa-border)', borderRadius: 'var(--radius-control, 16px)', color: 'var(--sa-text-primary)', fontSize: '14px' }}>
                                 <option value="admin">Admin</option>
                                 <option value="support">Support</option>
                             </Select>

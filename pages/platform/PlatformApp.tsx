@@ -315,31 +315,31 @@ const CreateTenantDialog: React.FC<{ verticals: PlatformVertical[]; onClose: () 
           {errors._ && <p role="alert" className="text-sm font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-2xl p-3">{errors._}</p>}
           <div className="grid grid-cols-2 gap-2">
             <div><L id="t-v">الفئة</L>
-              <Select id="t-v" className={inputCls} value={f.vertical} onChange={(e) => setF({ ...f, vertical: e.target.value as Vertical, planId: '' })}>
+              <Select id="t-v" placeholder="اختر الفئة..." className={inputCls} value={f.vertical} onChange={(e) => setF({ ...f, vertical: e.target.value as Vertical, planId: '' })}>
                 {verticals.map((v) => <option key={v.id} value={v.id}>{v.labelAr}</option>)}
               </Select></div>
             <div><L id="t-plan">الخطة *</L>
-              <Select id="t-plan" className={inputCls} value={f.planId} onChange={set('planId')}>
+              <Select id="t-plan" placeholder="اختر الخطة..." className={inputCls} value={f.planId} onChange={set('planId')}>
                 <option value="">—</option>
                 {plans.map((p) => <option key={p.id} value={p.id}>{p.nameAr}</option>)}
               </Select><Err k="planId" /></div>
           </div>
-          <div><L id="t-name">اسم المتجر *</L><input id="t-name" className={inputCls} value={f.name} onChange={set('name')} /><Err k="name" /></div>
-          <div><L id="t-slug">رمز المتجر (يُكتب عند الدخول) *</L><input id="t-slug" dir="ltr" className={inputCls} value={f.slug} onChange={set('slug')} /><Err k="slug" /></div>
+          <div><L id="t-name">اسم المتجر *</L><input id="t-name" placeholder="مثال: متجر البركة" className={inputCls} value={f.name} onChange={set('name')} /><Err k="name" /></div>
+          <div><L id="t-slug">رمز المتجر (يُكتب عند الدخول) *</L><input id="t-slug" dir="ltr" placeholder="albaraka-store" className={inputCls} value={f.slug} onChange={set('slug')} /><Err k="slug" /></div>
           <div className="grid grid-cols-2 gap-2">
             <div><L id="t-status">الحالة</L>
-              <Select id="t-status" className={inputCls} value={f.status} onChange={set('status')}><option value="trial">تجربة</option><option value="active">نشط</option></Select></div>
-            {f.status === 'trial' && <div><L id="t-days">أيام التجربة</L><input id="t-days" dir="ltr" inputMode="numeric" className={inputCls} value={f.trialDays} onChange={set('trialDays')} /><Err k="trialDays" /></div>}
+              <Select id="t-status" placeholder="اختر الحالة..." className={inputCls} value={f.status} onChange={set('status')}><option value="trial">تجربة</option><option value="active">نشط</option></Select></div>
+            {f.status === 'trial' && <div><L id="t-days">أيام التجربة</L><input id="t-days" dir="ltr" inputMode="numeric" placeholder="14" className={inputCls} value={f.trialDays} onChange={set('trialDays')} /><Err k="trialDays" /></div>}
           </div>
-          <div><L id="t-phone">الهاتف</L><input id="t-phone" dir="ltr" inputMode="tel" className={inputCls} value={f.phone} onChange={set('phone')} /></div>
+          <div><L id="t-phone">الهاتف</L><input id="t-phone" dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" className={inputCls} value={f.phone} onChange={set('phone')} /></div>
           <fieldset className="border border-cardAccent rounded-2xl p-4 space-y-2.5">
             <legend className="text-xs font-black text-secondary px-1">حساب المالك</legend>
             <div className="grid grid-cols-2 gap-2">
-              <div><L id="o-user">اسم الدخول</L><input id="o-user" dir="ltr" className={inputCls} value={f.ownerUsername} onChange={set('ownerUsername')} /><Err k="owner.username" /></div>
-              <div><L id="o-name">الاسم *</L><input id="o-name" className={inputCls} value={f.ownerName} onChange={set('ownerName')} /><Err k="owner.displayName" /></div>
+              <div><L id="o-user">اسم الدخول</L><input id="o-user" dir="ltr" placeholder="owner" className={inputCls} value={f.ownerUsername} onChange={set('ownerUsername')} /><Err k="owner.username" /></div>
+              <div><L id="o-name">الاسم *</L><input id="o-name" placeholder="أدخل اسم المالك..." className={inputCls} value={f.ownerName} onChange={set('ownerName')} /><Err k="owner.displayName" /></div>
             </div>
-            <div><L id="o-email">البريد</L><input id="o-email" dir="ltr" type="email" className={inputCls} value={f.ownerEmail} onChange={set('ownerEmail')} /></div>
-            <div><L id="o-pass">كلمة مرور مؤقتة *</L><input id="o-pass" dir="ltr" type="password" autoComplete="new-password" className={inputCls} value={f.ownerPassword} onChange={set('ownerPassword')} /><Err k="owner.password" />
+            <div><L id="o-email">البريد</L><input id="o-email" dir="ltr" type="email" placeholder="owner@example.com" className={inputCls} value={f.ownerEmail} onChange={set('ownerEmail')} /></div>
+            <div><L id="o-pass">كلمة مرور مؤقتة *</L><input id="o-pass" dir="ltr" type="password" autoComplete="new-password" placeholder="8 أحرف على الأقل..." className={inputCls} value={f.ownerPassword} onChange={set('ownerPassword')} /><Err k="owner.password" />
               <p className="text-[11px] text-secondary font-bold mt-1">سيُطلب من المالك تغييرها عند أول دخول.</p></div>
           </fieldset>
         </form>

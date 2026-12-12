@@ -273,6 +273,7 @@ const SalesTargets: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.agentName}
                                     onChange={e => setFormData({ ...formData, agentName: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم المندوب...' : 'Enter agent name...'}
                                 />
                                 <datalist id="agent-names">{agentNames.map(n => <option key={n} value={n} />)}</datalist>
                             </div>
@@ -285,6 +286,7 @@ const SalesTargets: React.FC = () => {
                                     <MonthInput
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.month}
+                                        placeholder={language === 'ar' ? 'اختر الشهر' : 'Pick month'}
                                         onChange={e => setFormData({ ...formData, month: e.target.value })}
                                     />
                                 </div>
@@ -297,6 +299,7 @@ const SalesTargets: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.targetAmount || ''}
                                         onChange={e => setFormData({ ...formData, targetAmount: Number(e.target.value) })}
+                                        placeholder="0.00"
                                     />
                                 </div>
                             </div>
@@ -309,6 +312,7 @@ const SalesTargets: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
+                                    placeholder={language === 'ar' ? 'ملاحظات إضافية...' : 'Additional notes...'}
                                 />
                             </div>
 

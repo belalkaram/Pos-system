@@ -335,6 +335,7 @@ const PriceLists: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
+                                    placeholder={language === 'ar' ? 'وصف قائمة الأسعار...' : 'Price list description...'}
                                 />
                             </div>
 
@@ -347,6 +348,7 @@ const PriceLists: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.discountPercent}
                                     onChange={e => setFormData({ ...formData, discountPercent: Number(e.target.value) })}
+                                    placeholder="0"
                                     min={0}
                                     max={100}
                                 />

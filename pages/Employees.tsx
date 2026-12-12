@@ -319,7 +319,7 @@ const Employees: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('nameAr')}</label>
-                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameAr} onChange={e => setFormEmployee({ ...formEmployee, nameAr: e.target.value })} />
+                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameAr} placeholder="أدخل الاسم بالعربية..." onChange={e => setFormEmployee({ ...formEmployee, nameAr: e.target.value })} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('nameEn')}</label>
@@ -368,11 +368,11 @@ const Employees: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('salary')}</label>
-                  <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formEmployee.baseSalary} onChange={e => setFormEmployee({ ...formEmployee, baseSalary: Number(e.target.value) })} />
+                  <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formEmployee.baseSalary} placeholder="0.00" onChange={e => setFormEmployee({ ...formEmployee, baseSalary: Number(e.target.value) })} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('phone')}</label>
-                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.phone} onChange={e => setFormEmployee({ ...formEmployee, phone: e.target.value })} />
+                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.phone} placeholder="05xxxxxxxx" onChange={e => setFormEmployee({ ...formEmployee, phone: e.target.value })} />
                 </div>
               </div>
 

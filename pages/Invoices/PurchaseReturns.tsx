@@ -44,7 +44,10 @@ const PurchaseReturns: React.FC = () => {
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{ar ? 'مرتجعات المشتريات' : 'Purchase Returns'}</h2>
+                <div>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{ar ? 'مرتجعات المشتريات' : 'Purchase Returns'}</h2>
+                    <p className="text-secondary text-sm font-bold mt-1">{ar ? 'تسجيل ومتابعة مرتجعات المشتريات للموردين وتعديل أرصدة المخزون' : 'Record supplier purchase returns and adjust inventory balances'}</p>
+                </div>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={ar ? 'بحث...' : 'Search...'} className="pr-12 pl-4 py-2.5 bg-surface border border-cardAccent rounded-2xl text-textPrimary font-bold text-sm" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} /></div>
                     <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{ar ? 'مرتجع جديد' : 'New Return'}</button>
@@ -81,7 +84,7 @@ const PurchaseReturns: React.FC = () => {
                 <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90dvh] overflow-y-auto">
                     <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{ar ? 'مرتجع جديد' : 'New Return'}</h3><button onClick={reset} className="text-secondary"><XCircle size={22} /></button></div>
                     <div className="space-y-4">
-                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={purchaseId} onChange={e => { setPurchaseId(e.target.value); setQtys({}); setError(''); }}>
+                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={purchaseId} placeholder={ar ? 'اختر فاتورة الشراء...' : 'Select purchase...'} onChange={e => { setPurchaseId(e.target.value); setQtys({}); setError(''); }}>
                             <option value="">{ar ? 'اختر فاتورة الشراء' : 'Select purchase'}</option>
                             {eligible.map(p => <option key={p.id} value={p.id}>{p.docNumber ?? p.invoiceNumber} — {p.supplierName ?? '-'} — {p.totalAmount.toLocaleString()} {currency}</option>)}
                         </Select>
@@ -90,7 +93,7 @@ const PurchaseReturns: React.FC = () => {
                             return (
                                 <div key={it.inventoryItemId} className="flex items-center justify-between gap-3 bg-background p-3 rounded-2xl border border-cardAccent">
                                     <span className="font-bold text-textPrimary text-sm">{it.itemName} <span className="text-secondary">({ar ? 'المتاح للإرجاع' : 'left'}: {left})</span></span>
-                                    <input type="number" min={0} max={left} step="any" disabled={left <= 0} className="w-24 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.inventoryItemId] ?? 0} onChange={e => setQtys({ ...qtys, [it.inventoryItemId]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) })} />
+                                    <input type="number" min={0} max={left} step="any" disabled={left <= 0} className="w-24 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.inventoryItemId] ?? 0} placeholder="0" onChange={e => setQtys({ ...qtys, [it.inventoryItemId]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) })} />
                                 </div>
                             );
                         })}

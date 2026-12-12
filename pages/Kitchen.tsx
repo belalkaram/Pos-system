@@ -184,7 +184,8 @@ const Kitchen: React.FC = () => {
                         <Flame size={16} />
                     </div>
                     <div>
-                        <h2 className="text-lg font-black text-white leading-tight">المطبخ</h2>
+                        <h2 className="text-lg font-black text-white leading-tight">شاشة طلبات المطبخ</h2>
+                        <p className="text-xs font-bold text-secondary">متابعة وتحديث حالة الطلبات الواردة من الكاشير لحظياً</p>
                         <div className="flex items-center gap-2 mt-0.5">
                              <button onClick={() => setIsMuted(!isMuted)} className={`text-xs font-black uppercase ${isMuted ? 'text-red-500' : 'text-accentGreen'}`}>
                                 {isMuted ? 'صامت' : 'تنبيه مفعل'}

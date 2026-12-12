@@ -152,7 +152,7 @@ const Treasury: React.FC = () => {
                                         <input
                                             type="number"
                                             className="w-full pr-14 p-3 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-2xl outline-none"
-                                            value={actualBalance || ''}
+                                            value={actualBalance || ''} placeholder="0.00"
                                             onChange={e => setActualBalance(Number(e.target.value))}
                                             autoFocus
                                         />
@@ -252,7 +252,7 @@ const Treasury: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">التصنيف</label>
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
-                                    value={category}
+                                    value={category} placeholder="اختر التصنيف..."
                                     onChange={e => setCategory(e.target.value)}
                                 >
                                     {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}

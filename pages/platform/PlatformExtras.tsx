@@ -163,11 +163,11 @@ const EditTenantDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSaved
       <Modal.Body>
         <form id="tenant-edit" onSubmit={submit} noValidate className="space-y-3">
           <FormError e={e} />
-          <div><label htmlFor="te-name" className="text-xs font-black text-secondary">اسم المتجر *</label><input id="te-name" className={inputCls} value={f.name} onChange={set('name')} /><Err e={e} k="name" /></div>
-          <div><label htmlFor="te-phone" className="text-xs font-black text-secondary">الهاتف</label><input id="te-phone" dir="ltr" className={inputCls} value={f.phone} onChange={set('phone')} /><Err e={e} k="phone" /></div>
-          <div><label htmlFor="te-on" className="text-xs font-black text-secondary">اسم المالك</label><input id="te-on" className={inputCls} value={f.ownerName} onChange={set('ownerName')} /></div>
+          <div><label htmlFor="te-name" className="text-xs font-black text-secondary">اسم المتجر *</label><input id="te-name" placeholder="أدخل اسم المتجر..." className={inputCls} value={f.name} onChange={set('name')} /><Err e={e} k="name" /></div>
+          <div><label htmlFor="te-phone" className="text-xs font-black text-secondary">الهاتف</label><input id="te-phone" dir="ltr" placeholder="05xxxxxxxx" className={inputCls} value={f.phone} onChange={set('phone')} /><Err e={e} k="phone" /></div>
+          <div><label htmlFor="te-on" className="text-xs font-black text-secondary">اسم المالك</label><input id="te-on" placeholder="أدخل اسم المالك..." className={inputCls} value={f.ownerName} onChange={set('ownerName')} /></div>
           <div><label htmlFor="te-ou" className="text-xs font-black text-secondary">اسم مستخدم المالك (للدخول)</label><input id="te-ou" dir="ltr" className={inputCls} placeholder="owner" value={f.ownerUsername} onChange={set('ownerUsername')} /><Err e={e} k="ownerUsername" /></div>
-          <div><label htmlFor="te-oe" className="text-xs font-black text-secondary">بريد المالك</label><input id="te-oe" dir="ltr" type="email" className={inputCls} value={f.ownerEmail} onChange={set('ownerEmail')} /><Err e={e} k="ownerEmail" /></div>
+          <div><label htmlFor="te-oe" className="text-xs font-black text-secondary">بريد المالك</label><input id="te-oe" dir="ltr" type="email" placeholder="owner@example.com" className={inputCls} value={f.ownerEmail} onChange={set('ownerEmail')} /><Err e={e} k="ownerEmail" /></div>
         </form>
       </Modal.Body>
       <Footer form="tenant-edit" busy={busy} label="حفظ" onClose={onClose} />
@@ -197,7 +197,7 @@ const OwnerPasswordDialog: React.FC<{ d: TenantDetail; onClose: () => void }> = 
         <form id="owner-pw" onSubmit={submit} noValidate className="space-y-2">
           <FormError e={e} />
           <label htmlFor="op-pw" className="text-xs font-black text-secondary">كلمة المرور المؤقتة</label>
-          <input id="op-pw" type="password" dir="ltr" autoComplete="new-password" className={inputCls} value={pw} onChange={(ev) => setPw(ev.target.value)} />
+          <input id="op-pw" type="password" dir="ltr" autoComplete="new-password" placeholder="8 أحرف على الأقل..." className={inputCls} value={pw} onChange={(ev) => setPw(ev.target.value)} />
           <Err e={e} k="password" />
         </form>
       </Modal.Body>
@@ -226,7 +226,7 @@ const ExtendTrialDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSave
         <form id="trial-ext" onSubmit={submit} noValidate className="space-y-2">
           <FormError e={e} />
           <label htmlFor="tr-days" className="text-xs font-black text-secondary">عدد الأيام</label>
-          <Select id="tr-days" className={inputCls} value={days} onChange={(ev) => setDays(ev.target.value)}>
+          <Select id="tr-days" placeholder="اختر المدة..." className={inputCls} value={days} onChange={(ev) => setDays(ev.target.value)}>
             {[3, 7, 14, 30, 60, 90].map((n) => <option key={n} value={n}>{n} يوم</option>)}
           </Select>
           <Err e={e} k="days" />
@@ -305,9 +305,9 @@ const AddAdminDialog: React.FC<{ onClose: () => void; onSaved: () => void }> = (
       <Modal.Body>
         <form id="add-admin" onSubmit={submit} noValidate className="space-y-3">
           <FormError e={e} />
-          <div><label htmlFor="aa-name" className="text-xs font-black text-secondary">الاسم *</label><input id="aa-name" className={inputCls} value={f.name} onChange={set('name')} /><Err e={e} k="name" /></div>
-          <div><label htmlFor="aa-email" className="text-xs font-black text-secondary">البريد *</label><input id="aa-email" dir="ltr" type="email" className={inputCls} value={f.email} onChange={set('email')} /><Err e={e} k="email" /></div>
-          <div><label htmlFor="aa-pw" className="text-xs font-black text-secondary">كلمة المرور *</label><input id="aa-pw" dir="ltr" type="password" autoComplete="new-password" className={inputCls} value={f.password} onChange={set('password')} /><Err e={e} k="password" /></div>
+          <div><label htmlFor="aa-name" className="text-xs font-black text-secondary">الاسم *</label><input id="aa-name" placeholder="أدخل اسم المشرف..." className={inputCls} value={f.name} onChange={set('name')} /><Err e={e} k="name" /></div>
+          <div><label htmlFor="aa-email" className="text-xs font-black text-secondary">البريد *</label><input id="aa-email" dir="ltr" type="email" placeholder="admin@example.com" className={inputCls} value={f.email} onChange={set('email')} /><Err e={e} k="email" /></div>
+          <div><label htmlFor="aa-pw" className="text-xs font-black text-secondary">كلمة المرور *</label><input id="aa-pw" dir="ltr" type="password" autoComplete="new-password" placeholder="8 أحرف على الأقل..." className={inputCls} value={f.password} onChange={set('password')} /><Err e={e} k="password" /></div>
         </form>
       </Modal.Body>
       <Footer form="add-admin" busy={busy} label="إضافة" onClose={onClose} />
@@ -335,9 +335,9 @@ export const ChangeMyPasswordDialog: React.FC<{ onClose: () => void }> = ({ onCl
       <Modal.Body>
         <form id="my-pw" onSubmit={submit} noValidate className="space-y-3">
           <FormError e={e} />
-          <div><label htmlFor="mp-old" className="text-xs font-black text-secondary">الحالية</label><input id="mp-old" type="password" dir="ltr" autoComplete="current-password" className={inputCls} value={f.old} onChange={set('old')} /><Err e={e} k="oldPassword" /></div>
-          <div><label htmlFor="mp-new" className="text-xs font-black text-secondary">الجديدة</label><input id="mp-new" type="password" dir="ltr" autoComplete="new-password" className={inputCls} value={f.next} onChange={set('next')} /><Err e={e} k="newPassword" /></div>
-          <div><label htmlFor="mp-c" className="text-xs font-black text-secondary">تأكيد الجديدة</label><input id="mp-c" type="password" dir="ltr" autoComplete="new-password" className={inputCls} value={f.confirm} onChange={set('confirm')} /><Err e={e} k="confirm" /></div>
+          <div><label htmlFor="mp-old" className="text-xs font-black text-secondary">الحالية</label><input id="mp-old" type="password" dir="ltr" autoComplete="current-password" placeholder="كلمة المرور الحالية..." className={inputCls} value={f.old} onChange={set('old')} /><Err e={e} k="oldPassword" /></div>
+          <div><label htmlFor="mp-new" className="text-xs font-black text-secondary">الجديدة</label><input id="mp-new" type="password" dir="ltr" autoComplete="new-password" placeholder="8 أحرف على الأقل..." className={inputCls} value={f.next} onChange={set('next')} /><Err e={e} k="newPassword" /></div>
+          <div><label htmlFor="mp-c" className="text-xs font-black text-secondary">تأكيد الجديدة</label><input id="mp-c" type="password" dir="ltr" autoComplete="new-password" placeholder="أعد كتابة كلمة المرور الجديدة..." className={inputCls} value={f.confirm} onChange={set('confirm')} /><Err e={e} k="confirm" /></div>
         </form>
       </Modal.Body>
       <Footer form="my-pw" busy={busy} label="تغيير" onClose={onClose} />
@@ -365,7 +365,7 @@ export const TwoFactorDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ev.target.value });
   const codeInput = (label: string) => (
     <div><label htmlFor="tf-code" className="text-xs font-black text-secondary">{label}</label>
-      <input id="tf-code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={11} className={inputCls + ' tracking-widest text-center'} value={f.code} onChange={set('code')} /><Err e={e} k="code" /></div>
+      <input id="tf-code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={11} placeholder="000000" className={inputCls + ' tracking-widest text-center'} value={f.code} onChange={set('code')} /><Err e={e} k="code" /></div>
   );
   return (
     <Modal isOpen onClose={onClose}>
@@ -391,7 +391,7 @@ export const TwoFactorDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
               <p className="text-green-500">التحقق بخطوتين مفعّل على حسابك. رموز الاسترداد المتبقية: {status.data.recoveryCodesLeft}</p>
               <p className="text-secondary text-xs">لإلغائه أدخل كلمة مرورك ورمزاً من التطبيق (أو رمز استرداد).</p>
               <div><label htmlFor="tf-pw" className="text-xs font-black text-secondary">كلمة المرور</label>
-                <input id="tf-pw" type="password" dir="ltr" autoComplete="current-password" className={inputCls} value={f.password} onChange={set('password')} /><Err e={e} k="password" /></div>
+                <input id="tf-pw" type="password" dir="ltr" autoComplete="current-password" placeholder="••••••••" className={inputCls} value={f.password} onChange={set('password')} /><Err e={e} k="password" /></div>
               {codeInput('رمز التحقق')}
             </form>
           ) : (

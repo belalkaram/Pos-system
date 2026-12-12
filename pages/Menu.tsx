@@ -217,7 +217,7 @@ const Menu: React.FC = () => {
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة المنيو' : 'Menu Management'}</h2>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الأصناف والمنتجات' : 'Items & Products List'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">تحكم في الأصناف، الأحجام، والإضافات</p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -457,21 +457,21 @@ const Menu: React.FC = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('nameAr')}</label>
-                                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
+                                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} placeholder="أدخل اسم الصنف بالعربية..." onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('nameEn')}</label>
-                                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
+                                        <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} placeholder="أدخل اسم الصنف بالإنجليزية..." onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
                                     </div>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
-                                        <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
+                                        <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} placeholder="0.00" onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('category')}</label>
-                                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
+                                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.categoryId} placeholder="اختر القسم..." onChange={e => setFormData({ ...formData, categoryId: e.target.value })}>
                                             {categories.map(c => <option key={c.id} value={c.id}>{language === 'ar' ? c.nameAr : c.nameEn}</option>)}
                                         </Select>
                                     </div>
@@ -480,12 +480,12 @@ const Menu: React.FC = () => {
                                 <div className={`grid grid-cols-1 gap-4 ${isFood ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
                                     <div className="space-y-2">
                                         <label htmlFor="mi-barcode" className="text-xs font-black text-secondary tracking-widest mr-2">{language === 'ar' ? 'الباركود' : 'Barcode'}</label>
-                                        <input id="mi-barcode" dir="ltr" inputMode="numeric" maxLength={32} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                        <input id="mi-barcode" placeholder="6281000000000" dir="ltr" inputMode="numeric" maxLength={32} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                                             value={formData.barcode ?? ''} onChange={e => setFormData({ ...formData, barcode: e.target.value.trim() || undefined })} />
                                     </div>
                                     {!isFood && <div className="space-y-2">
                                         <label htmlFor="mi-plu" className="text-xs font-black text-secondary tracking-widest mr-2">{language === 'ar' ? 'كود الميزان (PLU)' : 'Scale code (PLU)'}</label>
-                                        <input id="mi-plu" dir="ltr" inputMode="numeric" maxLength={5} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                        <input id="mi-plu" placeholder="12345" dir="ltr" inputMode="numeric" maxLength={5} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                                             value={formData.plu ?? ''} onChange={e => setFormData({ ...formData, plu: e.target.value.replace(/\D/g, '').slice(0, 5) || undefined })} />
                                     </div>}
                                     {!isFood && <label className="flex items-center gap-2 mt-6 text-sm font-black text-textPrimary">
@@ -559,6 +559,7 @@ const Menu: React.FC = () => {
                                             <Select
                                                 className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                 value={item.inventoryItemId}
+                                                placeholder="اختر المادة الخام..."
                                                 onChange={(e) => updateRecipeItem(idx, 'inventoryItemId', e.target.value)}
                                             >
                                                 <option value="">اختر المادة الخام</option>

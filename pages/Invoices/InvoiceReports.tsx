@@ -35,7 +35,10 @@ const InvoiceReports: React.FC = () => {
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'تقارير الفواتير' : 'Invoice Reports'}</h2>
+                <div>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'تقارير الفواتير' : 'Invoice Reports'}</h2>
+                    <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'ملخص إحصائي لفواتير المبيعات والمشتريات والضرائب خلال فترة محددة' : 'Summary report of sales, purchases, and taxes for a date range'}</p>
+                </div>
                 <div className="flex flex-wrap items-center gap-3">
                     <DateInput value={dateRange.from} onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
                     <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>

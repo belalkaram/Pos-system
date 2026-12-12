@@ -757,7 +757,7 @@ const POS: React.FC = () => {
                                     <div className="flex justify-between font-black"><span>المحدد للدفع</span><span>{part.toFixed(2)} {currency}</span></div>
                                     <div className="flex items-center justify-between gap-2 text-xs font-bold text-secondary bg-background border border-cardAccent rounded-xl px-3 py-2">
                                         <span>تقسيم بالتساوي على</span>
-                                        <input aria-label="عدد الأشخاص" inputMode="numeric" className="w-12 text-center bg-surface rounded-lg py-1 text-textPrimary font-black"
+                                        <input aria-label="عدد الأشخاص" placeholder="2" inputMode="numeric" className="w-12 text-center bg-surface rounded-lg py-1 text-textPrimary font-black"
                                             value={splitPeople} onChange={e => setSplitPeople(Math.max(1, Math.min(50, Number(e.target.value.replace(/\D/g, '')) || 1)))} />
                                         <span>أشخاص: {equalShares(total, splitPeople).map(v => v.toFixed(2)).join(' / ')} {currency}</span>
                                     </div>
@@ -839,7 +839,7 @@ const POS: React.FC = () => {
                     <Modal.Body>
                         <div className="space-y-4">
                             <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">عهدة البداية</label>
-                            <input type="number" autoFocus className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
+                            <input type="number" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
                         </div>
                     </Modal.Body>
                     <Modal.Footer>

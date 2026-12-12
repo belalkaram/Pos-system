@@ -357,6 +357,7 @@ const Attendance: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.employeeId}
+                                    placeholder={language === 'ar' ? 'اختر الموظف...' : 'Select Employee...'}
                                     onChange={e => setFormData({ ...formData, employeeId: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الموظف...' : 'Select Employee...'}</option>
@@ -375,6 +376,7 @@ const Attendance: React.FC = () => {
                                         type="time"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.checkIn}
+                                        placeholder="09:00"
                                         onChange={e => setFormData({ ...formData, checkIn: e.target.value })}
                                     />
                                 </div>
@@ -386,6 +388,7 @@ const Attendance: React.FC = () => {
                                         type="time"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.checkOut}
+                                        placeholder="17:00"
                                         onChange={e => setFormData({ ...formData, checkOut: e.target.value })}
                                     />
                                 </div>
@@ -398,6 +401,7 @@ const Attendance: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.status}
+                                    placeholder={language === 'ar' ? 'اختر الحالة...' : 'Select Status...'}
                                     onChange={e => setFormData({ ...formData, status: e.target.value as AttendanceRecord['status'] })}
                                 >
                                     <option value="present">{language === 'ar' ? 'حاضر' : 'Present'}</option>
@@ -414,6 +418,7 @@ const Attendance: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.notes}
                                     onChange={e => setFormData({ ...formData, notes: e.target.value })}
+                                    placeholder={language === 'ar' ? 'ملاحظات إضافية...' : 'Additional notes...'}
                                 />
                             </div>
 

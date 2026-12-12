@@ -260,6 +260,7 @@ const CustomerPricing: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.customerId}
+                                    placeholder={language === 'ar' ? 'اختر العميل...' : 'Select Customer...'}
                                     onChange={e => setFormData({ ...formData, customerId: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر العميل...' : 'Select Customer...'}</option>
@@ -276,6 +277,7 @@ const CustomerPricing: React.FC = () => {
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.itemId}
+                                    placeholder={language === 'ar' ? 'اختر الصنف...' : 'Select Item...'}
                                     onChange={e => {
                                         const item = inventory.find(i => i.id === e.target.value);
                                         setFormData({ ...formData, itemId: e.target.value, customPrice: item?.basePrice || 0 });
@@ -297,6 +299,7 @@ const CustomerPricing: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.customPrice || ''}
                                     onChange={e => setFormData({ ...formData, customPrice: Number(e.target.value) })}
+                                    placeholder="0.00"
                                 />
                             </div>
 

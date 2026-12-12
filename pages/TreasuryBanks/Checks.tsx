@@ -45,7 +45,10 @@ const CheckManagement: React.FC = () => {
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
-                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
+                <div>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة الشيكات' : 'Check Management'}</h2>
+                    <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'متابعة الشيكات الواردة والصادرة وتواريخ الاستحقاق والتحصيل' : 'Track received and issued checks, due dates, and collection status'}</p>
+                </div>
                 <div className="flex gap-3">
                     <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
@@ -104,7 +107,7 @@ const CheckManagement: React.FC = () => {
                         <input list="check-parties" placeholder={language === 'ar' ? 'اسم الطرف (اختر عميلاً/مورداً لربط الرصيد)' : 'Party Name'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.party} onChange={e => setFormData({ ...formData, party: e.target.value })} />
                         <datalist id="check-parties">{(formData.type === 'received' ? customers : suppliers).map(p => <option key={p.id} value={p.name} />)}</datalist>
                         <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
-                        <DateInput className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
+                        <DateInput className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} placeholder={language === 'ar' ? 'اختر تاريخ الاستحقاق' : 'Pick due date'} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
                     </div>
                 </div>

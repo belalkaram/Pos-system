@@ -335,6 +335,7 @@ const JournalEntries: React.FC = () => {
                                     <DateInput
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.date}
+                                        placeholder={language === 'ar' ? 'اختر تاريخ القيد' : 'Pick entry date'}
                                         onChange={e => setFormData({ ...formData, date: e.target.value })}
                                     />
                                 </div>
@@ -379,6 +380,7 @@ const JournalEntries: React.FC = () => {
                                                         <Select
                                                             className="w-full p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-sm"
                                                             value={line.accountCode}
+                                                            placeholder={language === 'ar' ? 'اختر الحساب...' : 'Select account...'}
                                                             onChange={e => {
                                                                 const acc = accounts.find((a: any) => a.code === e.target.value);
                                                                 const newLines = [...formData.lines];

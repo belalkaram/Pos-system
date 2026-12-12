@@ -187,6 +187,7 @@ const Customers: React.FC = () => {
                                     className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold"
                                     value={formCustomer.name}
                                     onChange={e => setFormCustomer({ ...formCustomer, name: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل اسم العميل...' : 'Enter customer name...'}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -195,6 +196,7 @@ const Customers: React.FC = () => {
                                     className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold"
                                     value={formCustomer.phone}
                                     onChange={e => setFormCustomer({ ...formCustomer, phone: e.target.value })}
+                                    placeholder="05xxxxxxxx"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -203,6 +205,7 @@ const Customers: React.FC = () => {
                                     className="w-full p-4 bg-background border border-white/5 rounded-2xl text-white font-bold"
                                     value={formCustomer.address}
                                     onChange={e => setFormCustomer({ ...formCustomer, address: e.target.value })}
+                                    placeholder={language === 'ar' ? 'أدخل العنوان...' : 'Enter address...'}
                                 />
                             </div>
 
@@ -226,7 +229,7 @@ const Customers: React.FC = () => {
                         <div className="space-y-4">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('amount')}</label>
-                                <input type="number" className="w-full p-3 bg-background border border-white/5 rounded-2xl text-white font-black text-xl" value={payAmount} onChange={e => setPayAmount(Number(e.target.value))} />
+                                <input type="number" className="w-full p-3 bg-background border border-white/5 rounded-2xl text-white font-black text-xl" value={payAmount} placeholder="0.00" onChange={e => setPayAmount(Number(e.target.value))} />
                             </div>
                             <button onClick={handlePayDebt} className="w-full bg-accentGreen text-background py-3 rounded-2xl font-black text-lg shadow-xl active:scale-95 transition-all">تأكيد السداد</button>
                             <button onClick={() => setPayModal({ show: false })} className="w-full text-secondary text-sm font-bold">إلغاء</button>

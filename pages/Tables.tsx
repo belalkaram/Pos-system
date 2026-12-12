@@ -135,7 +135,7 @@ const Tables: React.FC = () => {
                             <label className="block text-xs font-black text-secondary" htmlFor="tbl-cap">عدد المقاعد</label>
                             <div className="flex items-center gap-3 bg-background px-3 py-2 rounded-2xl border border-white/5">
                                 <Users className="text-secondary" size={18} />
-                                <input id="tbl-cap" inputMode="numeric" className="bg-transparent w-full text-textPrimary font-bold outline-none" value={newTableCap || ''}
+                                <input id="tbl-cap" inputMode="numeric" placeholder="4" className="bg-transparent w-full text-textPrimary font-bold outline-none" value={newTableCap || ''}
                                     onChange={e => setNewTableCap(Number(e.target.value.replace(/\D/g, '')) || 0)} />
                             </div>
                             <div className="grid grid-cols-2 gap-2 pt-2">

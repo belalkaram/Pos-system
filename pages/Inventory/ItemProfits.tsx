@@ -42,7 +42,10 @@ const ItemProfits: React.FC = () => {
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
-            <div><h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'أرباح الأصناف' : 'Item Profits'}</h2></div>
+            <div>
+                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'أرباح الأصناف' : 'Item Profits'}</h2>
+                <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'تحليل هامش الربح وتكلفة وسعر بيع كل صنف' : 'Analyze profit margins, cost, and selling price per item'}</p>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent"><div className="flex items-center gap-4"><div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center"><DollarSign className="text-primary" size={24} /></div><div><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الإيرادات' : 'Total Revenue'}</p><p className="text-xl font-black text-primary">{stats.totalRevenue.toLocaleString()}</p></div></div></div>

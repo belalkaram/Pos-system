@@ -177,15 +177,15 @@ const UserDialog: React.FC<{ user: AdminUser | null; roles: AdminRole[]; branche
           {errors._ && <p role="alert" className="text-sm font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-2xl p-3">{errors._}</p>}
           {isNew && (
             <div><label htmlFor="u-username" className="text-xs font-black text-secondary">اسم الدخول *</label>
-              <input id="u-username" dir="ltr" autoComplete="off" className={inputCls} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /><Err k="username" /></div>
+              <input id="u-username" dir="ltr" autoComplete="off" placeholder="username" className={inputCls} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /><Err k="username" /></div>
           )}
           <div><label htmlFor="u-name" className="text-xs font-black text-secondary">الاسم الظاهر *</label>
-            <input id="u-name" className={inputCls} value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /><Err k="displayName" /></div>
+            <input id="u-name" placeholder="أدخل الاسم الظاهر..." className={inputCls} value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /><Err k="displayName" /></div>
           <div><label htmlFor="u-email" className="text-xs font-black text-secondary">البريد الإلكتروني</label>
-            <input id="u-email" dir="ltr" type="email" className={inputCls} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><Err k="email" /></div>
+            <input id="u-email" dir="ltr" type="email" placeholder="user@example.com" className={inputCls} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><Err k="email" /></div>
           {isNew && (
             <div><label htmlFor="u-pass" className="text-xs font-black text-secondary">كلمة مرور مؤقتة *</label>
-              <input id="u-pass" dir="ltr" type="password" autoComplete="new-password" className={inputCls} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /><Err k="password" />
+              <input id="u-pass" dir="ltr" type="password" autoComplete="new-password" placeholder="••••••••" className={inputCls} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /><Err k="password" />
               <label className="flex items-center gap-2 mt-2 text-xs font-bold text-secondary">
                 <input type="checkbox" checked={f.mustChangePassword} onChange={(e) => setF({ ...f, mustChangePassword: e.target.checked })} className="accent-primary" /> يغيّرها عند أول دخول (موصى به)
               </label></div>
@@ -241,7 +241,7 @@ const ResetPasswordDialog: React.FC<{ user: AdminUser; onClose: () => void }> = 
       <Modal.Body>
         <form id="reset-form" onSubmit={submit} noValidate>
           <label htmlFor="r-pass" className="text-xs font-black text-secondary">كلمة المرور الجديدة</label>
-          <input id="r-pass" dir="ltr" type="password" autoComplete="new-password" className={inputCls} value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input id="r-pass" dir="ltr" type="password" autoComplete="new-password" placeholder="8 أحرف على الأقل..." className={inputCls} value={pw} onChange={(e) => setPw(e.target.value)} />
           {err && <p className="text-xs font-bold text-red-400 mt-1">{err}</p>}
         </form>
       </Modal.Body>
@@ -338,9 +338,9 @@ const RoleEditor: React.FC<{ role: AdminRole | null; catalog: CatalogModule[]; o
     <div className="space-y-4">
       <div className="bg-surface rounded-3xl border border-cardAccent p-4 grid md:grid-cols-2 gap-3">
         <div><label htmlFor="role-ar" className="text-xs font-black text-secondary">اسم الدور (عربي) *</label>
-          <input id="role-ar" className={inputCls} value={nameAr} onChange={(e) => setNameAr(e.target.value)} />{errors.nameAr && <p className="text-xs text-red-400 font-bold">{errors.nameAr}</p>}</div>
+          <input id="role-ar" placeholder="مثال: مشرف المبيعات" className={inputCls} value={nameAr} onChange={(e) => setNameAr(e.target.value)} />{errors.nameAr && <p className="text-xs text-red-400 font-bold">{errors.nameAr}</p>}</div>
         <div><label htmlFor="role-en" className="text-xs font-black text-secondary">اسم الدور (إنجليزي) *</label>
-          <input id="role-en" dir="ltr" className={inputCls} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />{errors.nameEn && <p className="text-xs text-red-400 font-bold">{errors.nameEn}</p>}</div>
+          <input id="role-en" dir="ltr" placeholder="e.g. Sales Supervisor" className={inputCls} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />{errors.nameEn && <p className="text-xs text-red-400 font-bold">{errors.nameEn}</p>}</div>
       </div>
       {(errors._ || errors.grants || errors.fieldRules) && (
         <p role="alert" className="text-sm font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-2xl p-3">{errors._ || errors.grants || errors.fieldRules}</p>
@@ -368,7 +368,7 @@ const RoleEditor: React.FC<{ role: AdminRole | null; catalog: CatalogModule[]; o
                       ))}
                     </div>
                     {any && (
-                      <Select aria-label={`نطاق ${res.labelAr}`} value={scopeOf(grants, res.id)} onChange={(e) => setGrants(setScope(grants, res.id, e.target.value as Scope))}
+                      <Select aria-label={`نطاق ${res.labelAr}`} placeholder="اختر النطاق..." value={scopeOf(grants, res.id)} onChange={(e) => setGrants(setScope(grants, res.id, e.target.value as Scope))}
                         className="px-2 py-1 rounded-xl bg-background border border-cardAccent text-xs font-bold text-textPrimary">
                         {(Object.keys(SCOPE_LABELS) as Scope[]).map((s) => <option key={s} value={s}>النطاق: {SCOPE_LABELS[s]}</option>)}
                       </Select>
@@ -384,7 +384,7 @@ const RoleEditor: React.FC<{ role: AdminRole | null; catalog: CatalogModule[]; o
                       {res.fields.map((fd) => (
                         <label key={fd.name} className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-background/50 text-xs font-bold text-textPrimary">
                           {fd.labelAr}
-                          <Select value={fieldRuleOf(rules, res.id, fd.name)} onChange={(e) => setRules(setFieldRule(rules, res.id, fd.name, e.target.value as FieldAccess))}
+                          <Select placeholder="اختر الصلاحية..." value={fieldRuleOf(rules, res.id, fd.name)} onChange={(e) => setRules(setFieldRule(rules, res.id, fd.name, e.target.value as FieldAccess))}
                             className="px-2 py-0.5 rounded-lg bg-surface border border-cardAccent">
                             {(Object.keys(FIELD_ACCESS_LABELS) as FieldAccess[]).map((fa) => <option key={fa} value={fa}>{FIELD_ACCESS_LABELS[fa]}</option>)}
                           </Select>
