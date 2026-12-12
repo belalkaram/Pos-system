@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 // Palette mapping for consistent visualization
-const CHART_COLORS = ['#FF9F43', '#00CFDE', '#28C76F', '#EA5455', '#7367F0', '#F1C40F'];
+const CHART_COLORS = ['#71639e', '#00CFDE', '#28C76F', '#EA5455', '#7367F0', '#F1C40F'];
 
 const StatCard = ({ title, value, icon: Icon, colorClass, subtitle }: any) => (
   <div className="bg-surface p-4 rounded-3xl border border-cardAccent relative overflow-hidden group shadow-sm hover:shadow-md transition-all duration-300">
@@ -143,15 +143,15 @@ const Dashboard: React.FC = () => {
               <AreaChart data={salesData}>
                 <defs>
                   <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ff9f43" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#ff9f43" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#71639e" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#71639e" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#9A9A9A', fontSize: 10, fontWeight: 'bold' }} />
                 <YAxis hide />
                 <Tooltip contentStyle={{ backgroundColor: '#1e1e21', border: 'none', borderRadius: '16px', color: '#fff', fontSize: '12px' }} />
-                <Area type="monotone" dataKey="total" stroke="#ff9f43" fillOpacity={1} fill="url(#colorTotal)" strokeWidth={4} />
+                <Area type="monotone" dataKey="total" stroke="#71639e" fillOpacity={1} fill="url(#colorTotal)" strokeWidth={4} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

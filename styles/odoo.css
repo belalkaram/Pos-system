@@ -1,0 +1,98 @@
+/*
+ * Odoo-like look for the whole app. Design values (colours, radii, sizes) follow
+ * Odoo 20 Community; the CSS itself is written for this project.
+ * Colour tokens per theme live in index.html (:root / .dark).
+ */
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", Arial, sans-serif;
+  --o-primary: #71639e;
+  --o-primary-hover: #5b4f81;
+  --o-primary-rgb: 113 99 158;
+  --o-primary-text-rgb: 101 89 141;
+  --o-active-bg: #e2e0ea;
+}
+
+.dark {
+  --o-primary-text-rgb: 184 172 220;
+  --o-active-bg: #3d3854;
+}
+
+/* ===== Typography: Odoo uses 400 / 500 / 700 only ===== */
+html .font-black { font-weight: 700; }
+html .font-extrabold { font-weight: 700; }
+html .font-bold { font-weight: 500; }
+html .tracking-wide,
+html .tracking-wider,
+html .tracking-widest { letter-spacing: normal; }
+
+/* ===== Flat surfaces ===== */
+html .shadow-lg,
+html .shadow-xl,
+html .glow-primary { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+html .shadow-2xl { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16); }
+html .backdrop-blur-sm { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ===== Top navbar ===== */
+html header.o-navbar {
+  height: 46px;
+  background: var(--o-primary);
+  border: 0;
+  border-radius: 0;
+  color: #fff;
+}
+html header.o-navbar :is(h2, p, span, svg, button, div) { color: inherit; }
+html header.o-navbar :is(button, .bg-background) {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 4px;
+}
+html header.o-navbar button:hover { background: rgba(0, 0, 0, 0.1); color: #fff; }
+html header.o-navbar h2 { font-size: 1.05rem; font-weight: 500; }
+html header.o-navbar p + p { display: none; }
+html header.o-navbar .bg-background.rounded-2xl { padding-block: 2px; }
+html header.o-navbar .bg-primary\/20 { background: rgba(255, 255, 255, 0.2); border: 0; width: 28px; height: 28px; }
+
+/* ===== Side menu ===== */
+html aside.bg-surface { border-radius: 0; box-shadow: none; }
+html aside .sidebar-active-indicator { display: none; }
+html aside nav .bg-primary\/10 {
+  background: var(--o-active-bg);
+  color: var(--color-text-primary);
+  box-shadow: none;
+}
+html aside nav :is(button, a) svg { transform: none; }
+
+/* ===== List views ===== */
+main table th {
+  font-weight: 700;
+  color: var(--color-text-primary);
+  text-transform: none;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-card-accent);
+}
+main table td { padding: 0.5rem 0.75rem; }
+main table tbody tr { border-bottom: 1px solid var(--color-card-accent); }
+main table tbody tr:hover { background: rgba(var(--o-primary-rgb) / 0.06); }
+
+/* ===== Forms ===== */
+html input:focus,
+html select:focus,
+html textarea:focus { border-color: var(--o-primary) !important; }
+html button:focus-visible,
+html input:focus-visible,
+html select:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem rgba(var(--o-primary-rgb) / 0.25);
+}
+
+/* receipt / invoice preview must show the whole page */
+html iframe.rounded-lg { border-radius: 6px !important; }
+
+/* printing keeps the Arabic receipt font */
+@media print {
+  :root { --font-ui: 'Cairo', sans-serif; }
+}
+
+/* solid brand buttons keep white text in both themes */
+html .bg-primary,
+html.dark .bg-primary { color: #fff; }
