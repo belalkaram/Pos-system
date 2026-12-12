@@ -658,7 +658,7 @@ const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-dvh overflow-hidden">
-        <header className="o-navbar flex items-center justify-between px-4 md:px-5 bg-surface z-30 shrink-0 border-b border-cardAccent">
+        <header className="h-16 flex items-center justify-between px-4 md:px-5 bg-surface z-30 shrink-0 border-b border-cardAccent">
           <div className="flex items-center gap-4 flex-1">
             <button className="md:hidden p-2 text-textPrimary bg-background rounded-xl border border-cardAccent" onClick={() => setIsSidebarOpen(true)}>
               <MenuIcon size={24} />

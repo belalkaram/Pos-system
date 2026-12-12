@@ -10,18 +10,18 @@
     --sa-bg-surface: #ffffff;
     --sa-bg-card: rgba(255, 255, 255, 0.9);
     --sa-border: rgba(0, 0, 0, 0.08);
-    --sa-border-hover: rgba(113, 99, 158, 0.4);
+    --sa-border-hover: rgba(255, 159, 67, 0.4);
     --sa-text-primary: #1a1a2e;
     --sa-text-secondary: #6b7280;
-    --sa-primary: #71639e;
-    --sa-primary-light: rgba(113, 99, 158, 0.1);
+    --sa-primary: #FF9F43;
+    --sa-primary-light: rgba(255, 159, 67, 0.1);
     --sa-success: #28C76F;
-    --sa-warning: #71639e;
+    --sa-warning: #FF9F43;
     --sa-danger: #EA5455;
     --sa-info: #00CFDE;
-    --sa-accent-gradient: linear-gradient(135deg, #71639e 0%, #65598d 50%, #5b4f81 100%);
+    --sa-accent-gradient: linear-gradient(135deg, #FF9F43 0%, #ff8c1a 50%, #ff7800 100%);
     --sa-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    --sa-shadow-hover: 0 8px 30px rgba(113, 99, 158, 0.2);
+    --sa-shadow-hover: 0 8px 30px rgba(255, 159, 67, 0.2);
 }
 
 /* Dark Mode Colors */
@@ -30,18 +30,18 @@
     --sa-bg-surface: #1a1a2e;
     --sa-bg-card: rgba(26, 26, 46, 0.9);
     --sa-border: rgba(255, 255, 255, 0.08);
-    --sa-border-hover: rgba(113, 99, 158, 0.4);
+    --sa-border-hover: rgba(255, 159, 67, 0.4);
     --sa-text-primary: #f1f5f9;
     --sa-text-secondary: #94a3b8;
-    --sa-primary: #71639e;
-    --sa-primary-light: rgba(113, 99, 158, 0.15);
+    --sa-primary: #FF9F43;
+    --sa-primary-light: rgba(255, 159, 67, 0.15);
     --sa-success: #28C76F;
-    --sa-warning: #71639e;
+    --sa-warning: #FF9F43;
     --sa-danger: #EA5455;
     --sa-info: #00CFDE;
-    --sa-accent-gradient: linear-gradient(135deg, #71639e 0%, #65598d 50%, #5b4f81 100%);
+    --sa-accent-gradient: linear-gradient(135deg, #FF9F43 0%, #ff8c1a 50%, #ff7800 100%);
     --sa-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-    --sa-shadow-hover: 0 8px 30px rgba(113, 99, 158, 0.25);
+    --sa-shadow-hover: 0 8px 30px rgba(255, 159, 67, 0.25);
 }
 
 /* ===== CONTAINER ===== */
@@ -56,8 +56,8 @@
 /* Background gradient effect */
 .dark .super-admin-container {
     background-image:
-        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(113, 99, 158, 0.08), transparent),
-        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(113, 99, 158, 0.05), transparent);
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255, 159, 67, 0.08), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(255, 159, 67, 0.05), transparent);
 }
 
 /* ===== GLASSMORPHISM CARD ===== */
@@ -154,7 +154,7 @@
     font-size: 22px;
     color: white;
     flex-shrink: 0;
-    box-shadow: 0 0 20px rgba(113, 99, 158, 0.4);
+    box-shadow: 0 0 20px rgba(255, 159, 67, 0.4);
 }
 
 /* ===== NAV ITEMS ===== */
@@ -279,12 +279,12 @@
 .sa-btn-primary {
     background: var(--sa-accent-gradient);
     color: white;
-    box-shadow: 0 4px 20px rgba(113, 99, 158, 0.4);
+    box-shadow: 0 4px 20px rgba(255, 159, 67, 0.4);
 }
 
 .sa-btn-primary:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 30px rgba(113, 99, 158, 0.5);
+    box-shadow: 0 6px 30px rgba(255, 159, 67, 0.5);
 }
 
 .sa-btn-ghost {
@@ -422,9 +422,9 @@
 }
 
 .sa-badge-expired {
-    background: rgba(113, 99, 158, 0.15);
+    background: rgba(255, 159, 67, 0.15);
     color: var(--sa-warning);
-    border: 1px solid rgba(113, 99, 158, 0.3);
+    border: 1px solid rgba(255, 159, 67, 0.3);
 }
 
 /* ===== ANIMATIONS ===== */

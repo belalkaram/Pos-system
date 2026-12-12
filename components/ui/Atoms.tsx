@@ -16,20 +16,20 @@ export const Button: React.FC<ButtonProps> = ({
   className = '',
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:pointer-events-none rounded-xl';
+  const baseStyles = 'inline-flex items-center justify-center font-black transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none rounded-xl';
 
   const variants = {
-    primary: 'bg-primary text-white hover:brightness-90',
+    primary: 'bg-primary text-white glow-primary hover:scale-[1.02]',
     secondary: 'bg-cardAccent text-textPrimary border border-cardAccent hover:bg-background',
-    danger: 'bg-red-600 text-white hover:brightness-90',
-    success: 'bg-accentGreen text-white hover:brightness-90',
+    danger: 'bg-red-500 text-white shadow-lg shadow-red-900/20',
+    success: 'bg-accentGreen text-white shadow-lg shadow-emerald-900/20',
     outline: 'bg-transparent border border-cardAccent text-secondary hover:text-textPrimary hover:border-primary/50'
   };
 
   const sizes = {
-    sm: 'px-3 py-1.5 text-xs',
-    md: 'px-4 py-2 text-sm',
-    lg: 'px-5 py-2.5 text-base'
+    sm: 'px-4 py-2 text-xs',
+    md: 'px-6 py-3.5 text-xs',
+    lg: 'px-5 py-2.5 text-sm'
   };
 
   return (

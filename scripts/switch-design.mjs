@@ -13,8 +13,6 @@ const stop = (message) => { console.error(message); process.exit(1); };
 const target = process.argv[2];
 if (target !== 'classic' && target !== 'glass') stop('Usage: node scripts/switch-design.mjs classic|glass');
 
-if (existsSync(path.join(root, 'styles', 'odoo.css'))) stop('التصميم الحالي Odoo، والتبديل classic/glass متوقف. للرجوع استخدم git revert لـ commit تصميم Odoo (راجع docs/DECISIONS.md).');
-
 const current = existsSync(path.join(root, 'styles', 'glass.css')) ? 'glass' : 'classic';
 if (current === target) {
   console.log(`التصميم الحالي هو "${target}" بالفعل.`);

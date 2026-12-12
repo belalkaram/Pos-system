@@ -63,7 +63,7 @@ const KEYPAD = ['1', '2', '3', 'exact', '4', '5', '6', '50', '7', '8', '9', '100
 
 // Palette for categories
 const CATEGORY_COLORS = [
-    '#b4a9d6', // Orange
+    '#FF9F43', // Orange
     '#28C76F', // Green
     '#00CFDE', // Cyan
     '#EA5455', // Red
@@ -147,7 +147,7 @@ const POS: React.FC = () => {
 
     // Helper to get color for a category ID
     const getCategoryColor = (catId: string) => {
-        if (catId === 'all') return '#b4a9d6';
+        if (catId === 'all') return '#FF9F43';
         const index = categories.findIndex(c => c.id === catId);
         return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
     };
