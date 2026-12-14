@@ -172,4 +172,29 @@ describe('IPC handlers', () => {
     expect(await handlers['db-next-counter']({}, 'invoice')).toBe(1);
     expect(await handlers['db-next-counter']({}, 'invoice')).toBe(2);
   });
+
+  it('persists v2 fields (cogs, returnedQty, refunded, status, vat, refundedVat, tab, isWeighted, barcode, plu, creditLimit, settings) across reopen', async () => {
+    const payload = {
+      menuItems: [{ id: 'm1', nameAr: 'تفاح', nameEn: 'Apple', basePrice: 10, cost: 6, categoryId: 'c1', available: true, variants: [], addons: [], barcode: '6280001112223', plu: '205', isWeighted: true }],
+      orders: [{ id: 'o1', items: [], subtotal: 10, discount: 0, tax: 1.5, serviceCharge: 0, total: 11.5, paymentMethod: 'cash', type: 'takeaway', status: 'completed', createdAt: '2026-01-01T10:00:00Z', cogs: 6, returnedQty: { m1: 0.5 }, refunded: { subtotal: 5, serviceCharge: 0, tax: 0.75, total: 5.75, cogs: 3 } }],
+      purchases: [{ id: 'p1', warehouseId: 'w1', invoiceNumber: 'P-1', date: '2026-01-01', items: [], totalAmount: 115, paymentMethod: 'cash', status: 'active', vat: 15, refunded: 20, refundedVat: 3, returnedQty: { i1: 2 } }],
+      tables: [{ id: 't1', name: 'T1', capacity: 4, status: 'occupied', tab: { openedAt: '2026-01-01T10:00:00Z', batches: [] } }],
+      customers: [{ id: 'c1', name: 'عميل', phone: '050', balance: 0, creditLimit: 2500 }],
+      settings: { restaurantNameEn: 'Store', restaurantNameAr: 'متجر', branchNameAr: 'الفرع', taxId: '300000000000003', addressAr: 'الرياض', phone: '050', taxRate: 0.15, serviceRate: 0, currencyEn: 'SAR', currencyAr: 'ر.س', printerName: 'P', printFormat: 'thermal', autoBackup: true, salesWarehouseId: 'w1', allowNegativeStock: true, scaleBarcode: { prefixes: ['20'], itemDigits: 5, mode: 'weight' }, receiptFooter: 'أهلاً بكم' },
+    };
+    expect(await handlers['db-write']({}, payload)).toBe(true);
+
+    // Close and reopen the underlying SQLite DB to verify real disk persistence
+    dbService.closeDatabase();
+    dbService.initDatabase({ dbPath: path.join(dir, 'pos.db') });
+    registerDataIpc({ ipcMain, dialog, app: { getPath: () => dir }, log: () => {}, service: dbService, autoTimer: false });
+
+    const loaded = await handlers['db-read']({});
+    expect(loaded.menuItems[0]).toMatchObject({ barcode: '6280001112223', plu: '205', isWeighted: true });
+    expect(loaded.orders[0]).toMatchObject({ cogs: 6, returnedQty: { m1: 0.5 }, refunded: { subtotal: 5, serviceCharge: 0, tax: 0.75, total: 5.75, cogs: 3 } });
+    expect(loaded.purchases[0]).toMatchObject({ status: 'active', vat: 15, refunded: 20, refundedVat: 3, returnedQty: { i1: 2 } });
+    expect(loaded.tables[0].tab).toEqual({ openedAt: '2026-01-01T10:00:00Z', batches: [] });
+    expect(loaded.customers[0].creditLimit).toBe(2500);
+    expect(loaded.settings).toMatchObject({ salesWarehouseId: 'w1', allowNegativeStock: true, scaleBarcode: { prefixes: ['20'], itemDigits: 5, mode: 'weight' }, receiptFooter: 'أهلاً بكم' });
+  });
 });

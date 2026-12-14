@@ -116,6 +116,81 @@ const MIGRATIONS = [
                   VALUES (1, 0.15, 0, 'SAR', 'ر.س', 'thermal', 1)`).run();
     },
   },
+  {
+    version: 2,
+    name: 'add missing operational, retail, shift, and settings columns',
+    up(db) {
+      db.exec(`
+ALTER TABLE orders ADD COLUMN invoice_number TEXT;
+ALTER TABLE orders ADD COLUMN warehouse_id TEXT;
+ALTER TABLE orders ADD COLUMN cogs REAL;
+ALTER TABLE orders ADD COLUMN returned_qty TEXT;
+ALTER TABLE orders ADD COLUMN refunded TEXT;
+ALTER TABLE orders ADD COLUMN cancel_reason TEXT;
+ALTER TABLE orders ADD COLUMN cancelled_at TEXT;
+ALTER TABLE orders ADD COLUMN promotions TEXT;
+ALTER TABLE orders ADD COLUMN sales_rep_id TEXT;
+ALTER TABLE orders ADD COLUMN sales_rep_name TEXT;
+
+ALTER TABLE purchases ADD COLUMN doc_number TEXT;
+ALTER TABLE purchases ADD COLUMN status TEXT;
+ALTER TABLE purchases ADD COLUMN vat REAL;
+ALTER TABLE purchases ADD COLUMN returned_qty TEXT;
+ALTER TABLE purchases ADD COLUMN refunded REAL;
+ALTER TABLE purchases ADD COLUMN refunded_vat REAL;
+ALTER TABLE purchases ADD COLUMN cancel_reason TEXT;
+ALTER TABLE purchases ADD COLUMN cancelled_at TEXT;
+
+ALTER TABLE menu_items ADD COLUMN barcode TEXT;
+ALTER TABLE menu_items ADD COLUMN plu TEXT;
+ALTER TABLE menu_items ADD COLUMN is_weighted INTEGER;
+
+ALTER TABLE tables ADD COLUMN tab TEXT;
+
+ALTER TABLE customers ADD COLUMN credit_limit REAL;
+
+ALTER TABLE treasury_transactions ADD COLUMN payment_method TEXT;
+
+ALTER TABLE shifts ADD COLUMN cash_sales REAL;
+ALTER TABLE shifts ADD COLUMN card_sales REAL;
+ALTER TABLE shifts ADD COLUMN credit_sales REAL;
+ALTER TABLE shifts ADD COLUMN cash_refunds REAL;
+ALTER TABLE shifts ADD COLUMN cash_expenses REAL;
+ALTER TABLE shifts ADD COLUMN cash_receipts REAL;
+ALTER TABLE shifts ADD COLUMN variance REAL;
+
+ALTER TABLE settings ADD COLUMN sales_warehouse_id TEXT;
+ALTER TABLE settings ADD COLUMN allow_negative_stock INTEGER;
+ALTER TABLE settings ADD COLUMN scale_barcode TEXT;
+ALTER TABLE settings ADD COLUMN receipt_footer TEXT;
+      `);
+    },
+  },
+  {
+    version: 3,
+    name: 'add split payment, due date, shift/branch, and tax/cr columns',
+    up(db) {
+      db.exec(`
+ALTER TABLE orders ADD COLUMN split_payment TEXT;
+ALTER TABLE orders ADD COLUMN branch_id TEXT;
+
+ALTER TABLE purchases ADD COLUMN due_date TEXT;
+ALTER TABLE purchases ADD COLUMN branch_id TEXT;
+
+ALTER TABLE treasury_transactions ADD COLUMN shift_id TEXT;
+ALTER TABLE treasury_transactions ADD COLUMN branch_id TEXT;
+
+ALTER TABLE shifts ADD COLUMN branch_id TEXT;
+
+ALTER TABLE customers ADD COLUMN vat_number TEXT;
+ALTER TABLE customers ADD COLUMN cr_number TEXT;
+ALTER TABLE customers ADD COLUMN email TEXT;
+
+ALTER TABLE suppliers ADD COLUMN vat_number TEXT;
+ALTER TABLE suppliers ADD COLUMN cr_number TEXT;
+      `);
+    },
+  },
 ];
 
 function currentVersion(db) {

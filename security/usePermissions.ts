@@ -27,7 +27,7 @@ export function accessContextFor(role: UserRole | null, access: AuthSession['acc
 /** Landing page: dashboard for managers, the till for cashiers, the kitchen screen for kitchen staff. */
 export function homePathFor(ctx: AccessContext): string {
   for (const path of ['/', '/pos', '/pos/kitchen']) if (canAccessPath(ctx, path)) return path;
-  return firstAccessiblePath(ctx) ?? '/login';
+  return firstAccessiblePath(ctx) ?? '/';
 }
 
 export function usePermissions(): UsePermissions {

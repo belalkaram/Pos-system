@@ -35,6 +35,8 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
     grants: [
       ...grantsFor(['dashboard']),
       ...grantsFor([...MASTER, 'agents', 'banks'], ['view', 'create', 'update', 'export', 'print']),
+      ...grantsFor(['branches'], ['view']),
+      ...grantsFor(['promotions'], ['view', 'create', 'update', 'delete']),
       ...grantsFor(['pos', 'shifts', 'pos_reports', 'tables', 'kitchen', 'sales_invoices', 'sales_returns', 'purchase_invoices', 'purchase_returns', 'invoice_reports', ...INVENTORY, 'bom', 'manufacturing_orders'], undefined, 'branch'),
       ...grantsFor(['employees', 'attendance'], ['view', 'create', 'update'], 'branch'),
       ...view(['audit_log', 'reports', 'customer_accounts', 'supplier_accounts']),
@@ -79,6 +81,7 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
     slug: 'inventory_manager', nameAr: 'أمين مخزن', nameEn: 'Inventory Manager', isSystem: true,
     grants: [
       ...grantsFor([...INVENTORY, 'items', 'categories', 'bom', 'manufacturing_orders', 'manufacturing_movement']),
+      ...grantsFor(['batches'], ['view', 'create', 'update', 'delete']),
       ...view(['purchase_invoices', 'suppliers', 'dashboard']),
     ],
   },

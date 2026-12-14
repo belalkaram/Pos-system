@@ -41,6 +41,7 @@ export const TYPED_COLLECTIONS: Record<string, TypedCollection> = {
       { field: 'crNumber', column: 'cr_number', kind: 'text' },
       { field: 'notes', column: 'notes', kind: 'text' },
       { field: 'balance', column: 'balance', kind: 'money' },
+      { field: 'creditLimit', column: 'credit_limit', kind: 'money', nonNegative: true },
     ],
   },
   suppliers: {

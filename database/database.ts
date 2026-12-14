@@ -372,8 +372,7 @@ export const settingsDb = {
     verifyAdminPassword: (password: string): boolean => {
         const settings = getOne('SELECT admin_password_encrypted FROM settings WHERE id = 1');
         if (!settings || !settings.admin_password_encrypted) {
-            // No password set, use default
-            return password === '123456';
+            throw new Error('Admin password is not configured');
         }
 
         try {

@@ -49,6 +49,11 @@ export function buildNavigation(ctx: AccessContext, modules: readonly ModuleMani
 
 /** First page the user may open — used as a "home" redirect when "/" is not allowed. */
 export function firstAccessiblePath(ctx: AccessContext): string | null {
-  for (const g of buildNavigation(ctx)) for (const m of g.modules) if (m.pages[0]) return m.pages[0].path;
+  for (const g of buildNavigation(ctx)) {
+    for (const m of g.modules) {
+      const pg = m.pages.find((p) => p.resource !== null);
+      if (pg) return pg.path;
+    }
+  }
   return null;
 }

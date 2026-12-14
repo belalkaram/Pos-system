@@ -5,6 +5,7 @@ import {
   BRIDGE_COLLECTIONS, BRIDGE_VALUES, KV_KEY, bridgeAccess, projectEmployee, stripSecrets, type BridgeAccess,
 } from '../../core/bridge/collections';
 import { RESOURCE_MODULE } from '../../core/modules/registry';
+import { can, type Action } from '../../core/permissions/engine';
 import type { TenantPrincipal } from '../auth/service';
 import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
@@ -34,6 +35,25 @@ export function clientIdOf(v: unknown): string | null {
 /** What a reader receives for one stored record. */
 function outRecord(p: TenantPrincipal, collection: string, data: Record<string, unknown>) {
   return collection === 'employees' ? projectEmployee(p.permissions, data) : stripSecrets(data);
+}
+
+const BRANCH_SCOPED_COLLECTIONS = new Set(['orders', 'purchases', 'treasury', 'shifts', 'shiftHistory']);
+
+function isVisibleToBranch(p: TenantPrincipal, collection: string, data: Record<string, unknown>): boolean {
+  if (!BRANCH_SCOPED_COLLECTIONS.has(collection) || p.permissions.superuser || p.branchIds.length === 0) return true;
+  const bid = data.branchId;
+  if (bid === undefined || bid === null || bid === '') return true;
+  return p.branchIds.includes(String(bid));
+}
+
+function stampBranch(p: TenantPrincipal, collection: string, ch: CollectionChange) {
+  if (!BRANCH_SCOPED_COLLECTIONS.has(collection) || p.permissions.superuser || p.branchIds.length === 0 || !ch.upsert?.length) return;
+  const defaultBranch = p.branchIds[0];
+  ch.upsert = ch.upsert.map((u) =>
+    u.data.branchId === undefined || u.data.branchId === null || u.data.branchId === ''
+      ? { ...u, data: { ...u.data, branchId: defaultBranch } }
+      : u,
+  );
 }
 
 /** Values stored per user rather than per store (each cashier runs their own shift). */
@@ -105,7 +125,10 @@ export async function getState(p: TenantPrincipal) {
   const recs = await p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown> }>(
     'SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) ORDER BY collection, seq, id', [cols]);
   const collections: Record<string, { id: string; seq: number; data: Record<string, unknown> }[]> = {};
-  for (const r of recs.rows) (collections[r.collection] ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
+  for (const r of recs.rows) {
+    if (!isVisibleToBranch(p, r.collection, r.data)) continue;
+    (collections[r.collection] ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
+  }
   for (const c of cols.filter(isTyped)) {
     const rows = await readAll(p.db, c);
     if (rows.length) collections[c] = rows.map((r) => ({ ...r, data: outRecord(p, c, r.data) }));
@@ -187,6 +210,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
     const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => syncOrder(a) - syncOrder(b));
     for (const [name, ch] of ordered) {
       if (!access.write.has(name)) { denied.push(name); continue; }
+      stampBranch(p, name, ch);
       if (name === 'orders') {
         const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
         rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
@@ -252,7 +276,10 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
   const vr = await p.db.query<{ key: string; value: unknown }>(
     `SELECT key, value FROM bridge_values WHERE key = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')}`, [vals.map((k) => storedKey(p, k)), since, clientId]);
   const collections: Record<string, CollectionChange> = {};
-  for (const r of recs.rows) ((collections[r.collection] ??= {}).upsert ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
+  for (const r of recs.rows) {
+    if (!isVisibleToBranch(p, r.collection, r.data)) continue;
+    ((collections[r.collection] ??= {}).upsert ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
+  }
   for (const t of tombs.rows) ((collections[t.collection] ??= {}).delete ??= []).push(t.id);
   for (const c of cols.filter(isTyped)) {
     const ch = await readChanges(p.db, c, since, clientId, LATE_COMMIT_WINDOW_SECONDS);
@@ -260,10 +287,104 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
     if (ch.delete.length) ((collections[c] ??= {}).delete ??= []).push(...ch.delete);
   }
   const values = Object.fromEntries(vr.rows.map((r) => [publicKey(r.key), r.key === 'settings' ? stripSecrets(r.value) : r.value]));
-  return { rev, collections, values };
+  const kvRows = await p.db.query<{ key: string; value: string }>(
+    'SELECT key, value FROM bridge_kv WHERE rev > $1 ORDER BY rev', [since]);
+  const kv: Record<string, string> = {};
+  for (const r of kvRows.rows) {
+    if (canReadKv(p, r.key)) kv[r.key] = r.value;
+  }
+  return { rev, collections, values, kv };
 }
 
 // ---------------- kv (localStorage-backed modules: accounting ledger, counters, page settings ...) ----------------
+const ACCOUNTING_CONFIG_KEYS = new Set(['chart_of_accounts', 'chart_of_accounts_legacy', 'accounting_lock', 'cost_centers', 'fixed_assets']);
+const HR_KV_KEYS = new Set(['payroll_records', 'employee_loans', 'attendance_records']);
+const FINANCIAL_OP_KV_KEYS = new Set(['journal_entries', 'journal_entries_legacy', 'invoice_counters', 'deleted_invoices']);
+
+const ACCOUNTING_RESOURCES = [
+  'chart_of_accounts', 'journal_entries', 'general_ledger', 'cost_centers', 'fixed_assets', 'financial_statements', 'accounting_periods', 'accounting',
+] as const;
+const SETTINGS_RESOURCES = ['system_settings', 'settings'] as const;
+const HR_RESOURCES = ['employees', 'attendance', 'payroll', 'loans', 'hr'] as const;
+const FINANCIAL_OP_RESOURCES = [
+  ...ACCOUNTING_RESOURCES,
+  ...HR_RESOURCES,
+  'pos', 'shifts', 'pos_reports',
+  'sales_invoices', 'sales_returns', 'purchase_invoices', 'purchase_returns', 'invoice_reports', 'deleted_invoices', 'sales', 'purchases',
+  'treasury', 'cash', 'daily_journal', 'monthly_profits', 'installments', 'transfers', 'bank_statements', 'reconciliation', 'checks',
+  'stock_orders', 'stock_counts', 'stock_movements', 'warehouses', 'manufacturing_orders', 'inventory',
+  'customers', 'customer_receipts', 'customer_accounts', 'customer_pricing', 'customer_discounts',
+  'suppliers', 'supplier_payments', 'supplier_accounts', 'supplier_discounts',
+  'vehicles', 'vehicle_inventory', 'mobile_operations', 'mobile_routes', 'settlements', 'mobile_sales',
+] as const;
+
+const MODULE_KV_RESOURCES: Record<string, readonly string[]> = {
+  checks: ['treasury', 'checks', 'cash', 'supplier_payments', 'customer_receipts'],
+  banks_list: ['treasury', 'banks', 'cash', 'reconciliation', 'bank_statements', 'checks', 'transfers'],
+  installments: ['treasury', 'installments', 'cash'],
+  internal_transfers: ['treasury', 'transfers', 'cash'],
+  bank_reconciliation: ['treasury', 'reconciliation', 'bank_statements'],
+  bom_recipes: ['manufacturing', 'bom', 'manufacturing_orders'],
+  manufacturing_orders: ['manufacturing', 'bom', 'manufacturing_orders'],
+  stock_orders: ['inventory', 'stock_orders', 'stock_balances', 'stock_movements', 'warehouses'],
+  price_lists: ['price_lists'],
+  customer_prices: ['customer_pricing', 'price_lists'],
+  customer_discounts: ['customer_discounts'],
+  supplier_earned_discounts: ['suppliers', 'supplier_discounts', 'purchase_invoices'],
+  sales_agents_list: ['agents', 'sales_team_dashboard', 'agent_targets', 'commissions'],
+  sales_targets: ['agents', 'sales_team_dashboard', 'agent_targets'],
+  sales_commissions_paid: ['agents', 'sales_team_dashboard', 'commissions'],
+  mobile_sales_vehicles: ['mobile_sales', 'vehicles', 'vehicle_inventory', 'mobile_operations', 'settlements', 'mobile_routes'],
+  mobile_sales_operations: ['mobile_sales', 'vehicles', 'mobile_operations'],
+  mobile_sales_settlements: ['mobile_sales', 'vehicles', 'settlements'],
+  vehicle_settlements: ['mobile_sales', 'vehicles', 'settlements'],
+  sales_routes: ['mobile_sales', 'vehicles', 'mobile_routes'],
+  sales_returns: ['sales_returns', 'sales_invoices', 'pos'],
+  purchase_returns: ['purchase_returns', 'purchase_invoices', 'purchases'],
+  active_shift: ['pos', 'shifts'],
+  pos_held_orders: ['pos', 'shifts'],
+  'smart-pos-cart-storage-v2': ['pos', 'shifts'],
+};
+
+const WRITE_ACTIONS: readonly Action[] = ['create', 'update', 'delete', 'void', 'refund', 'approve', 'manage'];
+const READ_OR_WRITE_ACTIONS: readonly Action[] = ['view', ...WRITE_ACTIONS];
+
+function hasGrant(p: TenantPrincipal, resources: readonly string[], actions: readonly Action[] = READ_OR_WRITE_ACTIONS): boolean {
+  return resources.some((res) => actions.some((act) => can(p.permissions, res, act)));
+}
+
+function checkKvAccess(p: TenantPrincipal, key: string, mode: 'read' | 'write'): boolean {
+  if (p.permissions.superuser) return true;
+  if (!Object.keys(p.permissions.grants).length) return false;
+  if (key === 'app_language') return true;
+  const actions = mode === 'write' ? WRITE_ACTIONS : READ_OR_WRITE_ACTIONS;
+  if (ACCOUNTING_CONFIG_KEYS.has(key)) {
+    if (key === 'accounting_lock') {
+      return hasGrant(p, [...ACCOUNTING_RESOURCES, ...SETTINGS_RESOURCES], actions);
+    }
+    return hasGrant(p, ACCOUNTING_RESOURCES, actions);
+  }
+  if (HR_KV_KEYS.has(key)) {
+    return hasGrant(p, HR_RESOURCES, actions);
+  }
+  if (FINANCIAL_OP_KV_KEYS.has(key)) {
+    return hasGrant(p, FINANCIAL_OP_RESOURCES, READ_OR_WRITE_ACTIONS);
+  }
+  const modResources = MODULE_KV_RESOURCES[key];
+  if (modResources) {
+    return hasGrant(p, modResources, actions);
+  }
+  return false;
+}
+
+export function canWriteKv(p: TenantPrincipal, key: string): boolean {
+  return checkKvAccess(p, key, 'write');
+}
+
+export function canReadKv(p: TenantPrincipal, key: string): boolean {
+  return checkKvAccess(p, key, 'read');
+}
+
 /** Signed-in users with at least one permission; module screens decide what they show. See ADR-0008. */
 function requireAnyGrant(p: TenantPrincipal) {
   if (!p.permissions.superuser && !Object.keys(p.permissions.grants).length) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
@@ -272,22 +393,93 @@ function requireAnyGrant(p: TenantPrincipal) {
 export async function kvAll(p: TenantPrincipal) {
   requireAnyGrant(p);
   const r = await p.db.query<{ key: string; value: string }>('SELECT key, value FROM bridge_kv');
-  return Object.fromEntries(r.rows.map((x) => [x.key, x.value]));
+  const out: Record<string, string> = {};
+  for (const x of r.rows) {
+    if (canReadKv(p, x.key)) out[x.key] = x.value;
+  }
+  return out;
 }
+
+function mergeKvArrayById(existingRaw: string, incomingRaw: string): string {
+  let curArr: unknown;
+  let incArr: unknown;
+  try {
+    curArr = JSON.parse(existingRaw);
+    incArr = JSON.parse(incomingRaw);
+  } catch {
+    return incomingRaw;
+  }
+  if (!Array.isArray(curArr) || !Array.isArray(incArr)) return incomingRaw;
+  const byId = new Map<string, unknown>();
+  const noId: unknown[] = [];
+  for (const item of curArr) {
+    if (item && typeof item === 'object' && !Array.isArray(item) && (item as any).id !== undefined && (item as any).id !== null) {
+      byId.set(String((item as any).id), item);
+    } else {
+      noId.push(item);
+    }
+  }
+  for (const item of incArr) {
+    if (item && typeof item === 'object' && !Array.isArray(item) && (item as any).id !== undefined && (item as any).id !== null) {
+      byId.set(String((item as any).id), item);
+    } else if (!noId.some((x) => JSON.stringify(x) === JSON.stringify(item))) {
+      noId.push(item);
+    }
+  }
+  return JSON.stringify([...byId.values(), ...noId]);
+}
+
+function mergeKvCounters(existingRaw: string, incomingRaw: string): string {
+  let curObj: unknown;
+  let incObj: unknown;
+  try {
+    curObj = JSON.parse(existingRaw);
+    incObj = JSON.parse(incomingRaw);
+  } catch {
+    return incomingRaw;
+  }
+  if (!curObj || typeof curObj !== 'object' || Array.isArray(curObj)) return incomingRaw;
+  if (!incObj || typeof incObj !== 'object' || Array.isArray(incObj)) return incomingRaw;
+  const cur = curObj as Record<string, unknown>;
+  const inc = incObj as Record<string, unknown>;
+  const merged: Record<string, number> = {};
+  for (const k of new Set([...Object.keys(cur), ...Object.keys(inc)])) {
+    const cv = Number(cur[k] ?? 0);
+    const iv = Number(inc[k] ?? 0);
+    merged[k] = Math.max(Number.isFinite(cv) ? cv : 0, Number.isFinite(iv) ? iv : 0);
+  }
+  return JSON.stringify(merged);
+}
+
+const MERGEABLE_ARRAY_KV = new Set(['journal_entries', 'deleted_invoices']);
 
 export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
   requireAnyGrant(p);
   if (!KV_KEY.test(key)) throw bad('مفتاح غير صالح');
+  if (!canWriteKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
   if (typeof value !== 'string') throw bad('القيمة يجب أن تكون نصاً');
   if (value.length > MAX_KV_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', 'القيمة أكبر من المسموح');
-  await p.db.query(
-    `INSERT INTO bridge_kv (key, value, updated_by) VALUES ($1, $2, $3)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = nextval('bridge_rev'), updated_by = EXCLUDED.updated_by, updated_at = now()`,
-    [key, value, p.userId]);
+  await p.db.tx(async (q) => {
+    let finalValue = value;
+    if (MERGEABLE_ARRAY_KV.has(key) || key === 'invoice_counters') {
+      const cur = await q.query<{ value: string }>('SELECT value FROM bridge_kv WHERE key = $1 FOR UPDATE', [key]);
+      if (cur.rows.length > 0) {
+        finalValue = key === 'invoice_counters'
+          ? mergeKvCounters(cur.rows[0].value, value)
+          : mergeKvArrayById(cur.rows[0].value, value);
+        if (finalValue.length > MAX_KV_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', 'القيمة أكبر من المسموح');
+      }
+    }
+    await q.query(
+      `INSERT INTO bridge_kv (key, value, updated_by) VALUES ($1, $2, $3)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = nextval('bridge_rev'), updated_by = EXCLUDED.updated_by, updated_at = now()`,
+      [key, finalValue, p.userId]);
+  });
 }
 
 export async function kvRemove(p: TenantPrincipal, key: string) {
   requireAnyGrant(p);
   if (!KV_KEY.test(key)) throw bad('مفتاح غير صالح');
+  if (!canWriteKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
   await p.db.query('DELETE FROM bridge_kv WHERE key = $1', [key]);
 }

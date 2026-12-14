@@ -29,6 +29,7 @@ const ENTITIES = {
       f('basePrice', 'base_price', 'real'), f('cost', 'cost', 'real'), f('categoryId', 'category_id', 'text'),
       f('image', 'image', 'text'), f('available', 'available', 'bool'),
       f('variants', 'variants', 'json', []), f('addons', 'addons', 'json', []), f('recipe', 'recipe', 'json'),
+      f('barcode', 'barcode', 'text'), f('plu', 'plu', 'text'), f('isWeighted', 'is_weighted', 'bool'),
     ],
   },
   orders: {
@@ -41,6 +42,12 @@ const ENTITIES = {
       f('customerId', 'customer_id', 'text'), f('type', 'type', 'text'), f('tableId', 'table_id', 'text'),
       f('status', 'status', 'text'), f('createdAt', 'created_at', 'text'), f('completedAt', 'completed_at', 'text'),
       f('shiftId', 'shift_id', 'text'), f('performedBy', 'performed_by', 'json'),
+      f('invoiceNumber', 'invoice_number', 'text'), f('warehouseId', 'warehouse_id', 'text'),
+      f('cogs', 'cogs', 'real'), f('returnedQty', 'returned_qty', 'json'), f('refunded', 'refunded', 'json'),
+      f('cancelReason', 'cancel_reason', 'text'), f('cancelledAt', 'cancelled_at', 'text'),
+      f('promotions', 'promotions', 'json'), f('salesRepId', 'sales_rep_id', 'text'),
+      f('salesRepName', 'sales_rep_name', 'text'), f('splitPayment', 'split_payment', 'json'),
+      f('branchId', 'branch_id', 'text'),
     ],
   },
   tables: {
@@ -48,6 +55,7 @@ const ENTITIES = {
     fields: [
       f('id', 'id', 'text'), f('name', 'name', 'text'), f('capacity', 'capacity', 'int'), f('status', 'status', 'text'),
       f('currentOrderId', 'current_order_id', 'text'), f('x', 'x', 'real'), f('y', 'y', 'real'),
+      f('tab', 'tab', 'json'),
     ],
   },
   inventory: {
@@ -73,7 +81,8 @@ const ENTITIES = {
     table: 'customers',
     fields: [
       f('id', 'id', 'text'), f('name', 'name', 'text'), f('phone', 'phone', 'text'), f('address', 'address', 'text'),
-      f('balance', 'balance', 'real'),
+      f('balance', 'balance', 'real'), f('creditLimit', 'credit_limit', 'real'),
+      f('vatNumber', 'vat_number', 'text'), f('crNumber', 'cr_number', 'text'), f('email', 'email', 'text'),
     ],
   },
   suppliers: {
@@ -81,6 +90,7 @@ const ENTITIES = {
     fields: [
       f('id', 'id', 'text'), f('name', 'name', 'text'), f('phone', 'phone', 'text'), f('address', 'address', 'text'),
       f('companyName', 'company_name', 'text'), f('balance', 'balance', 'real'),
+      f('vatNumber', 'vat_number', 'text'), f('crNumber', 'cr_number', 'text'),
     ],
   },
   treasury: {
@@ -88,7 +98,8 @@ const ENTITIES = {
     fields: [
       f('id', 'id', 'text'), f('type', 'type', 'text'), f('category', 'category', 'text'), f('amount', 'amount', 'real'),
       f('date', 'date', 'text'), f('description', 'description', 'text'), f('referenceId', 'reference_id', 'text'),
-      f('performedBy', 'performed_by', 'json'),
+      f('performedBy', 'performed_by', 'json'), f('paymentMethod', 'payment_method', 'text'),
+      f('shiftId', 'shift_id', 'text'), f('branchId', 'branch_id', 'text'),
     ],
   },
   purchases: {
@@ -96,8 +107,12 @@ const ENTITIES = {
     fields: [
       f('id', 'id', 'text'), f('supplierId', 'supplier_id', 'text'), f('supplierName', 'supplier_name', 'text'),
       f('warehouseId', 'warehouse_id', 'text'), f('invoiceNumber', 'invoice_number', 'text'), f('date', 'date', 'text'),
+      f('dueDate', 'due_date', 'text'), f('branchId', 'branch_id', 'text'),
       f('items', 'items', 'json', []), f('totalAmount', 'total_amount', 'real'),
       f('paymentMethod', 'payment_method', 'text'), f('notes', 'notes', 'text'), f('performedBy', 'performed_by', 'json'),
+      f('docNumber', 'doc_number', 'text'), f('status', 'status', 'text'), f('vat', 'vat', 'real'),
+      f('returnedQty', 'returned_qty', 'json'), f('refunded', 'refunded', 'real'), f('refundedVat', 'refunded_vat', 'real'),
+      f('cancelReason', 'cancel_reason', 'text'), f('cancelledAt', 'cancelled_at', 'text'),
     ],
   },
   employees: {
@@ -142,6 +157,10 @@ const ENTITIES = {
       f('startTime', 'start_time', 'text'), f('endTime', 'end_time', 'text'), f('startBalance', 'start_balance', 'real'),
       f('endBalance', 'end_balance', 'real'), f('expectedBalance', 'expected_balance', 'real'),
       f('totalSales', 'total_sales', 'real'), f('status', 'status', 'text'),
+      f('cashSales', 'cash_sales', 'real'), f('cardSales', 'card_sales', 'real'), f('creditSales', 'credit_sales', 'real'),
+      f('cashRefunds', 'cash_refunds', 'real'), f('cashExpenses', 'cash_expenses', 'real'),
+      f('cashReceipts', 'cash_receipts', 'real'), f('variance', 'variance', 'real'),
+      f('branchId', 'branch_id', 'text'),
     ],
   },
 };
@@ -159,6 +178,8 @@ const SETTINGS_SPEC = {
     f('adminUsername', 'admin_username', 'text'),
     // Opaque credential string owned by the auth layer (must already be a hash; never plaintext).
     f('adminPassword', 'admin_password_hash', 'text'),
+    f('salesWarehouseId', 'sales_warehouse_id', 'text'), f('allowNegativeStock', 'allow_negative_stock', 'bool'),
+    f('scaleBarcode', 'scale_barcode', 'json'), f('receiptFooter', 'receipt_footer', 'text'),
   ],
 };
 

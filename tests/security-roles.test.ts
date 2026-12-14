@@ -81,6 +81,14 @@ describe('route guard', () => {
     expect(canAccessPath('admin', '/super-admin')).toBe(true);
     expect(canAccessPath('manager', '/super-admin')).toBe(false);
   });
+  it('manager can access dashboard, pos, and invoices, but not settings, accounting, or hr', () => {
+    for (const p of ['/', '/pos', '/pos/shifts', '/invoices/sales', '/invoices/purchases']) {
+      expect(canAccessPath('manager', p), p).toBe(true);
+    }
+    for (const p of ['/settings', '/accounting/journal', '/hr/employees', '/super-admin']) {
+      expect(canAccessPath('manager', p), p).toBe(false);
+    }
+  });
   it('no role means no access', () => {
     expect(canAccessPath(null, '/pos')).toBe(false);
     expect(isRoleAllowed(undefined, ['admin'])).toBe(false);

@@ -2,11 +2,11 @@
 export type Role = 'admin' | 'manager' | 'accountant' | 'cashier' | 'chef';
 
 export const ROUTE_GROUPS = {
-  dashboard: ['admin', 'accountant'],
+  dashboard: ['admin', 'accountant', 'manager'],
   basicData: ['admin', 'accountant', 'manager'],
   customers: ['admin', 'accountant', 'cashier'],
   suppliers: ['admin', 'accountant', 'manager'],
-  invoices: ['admin', 'accountant', 'cashier'],
+  invoices: ['admin', 'accountant', 'cashier', 'manager'],
   inventory: ['admin', 'accountant', 'manager', 'chef'],
   manufacturing: ['admin', 'manager', 'chef'],
   salesTeam: ['admin', 'manager'],
@@ -14,7 +14,7 @@ export const ROUTE_GROUPS = {
   accounting: ['admin', 'accountant'],
   hr: ['admin'],
   mobileSales: ['admin', 'manager'],
-  pos: ['admin', 'cashier'],
+  pos: ['admin', 'cashier', 'manager'],
   kitchen: ['admin', 'cashier', 'chef'],
   reports: ['admin', 'accountant', 'manager'],
   settings: ['admin'],

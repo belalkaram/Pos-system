@@ -181,6 +181,158 @@ for (const backend of backends) {
       expect((await owner.request('GET', '/api/bridge/kv')).body.data).toEqual({});
     });
 
+    it('delivers kv deltas in /changes and enforces key-level kv RBAC', async () => {
+      const chef = await staff('chef', 'kv-chef');
+      const cashier = await staff('cashier', 'kv-cashier');
+      const accountant = await staff('accountant', 'kv-acc');
+
+      // Chef (kitchen-only) cannot write financial, accounting, or HR kv keys
+      for (const key of ['journal_entries', 'invoice_counters', 'deleted_invoices', 'chart_of_accounts', 'accounting_lock', 'payroll_records', 'employee_loans', 'attendance_records']) {
+        expect((await chef.request('PUT', `/api/bridge/kv/${key}`, { value: '[]' })).status, `chef PUT ${key}`).toBe(403);
+        expect((await chef.request('DELETE', `/api/bridge/kv/${key}`)).status, `chef DELETE ${key}`).toBe(403);
+      }
+
+      // Cashier can write operational POS kv keys, but not accounting config or HR keys
+      expect((await cashier.request('PUT', '/api/bridge/kv/invoice_counters', { value: '{"sale":5}' })).status).toBe(200);
+      expect((await cashier.request('PUT', '/api/bridge/kv/chart_of_accounts', { value: '[]' })).status).toBe(403);
+      expect((await cashier.request('PUT', '/api/bridge/kv/accounting_lock', { value: '{}' })).status).toBe(403);
+      expect((await cashier.request('PUT', '/api/bridge/kv/payroll_records', { value: '[]' })).status).toBe(403);
+
+      // Accountant can write accounting config, HR payroll/loans, and journal entries
+      const start = (await cashier.request('GET', '/api/bridge/state')).body.rev;
+      expect((await accountant.request('PUT', '/api/bridge/kv/chart_of_accounts', { value: '[{"code":"1110"}]' })).status).toBe(200);
+      expect((await accountant.request('PUT', '/api/bridge/kv/payroll_records', { value: '[{"id":"pr1"}]' })).status).toBe(200);
+      expect((await accountant.request('PUT', '/api/bridge/kv/journal_entries', { value: '[{"id":"je1"}]' })).status).toBe(200);
+
+      // Cashier polling /changes sees journal_entries delta, but NOT restricted accounting config or HR keys
+      const ch = (await cashier.request('GET', `/api/bridge/changes?since=${start}`)).body;
+      expect(ch.kv).toEqual({ journal_entries: '[{"id":"je1"}]' });
+
+      // Chef polling /changes sees neither journal_entries nor payroll_records
+      const chefCh = (await chef.request('GET', `/api/bridge/changes?since=${start}`)).body;
+      expect(chefCh.kv).toEqual({});
+
+      // Accountant polling /changes sees all three
+      const accCh = (await accountant.request('GET', `/api/bridge/changes?since=${start}`)).body;
+      expect(accCh.kv).toMatchObject({
+        chart_of_accounts: '[{"code":"1110"}]',
+        payroll_records: '[{"id":"pr1"}]',
+        journal_entries: '[{"id":"je1"}]',
+      });
+
+      // Clean up
+      for (const key of ['invoice_counters', 'chart_of_accounts', 'payroll_records', 'journal_entries']) {
+        expect((await owner.request('DELETE', `/api/bridge/kv/${key}`)).status).toBe(204);
+      }
+    });
+
+    it('denies unknown kv keys for non-superusers and enforces module-scoped kv allowlists', async () => {
+      const cashier = await staff('cashier', 'kv-scope-cash');
+      const manager = await staff('branch_manager', 'kv-scope-mgr');
+      const chef = await staff('chef', 'kv-scope-chef');
+
+      // Unknown KV keys are default-denied for non-superusers
+      for (const cl of [cashier, manager, chef]) {
+        expect((await cl.request('PUT', '/api/bridge/kv/unknown_evil_key', { value: '{}' })).status).toBe(403);
+        expect((await cl.request('PUT', '/api/bridge/kv/k1', { value: 'x' })).status).toBe(403);
+      }
+
+      // Cashier can write POS / sales_returns keys, not treasury checks, BOM, stock_orders, or purchases
+      expect((await cashier.request('PUT', '/api/bridge/kv/pos_held_orders', { value: '[]' })).status).toBe(200);
+      expect((await cashier.request('PUT', '/api/bridge/kv/sales_returns', { value: '[]' })).status).toBe(200);
+      expect((await cashier.request('PUT', '/api/bridge/kv/smart-pos-cart-storage-v2', { value: '{}' })).status).toBe(200);
+      for (const forbidden of ['checks', 'banks_list', 'bom_recipes', 'stock_orders', 'purchase_returns', 'mobile_sales_vehicles', 'sales_agents_list', 'price_lists']) {
+        expect((await cashier.request('PUT', `/api/bridge/kv/${forbidden}`, { value: '[]' })).status, `cashier PUT ${forbidden}`).toBe(403);
+      }
+
+      // Branch manager can write BOM, stock orders, price lists, agents, returns, but not treasury checks
+      for (const allowed of ['bom_recipes', 'stock_orders', 'price_lists', 'sales_agents_list', 'purchase_returns']) {
+        expect((await manager.request('PUT', `/api/bridge/kv/${allowed}`, { value: '[]' })).status, `manager PUT ${allowed}`).toBe(200);
+      }
+      expect((await manager.request('PUT', '/api/bridge/kv/checks', { value: '[]' })).status).toBe(403);
+
+      // Chef cannot write sales_returns or bom_recipes (chef has bom:view only)
+      expect((await chef.request('PUT', '/api/bridge/kv/sales_returns', { value: '[]' })).status).toBe(403);
+      expect((await chef.request('PUT', '/api/bridge/kv/bom_recipes', { value: '[]' })).status).toBe(403);
+
+      // Clean up
+      for (const key of ['pos_held_orders', 'sales_returns', 'smart-pos-cart-storage-v2', 'bom_recipes', 'stock_orders', 'price_lists', 'sales_agents_list', 'purchase_returns']) {
+        expect((await owner.request('DELETE', `/api/bridge/kv/${key}`)).status).toBe(204);
+      }
+    });
+
+    it('atomically merges journal_entries, deleted_invoices, and invoice_counters in kvSet', async () => {
+      const cashier = await staff('cashier', 'kv-merge-cash');
+      const accountant = await staff('accountant', 'kv-merge-acc');
+
+      // journal_entries: merge by id, preserving concurrent entries and updating matching IDs
+      expect((await accountant.request('PUT', '/api/bridge/kv/journal_entries', { value: JSON.stringify([{ id: 'je-1', amount: 10 }, { id: 'je-2', amount: 20 }]) })).status).toBe(200);
+      expect((await cashier.request('PUT', '/api/bridge/kv/journal_entries', { value: JSON.stringify([{ id: 'je-2', amount: 25 }, { id: 'je-3', amount: 30 }]) })).status).toBe(200);
+      const jeRows = JSON.parse((await accountant.request('GET', '/api/bridge/kv')).body.data.journal_entries);
+      expect(jeRows).toEqual([{ id: 'je-1', amount: 10 }, { id: 'je-2', amount: 25 }, { id: 'je-3', amount: 30 }]);
+
+      // deleted_invoices: merge by id
+      expect((await accountant.request('PUT', '/api/bridge/kv/deleted_invoices', { value: JSON.stringify([{ id: 'del-1', total: 50 }]) })).status).toBe(200);
+      expect((await cashier.request('PUT', '/api/bridge/kv/deleted_invoices', { value: JSON.stringify([{ id: 'del-2', total: 80 }]) })).status).toBe(200);
+      const delRows = JSON.parse((await accountant.request('GET', '/api/bridge/kv')).body.data.deleted_invoices);
+      expect(delRows).toEqual([{ id: 'del-1', total: 50 }, { id: 'del-2', total: 80 }]);
+
+      // invoice_counters: Math.max per counter key
+      expect((await accountant.request('PUT', '/api/bridge/kv/invoice_counters', { value: JSON.stringify({ sale: 10, purchase: 4 }) })).status).toBe(200);
+      expect((await cashier.request('PUT', '/api/bridge/kv/invoice_counters', { value: JSON.stringify({ sale: 7, purchase: 9, journal: 2 }) })).status).toBe(200);
+      const counters = JSON.parse((await accountant.request('GET', '/api/bridge/kv')).body.data.invoice_counters);
+      expect(counters).toEqual({ sale: 10, purchase: 9, journal: 2 });
+
+      for (const key of ['journal_entries', 'deleted_invoices', 'invoice_counters']) {
+        expect((await owner.request('DELETE', `/api/bridge/kv/${key}`)).status).toBe(204);
+      }
+    });
+
+    it('scopes orders, purchases, treasury, and shiftHistory by branchId while keeping legacy records visible', async () => {
+      const b2Res = await owner.request('POST', '/api/admin/branches', { name: 'الفرع الثاني', code: 'B2' });
+      expect(b2Res.status, JSON.stringify(b2Res.body)).toBe(201);
+      const branch2 = b2Res.body.data.id;
+
+      const u1Res = await owner.request('POST', '/api/admin/users', { username: 'br1-cash', displayName: 'br1', password: STAFF_PW, roles: ['cashier'], branchIds: [branch], mustChangePassword: false });
+      const u2Res = await owner.request('POST', '/api/admin/users', { username: 'br2-cash', displayName: 'br2', password: STAFF_PW, roles: ['cashier'], branchIds: [branch2], mustChangePassword: false });
+      expect(u1Res.status).toBe(201);
+      expect(u2Res.status).toBe(201);
+      const br1 = await login('bridge-rest', 'br1-cash', STAFF_PW);
+      const br2 = await login('bridge-rest', 'br2-cash', STAFF_PW);
+
+      const revBefore = (await br2.request('GET', '/api/bridge/state')).body.rev;
+
+      // Branch 1 cashier writes an order without branchId -> server stamps branch
+      const s1 = await br1.request('POST', '/api/bridge/sync', {
+        collections: { orders: { upsert: [{ id: 'ord-br1', seq: 10, data: sale('ord-br1', 30) }] } },
+      }, H('br1-tab-01'));
+      expect(s1.status).toBe(200);
+
+      // Owner creates a legacy order with no branchId
+      const sLeg = await owner.request('POST', '/api/bridge/sync', {
+        collections: { orders: { upsert: [{ id: 'ord-legacy', seq: 11, data: sale('ord-legacy', 20) }] } },
+      }, H('owner-tab-0001'));
+      expect(sLeg.status).toBe(200);
+
+      const st1 = (await br1.request('GET', '/api/bridge/state')).body.collections.orders.map((o: any) => o.id);
+      const st2 = (await br2.request('GET', '/api/bridge/state')).body.collections.orders.map((o: any) => o.id);
+      const stOwner = (await owner.request('GET', '/api/bridge/state')).body.collections.orders.map((o: any) => o.id);
+
+      expect(st1).toContain('ord-br1');
+      expect(st1).toContain('ord-legacy');
+      expect(st2).not.toContain('ord-br1');
+      expect(st2).toContain('ord-legacy');
+      expect(stOwner).toContain('ord-br1');
+      expect(stOwner).toContain('ord-legacy');
+
+      const ch2 = (await br2.request('GET', `/api/bridge/changes?since=${revBefore}`, undefined, H('br2-tab-01'))).body;
+      const ch2Ids = (ch2.collections.orders?.upsert ?? []).map((o: any) => o.id);
+      expect(ch2Ids).not.toContain('ord-br1');
+      expect(ch2Ids).toContain('ord-legacy');
+
+      await owner.request('POST', '/api/bridge/sync', { collections: { orders: { delete: ['ord-br1', 'ord-legacy'] } } }, H('owner-tab-0001'));
+    });
+
     it('switching a module off for the tenant removes its collections', async () => {
       const t = await platform.request('PUT', `/api/platform/tenants/${tenantId}/modules`, { modules: { hr: false } });
       expect(t.status, JSON.stringify(t.body)).toBe(200);

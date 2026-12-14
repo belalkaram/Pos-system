@@ -67,7 +67,26 @@ for (const backend of backends) {
       expect(list.total).toBe(1);
       expect(list.data[0]).toMatchObject({ name: 'مؤسسة النور', phone: '0550000001', address: 'جدة', balance: 250.5 });
       const state = (await tablet.request('GET', '/api/bridge/state')).body;
-      expect(state.collections.customers).toEqual([{ id: 'CUST-100', seq: 5, data: { id: 'CUST-100', name: 'مؤسسة النور', phone: '0550000001', address: 'جدة', balance: 250.5 } }]);
+      expect(state.collections.customers).toEqual([{ id: 'CUST-100', seq: 5, data: { id: 'CUST-100', name: 'مؤسسة النور', phone: '0550000001', address: 'جدة', balance: 250.5, creditLimit: 0 } }]);
+    });
+
+    it('round-trips customer creditLimit between bridge sync and typed /api/data', async () => {
+      const rev = (await tablet.request('GET', '/api/bridge/state')).body.rev;
+      const s = await owner.request('POST', '/api/bridge/sync', {
+        collections: { customers: { upsert: [{ id: 'CUST-CL', seq: 9, data: { id: 'CUST-CL', name: 'عميل آجل', phone: '0550000099', balance: 120, creditLimit: 5000 } }] } },
+      }, H('owner-tab-0001'));
+      expect(s.status, JSON.stringify(s.body)).toBe(200);
+      const list = (await owner.request('GET', '/api/data/customers?q=آجل')).body;
+      expect(list.total).toBe(1);
+      expect(list.data[0].creditLimit).toBe(5000);
+      const state = (await tablet.request('GET', '/api/bridge/state')).body;
+      expect(state.collections.customers.find((c: any) => c.id === 'CUST-CL').data.creditLimit).toBe(5000);
+
+      const upd = await owner.request('PATCH', `/api/data/customers/${list.data[0].id}`, { creditLimit: 7500, version: list.data[0].version });
+      expect(upd.status, JSON.stringify(upd.body)).toBe(200);
+      const ch = (await tablet.request('GET', `/api/bridge/changes?since=${rev}`, undefined, H('tablet-dev-01'))).body;
+      expect(ch.collections.customers.upsert.find((u: any) => u.id === 'CUST-CL').data.creditLimit).toBe(7500);
+      await owner.request('POST', '/api/bridge/sync', { collections: { customers: { delete: ['CUST-CL'] } } }, H('owner-tab-0001'));
     });
 
     it('typed API changes reach the legacy screens of other devices (create, update, delete)', async () => {

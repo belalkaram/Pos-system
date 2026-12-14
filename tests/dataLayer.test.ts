@@ -103,6 +103,145 @@ describe('mappers: entity <-> row round trip', () => {
     const names = ['employees', 'settings'].flatMap(t => db.prepare(`PRAGMA table_info(${t})`).all().map((c: any) => c.name));
     expect(names.filter(n => /password/i.test(n)).sort()).toEqual(['admin_password_hash', 'password_hash']);
   });
+
+  it('v2 columns survive SQLite write + DB reopen + read round-trip', () => {
+    const dbFile = path.join(dir, 'v2-roundtrip.db');
+    const d1 = new Database(dbFile);
+    migrate(d1);
+    const s1 = createStore(d1);
+
+    const v2Order = {
+      ...FIX.orders,
+      invoiceNumber: 'INV-000042',
+      warehouseId: 'w1',
+      cogs: 9.75,
+      returnedQty: { m1: 1 },
+      refunded: { subtotal: 10.87, serviceCharge: 0, tax: 1.63, total: 12.5, cogs: 4.88 },
+      cancelReason: 'عميل غيّر رأيه',
+      cancelledAt: '2026-01-01T10:10:00Z',
+      promotions: [{ promotionId: 'pr1', name: 'خصم الغداء', amount: 1.5 }],
+      salesRepId: 'e1',
+      salesRepName: 'Ali',
+    };
+    const v2Purchase = {
+      ...FIX.purchases,
+      docNumber: 'PUR-000010',
+      status: 'active',
+      vat: 0.68,
+      returnedQty: { i1: 1 },
+      refunded: 2.25,
+      refundedVat: 0.34,
+      cancelReason: 'تلف',
+      cancelledAt: '2026-01-03T12:00:00Z',
+    };
+    const v2MenuItem = { ...FIX.menuItems, barcode: '6281000000012', plu: '1042', isWeighted: true };
+    const v2Table = {
+      ...FIX.tables,
+      tab: { openedAt: '2026-01-01T09:00:00Z', batches: [{ id: 'b1', sentAt: '2026-01-01T09:01:00Z', lines: [], status: 'served' }] },
+    };
+    const v2Customer = { ...FIX.customers, creditLimit: 5000 };
+    const v2Treasury = { ...FIX.treasury, paymentMethod: 'card' };
+    const v2Shift = {
+      ...FIX.shifts,
+      cashSales: 500, cardSales: 205.5, creditSales: 100, cashRefunds: 25, cashExpenses: 30, cashReceipts: 50, variance: -5.5,
+    };
+    const v2Settings = {
+      ...SETTINGS,
+      salesWarehouseId: 'w1',
+      allowNegativeStock: true,
+      scaleBarcode: { prefixes: ['20', '21'], itemDigits: 5, mode: 'weight' },
+      receiptFooter: 'شكراً لزيارتكم',
+    };
+
+    s1.saveAll({
+      orders: [v2Order],
+      purchases: [v2Purchase],
+      menuItems: [v2MenuItem],
+      tables: [v2Table],
+      customers: [v2Customer],
+      treasury: [v2Treasury],
+      shiftHistory: [v2Shift],
+      activeShift: null,
+      settings: v2Settings,
+    });
+    d1.close();
+
+    const d2 = new Database(dbFile);
+    migrate(d2);
+    const loaded = createStore(d2).loadAll();
+    d2.close();
+
+    expect(loaded.orders).toEqual([v2Order]);
+    expect(loaded.purchases).toEqual([v2Purchase]);
+    expect(loaded.menuItems).toEqual([v2MenuItem]);
+    expect(loaded.tables).toEqual([v2Table]);
+    expect(loaded.customers).toEqual([v2Customer]);
+    expect(loaded.treasury).toEqual([v2Treasury]);
+    expect(loaded.shiftHistory).toEqual([v2Shift]);
+    expect(loaded.settings).toEqual(v2Settings);
+  });
+
+  it('v3 columns survive SQLite write + DB reopen + read round-trip', () => {
+    const dbFile = path.join(dir, 'v3-roundtrip.db');
+    const d1 = new Database(dbFile);
+    migrate(d1);
+    const s1 = createStore(d1);
+
+    const v3Order = {
+      ...FIX.orders,
+      paymentMethod: 'split',
+      splitPayment: { cash: 10, card: 17.1 },
+      branchId: 'BR-1',
+    };
+    const v3Purchase = {
+      ...FIX.purchases,
+      dueDate: '2026-02-02',
+      branchId: 'BR-1',
+    };
+    const v3Treasury = {
+      ...FIX.treasury,
+      shiftId: 's1',
+      branchId: 'BR-1',
+    };
+    const v3Shift = {
+      ...FIX.shifts,
+      branchId: 'BR-1',
+    };
+    const v3Customer = {
+      ...FIX.customers,
+      vatNumber: '310000000000003',
+      crNumber: '1010123456',
+      email: 'sara@example.com',
+    };
+    const v3Supplier = {
+      ...FIX.suppliers,
+      vatNumber: '300000000000003',
+      crNumber: '4030123456',
+    };
+
+    s1.saveAll({
+      orders: [v3Order],
+      purchases: [v3Purchase],
+      treasury: [v3Treasury],
+      shiftHistory: [v3Shift],
+      activeShift: null,
+      customers: [v3Customer],
+      suppliers: [v3Supplier],
+    });
+    d1.close();
+
+    const d2 = new Database(dbFile);
+    migrate(d2);
+    const loaded = createStore(d2).loadAll();
+    d2.close();
+
+    expect(loaded.orders).toEqual([v3Order]);
+    expect(loaded.purchases).toEqual([v3Purchase]);
+    expect(loaded.treasury).toEqual([v3Treasury]);
+    expect(loaded.shiftHistory).toEqual([v3Shift]);
+    expect(loaded.customers).toEqual([v3Customer]);
+    expect(loaded.suppliers).toEqual([v3Supplier]);
+  });
 });
 
 // ---------------------------------------------------------------- migrations
