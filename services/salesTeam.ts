@@ -2,17 +2,37 @@ import { round2 } from './money';
 
 export interface AgentLite { id: string; name: string; commissionRate: number; isActive?: boolean }
 export interface OrderLite {
-  status: string; total: number; createdAt: string; performedBy?: { name: string };
-  refunded?: { total: number };
+  status: string;
+  total: number;
+  subtotal?: number;
+  createdAt: string;
+  salesRepId?: string;
+  salesRepName?: string;
+  performedBy?: { name: string };
+  refunded?: { total: number; subtotal?: number };
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
 
-/** Net sales of an agent in a month ('YYYY-MM'): orders they performed, minus cancelled orders and refunds. */
-export const agentMonthSales = (orders: OrderLite[], agentName: string, month: string): number =>
+const matchesAgent = (o: OrderLite, agentName: string, agentId?: string): boolean => {
+  if (o.salesRepId) {
+    if (agentId) return o.salesRepId === agentId;
+    if (o.salesRepName) return norm(o.salesRepName) === norm(agentName);
+    return false;
+  }
+  if (o.salesRepName) return norm(o.salesRepName) === norm(agentName);
+  return !!o.performedBy && norm(o.performedBy.name) === norm(agentName);
+};
+
+/** Net ex-VAT sales of an agent in a month ('YYYY-MM'): matched orders minus cancelled orders and refunds. */
+export const agentMonthSales = (orders: OrderLite[], agentName: string, month: string, agentId?: string): number =>
   round2(orders
-    .filter(o => o.status !== 'cancelled' && o.performedBy && norm(o.performedBy.name) === norm(agentName) && o.createdAt.slice(0, 7) === month)
-    .reduce((s, o) => s + o.total - (o.refunded?.total ?? 0), 0));
+    .filter(o => o.status !== 'cancelled' && matchesAgent(o, agentName, agentId) && o.createdAt.slice(0, 7) === month)
+    .reduce((s, o) => {
+      const gross = o.subtotal ?? o.total;
+      const ret = o.refunded?.subtotal ?? (o.subtotal === undefined ? (o.refunded?.total ?? 0) : 0);
+      return s + gross - ret;
+    }, 0));
 
 export const commissionFor = (sales: number, ratePercent: number): number => round2(Math.max(0, sales) * ratePercent / 100);
 
@@ -25,7 +45,7 @@ export interface PaidCommission { id: string; paidDate: string; amount?: number 
 /** One row per active agent for the month; 'paid' when a payment record exists (id = COM-<agentId>-<month>). */
 export const commissionRows = (agents: AgentLite[], orders: OrderLite[], month: string, paid: PaidCommission[]): CommissionRow[] =>
   agents.filter(a => a.isActive !== false).map(a => {
-    const salesAmount = agentMonthSales(orders, a.name, month);
+    const salesAmount = agentMonthSales(orders, a.name, month, a.id);
     const id = commissionId(a.id, month);
     const p = paid.find(x => x.id === id);
     return {

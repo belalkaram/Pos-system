@@ -42,4 +42,38 @@ describe('inventory', () => {
     expect(inv.transfer(makeInventory(), 'i-meat', 'w1', 'w1', 1, o).ok).toBe(false);
     expect(inv.transfer(makeInventory(), 'i-meat', 'w1', 'w2', 0, o).ok).toBe(false);
   });
+
+  it('converts compatible weight and volume units and leaves matching/unknown units unchanged', () => {
+    expect(inv.convertQty(500, 'g', 'kg')).toBe(0.5);
+    expect(inv.convertQty(250, 'جم', 'كجم')).toBe(0.25);
+    expect(inv.convertQty(1.5, 'كيلو', 'gm')).toBe(1500);
+    expect(inv.convertQty(250, 'مل', 'لتر')).toBe(0.25);
+    expect(inv.convertQty(2, 'l', 'ml')).toBe(2000);
+    expect(inv.convertQty(3, 'kg', 'kg')).toBe(3);
+    expect(inv.convertQty(7, 'pc', 'kg')).toBe(7);
+  });
+
+  it('computes weighted-moving-average purchase cost including multiple lines for the same item', () => {
+    const base = makeInventory(); // i-meat: 10 kg @ 40
+    const updated = inv.applyPurchaseCost(base, [
+      { itemId: 'i-meat', quantity: 5, unitCost: 55 },
+      { itemId: 'i-meat', quantity: 5, unitCost: 65 },
+    ]);
+    // (10*40 + 5*55 + 5*65) / 20 = 1000 / 20 = 50
+    expect(updated.find(i => i.id === 'i-meat')!.costPerUnit).toBe(50);
+  });
+
+  it('falls back to FG-<id> then direct retail item id when inventory is passed and menu item has no recipe', () => {
+    const inventory = [
+      ...makeInventory(),
+      { id: 'FG-m3', nameAr: 'ماء مصنع', nameEn: 'Water FG', unit: 'pc', minLevel: 0, costPerUnit: 1, warehouseQuantities: { w1: 10 } },
+      { id: 'm-retail', nameAr: 'عصير', nameEn: 'Juice', unit: 'pc', minLevel: 0, costPerUnit: 3, warehouseQuantities: { w1: 5 } },
+    ];
+    const extraMenu = [
+      ...menu,
+      { id: 'm-retail', nameAr: 'عصير', nameEn: 'Juice', basePrice: 5, cost: 3, categoryId: 'c', image: '', available: true, variants: [], addons: [] },
+    ];
+    expect(inv.recipeRequirements([{ id: 'm3', quantity: 2 }, { id: 'm-retail', quantity: 3 }], extraMenu, inventory))
+      .toEqual([{ itemId: 'FG-m3', quantity: 2 }, { itemId: 'm-retail', quantity: 3 }]);
+  });
 });

@@ -161,11 +161,42 @@ describe('UBL 2.1 simplified invoice', () => {
     expect(buildUblInvoice(base)).toBe(xml);
     expect(hashInvoiceXml(xml)).toBe(hashInvoiceXml(buildUblInvoice(base)));
   });
-  it('credit note carries type 381, billing reference and reason', () => {
+  it('credit note carries type 381, billing reference, reason, and BR-KSA-17 InstructionNote', () => {
     const xml = buildUblInvoice({ ...base, template: INVOICE_TEMPLATES.credit_note, id: 'CN-000001', billingReference: 'INV-000001', reason: 'مرتجع' });
     expect(xml).toContain('name="0200000">381<');
     expect(xml).toContain('<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>INV-000001</cbc:ID>');
     expect(xml).toContain('<cbc:Note>مرتجع</cbc:Note>');
+    expect(xml).toContain('<cac:PaymentMeans><cbc:PaymentMeansCode>10</cbc:PaymentMeansCode><cbc:InstructionNote>مرتجع</cbc:InstructionNote></cac:PaymentMeans>');
+
+    // Even when paymentMeans is omitted, credit/debit notes must emit PaymentMeans with InstructionNote (BR-KSA-17)
+    const debitNoMeans = buildUblInvoice({ ...base, paymentMeans: undefined, template: INVOICE_TEMPLATES.debit_note, id: 'DN-000001', billingReference: 'INV-000001', reason: 'تصحيح سعر' });
+    expect(debitNoMeans).toContain('<cac:PaymentMeans><cbc:PaymentMeansCode>10</cbc:PaymentMeansCode><cbc:InstructionNote>تصحيح سعر</cbc:InstructionNote></cac:PaymentMeans>');
+  });
+  it('supports document-level discount and serviceCharge AllowanceCharge aligned with totals', () => {
+    const { totals } = computeUblTotals(base.lines, { discount: 10, serviceCharge: 4.8 });
+    // lines = 50.00, discount = 10.00 -> net 40.00 + service 4.80 = 44.80; VAT 15% of 44.80 = 6.72; total = 51.52
+    expect(totals).toEqual({ lineExtension: 5000, taxExclusive: 4480, vat: 672, taxInclusive: 5152, payable: 5152 });
+
+    const xml = buildUblInvoice({ ...base, discount: 10, serviceCharge: 4.8 });
+    expect(xml).toContain('<cbc:ChargeIndicator>false</cbc:ChargeIndicator>');
+    expect(xml).toContain('<cbc:Amount currencyID="SAR">10.00</cbc:Amount>');
+    expect(xml).toContain('<cbc:ChargeIndicator>true</cbc:ChargeIndicator>');
+    expect(xml).toContain('<cbc:Amount currencyID="SAR">4.80</cbc:Amount>');
+    expect(xml).toContain('<cbc:LineExtensionAmount currencyID="SAR">50.00</cbc:LineExtensionAmount>');
+    expect(xml).toContain('<cbc:AllowanceTotalAmount currencyID="SAR">10.00</cbc:AllowanceTotalAmount>');
+    expect(xml).toContain('<cbc:ChargeTotalAmount currencyID="SAR">4.80</cbc:ChargeTotalAmount>');
+    expect(xml).toContain('<cbc:TaxExclusiveAmount currencyID="SAR">44.80</cbc:TaxExclusiveAmount>');
+    expect(xml).toContain('<cbc:TaxAmount currencyID="SAR">6.72</cbc:TaxAmount>');
+    expect(xml).toContain('<cbc:TaxInclusiveAmount currencyID="SAR">51.52</cbc:TaxInclusiveAmount>');
+    expect(xml).toContain('<cbc:PayableAmount currencyID="SAR">51.52</cbc:PayableAmount>');
+
+    // Verify XML tags still balance
+    const stack: string[] = [];
+    for (const m of xml.matchAll(/<(\/?)([A-Za-z:]+)([^>]*?)(\/?)>/g)) {
+      if (m[4] === '/') continue;
+      if (m[1]) expect(stack.pop()).toBe(m[2]); else stack.push(m[2]);
+    }
+    expect(stack).toEqual([]);
   });
   it('zero-rated lines get category Z with 0% and no VAT', () => {
     const { totals } = computeUblTotals([{ name: 'x', quantity: 1, unitPriceNet: 10, vatRate: 0.15, vatCategory: 'Z' }]);

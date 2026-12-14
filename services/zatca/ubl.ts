@@ -33,6 +33,10 @@ export interface UblInvoiceInput {
   qrBase64?: string;
   billingReference?: string;
   reason?: string;
+  /** Document-level discount excluding VAT (AllowanceCharge ChargeIndicator=false) */
+  discount?: number;
+  /** Document-level taxable service charge excluding VAT (AllowanceCharge ChargeIndicator=true) */
+  serviceCharge?: number;
 }
 
 export const xmlEscape = (s: string): string =>
@@ -44,7 +48,10 @@ export interface UblTotals { lineExtension: number; taxExclusive: number; vat: n
 
 interface CalcLine { net: number; vat: number; rateBp: number; cat: string; unitNet: number }
 
-export const computeUblTotals = (lines: UblLine[]): { lines: CalcLine[]; totals: UblTotals } => {
+export const computeUblTotals = (
+  lines: UblLine[],
+  opts?: { discount?: number; serviceCharge?: number },
+): { lines: CalcLine[]; totals: UblTotals; groups: { cat: string; rateBp: number; taxable: number; vat: number }[] } => {
   const calc = lines.map(l => {
     const unitNet = toMinor(l.unitPriceNet);
     const gross = Math.round(unitNet * l.quantity);
@@ -52,9 +59,37 @@ export const computeUblTotals = (lines: UblLine[]): { lines: CalcLine[]; totals:
     const rateBp = (l.vatCategory ?? 'S') === 'S' ? toBp(l.vatRate) : 0;
     return { net, vat: mulBp(net, rateBp), rateBp, cat: l.vatCategory ?? 'S', unitNet };
   });
-  const net = calc.reduce((s, c) => s + c.net, 0);
-  const vat = calc.reduce((s, c) => s + c.vat, 0);
-  return { lines: calc, totals: { lineExtension: net, taxExclusive: net, vat, taxInclusive: net + vat, payable: net + vat } };
+  const lineExtension = calc.reduce((s, c) => s + c.net, 0);
+  const discountMinor = Math.max(0, toMinor(opts?.discount ?? 0));
+  const serviceMinor = Math.max(0, toMinor(opts?.serviceCharge ?? 0));
+
+  const groupMap = new Map<string, { cat: string; rateBp: number; taxable: number; vat: number }>();
+  calc.forEach(c => {
+    const k = `${c.cat}-${c.rateBp}`;
+    const g = groupMap.get(k) ?? { cat: c.cat, rateBp: c.rateBp, taxable: 0, vat: 0 };
+    g.taxable += c.net;
+    g.vat += c.vat;
+    groupMap.set(k, g);
+  });
+  const groups = [...groupMap.values()];
+
+  if (discountMinor > 0 || serviceMinor > 0) {
+    // Apply document-level allowance/charge to the primary taxable group (prefer standard-rated 'S')
+    const target = groups.find(g => g.cat === 'S') ?? groups[0];
+    if (target) {
+      target.taxable = Math.max(0, target.taxable - discountMinor + serviceMinor);
+      target.vat = mulBp(target.taxable, target.rateBp);
+    }
+  }
+
+  const taxExclusive = Math.max(0, lineExtension - discountMinor + serviceMinor);
+  const vat = groups.reduce((s, g) => s + g.vat, 0);
+  const taxInclusive = taxExclusive + vat;
+  return {
+    lines: calc,
+    groups,
+    totals: { lineExtension, taxExclusive, vat, taxInclusive, payable: taxInclusive },
+  };
 };
 
 const PAYMENT_CODE = { cash: '10', card: '48', credit: '30' } as const;
@@ -74,9 +109,12 @@ export const buildUblInvoice = (i: UblInvoiceInput): string => {
   const cur = i.currency ?? 'SAR';
   const ts = zatcaTimestamp(i.issueDateTime); // 2026-03-01T10:00:00Z
   const [date, timeZ] = ts.split('T');
-  const { lines, totals } = computeUblTotals(i.lines);
+  const { lines, totals, groups } = computeUblTotals(i.lines, { discount: i.discount, serviceCharge: i.serviceCharge });
   const t = i.template;
   const amt = (n: string, v: number) => `<cbc:${n} currencyID="${cur}">${f2(v)}</cbc:${n}>`;
+  const discountMinor = Math.max(0, toMinor(i.discount ?? 0));
+  const serviceMinor = Math.max(0, toMinor(i.serviceCharge ?? 0));
+  const isCreditOrDebit = t.typeCode === '381' || t.typeCode === '383';
 
   const lineXml = i.lines.map((l, idx) => {
     const c = lines[idx];
@@ -88,15 +126,22 @@ export const buildUblInvoice = (i: UblInvoiceInput): string => {
       `<cac:Price>${amt('PriceAmount', c.unitNet)}</cac:Price></cac:InvoiceLine>`;
   }).join('');
 
-  // tax subtotals grouped by category+rate
-  const groups = new Map<string, { cat: string; rateBp: number; taxable: number; vat: number }>();
-  lines.forEach(c => {
-    const k = `${c.cat}-${c.rateBp}`;
-    const g = groups.get(k) ?? { cat: c.cat, rateBp: c.rateBp, taxable: 0, vat: 0 };
-    g.taxable += c.net; g.vat += c.vat; groups.set(k, g);
-  });
-  const subtotals = [...groups.values()].map(g =>
+  const subtotals = groups.map(g =>
     `<cac:TaxSubtotal>${amt('TaxableAmount', g.taxable)}${amt('TaxAmount', g.vat)}<cac:TaxCategory><cbc:ID>${g.cat}</cbc:ID><cbc:Percent>${(g.rateBp / 100).toFixed(2)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal>`).join('');
+
+  const docTaxGroup = groups.find(g => g.cat === 'S') ?? groups[0] ?? { cat: 'S', rateBp: 1500 };
+  const allowanceChargeXml =
+    (discountMinor > 0
+      ? `<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>discount</cbc:AllowanceChargeReason>${amt('Amount', discountMinor)}<cac:TaxCategory><cbc:ID>${docTaxGroup.cat}</cbc:ID><cbc:Percent>${(docTaxGroup.rateBp / 100).toFixed(2)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge>`
+      : '') +
+    (serviceMinor > 0
+      ? `<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>service charge</cbc:AllowanceChargeReason>${amt('Amount', serviceMinor)}<cac:TaxCategory><cbc:ID>${docTaxGroup.cat}</cbc:ID><cbc:Percent>${(docTaxGroup.rateBp / 100).toFixed(2)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge>`
+      : '');
+
+  const paymentCode = i.paymentMeans ? PAYMENT_CODE[i.paymentMeans] : '10';
+  const paymentMeansXml = isCreditOrDebit
+    ? `<cac:PaymentMeans><cbc:PaymentMeansCode>${paymentCode}</cbc:PaymentMeansCode><cbc:InstructionNote>${xmlEscape(i.reason || 'مرتجع / إشعار')}</cbc:InstructionNote></cac:PaymentMeans>`
+    : (i.paymentMeans ? `<cac:PaymentMeans><cbc:PaymentMeansCode>${paymentCode}</cbc:PaymentMeansCode></cac:PaymentMeans>` : '');
 
   return `<?xml version="1.0" encoding="UTF-8"?>` +
     `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2">` +
@@ -112,9 +157,10 @@ export const buildUblInvoice = (i: UblInvoiceInput): string => {
     `<cac:AdditionalDocumentReference><cbc:ID>PIH</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode="text/plain">${xmlEscape(i.pih)}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>` +
     (i.qrBase64 ? `<cac:AdditionalDocumentReference><cbc:ID>QR</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode="text/plain">${xmlEscape(i.qrBase64)}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>` : '') +
     partyXml(i.seller, 'AccountingSupplierParty') + partyXml(i.buyer, 'AccountingCustomerParty') +
-    (i.paymentMeans ? `<cac:PaymentMeans><cbc:PaymentMeansCode>${PAYMENT_CODE[i.paymentMeans]}</cbc:PaymentMeansCode></cac:PaymentMeans>` : '') +
+    paymentMeansXml +
+    allowanceChargeXml +
     `<cac:TaxTotal>${amt('TaxAmount', totals.vat)}</cac:TaxTotal>` +
     `<cac:TaxTotal>${amt('TaxAmount', totals.vat)}${subtotals}</cac:TaxTotal>` +
-    `<cac:LegalMonetaryTotal>${amt('LineExtensionAmount', totals.lineExtension)}${amt('TaxExclusiveAmount', totals.taxExclusive)}${amt('TaxInclusiveAmount', totals.taxInclusive)}${amt('AllowanceTotalAmount', 0)}${amt('PrepaidAmount', 0)}${amt('PayableAmount', totals.payable)}</cac:LegalMonetaryTotal>` +
+    `<cac:LegalMonetaryTotal>${amt('LineExtensionAmount', totals.lineExtension)}${amt('TaxExclusiveAmount', totals.taxExclusive)}${amt('TaxInclusiveAmount', totals.taxInclusive)}${amt('AllowanceTotalAmount', discountMinor)}${serviceMinor > 0 ? amt('ChargeTotalAmount', serviceMinor) : ''}${amt('PrepaidAmount', 0)}${amt('PayableAmount', totals.payable)}</cac:LegalMonetaryTotal>` +
     lineXml + `</Invoice>`;
 };

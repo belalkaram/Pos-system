@@ -72,7 +72,8 @@ export interface Order {
   tax: number;
   serviceCharge: number;
   total: number;
-  paymentMethod: 'cash' | 'card' | 'credit';
+  paymentMethod: 'cash' | 'card' | 'credit' | 'split';
+  splitPayment?: { cash: number; card: number };
   amountReceived?: number;
   changeAmount?: number;
   customerId?: string;
@@ -82,7 +83,10 @@ export interface Order {
   createdAt: string;
   completedAt?: string;
   shiftId?: string;
+  branchId?: string;
   performedBy?: { name: string; role: string };
+  salesRepId?: string;
+  salesRepName?: string;
   /** promotions included in `discount` (R7) */
   promotions?: { promotionId: string; name: string; amount: number }[];
 }
@@ -97,7 +101,15 @@ export interface Shift {
   endBalance?: number;
   expectedBalance?: number;
   totalSales: number;
+  cashSales?: number;
+  cardSales?: number;
+  creditSales?: number;
+  cashRefunds?: number;
+  cashExpenses?: number;
+  cashReceipts?: number;
+  variance?: number;
   status: 'open' | 'closed';
+  branchId?: string;
 }
 
 /** One round of items sent from a table to the kitchen (restaurant/cafe open tab). */
@@ -144,6 +156,8 @@ export interface AppSettings {
   autoBackup: boolean;
   defaultAutoPrint?: boolean;
   defaultCompactView?: boolean;
+  salesWarehouseId?: string;
+  allowNegativeStock?: boolean;
   adminUsername?: string;
   adminPassword?: string;
   receiptFooter?: string;
@@ -192,6 +206,10 @@ export interface Customer {
   phone: string;
   address?: string;
   balance: number;
+  creditLimit?: number;
+  vatNumber?: string;
+  crNumber?: string;
+  email?: string;
 }
 
 export interface Supplier {
@@ -201,6 +219,8 @@ export interface Supplier {
   address?: string;
   companyName?: string;
   balance: number;
+  vatNumber?: string;
+  crNumber?: string;
 }
 
 export interface PurchaseItem {
@@ -218,8 +238,11 @@ export interface Purchase {
   warehouseId: string;
   invoiceNumber: string;
   date: string;
+  dueDate?: string;
+  branchId?: string;
   items: PurchaseItem[];
   totalAmount: number;
+  vat?: number;
   paymentMethod: 'cash' | 'credit';
   notes?: string;
   performedBy?: { name: string; role: string };
@@ -230,9 +253,12 @@ export interface TreasuryTransaction {
   type: 'income' | 'expense';
   category: 'purchases' | 'salaries' | 'sales' | 'general' | 'debt_payment' | 'rent' | 'maintenance' | 'utilities' | 'other';
   amount: number;
+  paymentMethod?: 'cash' | 'bank';
   date: string;
   description: string;
   referenceId?: string; // Order ID or Invoice ID
+  shiftId?: string;
+  branchId?: string;
   performedBy?: {
     name: string;
     role: string;

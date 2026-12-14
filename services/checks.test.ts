@@ -45,6 +45,13 @@ describe('checks', () => {
     expect(bal(s, '1120')).toBe(-500);
     expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
   });
+
+  it('resolves customer/supplier by partyId before name fallback', () => {
+    let s = ok(processOpeningParty(makeState(), 'customer', { id: 'cu2', name: 'شركة النور', balance: 600 }, opts()));
+    s = ok(processCheckStatus(s, { id: 'c3', number: '1003', type: 'received', amount: 200, party: 'اسم مختلف', partyId: 'cu2' }, 'collected', opts()));
+    expect(s.customers.find(c => c.id === 'cu2')!.balance).toBe(400);
+    expect(bal(s, '1130')).toBe(400);
+  });
 });
 
 describe('supplier earned discount', () => {

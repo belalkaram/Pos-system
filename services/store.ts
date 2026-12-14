@@ -40,9 +40,36 @@ export const loadLedger = (): LedgerState => {
   return { accounts: accounts!, entries, lock: read<PeriodLock>(KEYS.lock, { closedThrough: null }) };
 };
 
+let ledgerVersion = 0;
+const listeners = new Set<() => void>();
+let windowHooked = false;
+
+export const getLedgerVersion = (): number => ledgerVersion;
+
+export const notifyLedgerChanged = (): void => {
+  ledgerVersion += 1;
+  for (const cb of listeners) cb();
+};
+
+export const subscribeLedger = (cb: () => void): (() => void) => {
+  listeners.add(cb);
+  if (!windowHooked && typeof window !== 'undefined') {
+    windowHooked = true;
+    window.addEventListener('ledger-updated', notifyLedgerChanged);
+  }
+  return () => {
+    listeners.delete(cb);
+    if (listeners.size === 0 && windowHooked && typeof window !== 'undefined') {
+      windowHooked = false;
+      window.removeEventListener('ledger-updated', notifyLedgerChanged);
+    }
+  };
+};
+
 export const saveLedger = (l: LedgerState) => {
   write(KEYS.entries, l.entries);
   write(KEYS.lock, l.lock);
+  notifyLedgerChanged();
 };
 export const loadCounters = (): Counters => read<Counters>(KEYS.counters, {});
 export const saveCounters = (c: Counters) => write(KEYS.counters, c);

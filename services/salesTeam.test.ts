@@ -24,4 +24,16 @@ describe('sales team', () => {
     rows = commissionRows(agents, orders, '2026-12', [{ id: commissionId('a1', '2026-12'), paidDate: '2026-12-04', amount: 90 }]);
     expect(rows[0].status).toBe('paid');
   });
+
+  it('uses ex-VAT subtotal and prioritizes salesRepId/salesRepName over performedBy', () => {
+    const agents = [{ id: 'a1', name: 'Ali', commissionRate: 10 }, { id: 'a2', name: 'Sam', commissionRate: 10 }];
+    const exVatOrders = [
+      { status: 'completed', total: 1150, subtotal: 1000, createdAt: '2026-12-03T10:00:00Z', salesRepId: 'a2', performedBy: { name: 'Ali' } },
+      { status: 'completed', total: 575, subtotal: 500, createdAt: '2026-12-04T10:00:00Z', salesRepName: 'Ali', performedBy: { name: 'Sam' }, refunded: { total: 115, subtotal: 100 } },
+      { status: 'cancelled', total: 500, subtotal: 434.78, createdAt: '2026-12-05T10:00:00Z', salesRepId: 'a1' },
+    ];
+    const rows = commissionRows(agents, exVatOrders, '2026-12', []);
+    expect(rows.find(r => r.agentId === 'a1')!.salesAmount).toBe(400);
+    expect(rows.find(r => r.agentId === 'a2')!.salesAmount).toBe(1000);
+  });
 });

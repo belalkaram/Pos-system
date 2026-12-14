@@ -3,15 +3,37 @@ import { fromMinor, toMinor } from '../money';
 import { ACC } from './chart';
 import { LineInput } from './journal';
 
-export type Settlement = 'cash' | 'card' | 'credit';
+export type Settlement = 'cash' | 'card' | 'credit' | 'split';
 
-const settleAccount = (m: Settlement) => (m === 'cash' ? ACC.CASH : m === 'card' ? ACC.BANK : ACC.AR);
+const settleAccount = (m: Exclude<Settlement, 'split'>) => (m === 'cash' ? ACC.CASH : m === 'card' ? ACC.BANK : ACC.AR);
 
+export interface SplitAmounts { cash: number; card: number }
 export interface SaleAmounts { subtotal: number; serviceCharge: number; tax: number; total: number; cogs?: number }
 
-/** Sale: Dr Cash/Bank/AR total; Cr Sales, Service revenue, VAT output; Dr COGS / Cr Inventory. */
-export const saleLines = (a: SaleAmounts, method: Settlement): LineInput[] => [
-  { accountCode: settleAccount(method), debit: a.total },
+const settlementLines = (
+  total: number,
+  method: Settlement,
+  side: 'debit' | 'credit',
+  split?: SplitAmounts,
+): LineInput[] => {
+  if (method === 'split') {
+    if (!split) throw new Error('Split payment requires cash and card breakdown');
+    const cashM = toMinor(split.cash);
+    const cardM = toMinor(split.card);
+    if (cashM < 0 || cardM < 0 || cashM + cardM !== toMinor(total)) {
+      throw new Error('Split payment cash + card must equal order total');
+    }
+    return [
+      { accountCode: ACC.CASH, [side]: split.cash },
+      { accountCode: ACC.BANK, [side]: split.card },
+    ];
+  }
+  return [{ accountCode: settleAccount(method), [side]: total }];
+};
+
+/** Sale: Dr Cash/Bank/AR (or split Cash+Bank) total; Cr Sales, Service revenue, VAT output; Dr COGS / Cr Inventory. */
+export const saleLines = (a: SaleAmounts, method: Settlement, split?: SplitAmounts): LineInput[] => [
+  ...settlementLines(a.total, method, 'debit', split),
   { accountCode: ACC.SALES, credit: a.subtotal },
   { accountCode: ACC.SERVICE_REV, credit: a.serviceCharge },
   { accountCode: ACC.VAT_OUTPUT, credit: a.tax },
@@ -19,11 +41,11 @@ export const saleLines = (a: SaleAmounts, method: Settlement): LineInput[] => [
 ];
 
 /** Sales return / cancelled sale: exact reverse using contra account for sales. */
-export const saleReturnLines = (a: SaleAmounts, method: Settlement): LineInput[] => [
+export const saleReturnLines = (a: SaleAmounts, method: Settlement, split?: SplitAmounts): LineInput[] => [
   { accountCode: ACC.SALES_RETURNS, debit: a.subtotal },
   { accountCode: ACC.SERVICE_REV, debit: a.serviceCharge },
   { accountCode: ACC.VAT_OUTPUT, debit: a.tax },
-  { accountCode: settleAccount(method), credit: a.total },
+  ...settlementLines(a.total, method, 'credit', split),
   ...(a.cogs ? [{ accountCode: ACC.INVENTORY, debit: a.cogs }, { accountCode: ACC.COGS, credit: a.cogs }] : []),
 ];
 
@@ -74,14 +96,25 @@ export const treasuryLines = (
   return [{ accountCode: cash, debit: t.amount }, { accountCode: credit, credit: t.amount }];
 };
 
-/** Payroll payment: Dr Salaries expense; Cr Cash (optionally part recovered from employee advances). */
-export const salaryLines = (a: { gross: number; advancesRecovered?: number }): LineInput[] => {
+/** Payroll payment: Dr Salaries expense; Cr Cash or Bank (optionally part recovered from employee advances). */
+export const salaryLines = (a: { gross: number; advancesRecovered?: number; cashAccount?: string }): LineInput[] => {
   const adv = a.advancesRecovered ?? 0;
+  const cashAccount = a.cashAccount ?? ACC.CASH;
   return [
     { accountCode: ACC.SALARIES, debit: a.gross },
-    { accountCode: ACC.CASH, credit: fromMinor(toMinor(a.gross) - toMinor(adv)) },
+    { accountCode: cashAccount, credit: fromMinor(toMinor(a.gross) - toMinor(adv)) },
     { accountCode: ACC.EMP_ADVANCES, credit: adv },
   ];
+};
+
+/** Shift cash over/short variance: shortage -> Dr General exp / Cr Cash; surplus -> Dr Cash / Cr Other income. */
+export const shiftVarianceLines = (variance: number): LineInput[] => {
+  const minor = toMinor(variance);
+  if (minor === 0) return [];
+  const amt = fromMinor(Math.abs(minor));
+  return minor < 0
+    ? [{ accountCode: ACC.GENERAL_EXP, debit: amt }, { accountCode: ACC.CASH, credit: amt }]
+    : [{ accountCode: ACC.CASH, debit: amt }, { accountCode: ACC.OTHER_INCOME, credit: amt }];
 };
 
 export const depreciationLines = (amount: number): LineInput[] => [

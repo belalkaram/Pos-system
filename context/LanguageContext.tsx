@@ -13,7 +13,22 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [language, setLanguage] = useState<Language>('ar');
+  const [language, setLanguageState] = useState<Language>(() => {
+    try {
+      return localStorage.getItem('app_language') === 'en' ? 'en' : 'ar';
+    } catch {
+      return 'ar';
+    }
+  });
+
+  const setLanguage = (lang: Language) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem('app_language', lang);
+    } catch {
+      /* ignore */
+    }
+  };
 
   useEffect(() => {
     document.documentElement.lang = language;

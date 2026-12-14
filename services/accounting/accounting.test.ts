@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { buildDefaultChart, ACC } from './chart';
 import { buildLines, JournalError } from './journal';
 import { postEntry, reverseEntry, LedgerState } from './ledger';
-import { balanceSheet, generalLedger, incomeStatement, trialBalance } from './reports';
+import { balanceSheet, cashFlowStatement, generalLedger, incomeStatement, partyAgingReport, trialBalance, vatReturnReport } from './reports';
 import { buildClosingEntry } from './periods';
-import { depreciationLines, salaryLines, saleLines } from './postings';
+import { depreciationLines, salaryLines, saleLines, saleReturnLines, shiftVarianceLines } from './postings';
 import * as biz from '../business';
 import { cancelPurchase, cancelSale, processPurchase, processSale, processTransfer, recordTreasury, returnPurchaseItems, returnSaleItems } from '../business';
 import { makeOrder, makeState, opts } from '../testFixtures';
@@ -142,4 +142,107 @@ describe('property: random business scenarios keep books balanced', () => {
       expect(s.orders.length + s.purchases.length).toBeGreaterThan(0);
     });
   }
+});
+
+describe('Wave 1 accounting postings & reports', () => {
+  it('supports split saleLines/saleReturnLines, bank salaryLines, and shiftVarianceLines', () => {
+    const accounts = buildDefaultChart();
+    const sLines = buildLines(saleLines({ subtotal: 100, serviceCharge: 0, tax: 15, total: 115 }, 'split', { cash: 50, card: 65 }), accounts);
+    expect(sLines.find(l => l.accountCode === ACC.CASH)?.debit).toBe(50);
+    expect(sLines.find(l => l.accountCode === ACC.BANK)?.debit).toBe(65);
+    const rLines = buildLines(saleReturnLines({ subtotal: 100, serviceCharge: 0, tax: 15, total: 115 }, 'split', { cash: 50, card: 65 }), accounts);
+    expect(rLines.find(l => l.accountCode === ACC.CASH)?.credit).toBe(50);
+    expect(rLines.find(l => l.accountCode === ACC.BANK)?.credit).toBe(65);
+    expect(() => saleLines({ subtotal: 100, serviceCharge: 0, tax: 15, total: 115 }, 'split', { cash: 50, card: 60 })).toThrow();
+
+    const bankPay = buildLines(salaryLines({ gross: 4000, advancesRecovered: 500, cashAccount: ACC.BANK }), accounts);
+    expect(bankPay.find(l => l.accountCode === ACC.BANK)?.credit).toBe(3500);
+
+    const shortLines = buildLines(shiftVarianceLines(-25.5), accounts);
+    expect(shortLines).toEqual([
+      expect.objectContaining({ accountCode: ACC.GENERAL_EXP, debit: 25.5 }),
+      expect.objectContaining({ accountCode: ACC.CASH, credit: 25.5 }),
+    ]);
+    const surpLines = buildLines(shiftVarianceLines(12.25), accounts);
+    expect(surpLines).toEqual([
+      expect.objectContaining({ accountCode: ACC.CASH, debit: 12.25 }),
+      expect.objectContaining({ accountCode: ACC.OTHER_INCOME, credit: 12.25 }),
+    ]);
+  });
+
+  it('vatReturnReport computes sales, returns, output VAT, input VAT, purchases net, and falls back when entries lack purchase breakdown', () => {
+    const unwrap = (r: biz.Result) => {
+      if (!r.ok) throw new Error((r as { message?: string }).message);
+      return r.state;
+    };
+    let s = unwrap(processSale(makeState(), makeOrder('o1', [['m1', 2]], 'cash'), opts({ now: '2026-03-05T10:00:00.000Z' })));
+    // Purchase 230 incl 30 VAT -> net 200
+    s = unwrap(processPurchase(s, {
+      id: 'p1', supplierId: 's1', warehouseId: 'w1', invoiceNumber: 'P1', date: '2026-03-06', paymentMethod: 'credit',
+      items: [{ inventoryItemId: 'i-meat', itemName: 'Meat', quantity: 5, cost: 46, total: 230 }], totalAmount: 230, vat: 30,
+    }, opts({ now: '2026-03-06T10:00:00.000Z' })));
+    s = unwrap(returnSaleItems(s, 'o1', [{ id: 'm1', quantity: 1 }], 'r', opts({ now: '2026-03-07T10:00:00.000Z' })));
+
+    const vat = vatReturnReport(s.ledger.entries, { from: '2026-03-01', to: '2026-03-31' });
+    expect(vat.standardSalesNet).toBe(40);
+    expect(vat.salesReturnsNet).toBe(20);
+    expect(vat.netTaxableSales).toBe(20);
+    expect(vat.outputVat).toBe(3);
+    expect(vat.purchasesVatInput).toBe(30);
+    expect(vat.estimatedPurchasesNet).toBe(200);
+    expect(vat.netVatPayable).toBe(-27);
+
+    // Fallback when entries lack purchase/purchase_return breakdown
+    let l = fresh(); let c = {};
+    const m1 = postEntry(l, c, { date: '2026-03-01', description: 'manual vat', lines: [{ accountCode: ACC.VAT_INPUT, debit: 15 }, { accountCode: ACC.CASH, credit: 15 }] });
+    l = m1.ledger; c = m1.counters;
+    const fallbackVat = vatReturnReport(l.entries);
+    expect(fallbackVat.purchasesVatInput).toBe(15);
+    expect(fallbackVat.estimatedPurchasesNet).toBe(100);
+  });
+
+  it('cashFlowStatement reconciles opening + operating + investing + financing = closing', () => {
+    let l = fresh(); let c = {};
+    const add = (date: string, lines: any[], desc = date) => {
+      const r = postEntry(l, c, { date, description: desc, lines });
+      l = r.ledger; c = r.counters;
+    };
+    add('2026-02-20', [{ accountCode: ACC.CASH, debit: 500 }, { accountCode: ACC.CAPITAL, credit: 500 }], 'prior capital');
+    add('2026-03-02', [{ accountCode: ACC.BANK, debit: 1000 }, { accountCode: ACC.CAPITAL, credit: 1000 }], 'march capital');
+    add('2026-03-05', [{ accountCode: ACC.FIXED_ASSETS, debit: 400 }, { accountCode: ACC.BANK, credit: 400 }], 'equipment');
+    add('2026-03-10', [{ accountCode: ACC.CASH, debit: 230 }, { accountCode: ACC.SALES, credit: 200 }, { accountCode: ACC.VAT_OUTPUT, credit: 30 }], 'sale');
+    add('2026-03-11', [{ accountCode: ACC.RENT, debit: 80 }, { accountCode: ACC.CASH, credit: 80 }], 'rent');
+    // Internal transfer between cash and bank should not change net cash
+    add('2026-03-12', [{ accountCode: ACC.BANK, debit: 100 }, { accountCode: ACC.CASH, credit: 100 }], 'deposit');
+
+    const cf = cashFlowStatement(l.accounts, l.entries, { from: '2026-03-01', to: '2026-03-31' });
+    expect(cf.openingCash).toBe(500);
+    expect(cf.financingCash).toBe(1000);
+    expect(cf.investingCash).toBe(-400);
+    expect(cf.operatingCash).toBe(150); // 230 - 80
+    expect(cf.netCashChange).toBe(750);
+    expect(cf.closingCash).toBe(1250);
+    expect(cf.operatingCash + cf.investingCash + cf.financingCash).toBe(cf.netCashChange);
+  });
+
+  it('partyAgingReport buckets credit balances by dueDate||date using FIFO allocation', () => {
+    const docs = [
+      { id: 'd1', partyId: 'c1', date: '2026-01-01', total: 100, paymentMethod: 'credit', status: 'completed' }, // 120d -> over90
+      { id: 'd2', partyId: 'c1', date: '2026-02-15', total: 200, paymentMethod: 'credit', status: 'completed' }, // 75d -> days61_90
+      { id: 'd3', partyId: 'c1', date: '2026-04-10', dueDate: '2026-04-20', total: 150, paymentMethod: 'credit', status: 'completed' }, // 11d -> current
+      { id: 'd4', partyId: 'c1', date: '2026-01-01', total: 500, paymentMethod: 'credit', status: 'cancelled' }, // ignored
+      { id: 'd5', partyId: 'c1', date: '2026-01-01', total: 300, paymentMethod: 'cash', status: 'completed' }, // ignored
+      { id: 'd6', partyId: 'c2', date: '2026-03-15', total: 80, refunded: 20, paymentMethod: 'credit', status: 'completed' }, // 47d -> days31_60
+    ];
+    const parties = [
+      { id: 'c1', name: 'Alpha', balance: 200 }, // 250 paid via FIFO -> d1(100) paid, d2(150 paid, 50 left), d3(150 left)
+      { id: 'c2', name: 'Beta', balance: 60 },
+      { id: 'c3', name: 'Settled', balance: 0 },
+    ];
+    const rep = partyAgingReport(docs, parties, '2026-05-01');
+    expect(rep.rows).toHaveLength(2);
+    expect(rep.rows[0]).toEqual({ partyId: 'c1', partyName: 'Alpha', current: 150, days31_60: 0, days61_90: 50, over90: 0, total: 200 });
+    expect(rep.rows[1]).toEqual({ partyId: 'c2', partyName: 'Beta', current: 0, days31_60: 60, days61_90: 0, over90: 0, total: 60 });
+    expect(rep.totals).toEqual({ current: 150, days31_60: 60, days61_90: 50, over90: 0, total: 260 });
+  });
 });

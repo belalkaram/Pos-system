@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { processAssetPurchase, processDepreciation, processProduction, BusinessState, Result } from './business';
-import { makeState, opts } from './testFixtures';
+import { processAssetPurchase, revertAssetPurchase, processDepreciation, processProduction, processSale, BusinessState, Result } from './business';
+import { makeState, makeOrder, opts } from './testFixtures';
 import { accountBalance, trialBalance } from './accounting/reports';
 
 const ok = (r: Result): BusinessState => { if (!r.ok) throw new Error((r as { message?: string }).message); return r.state; };
@@ -20,6 +20,17 @@ describe('fixed assets', () => {
     expect(Math.abs(bal(s, '1220'))).toBe(100); // contra-asset (credit-normal)
     expect(processDepreciation(s, { assetId: 'a1', name: 'فرن', amount: 100, period: '2026-12' }, opts()).ok).toBe(false);
     expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+  });
+  it('revertAssetPurchase reverses asset without depreciation and rejects if depreciation exists', () => {
+    let s = ok(processAssetPurchase(makeState(), { id: 'a1', name: 'فرن', value: 12000 }, opts()));
+    s = ok(revertAssetPurchase(s, 'a1', opts()));
+    expect(s.treasury.some(t => t.id === 'ASSET-a1')).toBe(false);
+    expect(bal(s, '1210')).toBe(0);
+    expect(bal(s, '1110')).toBe(0);
+
+    let withDep = ok(processAssetPurchase(makeState(), { id: 'a2', name: 'ثلاجة', value: 5000 }, opts()));
+    withDep = ok(processDepreciation(withDep, { assetId: 'a2', name: 'ثلاجة', amount: 100, period: '2026-12' }, opts()));
+    expect(revertAssetPurchase(withDep, 'a2', opts())).toMatchObject({ ok: false, error: 'asset_has_depreciation' });
   });
 });
 
@@ -46,6 +57,22 @@ describe('manufacturing', () => {
     const s = ok(processProduction(st, { orderId: 'MO3', outputItemId: 'm9', outputName: 'x', recipeYield: 1, ingredients: [{ itemId: raw.id, quantity: 1 }], quantity: 1 }, opts()));
     expect(processProduction(s, { orderId: 'MO3', outputItemId: 'm9', outputName: 'x', recipeYield: 1, ingredients: [{ itemId: raw.id, quantity: 1 }], quantity: 1 }, opts()).ok).toBe(false);
     void ing;
+  });
+
+  it('converts ingredient grams to kg inventory and deducts FG-* on POS sale with COGS', () => {
+    const st = base();
+    const raw = st.inventory[0]; // i-meat in kg @ 40, qty 10
+    let s = ok(processProduction(st, {
+      orderId: 'MO-G', outputItemId: 'm3', outputName: 'ماء مصنع', recipeYield: 1,
+      ingredients: [{ itemId: raw.id, quantity: 250, unit: 'g' }], quantity: 4,
+    }, opts()));
+    expect(s.inventory.find(i => i.id === raw.id)!.warehouseQuantities['w1']).toBeCloseTo(9, 3);
+    const fg = s.inventory.find(i => i.id === 'FG-m3')!;
+    expect(fg.warehouseQuantities['w1']).toBe(4);
+    expect(fg.costPerUnit).toBe(10); // (1 kg * 40) / 4 = 10
+    s = ok(processSale(s, makeOrder('S-FG', [['m3', 2]], 'cash'), opts()));
+    expect(s.inventory.find(i => i.id === 'FG-m3')!.warehouseQuantities['w1']).toBe(2);
+    expect(bal(s, '5100')).toBe(20);
   });
 });
 

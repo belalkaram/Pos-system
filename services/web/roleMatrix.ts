@@ -6,6 +6,7 @@ import type { RoleFieldRule, RoleGrant } from './adminApi';
 export const SCOPE_LABELS: Record<Scope, string> = { own: 'سجلاته فقط', branch: 'فرعه', all: 'الكل' };
 export const ACTION_LABELS: Record<string, string> = {
   view: 'عرض', create: 'إضافة', update: 'تعديل', delete: 'حذف', approve: 'اعتماد', export: 'تصدير', print: 'طباعة', manage: 'إدارة',
+  void: 'إلغاء', refund: 'استرداد', discount: 'خصم', price_override: 'تعديل السعر',
 };
 export const FIELD_ACCESS_LABELS: Record<FieldAccess, string> = { write: 'تعديل', read: 'عرض فقط', hidden: 'مخفي' };
 

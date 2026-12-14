@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { processHrCash, BusinessState, Result } from './business';
+import { processHrCash, revertHrCash, BusinessState, Result } from './business';
 import { makeState, opts } from './testFixtures';
 import { accountBalance, trialBalance } from './accounting/reports';
 
@@ -34,5 +34,18 @@ describe('HR cash', () => {
     s = ok(processHrCash(s, { kind: 'loan_repay', id: 'L1-1', employeeName: 'A', amount: 300 }, opts()));
     expect(bal(s, '1160')).toBe(0);
     expect(bal(s, '1110')).toBe(0);
+  });
+
+  it('revertHrCash reverses loan issue/repay journal and removes LOAN-<id> treasury row', () => {
+    let s = ok(processHrCash(makeState(), { kind: 'loan_issue', id: 'L9', employeeName: 'A', amount: 400 }, opts()));
+    s = ok(processHrCash(s, { kind: 'loan_repay', id: 'L9-R', employeeName: 'A', amount: 150 }, opts()));
+    s = ok(revertHrCash(s, 'loan_repay', 'L9-R', opts()));
+    expect(s.treasury.some(t => t.id === 'LOAN-L9-R')).toBe(false);
+    expect(bal(s, '1160')).toBe(400);
+    s = ok(revertHrCash(s, 'loan_issue', 'L9', opts()));
+    expect(s.treasury.some(t => t.id === 'LOAN-L9')).toBe(false);
+    expect(bal(s, '1160')).toBe(0);
+    expect(bal(s, '1110')).toBe(0);
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
   });
 });

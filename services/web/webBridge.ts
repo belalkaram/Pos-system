@@ -1,7 +1,7 @@
 // Web implementation of the renderer's `ipcRenderer.invoke` contract (ADR-0008). The legacy screens keep calling
 // the same channels; here they go to the API server instead of the Electron main process.
 import { api, ApiError, NETWORK_ERROR, setExpectedSession } from './apiClient';
-import { diffCollection, emptySnapshot, mergeRemote, snapshotFrom, VALUE_KEYS, type CollectionDiff, type CollectionSnapshot } from './sync';
+import { diffCollection, emptySnapshot, mergeRemote, snapshotFrom, VALUE_KEYS, type CollectionDiff, type CollectionSnapshot, type SnapRecord } from './sync';
 import { BRIDGE_COLLECTIONS } from '../../core/bridge/collections';
 import type { PermissionSet } from '../../core/permissions/engine';
 import type { UserRole } from '../../types';
@@ -39,7 +39,7 @@ export function sessionFromMe(me: WebMe) {
 }
 
 /** localStorage keys that are per-device UI preferences, never business data. */
-const DEVICE_KEYS = new Set(['app-theme', 'sidebarCollapsed', 'language', 'web_last_store', 'design-mode', 'pos_encryption_key']);
+const DEVICE_KEYS = new Set(['app-theme', 'sidebarCollapsed', 'language', 'app_language', 'web_last_store', 'design-mode', 'pos_encryption_key']);
 
 /** Business data must not survive between sessions / tenants on a shared browser: the server is the source. */
 export function clearBusinessStorage(storage: Storage = localStorage) {
@@ -74,19 +74,151 @@ export interface WebBridge {
   mergeInto<T>(collection: string, local: readonly T[], change: CollectionDiff): T[];
 }
 
+function mergeKvArrayById(localRaw: string | null, remoteRaw: string): string | null {
+  let remoteArr: unknown;
+  try { remoteArr = JSON.parse(remoteRaw); } catch { return null; }
+  if (!Array.isArray(remoteArr)) return null;
+  let localArr: unknown[] = [];
+  if (localRaw) {
+    try {
+      const parsed = JSON.parse(localRaw);
+      if (Array.isArray(parsed)) localArr = parsed;
+    } catch { localArr = []; }
+  }
+  const byId = new Map<string, unknown>();
+  const noId: unknown[] = [];
+  for (const item of localArr) {
+    if (item && typeof item === 'object' && !Array.isArray(item) && (item as any).id !== undefined && (item as any).id !== null) {
+      byId.set(String((item as any).id), item);
+    } else {
+      noId.push(item);
+    }
+  }
+  for (const item of remoteArr) {
+    if (item && typeof item === 'object' && !Array.isArray(item) && (item as any).id !== undefined && (item as any).id !== null) {
+      byId.set(String((item as any).id), item);
+    } else if (!noId.some((x) => JSON.stringify(x) === JSON.stringify(item))) {
+      noId.push(item);
+    }
+  }
+  return JSON.stringify([...byId.values(), ...noId]);
+}
+
+function mergeKvCounters(localRaw: string | null, remoteRaw: string): string | null {
+  let remoteObj: unknown;
+  try { remoteObj = JSON.parse(remoteRaw); } catch { return null; }
+  if (!remoteObj || typeof remoteObj !== 'object' || Array.isArray(remoteObj)) return null;
+  let localObj: Record<string, unknown> = {};
+  if (localRaw) {
+    try {
+      const parsed = JSON.parse(localRaw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) localObj = parsed as Record<string, unknown>;
+    } catch { localObj = {}; }
+  }
+  const merged: Record<string, number> = {};
+  const rObj = remoteObj as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(localObj), ...Object.keys(rObj)])) {
+    const lv = Number(localObj[k] ?? 0);
+    const rv = Number(rObj[k] ?? 0);
+    merged[k] = Math.max(Number.isFinite(lv) ? lv : 0, Number.isFinite(rv) ? rv : 0);
+  }
+  return JSON.stringify(merged);
+}
+
 export function createWebBridge(): WebBridge {
   let snaps: Record<string, CollectionSnapshot> = {};
   let values: Record<string, string> = {};
+  let kvCache: Record<string, string> = {};
   let writable = new Set<string>();
   let rev = 0;
   let lastLogin: { tenant: string; username: string } | null = null;
   let syncing: Promise<boolean> = Promise.resolve(true);
+  const origSetItem = typeof Storage !== 'undefined' ? Storage.prototype.setItem : null;
 
   let kv: BridgeHandle | null = null;
   let kvStarting: Promise<void> | null = null;
-  const resetData = () => { snaps = {}; values = {}; writable = new Set(); rev = 0; };
+  let pendingRetryData: Record<string, unknown> | null = null;
+  const pendingKvOps = new Map<string, { op: 'set'; value: string } | { op: 'remove' }>();
+  let onlineListener: (() => void) | null = null;
+  let lastOfflineWarnAt = 0;
+
+  const isTransientSyncError = (e: unknown) => !(e instanceof ApiError) || e.status >= 500;
+
+  const notifyOfflineSyncFailure = (e: unknown) => {
+    const now = Date.now();
+    if (now - lastOfflineWarnAt > 8000) {
+      lastOfflineWarnAt = now;
+      useToastStore.getState().addToast('تعذر حفظ العمليات على الخادم — تحقق من الاتصال بالإنترنت قبل إغلاق الصفحة', 'warning');
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('bridge-sync-failed', { detail: { error: e instanceof Error ? e.message : String(e) } }));
+    }
+  };
+
+  const ensureOnlineRetry = () => {
+    if (onlineListener || typeof window === 'undefined') return;
+    onlineListener = () => {
+      if (pendingRetryData) {
+        const snap = pendingRetryData;
+        pendingRetryData = null;
+        void write(snap);
+      }
+      if (pendingKvOps.size > 0) {
+        const entries = [...pendingKvOps.entries()];
+        pendingKvOps.clear();
+        void (async () => {
+          for (const [key, entry] of entries) {
+            try {
+              if (entry.op === 'set') {
+                await api('PUT', `/api/bridge/kv/${encodeURIComponent(key)}`, { value: entry.value });
+                kvCache[key] = entry.value;
+              } else {
+                await api('DELETE', `/api/bridge/kv/${encodeURIComponent(key)}`);
+                delete kvCache[key];
+              }
+            } catch (err) {
+              if (isTransientSyncError(err)) {
+                pendingKvOps.set(key, entry);
+                notifyOfflineSyncFailure(err);
+              }
+            }
+          }
+        })();
+      }
+    };
+    window.addEventListener('online', onlineListener);
+  };
+
+  const resetData = () => {
+    snaps = {}; values = {}; kvCache = {}; writable = new Set(); rev = 0;
+    pendingRetryData = null;
+    pendingKvOps.clear();
+    if (onlineListener && typeof window !== 'undefined') {
+      window.removeEventListener('online', onlineListener);
+      onlineListener = null;
+    }
+  };
   /** Drop everything of the previous session: kv mirroring first, so clearing storage stays local. */
   const resetSession = () => { kv?.uninstall(); kv = null; kvStarting = null; clearBusinessStorage(); resetData(); };
+
+  const getLocalKv = (k: string): string | null => {
+    try {
+      if (typeof localStorage !== 'undefined') return localStorage.getItem(k);
+    } catch { /* ignore */ }
+    return k in kvCache ? kvCache[k] : null;
+  };
+
+  const setLocalKvOnly = (k: string, v: string) => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (origSetItem && typeof Storage !== 'undefined' && localStorage instanceof Storage) {
+          origSetItem.call(localStorage, k, v);
+        } else {
+          localStorage.setItem(k, v);
+        }
+      }
+    } catch { /* ignore */ }
+  };
 
   async function me() {
     try {
@@ -149,7 +281,34 @@ export function createWebBridge(): WebBridge {
       if (!Object.keys(collections).length && !Object.keys(vals).length) return true;
       try {
         const r = await api<{ denied: string[]; rejected?: { collection: string; id: string; reason: string }[]; rev: number }>('POST', '/api/bridge/sync', { collections, values: vals });
-        for (const [name, s] of Object.entries(nextSnaps)) if (!r.denied.includes(name)) snaps[name] = s;
+        const rejectedByCol = new Map<string, Set<string>>();
+        for (const x of r.rejected ?? []) {
+          let set = rejectedByCol.get(x.collection);
+          if (!set) { set = new Set(); rejectedByCol.set(x.collection, set); }
+          set.add(x.id);
+        }
+        for (const [name, s] of Object.entries(nextSnaps)) {
+          if (r.denied.includes(name)) continue;
+          const badIds = rejectedByCol.get(name);
+          if (!badIds?.size) {
+            snaps[name] = s;
+            continue;
+          }
+          // Roll back rejected IDs from the local snapshot so they are never treated as synced
+          const prev = snaps[name] ?? emptySnapshot();
+          const order: string[] = [];
+          const records = new Map<string, SnapRecord>();
+          for (const id of s.order) {
+            if (badIds.has(id)) {
+              const oldRec = prev.records.get(id);
+              if (oldRec) { order.push(id); records.set(id, oldRec); }
+              continue;
+            }
+            order.push(id);
+            records.set(id, s.records.get(id)!);
+          }
+          snaps[name] = { order, records };
+        }
         for (const [k, v] of Object.entries(vals)) if (!r.denied.includes(k)) values[k] = JSON.stringify(v ?? null);
         if (r.denied.length) console.warn('bridge: changes not permitted for', r.denied.join(', '));
         // the server refused these records (e.g. an invoice whose totals do not match its lines): say so, never hide it
@@ -157,9 +316,31 @@ export function createWebBridge(): WebBridge {
           console.error('bridge: rejected', x.collection, x.id, x.reason);
           useToastStore.getState().addToast(`لم يُحفظ ${x.collection === 'orders' ? 'الطلب' : 'السجل'} #${x.id}: ${x.reason}`, 'error');
         }
+        if (r.rejected?.length) {
+          try {
+            const fresh = await readState();
+            if (typeof window !== 'undefined') {
+              for (const col of rejectedByCol.keys()) {
+                const serverRows = Array.isArray(fresh[col]) ? fresh[col] : [];
+                if (typeof StorageEvent !== 'undefined') {
+                  window.dispatchEvent(new StorageEvent('storage', { key: col, newValue: JSON.stringify(serverRows) }));
+                }
+              }
+              window.dispatchEvent(new CustomEvent('bridge-rejected', { detail: r.rejected }));
+            }
+          } catch (rePullErr) {
+            console.error('bridge: failed to re-pull state after rejection', rePullErr);
+          }
+        }
+        if (pendingRetryData === data) pendingRetryData = null;
         return true;
       } catch (e) {
         console.error('bridge sync failed', e);
+        if (isTransientSyncError(e)) {
+          pendingRetryData = data;
+          ensureOnlineRetry();
+          notifyOfflineSyncFailure(e);
+        }
         return false;
       }
     });
@@ -170,9 +351,9 @@ export function createWebBridge(): WebBridge {
   /** Changes made on other devices since the last poll; records we already hold are filtered out. */
   async function pollChanges() {
     await syncing; // never read changes in the middle of a write
-    const c = await api<{ rev: number; collections: Record<string, CollectionDiff>; values: Record<string, unknown> }>('GET', `/api/bridge/changes?since=${rev}`);
+    const c = await api<{ rev: number; collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string> }>('GET', `/api/bridge/changes?since=${rev}`);
     rev = Math.max(rev, c.rev);
-    const out: { collections: Record<string, CollectionDiff>; values: Record<string, unknown> } = { collections: {}, values: {} };
+    const out: { collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string> } = { collections: {}, values: {} };
     for (const [name, ch] of Object.entries(c.collections)) {
       const snap = snaps[name] ?? emptySnapshot();
       // the late-commit window re-sends recent records: keep only real differences
@@ -183,6 +364,36 @@ export function createWebBridge(): WebBridge {
     for (const [k, v] of Object.entries(c.values)) {
       const json = JSON.stringify(v ?? null);
       if (values[k] !== json) { values[k] = json; out.values[k] = v; }
+    }
+    if (c.kv && typeof c.kv === 'object' && Object.keys(c.kv).length > 0) {
+      const updatedKv: Record<string, string> = {};
+      let ledgerChanged = false;
+      for (const [k, remoteVal] of Object.entries(c.kv)) {
+        if (typeof remoteVal !== 'string') continue;
+        const localVal = getLocalKv(k);
+        let nextVal: string | null = null;
+        if (k === 'journal_entries' || k === 'deleted_invoices') {
+          const merged = mergeKvArrayById(localVal, remoteVal);
+          if (merged !== null && merged !== localVal) nextVal = merged;
+        } else if (k === 'invoice_counters') {
+          const merged = mergeKvCounters(localVal, remoteVal);
+          if (merged !== null && merged !== localVal) nextVal = merged;
+        } else if (remoteVal !== localVal) {
+          nextVal = remoteVal;
+        }
+        if (nextVal !== null) {
+          setLocalKvOnly(k, nextVal);
+          kvCache[k] = nextVal;
+          updatedKv[k] = nextVal;
+          if (k === 'journal_entries' || k === 'chart_of_accounts' || k === 'accounting_lock') {
+            ledgerChanged = true;
+          }
+        }
+      }
+      if (Object.keys(updatedKv).length) out.kv = updatedKv;
+      if (ledgerChanged && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('ledger-updated'));
+      }
     }
     return out;
   }
@@ -250,10 +461,42 @@ export function createWebBridge(): WebBridge {
         case 'db-kv-bootstrap': {
           // the server is authoritative: local leftovers are never imported (they may belong to another store)
           const r = await api<{ data: Record<string, string> }>('GET', '/api/bridge/kv');
+          kvCache = { ...r.data };
           return { entries: r.data, migrated: 0 };
         }
-        case 'db-kv-set': await api('PUT', `/api/bridge/kv/${encodeURIComponent(args[0])}`, { value: args[1] }); return true;
-        case 'db-kv-remove': await api('DELETE', `/api/bridge/kv/${encodeURIComponent(args[0])}`); return true;
+        case 'db-kv-set': {
+          const k = String(args[0]);
+          const v = String(args[1]);
+          try {
+            await api('PUT', `/api/bridge/kv/${encodeURIComponent(k)}`, { value: args[1] });
+            kvCache[k] = v;
+            pendingKvOps.delete(k);
+            return true;
+          } catch (e) {
+            if (isTransientSyncError(e)) {
+              pendingKvOps.set(k, { op: 'set', value: v });
+              ensureOnlineRetry();
+              notifyOfflineSyncFailure(e);
+            }
+            throw e;
+          }
+        }
+        case 'db-kv-remove': {
+          const k = String(args[0]);
+          try {
+            await api('DELETE', `/api/bridge/kv/${encodeURIComponent(k)}`);
+            delete kvCache[k];
+            pendingKvOps.delete(k);
+            return true;
+          } catch (e) {
+            if (isTransientSyncError(e)) {
+              pendingKvOps.set(k, { op: 'remove' });
+              ensureOnlineRetry();
+              notifyOfflineSyncFailure(e);
+            }
+            throw e;
+          }
+        }
 
         // ---- desktop-only features ----
         case 'backup-export': return exportJson();

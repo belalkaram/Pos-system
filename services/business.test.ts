@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cancelPurchase, cancelSale, processPurchase, processSale, processTransfer, reconcileParties, recordTreasury, removeTreasury, returnPurchaseItems, returnSaleItems, BusinessState, Result } from './business';
+import { cancelPurchase, cancelSale, processHrCash, processPurchase, processSale, processShiftVariance, processTransfer, reconcileParties, recordTreasury, removeTreasury, returnPurchaseItems, returnSaleItems, revertHrCash, BusinessState, Result } from './business';
 import { makeOrder, makeState, opts } from './testFixtures';
 import { trialBalance, accountBalance, balanceSheet } from './accounting/reports';
 import { partyBalance } from './accounting/ledger';
@@ -227,5 +227,174 @@ describe('reports computed from journal only', () => {
     s = ok(recordTreasury(s, { id: 't', type: 'expense', category: 'salaries', amount: 300, date: '2026-03-03', description: 's' }, opts()));
     const bs = balanceSheet(s.ledger.accounts, s.ledger.entries);
     expect(bs.isBalanced).toBe(true);
+  });
+});
+
+describe('remediation invariants', () => {
+  it('updates inventory costPerUnit via weighted moving average using ex-VAT unit cost', () => {
+    // i-meat starts at 10 kg @ 40. Purchase 10 kg at 60 gross (with 15% VAT included: total 600, vat 78.26 -> net scale 521.74/600)
+    const pVat = {
+      id: 'pv1', supplierId: 's1', supplierName: 'مورد', warehouseId: 'w1', invoiceNumber: 'SUP-V1',
+      date: '2026-03-01', paymentMethod: 'cash' as const,
+      items: [{ inventoryItemId: 'i-meat', itemName: 'لحم', quantity: 10, cost: 60, total: 600 }],
+      totalAmount: 600, vat: 78.26,
+    };
+    const s = ok(processPurchase(makeState(), pVat, opts()));
+    // net unit cost = 60 * (600 - 78.26) / 600 = 52.174 -> avg = (10*40 + 10*52.174) / 20 = 46.09
+    expect(s.inventory.find(i => i.id === 'i-meat')!.costPerUnit).toBe(46.09);
+  });
+
+  it('multiple partial purchase returns do not over-reverse VAT and pool duplicate item lines', () => {
+    const pDup = {
+      id: 'pd1', supplierId: 's1', supplierName: 'مورد', warehouseId: 'w1', invoiceNumber: 'SUP-D1',
+      date: '2026-03-01', paymentMethod: 'credit' as const,
+      items: [
+        { inventoryItemId: 'i-meat', itemName: 'لحم', quantity: 1, cost: 57.5, total: 57.5 },
+        { inventoryItemId: 'i-meat', itemName: 'لحم', quantity: 2, cost: 57.5, total: 115 },
+      ],
+      totalAmount: 172.5, vat: 22.5,
+    };
+    let s = ok(processPurchase(makeState(), pDup, opts()));
+    s = ok(returnPurchaseItems(s, 'pd1', [{ inventoryItemId: 'i-meat', quantity: 1 }], 'r1', opts()));
+    s = ok(returnPurchaseItems(s, 'pd1', [{ inventoryItemId: 'i-meat', quantity: 1 }], 'r2', opts()));
+    s = ok(returnPurchaseItems(s, 'pd1', [{ inventoryItemId: 'i-meat', quantity: 1 }], 'r3', opts()));
+    expect(s.purchases[0].refunded).toBe(172.5);
+    expect(s.purchases[0].refundedVat).toBe(22.5);
+    expect(bal(s, '1150')).toBe(0);
+    expect(bal(s, '2110')).toBe(0);
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+  });
+
+  it('supports removeTreasury followed by recordTreasury with the same id and routes bank payments to 1120', () => {
+    let s = ok(recordTreasury(makeState(), {
+      id: 'tx-edit', type: 'expense', category: 'rent', amount: 500, paymentMethod: 'cash', date: '2026-03-02', description: 'rent',
+    }, opts()));
+    expect(bal(s, '1110')).toBe(-500);
+    s = ok(removeTreasury(s, 'tx-edit', opts()));
+    expect(bal(s, '1110')).toBe(0);
+    s = ok(recordTreasury(s, {
+      id: 'tx-edit', type: 'expense', category: 'rent', amount: 750, paymentMethod: 'bank', date: '2026-03-02', description: 'rent bank',
+    }, opts()));
+    expect(bal(s, '1120')).toBe(-750);
+    expect(bal(s, '5400')).toBe(750);
+    // Active duplicate still rejected
+    expect(recordTreasury(s, {
+      id: 'tx-edit', type: 'expense', category: 'rent', amount: 750, paymentMethod: 'bank', date: '2026-03-02', description: 'dup',
+    }, opts()).ok).toBe(false);
+    // Second edit works too
+    s = ok(removeTreasury(s, 'tx-edit', opts()));
+    s = ok(recordTreasury(s, {
+      id: 'tx-edit', type: 'expense', category: 'rent', amount: 900, paymentMethod: 'cash', date: '2026-03-02', description: 'rent 2',
+    }, opts()));
+    expect(bal(s, '1110')).toBe(-900);
+    expect(bal(s, '1120')).toBe(0);
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+  });
+
+  it('enforces customer creditLimit on credit sales', () => {
+    const st = makeState();
+    st.customers[0].creditLimit = 30;
+    const okSale = ok(processSale(st, makeOrder('1', [['m1', 1]], 'credit', { customerId: 'c1' }), opts()));
+    expect(okSale.customers[0].balance).toBe(23);
+    const over = processSale(okSale, makeOrder('2', [['m1', 1]], 'credit', { customerId: 'c1' }), opts());
+    expect(over).toMatchObject({ ok: false, error: 'credit_limit_exceeded' });
+  });
+
+  it('deducts FG-* and direct retail items on POS sale with COGS and restores on cancel', () => {
+    const st = makeState();
+    st.inventory.push({ id: 'm3', nameAr: 'ماء', nameEn: 'Water', unit: 'pc', minLevel: 0, costPerUnit: 0.5, warehouseQuantities: { w1: 20 } });
+    let s = ok(processSale(st, makeOrder('1', [['m3', 4]], 'card'), opts()));
+    expect(qty(s, 'm3')).toBe(16);
+    expect(bal(s, '5100')).toBe(2);
+    expect(s.treasury[0].paymentMethod).toBe('bank');
+    s = ok(cancelSale(s, '1', 'err', opts()));
+    expect(qty(s, 'm3')).toBe(20);
+    expect(bal(s, '5100')).toBe(0);
+    expect(s.treasury[0].paymentMethod).toBe('bank');
+  });
+
+  it('supports split cash+card sale, stamps shiftId, and proportionally reverses partial/final returns', () => {
+    const ord = makeOrder('sp1', [['m1', 2], ['m2', 1]], 'split', {
+      shiftId: 'SH-1',
+      splitPayment: { cash: 20, card: 37.5 },
+    }); // total = 57.5
+    let s = ok(processSale(makeState(), ord, opts()));
+    expect(s.treasury).toHaveLength(2);
+    expect(s.treasury.find(t => t.id === 'TX-S-sp1-C')).toMatchObject({ amount: 20, paymentMethod: 'cash', shiftId: 'SH-1' });
+    expect(s.treasury.find(t => t.id === 'TX-S-sp1-B')).toMatchObject({ amount: 37.5, paymentMethod: 'bank' });
+    expect(bal(s, '1110')).toBe(20);
+    expect(bal(s, '1120')).toBe(37.5);
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+
+    // Invalid split rejected
+    expect(processSale(s, makeOrder('sp-bad', [['m1', 1]], 'split', { splitPayment: { cash: 10, card: 10 } }), opts())).toMatchObject({ ok: false, error: 'invalid_split_payment' });
+
+    // Partial return of m2 (11.5 out of 57.5 = 20% -> cash 4, card 7.5)
+    s = ok(returnSaleItems(s, 'sp1', [{ id: 'm2', quantity: 1 }], 'r1', opts()));
+    expect(bal(s, '1110')).toBe(16);
+    expect(bal(s, '1120')).toBe(30);
+    expect(s.treasury.filter(t => t.id.startsWith('TX-R-') && t.id.endsWith('-C'))[0]).toMatchObject({ shiftId: 'SH-1', amount: 4 });
+
+    // Final return of remaining m1 x2 (46 -> remaining cash 16, card 30)
+    s = ok(returnSaleItems(s, 'sp1', [{ id: 'm1', quantity: 2 }], 'r2', opts()));
+    expect(bal(s, '1110')).toBe(0);
+    expect(bal(s, '1120')).toBe(0);
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+  });
+
+  it('posts shift variance (shortage and surplus) idempotently to GL 1110 and treasury', () => {
+    let s = ok(processShiftVariance(makeState(), { id: 'SH-10', userName: 'Ali', variance: -15.5 }, opts()));
+    expect(bal(s, '1110')).toBe(-15.5);
+    expect(bal(s, '5600')).toBe(15.5);
+    expect(s.treasury[0]).toMatchObject({ id: 'VAR-SH-10', type: 'expense', amount: 15.5, paymentMethod: 'cash', shiftId: 'SH-10' });
+    // Duplicate variance for same shift rejected
+    expect(processShiftVariance(s, { id: 'SH-10', userName: 'Ali', variance: -15.5 }, opts()).ok).toBe(false);
+
+    s = ok(processShiftVariance(s, { id: 'SH-11', userName: 'Sara', variance: 8.25 }, opts()));
+    expect(bal(s, '1110')).toBe(-7.25);
+    expect(bal(s, '4400')).toBe(8.25);
+    expect(s.treasury[0]).toMatchObject({ id: 'VAR-SH-11', type: 'income', amount: 8.25, shiftId: 'SH-11' });
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+  });
+
+  it('supports bank payroll and blocks reverting a loan that has repayments', () => {
+    let s = ok(processHrCash(makeState(), { kind: 'salary', id: 'pay-bank-1', employeeName: 'A', gross: 5000, paymentMethod: 'bank' }, opts()));
+    expect(bal(s, '1120')).toBe(-5000);
+    expect(bal(s, '1110')).toBe(0);
+    expect(s.treasury[0]).toMatchObject({ id: 'SAL-pay-bank-1', paymentMethod: 'bank', amount: 5000 });
+
+    s = ok(processHrCash(s, { kind: 'loan_issue', id: 'LN1', employeeName: 'A', amount: 1000 }, opts()));
+    s = ok(processHrCash(s, { kind: 'loan_repay', id: 'LN1-1', employeeName: 'A', amount: 250 }, opts()));
+    expect(revertHrCash(s, 'loan_issue', 'LN1', opts())).toMatchObject({ ok: false, error: 'loan_has_repayments' });
+    expect(revertHrCash(makeState(), 'loan_issue', 'LN2', opts(), { hasRepayments: true })).toMatchObject({ ok: false, error: 'loan_has_repayments' });
+  });
+
+  it('keeps moving-average costPerUnit aligned with GL 1140 on price-changed purchase returns', () => {
+    // Starts: i-meat 10 kg @ 40 (= 400). Buy 10 kg @ 60 (= 600) -> 20 kg @ 50 (= 1000).
+    let s = ok(processPurchase(makeState(), {
+      id: 'pr-chg', supplierId: 's1', warehouseId: 'w1', invoiceNumber: 'S1', date: '2026-03-01', paymentMethod: 'credit',
+      items: [{ inventoryItemId: 'i-meat', itemName: 'Meat', quantity: 10, cost: 60, total: 600 }], totalAmount: 600,
+    }, opts()));
+    expect(s.inventory.find(i => i.id === 'i-meat')!.costPerUnit).toBe(50);
+    // Return all 10 kg from pr-chg -> remaining 10 kg should return to 40/kg (= 400), matching GL 1140 change (0)
+    s = ok(returnPurchaseItems(s, 'pr-chg', [{ inventoryItemId: 'i-meat', quantity: 10 }], 'wrong price', opts()));
+    expect(qty(s, 'i-meat')).toBe(10);
+    expect(s.inventory.find(i => i.id === 'i-meat')!.costPerUnit).toBe(40);
+    expect(bal(s, '1140')).toBe(0);
+  });
+
+  it('prefers stocked FG-<id> over recipe (no double deduction) and restores FG-<id> on cancel even at 0 stock', () => {
+    const st = makeState();
+    st.inventory.push({ id: 'FG-m1', nameAr: 'برجر جاهز', nameEn: 'Burger FG', unit: 'pc', minLevel: 0, costPerUnit: 8.5, warehouseQuantities: { w1: 2 } });
+    let s = ok(processSale(st, makeOrder('fg-o1', [['m1', 2]], 'cash'), opts()));
+    // Deducted FG-m1 (2 -> 0) and did NOT deduct raw i-meat (still 10) or i-bun (still 100)
+    expect(qty(s, 'FG-m1')).toBe(0);
+    expect(qty(s, 'i-meat')).toBe(10);
+    expect(qty(s, 'i-bun')).toBe(100);
+    // Cancel restores FG-m1 back to 2 (not raw materials!)
+    s = ok(cancelSale(s, 'fg-o1', 'cancel', opts()));
+    expect(qty(s, 'FG-m1')).toBe(2);
+    expect(qty(s, 'i-meat')).toBe(10);
+    expect(qty(s, 'i-bun')).toBe(100);
   });
 });

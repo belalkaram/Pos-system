@@ -13,6 +13,7 @@ export const checkVatNumber = (raw: string): VatCheck => {
 };
 
 export const isValidVatNumber = (v: string): boolean => checkVatNumber(v).valid;
+export const isValidSaudiVat = isValidVatNumber;
 
 export const VAT_ERROR_AR: Record<string, string> = {
   empty: 'الرقم الضريبي مطلوب',

@@ -8,6 +8,7 @@ export interface JournalLine {
   accountName: string;
   debit: number;
   credit: number;
+  costCenterId?: string;
 }
 
 export interface JournalEntry {
@@ -26,7 +27,7 @@ export interface JournalEntry {
 
 export class JournalError extends Error {}
 
-export interface LineInput { accountCode: string; debit?: number; credit?: number }
+export interface LineInput { accountCode: string; debit?: number; credit?: number; costCenterId?: string }
 
 export const dateOnly = (d: string): string => d.slice(0, 10);
 
@@ -53,7 +54,14 @@ export const buildLines = (inputs: LineInput[], accounts: Account[]): JournalLin
     if (!acc) throw new JournalError(`Unknown account ${i.accountCode}`);
     if (!acc.isActive) throw new JournalError(`Account ${i.accountCode} is inactive`);
     if (!isPostable(acc, accounts)) throw new JournalError(`Account ${i.accountCode} is not postable`);
-    lines.push({ accountId: acc.id, accountCode: acc.code, accountName: acc.nameAr, debit, credit });
+    lines.push({
+      accountId: acc.id,
+      accountCode: acc.code,
+      accountName: acc.nameAr,
+      debit,
+      credit,
+      ...(i.costCenterId ? { costCenterId: i.costCenterId } : {}),
+    });
   }
   if (lines.length < 2) throw new JournalError('A journal entry needs at least 2 lines');
   if (!isBalanced(lines)) throw new JournalError('Unbalanced entry: debit must equal credit');

@@ -7,7 +7,7 @@ import { fromMinor, mulBp, round2, toMinor } from './money';
 import { allocateNumber, Counters, DocType } from './numbering';
 import * as stock from './inventory';
 import { LedgerState, partyBalance, postEntry, reverseEntry } from './accounting/ledger';
-import { saleLines, saleReturnLines, purchaseLines, purchaseReturnLines, treasuryLines, SaleAmounts } from './accounting/postings';
+import { saleLines, saleReturnLines, purchaseLines, purchaseReturnLines, treasuryLines, salaryLines, shiftVarianceLines, SaleAmounts } from './accounting/postings';
 import { ACC } from './accounting/chart';
 import { JournalEntry } from './accounting/journal';
 
@@ -29,6 +29,7 @@ export type PurchaseDoc = Purchase & {
   cancelReason?: string;
   cancelledAt?: string;
   vat?: number;
+  refundedVat?: number;
   returnedQty?: Record<string, number>;
   refunded?: number;
 };
@@ -88,10 +89,22 @@ const guard = (fn: () => Result): Result => {
 // ---------------------------------------------------------------- SALE
 export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions): Result => guard(() => {
   if (st0.orders.some(x => x.id === order.id)) return fail('duplicate', `Order ${order.id} already exists`);
-  if (order.paymentMethod === 'credit' && !order.customerId) return fail('customer_required', 'Credit sale requires a customer');
-  if (order.paymentMethod === 'credit' && !st0.customers.some(c => c.id === order.customerId)) return fail('customer_not_found', 'Customer not found');
+  if (order.paymentMethod === 'split') {
+    const sp = order.splitPayment;
+    if (!sp || !(sp.cash > 0) || !(sp.card > 0) || toMinor(sp.cash) + toMinor(sp.card) !== toMinor(order.total)) {
+      return fail('invalid_split_payment', 'Split payment requires positive cash and card amounts summing to total');
+    }
+  }
+  if (order.paymentMethod === 'credit') {
+    if (!order.customerId) return fail('customer_required', 'Credit sale requires a customer');
+    const customer = st0.customers.find(c => c.id === order.customerId);
+    if (!customer) return fail('customer_not_found', 'Customer not found');
+    if (customer.creditLimit && customer.creditLimit > 0 && round2(customer.balance + order.total) > round2(customer.creditLimit)) {
+      return fail('credit_limit_exceeded', `Customer exceeded credit limit (${customer.creditLimit})`);
+    }
+  }
 
-  const lines = stock.recipeRequirements(order.items.map(i => ({ id: i.id, quantity: i.quantity })), o.menuItems.length ? o.menuItems : order.items);
+  const lines = stock.recipeRequirements(order.items.map(i => ({ id: i.id, quantity: i.quantity })), o.menuItems.length ? o.menuItems : order.items, st0.inventory);
   // One warehouse per sale: the preferred one if it can serve every ingredient, else the first that can.
   const candidates = [o.warehouseId, ...(o.warehouseIds ?? [])];
   const saleWh = candidates.find(w => stock.findShortages(st0.inventory, lines, w).length === 0) ?? o.warehouseId;
@@ -102,21 +115,39 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
   const invoiceNumber = st.number;
   const cogs = fromMinor(unitCost(st0.inventory, lines));
   const saved: SaleOrder = { ...order, invoiceNumber, warehouseId: saleWh, cogs };
+  const saleTreasury: TreasuryTransaction[] = order.paymentMethod === 'credit'
+    ? []
+    : order.paymentMethod === 'split' && order.splitPayment
+      ? [
+          {
+            id: `TX-S-${order.id}-C`, type: 'income', category: 'sales', amount: order.splitPayment.cash,
+            paymentMethod: 'cash', date: o.now, shiftId: order.shiftId,
+            description: `${invoiceNumber} (split-cash)`, referenceId: order.id, performedBy: order.performedBy ?? o.by,
+          },
+          {
+            id: `TX-S-${order.id}-B`, type: 'income', category: 'sales', amount: order.splitPayment.card,
+            paymentMethod: 'bank', date: o.now,
+            description: `${invoiceNumber} (split-card)`, referenceId: order.id, performedBy: order.performedBy ?? o.by,
+          },
+        ]
+      : [{
+          id: `TX-S-${order.id}`, type: 'income', category: 'sales', amount: order.total,
+          paymentMethod: order.paymentMethod === 'card' ? 'bank' : 'cash', date: o.now,
+          ...(order.paymentMethod === 'cash' ? { shiftId: order.shiftId } : {}),
+          description: `${invoiceNumber} (${order.paymentMethod})`, referenceId: order.id, performedBy: order.performedBy ?? o.by,
+        }];
   let s: BusinessState = {
     ...st.state,
     orders: [saved, ...st.state.orders],
     inventory: ded.inventory,
     stockMovements: [...ded.movements, ...st.state.stockMovements],
     customers: order.paymentMethod === 'credit' ? addBalance(st.state.customers, order.customerId, order.total) : st.state.customers,
-    treasury: order.paymentMethod === 'credit' ? st.state.treasury : [{
-      id: `TX-S-${order.id}`, type: 'income', category: 'sales', amount: order.total, date: o.now,
-      description: `${invoiceNumber} (${order.paymentMethod})`, referenceId: order.id, performedBy: order.performedBy ?? o.by,
-    }, ...st.state.treasury],
+    treasury: [...saleTreasury, ...st.state.treasury],
   };
   s = post(s, {
     date: dayOf(o.now), description: `مبيعات ${invoiceNumber}`, sourceType: 'sale', sourceId: order.id, now: o.now,
     partyType: order.paymentMethod === 'credit' ? 'customer' : undefined, partyId: order.paymentMethod === 'credit' ? order.customerId : undefined,
-    lines: saleLines({ subtotal: order.subtotal, serviceCharge: order.serviceCharge, tax: order.tax, total: order.total, cogs }, order.paymentMethod),
+    lines: saleLines({ subtotal: order.subtotal, serviceCharge: order.serviceCharge, tax: order.tax, total: order.total, cogs }, order.paymentMethod, order.splitPayment),
   });
   return { ok: true, state: s };
 });
@@ -166,25 +197,76 @@ const reverseSaleParts = (
   const pooled = new Map<string, number>();
   for (const i of order.items) pooled.set(i.id, (pooled.get(i.id) ?? 0) + i.quantity);
   const sold = items ?? [...pooled].map(([id, q]) => ({ id, quantity: q - (order.returnedQty?.[id] ?? 0) })).filter(i => i.quantity > 0);
-  const lines = stock.recipeRequirements(sold, order.items);
+  // If the original sale deducted finished goods FG-<id>, restore FG-<id> even if its balance hit 0.
+  const fgSold: stock.StockLine[] = [];
+  const otherSold: { id: string; quantity: number }[] = [];
+  for (const sItem of sold) {
+    const fgId = `FG-${sItem.id}`;
+    if (st0.stockMovements.some(m => m.id.startsWith(`${order.id}-${fgId}-`) && m.type === 'sale')) {
+      fgSold.push({ itemId: fgId, quantity: sItem.quantity });
+    } else {
+      otherSold.push(sItem);
+    }
+  }
+  const restLines = otherSold.length ? stock.recipeRequirements(otherSold, order.items, st0.inventory) : [];
+  const lineAcc = new Map<string, number>();
+  for (const l of [...fgSold, ...restLines]) {
+    lineAcc.set(l.itemId, Math.round(((lineAcc.get(l.itemId) ?? 0) + l.quantity) * 1000) / 1000);
+  }
+  const lines: stock.StockLine[] = [...lineAcc].map(([itemId, quantity]) => ({ itemId, quantity }));
   const wh = order.warehouseId ?? o.warehouseId;
   const res = stock.restoreForSaleReturn(st0.inventory, lines, wh, { refId: `${order.id}-${tag}${st0.counters.sale_return ?? 0}`, date: o.now });
   const n = allocateNumber(st0.counters, 'sale_return');
   const refundId = `${order.id}-${tag}${n.seq}`;
+
+  let splitRefund: { cash: number; card: number } | undefined;
+  let refundTreasury: TreasuryTransaction[] = [];
+  if (order.paymentMethod === 'split' && order.splitPayment) {
+    const totalMinor = toMinor(amounts.total);
+    const orderTotalMinor = toMinor(order.total);
+    const priorCashRefM = st0.treasury
+      .filter(t => t.referenceId === order.id && t.id.startsWith('TX-R-') && t.id.endsWith('-C'))
+      .reduce((sum, t) => sum + toMinor(t.amount), 0);
+    const isFinal = totalMinor >= Math.max(0, orderTotalMinor - toMinor(order.refunded?.total ?? 0));
+    const cashMinor = isFinal
+      ? Math.max(0, Math.min(totalMinor, toMinor(order.splitPayment.cash) - priorCashRefM))
+      : (orderTotalMinor > 0 ? Math.min(totalMinor, Math.round((totalMinor * toMinor(order.splitPayment.cash)) / orderTotalMinor)) : 0);
+    const cardMinor = totalMinor - cashMinor;
+    splitRefund = { cash: fromMinor(cashMinor), card: fromMinor(cardMinor) };
+    if (cashMinor > 0) {
+      refundTreasury.push({
+        id: `TX-R-${refundId}-C`, type: 'expense', category: 'sales', amount: splitRefund.cash,
+        paymentMethod: 'cash', date: o.now, shiftId: order.shiftId,
+        description: `${desc} (${n.number}) [cash]`, referenceId: order.id, performedBy: o.by,
+      });
+    }
+    if (cardMinor > 0) {
+      refundTreasury.push({
+        id: `TX-R-${refundId}-B`, type: 'expense', category: 'sales', amount: splitRefund.card,
+        paymentMethod: 'bank', date: o.now,
+        description: `${desc} (${n.number}) [card]`, referenceId: order.id, performedBy: o.by,
+      });
+    }
+  } else if (order.paymentMethod !== 'credit') {
+    refundTreasury = [{
+      id: `TX-R-${refundId}`, type: 'expense', category: 'sales', amount: amounts.total,
+      paymentMethod: order.paymentMethod === 'card' ? 'bank' : 'cash', date: o.now,
+      ...(order.paymentMethod === 'cash' ? { shiftId: order.shiftId } : {}),
+      description: `${desc} (${n.number})`, referenceId: order.id, performedBy: o.by,
+    }];
+  }
+
   let s: BusinessState = {
     ...st0, counters: n.counters,
     inventory: res.inventory,
     stockMovements: [...res.movements, ...st0.stockMovements],
     customers: order.paymentMethod === 'credit' ? addBalance(st0.customers, order.customerId, -amounts.total) : st0.customers,
-    treasury: order.paymentMethod === 'credit' ? st0.treasury : [{
-      id: `TX-R-${refundId}`, type: 'expense', category: 'sales', amount: amounts.total, date: o.now,
-      description: `${desc} (${n.number})`, referenceId: order.id, performedBy: o.by,
-    }, ...st0.treasury],
+    treasury: [...refundTreasury, ...st0.treasury],
   };
   s = post(s, {
     date: dayOf(o.now), description: `${desc} (${n.number})`, sourceType: 'sale_return', sourceId: refundId, now: o.now,
     partyType: order.paymentMethod === 'credit' ? 'customer' : undefined, partyId: order.paymentMethod === 'credit' ? order.customerId : undefined,
-    lines: saleReturnLines(amounts as SaleAmounts, order.paymentMethod),
+    lines: saleReturnLines(amounts as SaleAmounts, order.paymentMethod, splitRefund),
   });
   return { ok: true, state: s };
 };
@@ -242,8 +324,12 @@ export const processPurchase = (st0: BusinessState, p: Purchase & { vat?: number
   if (p.paymentMethod === 'credit' && !st0.suppliers.some(s => s.id === p.supplierId)) return fail('supplier_required', 'Credit purchase requires a supplier');
   const total = p.items.reduce((s, i) => s + toMinor(i.total), 0);
   if (total !== toMinor(p.totalAmount)) return fail('total_mismatch', 'Purchase total does not equal the sum of its items');
+  const vatMinor = toMinor(p.vat ?? 0);
+  const scale = vatMinor > 0 && total > 0 ? Math.max(0, total - vatMinor) / total : 1;
+  const costLines = p.items.map(i => ({ itemId: i.inventoryItemId, quantity: i.quantity, unitCost: i.cost * scale }));
+  const costedInventory = stock.applyPurchaseCost(st0.inventory, costLines);
   const lines = p.items.map(i => ({ itemId: i.inventoryItemId, quantity: i.quantity }));
-  const rec = stock.receivePurchase(st0.inventory, lines, p.warehouseId, { refId: p.id, date: o.now });
+  const rec = stock.receivePurchase(costedInventory, lines, p.warehouseId, { refId: p.id, date: o.now });
   const a = alloc(st0, 'purchase');
   const doc: PurchaseDoc = { ...p, docNumber: a.number, status: 'active' };
   let s: BusinessState = {
@@ -269,11 +355,13 @@ export const cancelPurchase = (st0: BusinessState, id: string, reason: string, o
   if (!p) return fail('not_found', 'Purchase not found');
   if (p.status === 'cancelled') return fail('already_cancelled', 'Purchase already cancelled');
   if (!reason.trim()) return fail('reason_required', 'Cancellation reason is required');
-  const items = p.items.map(i => ({ itemId: i.inventoryItemId, quantity: i.quantity - (p.returnedQty?.[i.inventoryItemId] ?? 0) })).filter(i => i.quantity > 0);
+  const pooled = new Map<string, number>();
+  for (const i of p.items) pooled.set(i.inventoryItemId, (pooled.get(i.inventoryItemId) ?? 0) + i.quantity);
+  const items = [...pooled].map(([itemId, q]) => ({ itemId, quantity: q - (p.returnedQty?.[itemId] ?? 0) })).filter(i => i.quantity > 0);
   const remaining = fromMinor(toMinor(p.totalAmount) - toMinor(p.refunded ?? 0));
   const r = reversePurchaseParts(st0, p, items, remaining, `إلغاء ${p.docNumber ?? p.id}`, o);
   if (!r.ok) return r;
-  const purchases = r.state.purchases.map(x => (x.id === id ? { ...x, status: 'cancelled' as const, cancelReason: reason, cancelledAt: o.now, refunded: p.totalAmount } : x));
+  const purchases = r.state.purchases.map(x => (x.id === id ? { ...x, status: 'cancelled' as const, cancelReason: reason, cancelledAt: o.now, refunded: p.totalAmount, refundedVat: p.vat ?? 0 } : x));
   const cancelled: CancelledDoc = {
     id: `cd-${p.id}`, type: 'purchase', number: p.docNumber ?? p.invoiceNumber, date: p.date, total: p.totalAmount,
     deletedAt: o.now, deletedBy: o.by?.name ?? '', reason,
@@ -288,12 +376,38 @@ const reversePurchaseParts = (
   const refundId = `${p.id}-${n.seq}`;
   const res = stock.returnPurchase(st0.inventory, items, p.warehouseId, { allowNegative: o.allowNegativeStock, refId: refundId, date: o.now });
   if (!res.ok) return fail('insufficient_stock', `Cannot reverse: stock already consumed for ${res.shortages.map(x => x.itemId).join(', ')}`);
-  // VAT share: proportional for partial, exact for the remainder
-  const vatLeft = toMinor(p.vat ?? 0);
+  // VAT share: proportional for partial, exact for the remainder (never over-reverses across multiple partial returns)
+  const vatLeft = Math.max(0, toMinor(p.vat ?? 0) - toMinor(p.refundedVat ?? 0));
   const remainingTotal = toMinor(p.totalAmount) - toMinor(p.refunded ?? 0);
-  const vatShare = remainingTotal === 0 ? 0 : Math.min(vatLeft, Math.round((vatLeft * toMinor(amount)) / remainingTotal));
+  const vatShare = remainingTotal <= 0 ? 0 : Math.min(vatLeft, Math.round((vatLeft * toMinor(amount)) / remainingTotal));
+  const returnedNetMinor = Math.max(0, toMinor(amount) - vatShare);
+  const pTotalMinor = toMinor(p.totalAmount);
+  const pVatMinor = toMinor(p.vat ?? 0);
+  const pScale = pVatMinor > 0 && pTotalMinor > 0 ? Math.max(0, pTotalMinor - pVatMinor) / pTotalMinor : 1;
+  const revaluedInventory = res.inventory.map(invItem => {
+    const retLine = items.find(l => l.itemId === invItem.id);
+    if (!retLine || retLine.quantity <= 0) return invItem;
+    const prevItem = st0.inventory.find(i => i.id === invItem.id);
+    if (!prevItem) return invItem;
+    const totalOf = (it: InventoryItem) => Object.values(it.warehouseQuantities ?? {}).reduce((s, q) => s + (q || 0), 0);
+    const prevQty = totalOf(prevItem);
+    const remQty = totalOf(invItem);
+    if (remQty <= 0) return invItem;
+    let returnedNetVal: number;
+    if (items.length === 1) {
+      returnedNetVal = fromMinor(returnedNetMinor);
+    } else {
+      const pLines = p.items.filter(x => x.inventoryItemId === invItem.id);
+      const pQty = pLines.reduce((s, x) => s + x.quantity, 0);
+      const pGrossM = pLines.reduce((s, x) => s + toMinor(x.total), 0);
+      returnedNetVal = pQty > 0 ? fromMinor(Math.round(((pGrossM * retLine.quantity) / pQty) * pScale)) : 0;
+    }
+    const prevVal = prevQty * (prevItem.costPerUnit || 0);
+    return { ...invItem, costPerUnit: round2(Math.max(0, (prevVal - returnedNetVal) / remQty)) };
+  });
   let s: BusinessState = {
-    ...st0, counters: n.counters, inventory: res.inventory, stockMovements: [...res.movements, ...st0.stockMovements],
+    ...st0, counters: n.counters, inventory: revaluedInventory, stockMovements: [...res.movements, ...st0.stockMovements],
+    purchases: st0.purchases.map(x => (x.id === p.id ? { ...x, refundedVat: fromMinor(toMinor(x.refundedVat ?? 0) + vatShare) } : x)),
     suppliers: p.paymentMethod === 'credit' ? addBalance(st0.suppliers, p.supplierId, -amount) : st0.suppliers,
     treasury: p.paymentMethod === 'cash' ? [{
       id: `TX-PR-${refundId}`, type: 'income', category: 'purchases', amount, date: o.now,
@@ -317,19 +431,38 @@ export const returnPurchaseItems = (
   if (p.status === 'cancelled') return fail('already_cancelled', 'Purchase cancelled');
   if (!reason.trim()) return fail('reason_required', 'Return reason is required');
   const prior = p.returnedQty ?? {};
-  let amount = 0;
+  const byId = new Map<string, { qty: number; totalMinor: number }>();
+  for (const it of p.items) {
+    const g = byId.get(it.inventoryItemId) ?? { qty: 0, totalMinor: 0 };
+    g.qty += it.quantity;
+    g.totalMinor += toMinor(it.total);
+    byId.set(it.inventoryItemId, g);
+  }
+  const wantById = new Map<string, number>();
   for (const w of items) {
-    if (w.quantity <= 0) continue;
-    const line = p.items.find(i => i.inventoryItemId === w.inventoryItemId);
-    if (!line || w.quantity > line.quantity - (prior[w.inventoryItemId] ?? 0)) return fail('invalid_quantity', `Invalid return quantity for ${w.inventoryItemId}`);
-    amount += Math.round((toMinor(line.total) * w.quantity) / line.quantity);
+    if (!Number.isFinite(w.quantity) || w.quantity < 0) return fail('invalid_quantity', `Invalid return quantity for ${w.inventoryItemId}`);
+    if (w.quantity === 0) continue;
+    wantById.set(w.inventoryItemId, (wantById.get(w.inventoryItemId) ?? 0) + w.quantity);
+  }
+  let amount = 0;
+  let finalReturn = true;
+  for (const [itemId, g] of byId) {
+    const want = wantById.get(itemId) ?? 0;
+    const left = g.qty - (prior[itemId] ?? 0);
+    if (want > left) return fail('invalid_quantity', `Invalid return quantity for ${itemId}`);
+    if (want > 0) amount += Math.round((g.totalMinor * want) / g.qty);
+    if (want < left) finalReturn = false;
+  }
+  for (const [itemId, want] of wantById) {
+    if (want > 0 && !byId.has(itemId)) return fail('invalid_quantity', `Invalid return quantity for ${itemId}`);
   }
   if (amount === 0) return fail('nothing_to_return', 'No items to return');
-  const lines = items.filter(i => i.quantity > 0).map(i => ({ itemId: i.inventoryItemId, quantity: i.quantity }));
+  if (finalReturn) amount = Math.max(0, toMinor(p.totalAmount) - toMinor(p.refunded ?? 0));
+  const lines = [...wantById].filter(([, q]) => q > 0).map(([itemId, quantity]) => ({ itemId, quantity }));
   const r = reversePurchaseParts(st0, p, lines, fromMinor(amount), `مرتجع مشتريات ${p.docNumber ?? p.id}: ${reason}`, o);
   if (!r.ok) return r;
   const returnedQty = { ...prior };
-  for (const i of items) if (i.quantity > 0) returnedQty[i.inventoryItemId] = (returnedQty[i.inventoryItemId] ?? 0) + i.quantity;
+  for (const [itemId, q] of wantById) if (q > 0) returnedQty[itemId] = (returnedQty[itemId] ?? 0) + q;
   const purchases = r.state.purchases.map(x => (x.id === id ? { ...x, returnedQty, refunded: fromMinor(toMinor(x.refunded ?? 0) + amount) } : x));
   return { ok: true, state: { ...r.state, purchases } };
 });
@@ -353,26 +486,37 @@ export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: B
   const party: 'customer' | 'supplier' | undefined =
     tx.type === 'expense' && st0.suppliers.some(x => x.id === tx.referenceId) ? 'supplier'
       : tx.type === 'income' && st0.customers.some(x => x.id === tx.referenceId) ? 'customer' : undefined;
+  const prior = st0.ledger.entries.filter(
+    e => e.sourceType === 'treasury' && (e.sourceId === tx.id || e.sourceId?.startsWith(`${tx.id}#r`)),
+  );
+  const hasActive = prior.some(e => !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id));
+  const sourceId = hasActive || prior.length === 0 ? tx.id : `${tx.id}#r${prior.length}`;
   let s: BusinessState = { ...st0, treasury: [tx, ...st0.treasury] };
   // a settlement lowers what the party owes / what we owe (cached balance, kept equal to the ledger by reconcileParties)
   if (party === 'customer') s = { ...s, customers: addBalance(s.customers, tx.referenceId, -tx.amount) };
   if (party === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, tx.referenceId, -tx.amount) };
   s = post(s, {
-    date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId: tx.id, now: o.now,
-    partyType: party, partyId: party ? tx.referenceId : undefined, lines: treasuryLines(tx, { party }),
+    date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId, now: o.now,
+    partyType: party, partyId: party ? tx.referenceId : undefined,
+    lines: treasuryLines(tx, { party, cashAccount: tx.paymentMethod === 'bank' ? ACC.BANK : ACC.CASH }),
   });
   return { ok: true, state: s };
 });
 
 /** Remove a manual treasury row: the row goes away, its journal entry is reversed (never deleted). */
 export const removeTreasury = (st0: BusinessState, txId: string, o: BusinessOptions): Result => guard(() => {
-  const entry = st0.ledger.entries.find(e => e.sourceType === 'treasury' && e.sourceId === txId);
+  const entry = st0.ledger.entries.find(
+    e => e.sourceType === 'treasury'
+      && (e.sourceId === txId || e.sourceId?.startsWith(`${txId}#r`))
+      && !e.reversalOf
+      && !st0.ledger.entries.some(r => r.reversalOf === e.id),
+  );
   const removed = st0.treasury.find(t => t.id === txId);
   let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== txId) };
   const pe = entry as (typeof entry & { partyType?: string; partyId?: string }) | undefined;
   if (removed && pe?.partyType === 'customer') s = { ...s, customers: addBalance(s.customers, pe.partyId, removed.amount) };
   if (removed && pe?.partyType === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, pe.partyId, removed.amount) };
-  if (entry && !st0.ledger.entries.some(e => e.reversalOf === entry.id)) {
+  if (entry) {
     const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
     s = { ...s, ledger: r.ledger, counters: r.counters };
   }
@@ -445,13 +589,13 @@ export const processOpeningParty = (
 
 // ---------------------------------------------------------------- HR CASH (payroll / employee advances)
 export type HrCashInput =
-  | { kind: 'salary'; id: string; employeeName: string; gross: number; advancesRecovered?: number; date?: string }
+  | { kind: 'salary'; id: string; employeeName: string; gross: number; advancesRecovered?: number; paymentMethod?: 'cash' | 'bank'; date?: string }
   | { kind: 'loan_issue'; id: string; employeeName: string; amount: number; date?: string }
   | { kind: 'loan_repay'; id: string; employeeName: string; amount: number; date?: string };
 
 /**
  * Cash movements of the HR module, written to the treasury AND the journal (idempotent per id):
- * salary: Dr Salaries(gross) / Cr Cash(gross - recovered) / Cr Employee advances(recovered)
+ * salary: Dr Salaries(gross) / Cr Cash or Bank(gross - recovered) / Cr Employee advances(recovered)
  * loan_issue: Dr Employee advances / Cr Cash;  loan_repay: Dr Cash / Cr Employee advances.
  */
 export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOptions): Result => guard(() => {
@@ -460,17 +604,20 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
     const rec = round2(i.advancesRecovered ?? 0);
     const cash = fromMinor(toMinor(i.gross) - toMinor(rec));
     if (i.gross <= 0 || cash < 0) return fail('invalid_amount', 'Invalid salary amount');
+    const pm = i.paymentMethod === 'bank' ? 'bank' : 'cash';
     let s: BusinessState = st0;
     if (cash > 0) {
-      s = { ...s, treasury: [{ id: `SAL-${i.id}`, type: 'expense', category: 'salaries', amount: cash, date, description: `راتب ${i.employeeName}`, performedBy: o.by }, ...s.treasury] };
+      s = {
+        ...s,
+        treasury: [{
+          id: `SAL-${i.id}`, type: 'expense', category: 'salaries', amount: cash, paymentMethod: pm,
+          date, description: `راتب ${i.employeeName}`, performedBy: o.by,
+        }, ...s.treasury],
+      };
     }
     s = post(s, {
       date: dayOf(date), description: `راتب ${i.employeeName}`, sourceType: 'payroll', sourceId: i.id, now: o.now,
-      lines: [
-        { accountCode: ACC.SALARIES, debit: i.gross },
-        ...(cash > 0 ? [{ accountCode: ACC.CASH, credit: cash }] : []),
-        ...(rec > 0 ? [{ accountCode: ACC.EMP_ADVANCES, credit: rec }] : []),
-      ],
+      lines: salaryLines({ gross: i.gross, advancesRecovered: rec, cashAccount: pm === 'bank' ? ACC.BANK : ACC.CASH }),
     });
     return { ok: true, state: s };
   }
@@ -493,6 +640,71 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
   return { ok: true, state: s };
 });
 
+/** Reverse an employee loan issue/repayment: removes LOAN-<id> from treasury and reverses its live journal entry. */
+export const revertHrCash = (
+  st0: BusinessState, kind: 'loan_issue' | 'loan_repay', id: string, o: BusinessOptions, opts?: { hasRepayments?: boolean },
+): Result => guard(() => {
+  if (kind === 'loan_issue') {
+    const hasRepayEntry = st0.ledger.entries.some(
+      e => e.sourceType === 'loan_repay'
+        && (e.sourceId === id || e.sourceId?.startsWith(`${id}-`))
+        && !e.reversalOf
+        && !st0.ledger.entries.some(r => r.reversalOf === e.id),
+    );
+    if (opts?.hasRepayments || hasRepayEntry) {
+      return fail('loan_has_repayments', 'Cannot delete a loan that already has repayments');
+    }
+  }
+  const entry = st0.ledger.entries.find(
+    e => e.sourceType === kind && e.sourceId === id && !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id),
+  );
+  let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== `LOAN-${id}`) };
+  if (entry) {
+    const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
+    s = { ...s, ledger: r.ledger, counters: r.counters };
+  }
+  return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- SHIFT VARIANCE
+/** Posts Cash Over/Short variance on shift close so physical drawer cash matches GL 1110. Idempotent per shift id. */
+export const processShiftVariance = (
+  st0: BusinessState,
+  shift: { id: string; userName: string; variance: number; date?: string },
+  o: BusinessOptions,
+): Result => guard(() => {
+  const minor = toMinor(shift.variance);
+  if (minor === 0) return { ok: true, state: st0 };
+  const variance = fromMinor(minor);
+  const date = shift.date || o.now;
+  const shortage = minor < 0;
+  const abs = fromMinor(Math.abs(minor));
+  let s: BusinessState = {
+    ...st0,
+    treasury: [{
+      id: `VAR-${shift.id}`,
+      type: shortage ? 'expense' : 'income',
+      category: 'general',
+      amount: abs,
+      paymentMethod: 'cash',
+      shiftId: shift.id,
+      date,
+      description: shortage ? `عجز وردية ${shift.userName}` : `فائض وردية ${shift.userName}`,
+      referenceId: shift.id,
+      performedBy: o.by,
+    }, ...st0.treasury],
+  };
+  s = post(s, {
+    date: dayOf(date),
+    description: shortage ? `عجز إغلاق وردية - ${shift.userName}` : `فائض إغلاق وردية - ${shift.userName}`,
+    sourceType: 'shift_variance',
+    sourceId: shift.id,
+    now: o.now,
+    lines: shiftVarianceLines(variance),
+  });
+  return { ok: true, state: s };
+});
+
 // ---------------------------------------------------------------- FIXED ASSETS
 /** Purchase of a fixed asset paid in cash: Dr Fixed assets / Cr Cash (+ treasury row). Idempotent per asset id. */
 export const processAssetPurchase = (
@@ -508,6 +720,28 @@ export const processAssetPurchase = (
     date: dayOf(date), description: `شراء أصل ثابت - ${a.name}`, sourceType: 'asset_purchase', sourceId: a.id, now: o.now,
     lines: [{ accountCode: ACC.FIXED_ASSETS, debit: a.value }, { accountCode: ACC.CASH, credit: a.value }],
   });
+  return { ok: true, state: s };
+});
+
+/** Reverse a fixed asset purchase unless unreversed depreciation exists for it. */
+export const revertAssetPurchase = (
+  st0: BusinessState, assetId: string, o: BusinessOptions,
+): Result => guard(() => {
+  const hasDepreciation = st0.ledger.entries.some(
+    e => e.sourceType === 'depreciation'
+      && e.sourceId?.startsWith(`${assetId}-`)
+      && !e.reversalOf
+      && !st0.ledger.entries.some(r => r.reversalOf === e.id),
+  );
+  if (hasDepreciation) return fail('asset_has_depreciation', 'Cannot delete asset with recorded depreciation');
+  const entry = st0.ledger.entries.find(
+    e => e.sourceType === 'asset_purchase' && e.sourceId === assetId && !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id),
+  );
+  let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== `ASSET-${assetId}`) };
+  if (entry) {
+    const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
+    s = { ...s, ledger: r.ledger, counters: r.counters };
+  }
   return { ok: true, state: s };
 });
 
@@ -529,7 +763,7 @@ export interface ProductionInput {
   outputItemId: string;      // menu/product id the recipe produces
   outputName: string;
   recipeYield: number;       // units produced by ONE run of the recipe
-  ingredients: { itemId: string; quantity: number }[]; // per run
+  ingredients: { itemId: string; quantity: number; unit?: string }[]; // per run
   quantity: number;          // units ordered
 }
 
@@ -543,7 +777,11 @@ export const processProduction = (st0: BusinessState, p: ProductionInput, o: Bus
   if (st0.stockMovements.some(m => m.id.startsWith(`PROD-${p.orderId}-`))) return fail('duplicate', 'Order already completed');
   const wh = o.warehouseId;
   const scale = p.quantity / p.recipeYield;
-  const lines = p.ingredients.filter(i => i.itemId && i.quantity > 0).map(i => ({ itemId: i.itemId, quantity: Math.round(i.quantity * scale * 1000) / 1000 }));
+  const lines = p.ingredients.filter(i => i.itemId && i.quantity > 0).map(i => {
+    const invItem = st0.inventory.find(x => x.id === i.itemId);
+    const converted = stock.convertQty(i.quantity, i.unit, invItem?.unit);
+    return { itemId: i.itemId, quantity: Math.round(converted * scale * 1000) / 1000 };
+  });
   if (!lines.length) return fail('no_ingredients', 'Recipe has no ingredients');
   const shortages = stock.findShortages(st0.inventory, lines, wh);
   if (shortages.length && !o.allowNegativeStock) return fail('insufficient_stock', 'Not enough raw material');
@@ -614,7 +852,7 @@ export const processCashTransfer = (
 });
 
 // ---------------------------------------------------------------- CHECKS
-export interface CheckDoc { id: string; number: string; type: 'received' | 'issued'; amount: number; party: string; date?: string }
+export interface CheckDoc { id: string; number: string; type: 'received' | 'issued'; amount: number; party: string; partyId?: string; date?: string }
 
 /**
  * Check lifecycle. A pending check has no accounting effect; 'collected' posts to the bank
@@ -628,6 +866,12 @@ export const processCheckStatus = (
   const mine = st0.ledger.entries.filter(e => e.sourceType === 'check' && (e.sourceId === c.id || e.sourceId.startsWith(c.id + '#')));
   const live = mine.find(e => !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id));
   const partyOf = () => {
+    if (c.partyId) {
+      const byId = c.type === 'received'
+        ? st0.customers.find(x => x.id === c.partyId)
+        : st0.suppliers.find(x => x.id === c.partyId);
+      if (byId) return byId;
+    }
     const name = c.party.trim().toLowerCase();
     if (!name) return undefined;
     return c.type === 'received'

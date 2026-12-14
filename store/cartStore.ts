@@ -3,17 +3,31 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CartItem, ProductVariant, ProductAddon, MenuItem } from '../types';
 
+export interface HeldOrder {
+  id: string;
+  cart: CartItem[];
+  timestamp: string;
+  customerId?: string;
+  priceListId?: string;
+  salesRepId?: string;
+  orderType?: 'dine-in' | 'takeaway' | 'delivery';
+  tableId?: string;
+  total?: number;
+  customerName?: string;
+}
+
 interface CartState {
   cart: CartItem[];
-  heldOrders: { id: string, cart: CartItem[], timestamp: string }[];
+  heldOrders: HeldOrder[];
   /** quantity defaults to 1; weighted items pass the scale weight in kg */
   addToCart: (item: MenuItem, variant: ProductVariant | null, addons: ProductAddon[], quantity?: number) => void;
   removeFromCart: (index: number) => void;
   updateQuantity: (index: number, delta: number) => void;
   updateItemNote: (index: number, note: string) => void;
   clearCart: () => void;
-  holdOrder: () => void;
-  resumeOrder: (id: string) => void;
+  holdOrder: (meta?: Omit<HeldOrder, 'id' | 'cart' | 'timestamp'>) => void;
+  deleteHeldOrder: (id: string) => void;
+  resumeOrder: (id: string, opts?: { autoHoldCurrent?: boolean; currentMeta?: Omit<HeldOrder, 'id' | 'cart' | 'timestamp'> }) => void;
 }
 
 export const useCartStore = create<CartState>()(
@@ -58,7 +72,8 @@ export const useCartStore = create<CartState>()(
       })),
       updateQuantity: (index, delta) => set((state) => {
         const newCart = [...state.cart];
-        const newQty = newCart[index].quantity + delta;
+        if (!newCart[index]) return state;
+        const newQty = Math.round((newCart[index].quantity + delta) * 1000) / 1000;
         if (newQty <= 0) {
           return { cart: state.cart.filter((_, i) => i !== index) };
         }
@@ -71,23 +86,36 @@ export const useCartStore = create<CartState>()(
         return { cart: newCart };
       }),
       clearCart: () => set({ cart: [] }),
-      holdOrder: () => set((state) => {
+      holdOrder: (meta) => set((state) => {
         if (state.cart.length === 0) return state;
-        const newHeld = {
-            id: Date.now().toString(),
-            cart: [...state.cart],
-            timestamp: new Date().toISOString()
+        const newHeld: HeldOrder = {
+          ...(meta ?? {}),
+          id: `${Date.now()}`,
+          cart: [...state.cart],
+          timestamp: new Date().toISOString(),
         };
         return { heldOrders: [newHeld, ...state.heldOrders], cart: [] };
       }),
-      resumeOrder: (id) => set((state) => {
-          const order = state.heldOrders.find(o => o.id === id);
-          if (!order) return state;
-          return {
-              cart: order.cart,
-              heldOrders: state.heldOrders.filter(o => o.id !== id)
-          };
-      })
+      deleteHeldOrder: (id) => set((state) => ({
+        heldOrders: state.heldOrders.filter(o => o.id !== id),
+      })),
+      resumeOrder: (id, opts) => set((state) => {
+        const order = state.heldOrders.find(o => o.id === id);
+        if (!order) return state;
+        const remaining = state.heldOrders.filter(o => o.id !== id);
+        const shouldHold = state.cart.length > 0 && opts?.autoHoldCurrent !== false;
+        const now = Date.now();
+        const heldCurrent: HeldOrder[] = shouldHold ? [{
+          ...(opts?.currentMeta ?? {}),
+          id: remaining.some(o => o.id === `${now}`) ? `${now}-${Math.random().toString(36).slice(2, 6)}` : `${now}`,
+          cart: [...state.cart],
+          timestamp: new Date().toISOString(),
+        }] : [];
+        return {
+          cart: order.cart,
+          heldOrders: [...heldCurrent, ...remaining],
+        };
+      }),
     }),
     {
       name: 'smart-pos-cart-storage-v2',
