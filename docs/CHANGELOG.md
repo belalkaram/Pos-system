@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-15 — إصلاحات المعمارية والمنطق التجاري والجاهزية التجارية (جولتان)
+**لماذا:** مراجعة شاملة لإغلاق فجوات المنطق المالي والمخزني، وتثبيت المزامنة وSQLite، وحذف الصفحات الوهمية/المكررة، ورفع جاهزية الإنتاج للطباعة وZATCA والمحاسبة وتجربة المستخدم (BPT & UAT).
+
+### الجولة 1 — إصلاحات المعمارية والبيزنس لوجيك وترابط الصفحات
+- **المحاسبة والمخزون والعمليات** (`types.ts`, `services/business.ts`, `services/inventory.ts`, `services/salesTeam.ts`, `services/store.ts`, `services/useLedger.ts`, `context/DataContext.tsx`):
+  - تحديث متوسط التكلفة المرجح عند الشراء (`applyPurchaseCost`).
+  - تتبّع `refundedVat` وتجميع الأسطر المكررة في مرتجع المشتريات.
+  - تفعيل حد الائتمان (`creditLimit`) في المبيعات الآجلة.
+  - تحويل الوحدات (`g`/`kg`، `ml`/`l`) وربط أصناف التصنيع (`FG-*`) في التصنيع ونقطة البيع.
+  - حل خطأ تعديل حركات الخزينة (`updateTransaction`)، وتحديث الشاشات المحاسبية فورياً عبر `subscribeLedger`.
+  - حماية تعديل أرصدة العملاء والموردين وحذف كيانات بأرصدة قائمة، وإضافة `revertHrCash` و`revertAssetPurchase`.
+- **ثبات البيانات والمزامنة وZATCA** (`database/migrations.js` v2, `database/mappers.js`, `server/bridge/service.ts`, `services/web/webBridge.ts`, `services/zatca/ubl.ts`, `components/ReceiptTemplate.tsx`):
+  - حفظ الحقول المالية والمرتجعات والطاولات والأصناف الموزونة في SQLite (migration v2).
+  - مزامنة وصلاحيات `bridge_kv` ودمج القيود والعدادات، وعمل Rollback للطلبات المرفوضة.
+  - إضافة `InstructionNote` وخصم/رسوم الخدمة (`AllowanceCharge`) في UBL، والتحقق من الرقم الضريبي في `ReceiptTemplate`.
+- **تنظيف الصفحات المعزولة والوهمية وتوحيد الشاشات**:
+  - حذف `pages/admin/*` و`AdminLayout` والصفحات المكررة (`Customers.tsx`، `Suppliers.tsx`، `SupplierAccounts.tsx`، `FinancialReports.tsx`).
+  - تفعيل `ImportData` الفعلي (Excel/CSV)، وربط `UserManagement` بـ `employees` + `saveEmployeeCredentials`، وتفعيل `AuditLog` الفعلي وتوحيد `SystemSettings`.
+  - ربط `POS.tsx` بـ `usePermissions()` و`posMode`، ومنع البيع النقدي الناقص، وإتاحة فتح/قفل الورديات لكل الأدوار المصرح لها.
+  - توحيد تقارير `Reports.tsx` و`MonthlyProfits` و`InvoiceReports` و`ItemProfits` و`Dashboard` و`Sales` (استبعاد الملغى والمرتجع والقراءة من `useLedger`)، وربط HR (`Employees`, `Attendance`, `Loans`, `Payroll`).
+
+### الجولة 2 — إصلاحات الجاهزية التجارية (BPT & UAT)
+- **الطباعة وZATCA** (`utils/printService.ts`): رسم QR الفعلي (`QRCodeSVG`) داخل الإيصالات الحرارية 80mm وفواتير A4 مع دعم B2B/B2C، الرقم التسلسلي للفاتورة، تقرير إقفال الوردية `printShiftZReport`، وتصحيح التفقيط العربي (`numberToArabicWords`).
+- **الكاشير والورديات والمبيعات والمشتريات**: الدفع المقسّم (`cash` + `card` مع `saleLines`/`saleReturnLines`)، الجرد الأعمى للوردية + قيد فروق الصندوق الآلي (`processShiftVariance`) + عزل مصروفات الوردية بـ `shiftId`، حماية سياق الطلبات المعلقة (`cartStore.ts`)، اختصارات `F2`/`F3`/`Enter`/`C`، مبدّل اللغة بالـ POS، فحص صلاحية `void` في `Sales.tsx`، تسجيل المنفّذ عند الإلغاء، تفعيل 15% VAT افتراضياً + تاريخ الفاتورة و`dueDate` في `Purchases.tsx`، وربط أصناف السوبرماركت بـ `ensureRetailInventoryItem`.
+- **المحاسبة والتقارير والبنوك** (`services/accounting/reports.ts`, `pages/Reports.tsx`, `pages/Accounting/*`, `pages/TreasuryBanks/*`): إضافة تقارير **إقرار ضريبة القيمة المضافة (`vatReturnReport`)**، **قائمة التدفقات النقدية (`cashFlowStatement`)**، و**أعمار الديون (`partyAgingReport`)**؛ نافذة تفاصيل القيد وزر `reverseEntry` وقفل الفترة بـ `DateInput` في `JournalEntries`؛ فلاتر التاريخ وشارة التوازن في `BalanceSheet`/`TrialBalance`؛ تفصيل بنود الإيرادات في `IncomeStatement`؛ بحث الشجرة وأرصدة الحسابات في `ChartOfAccounts`؛ تصحيح مصروفات مراكز التكلفة؛ وحفظ التسوية البنكية لكل بنك مع مطابقة حركات `1120`.
+- **مزامنة الويب وSQLite v3** (`server/bridge/*`, `database/migrations.js` v3): تمرير `creditLimit` في `typedCollections.ts`، إغلاق ثغرة `canWriteKv` باعتماد الرفض الافتراضي (default-deny)، الدمج الذري بـ `FOR UPDATE` في `kvSet`، عزل الفروع (`branchId`) في `bridge/service.ts`، تنبيه انقطاع الشبكة وإعادة الإرسال في `webBridge.ts`، ودعم حقول الدفع المقسّم و`branchId` والرقم الضريبي في SQLite v3.
+- **المخازن والباركود وHR والمبيعات وتجربة المستخدم**: مشفّر **Code-128B** فعلي بـ SVG في `PrintBarcode` عبر `presentDocument`، أرباح الأصناف الصافية بدون ضريبة، الجرد الأعمى وتأكيدات الاعتماد، أوامر مخزنية متعددة الأصناف، رواتب الموظفين النشطين مع تأكيد الصرف وخيار البنك (`WPS`)، حماية حذف السلف المسددة جزئياً، توحيد لوحة فريق المبيعات عبر `agentMonthSales`، طباعة كشوف حسابات العملاء والموردين بـ `printAccountStatement` مع تصحيح أعمدة الموردين، إصلاح تباين الوضع النهاري، حفظ اللغة، `Select` قابل للبحث، `DatePicker` بالسنوات، `Modal` بـ `Escape`، دعم LTR و`no-print` و`Ctrl+K` في `Layout`، قائمة تأسيس 5 خطوات في `Dashboard`، تسعير أصناف مخصص في `PriceLists`، إعدادات الميزان في `SystemSettings`، وقائمة الموبايل في `PlatformApp`.
+
+**التحقق (فعلياً بعد آخر تعديل):**
+- `npx tsc --noEmit` ← 0 أخطاء (Exit 0).
+- `npm run build` ← ناجح (2417 وحدة، Exit 0).
+- `npm test` ← 51 ملف ناجح، 532 اختباراً ناجحاً، 1 متخطى (`pg_dump` في `server/ops/backup.test.ts`).
+
 ## 2026-12-12 — الرجوع للتصميم السابق (إلغاء ستايل Odoo)
 **لماذا:** طلب المالك إرجاع تصميم البرنامج كما كان؛ المطلوب كان تعديل نقطة بيع Odoo وليس البرنامج.
 **ما تغيّر:** `git revert` لـ commit `db51631` (رجع التصميم الزجاجي واللون البرتقالي). إصلاح أيقونة البحث باقٍ.
