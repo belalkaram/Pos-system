@@ -19,6 +19,7 @@ import { UserRole } from '../types';
 import { ErrorBoundary } from './ErrorBoundary';
 import { DocumentViewer } from './DocumentViewer';
 import { usePermissions } from '../security/usePermissions';
+import { isWebRuntime } from '../services/web/runtime';
 
 // تعريف هيكل القائمة الجانبية - 13 قسم رئيسي
 interface SubMenuItem {
@@ -302,24 +303,39 @@ const MENU_GROUPS: MenuGroup[] = [
 // تحويل المجموعات إلى قائمة مسطحة للتوافق مع الكود القديم
 const MENU_STRUCTURE: MenuItem[] = MENU_GROUPS.flatMap(group => group.items);
 
+const WEB_ONLY_PATHS = new Set(['/inventory/expiry', '/pos/promotions']);
+
 /** Keep only entries the user may open (permission engine + tenant modules); drop empty menus/groups. */
 function filterMenuGroups(groups: MenuGroup[], allow: (path: string) => boolean): MenuGroup[] {
+  const isAllowed = (path: string) => (isWebRuntime() || !WEB_ONLY_PATHS.has(path)) && allow(path);
   return groups
     .map(g => ({
       ...g,
       items: g.items
-        .map(m => (m.subItems ? { ...m, subItems: m.subItems.filter(s => allow(s.path)) } : m))
-        .filter(m => (m.subItems ? m.subItems.length > 0 : !m.path || allow(m.path))),
+        .map(m => (m.subItems ? { ...m, subItems: m.subItems.filter(s => isAllowed(s.path)) } : m))
+        .filter(m => (m.subItems ? m.subItems.length > 0 : !m.path || isAllowed(m.path))),
     }))
     .filter(g => g.items.length > 0);
 }
 
+const normalizeArabic = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .trim();
+
 // Command Menu Component
 const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) => {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
+  const ar = language === 'ar';
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const { canAccessPath } = usePermissions();
 
   // جمع كل المسارات المسموح بها من الهيكل
@@ -347,57 +363,113 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
     return routes;
   }, [canAccessPath]);
 
-  const filtered = allRoutes.filter(r =>
-    r.label.includes(search) || r.en.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    const q = normalizeArabic(search);
+    if (!q) return allRoutes;
+    return allRoutes.filter(r =>
+      normalizeArabic(r.label).includes(q) || normalizeArabic(r.en).includes(q)
+    );
+  }, [allRoutes, search]);
+
+  const visibleResults = filtered.slice(0, 10);
 
   useEffect(() => {
     if (isOpen) {
       setSearch('');
+      setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [search]);
+
+  useEffect(() => {
+    if (!isOpen || visibleResults.length === 0) return;
+    listRef.current?.querySelector<HTMLElement>(`[data-cmd-idx="${selectedIndex}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, selectedIndex, visibleResults.length]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-start justify-center pt-[15vh] p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[200] no-print flex items-start justify-center pt-[15vh] p-4 animate-in fade-in duration-200">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="bg-surface w-full max-w-xl rounded-3xl border border-cardAccent shadow-2xl relative z-10 overflow-hidden animate-in zoom-in slide-in-from-top-4 duration-300">
-        <div className="p-4 border-b border-cardAccent flex items-center gap-4 bg-background/20">
-          <Search className="text-secondary" size={20} />
+        <div className="p-4 border-b border-cardAccent flex items-center gap-3 bg-background/20">
+          <Search className="text-secondary shrink-0" size={20} />
           <input
             ref={inputRef}
-            className="bg-transparent border-none outline-none text-textPrimary w-full font-bold text-lg placeholder:text-secondary/30"
-            placeholder={language === 'ar' ? 'ابحث عن وظيفة...' : 'Search function...'}
+            className="bg-transparent border-none outline-none text-textPrimary w-full font-bold text-lg placeholder:text-secondary/40"
+            placeholder={ar ? 'ابحث عن شاشة أو وظيفة...' : 'Search screen or function...'}
             value={search}
             onChange={e => setSearch(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter' && filtered.length > 0) {
-                navigate(filtered[0].path);
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (visibleResults.length > 0) {
+                  setSelectedIndex(i => (i + 1) % visibleResults.length);
+                }
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (visibleResults.length > 0) {
+                  setSelectedIndex(i => (i - 1 + visibleResults.length) % visibleResults.length);
+                }
+              } else if (e.key === 'Enter' && visibleResults.length > 0) {
+                const target = visibleResults[selectedIndex] ?? visibleResults[0];
+                if (target) {
+                  navigate(target.path);
+                  onClose();
+                }
+              } else if (e.key === 'Escape') {
                 onClose();
               }
-              if (e.key === 'Escape') onClose();
             }}
           />
+          <span className="px-2.5 py-1 bg-background rounded-lg text-[11px] text-secondary font-black border border-cardAccent whitespace-nowrap">
+            {filtered.length} {ar ? 'نتيجة' : 'matches'}
+          </span>
           <div className="px-2 py-1 bg-cardAccent rounded-lg text-xs text-secondary font-black border border-cardAccent uppercase">Esc</div>
         </div>
-        <div className="p-2 max-h-[60vh] overflow-y-auto custom-scrollbar">
-          {filtered.slice(0, 10).map((r) => (
-            <button
-              key={r.path}
-              onClick={() => { navigate(r.path); onClose(); }}
-              className="w-full flex items-center justify-between p-4 hover:bg-background rounded-2xl transition-all group"
-            >
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-background rounded-xl text-secondary group-hover:text-primary transition-colors border border-cardAccent">
-                  <r.icon size={20} />
-                </div>
-                <span className="font-black text-textPrimary">{language === 'ar' ? r.label : r.en}</span>
-              </div>
-              <ChevronLeft size={16} className="text-secondary opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all rotate-180" />
-            </button>
-          ))}
+        <div ref={listRef} className="p-2 max-h-[60vh] overflow-y-auto custom-scrollbar">
+          {visibleResults.length === 0 ? (
+            <div className="py-10 text-center space-y-1">
+              <Search size={28} className="mx-auto text-secondary/40 mb-2" />
+              <p className="text-sm font-black text-textPrimary">
+                {ar ? 'لا توجد نتائج مطابقة' : 'No matching results'}
+              </p>
+              <p className="text-xs font-bold text-secondary">
+                {ar ? 'جرّب كلمات بحث أخرى' : 'Try a different search term'}
+              </p>
+            </div>
+          ) : (
+            visibleResults.map((r, idx) => {
+              const isSelected = idx === selectedIndex;
+              return (
+                <button
+                  key={r.path}
+                  data-cmd-idx={idx}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  onClick={() => { navigate(r.path); onClose(); }}
+                  className={`w-full flex items-center justify-between p-4 rounded-2xl transition-all group border ${
+                    isSelected
+                      ? 'bg-primary/10 border-primary/30'
+                      : 'border-transparent hover:bg-background'
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`p-3 bg-background rounded-xl transition-colors border border-cardAccent ${
+                      isSelected ? 'text-primary' : 'text-secondary group-hover:text-primary'
+                    }`}>
+                      <r.icon size={20} />
+                    </div>
+                    <span className="font-black text-textPrimary">{ar ? r.label : r.en}</span>
+                  </div>
+                  <ChevronLeft size={16} className={`text-secondary transition-all rtl:rotate-0 rotate-180 ${isSelected ? 'opacity-100 text-primary' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'}`} />
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
     </div>
@@ -411,7 +483,8 @@ const CollapsibleMenuItem = ({
   language,
   onNavigate,
   expandedMenus,
-  toggleMenu
+  toggleMenu,
+  onExpandSidebarAndOpen
 }: {
   menu: MenuItem;
   isCollapsed: boolean;
@@ -419,6 +492,7 @@ const CollapsibleMenuItem = ({
   onNavigate: () => void;
   expandedMenus: string[];
   toggleMenu: (id: string) => void;
+  onExpandSidebarAndOpen: (id: string) => void;
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -433,9 +507,7 @@ const CollapsibleMenuItem = ({
       if (!isCollapsed) {
         toggleMenu(menu.id);
       } else {
-        // عند النقر في الوضع المطوي، انتقل إلى أول صفحة فرعية
-        navigate(menu.subItems[0].path);
-        onNavigate();
+        onExpandSidebarAndOpen(menu.id);
       }
     } else if (menu.path) {
       navigate(menu.path);
@@ -455,7 +527,7 @@ const CollapsibleMenuItem = ({
         <menu.icon size={20} className="transition-transform group-hover:scale-110 shrink-0" />
         {!isCollapsed && (
           <>
-            <span className="font-bold text-sm whitespace-nowrap flex-1 text-right">
+            <span className="font-bold text-sm whitespace-nowrap flex-1 text-start">
               {language === 'ar' ? menu.labelAr : menu.labelEn}
             </span>
             {menu.subItems && (
@@ -467,13 +539,13 @@ const CollapsibleMenuItem = ({
           </>
         )}
         {isActive && !isCollapsed && (
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-8 bg-primary rounded-l-full sidebar-active-indicator" />
+          <div className="absolute start-0 top-1/2 -translate-y-1/2 w-1.5 h-8 bg-primary rounded-e-full sidebar-active-indicator" />
         )}
       </button>
 
       {/* القائمة الفرعية */}
       {!isCollapsed && menu.subItems && isExpanded && (
-        <div className="mt-1 mr-4 pr-4 border-r-2 border-cardAccent space-y-1">
+        <div className="mt-1 ms-4 ps-4 border-s-2 border-cardAccent space-y-1">
           {menu.subItems.map((sub) => {
             const isSubActive = location.pathname === sub.path;
             return (
@@ -498,7 +570,7 @@ const CollapsibleMenuItem = ({
 };
 
 const Layout: React.FC = () => {
-  const { t, language, setLanguage } = useLanguage();
+  const { t, language, setLanguage, isRTL } = useLanguage();
   const { settings } = useData();
   const { logout, user, userRole } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -554,6 +626,11 @@ const Layout: React.FC = () => {
     );
   };
 
+  const expandSidebarAndOpen = (menuId: string) => {
+    setIsCollapsed(false);
+    setExpandedMenus(prev => (prev.includes(menuId) ? prev : [...prev, menuId]));
+  };
+
   const getPageTitle = () => {
     // longest matching sidebar entry ("/pos/kitchen" beats "/pos")
     const p = location.pathname;
@@ -582,11 +659,11 @@ const Layout: React.FC = () => {
     <div className="flex h-dvh bg-background text-textPrimary font-cairo overflow-hidden relative">
       <CommandMenu isOpen={isCommandOpen} onClose={() => setIsCommandOpen(false)} />
 
-      {isSidebarOpen && <div className="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />}
+      {isSidebarOpen && <div className="fixed inset-0 bg-black/50 z-40 md:hidden no-print backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />}
 
       <aside
-        className={`fixed inset-y-0 right-0 z-50 bg-surface border-l border-cardAccent flex flex-col shadow-2xl transition-all duration-300 md:static md:translate-x-0 
-          ${isSidebarOpen ? 'translate-x-0' : 'translate-x-full'} 
+        className={`fixed inset-y-0 start-0 z-50 no-print bg-surface border-e border-cardAccent flex flex-col shadow-2xl transition-all duration-300 md:static md:translate-x-0 
+          ${isSidebarOpen ? 'translate-x-0' : (isRTL ? 'translate-x-full' : '-translate-x-full')} 
           ${isCollapsed ? 'w-20' : 'w-60'}`}
       >
         {/* Header */}
@@ -631,6 +708,7 @@ const Layout: React.FC = () => {
                   onNavigate={() => setIsSidebarOpen(false)}
                   expandedMenus={expandedMenus}
                   toggleMenu={toggleMenu}
+                  onExpandSidebarAndOpen={expandSidebarAndOpen}
                 />
               ))}
 
@@ -658,7 +736,7 @@ const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-dvh overflow-hidden">
-        <header className="h-16 flex items-center justify-between px-4 md:px-5 bg-surface z-30 shrink-0 border-b border-cardAccent">
+        <header className="h-16 no-print flex items-center justify-between px-4 md:px-5 bg-surface z-30 shrink-0 border-b border-cardAccent">
           <div className="flex items-center gap-4 flex-1">
             <button className="md:hidden p-2 text-textPrimary bg-background rounded-xl border border-cardAccent" onClick={() => setIsSidebarOpen(true)}>
               <MenuIcon size={24} />
@@ -673,7 +751,7 @@ const Layout: React.FC = () => {
               <h2 className="text-lg font-black text-textPrimary truncate max-w-[200px] md:max-w-none">{getPageTitle()}</h2>
               <button
                 onClick={() => setIsCommandOpen(true)}
-                className="hidden xl:flex items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"
+                className="hidden md:flex items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"
               >
                 <Search size={14} className="group-hover:text-primary transition-colors" />
                 <span className="text-xs font-black uppercase tracking-widest">

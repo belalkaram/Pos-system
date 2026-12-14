@@ -1,11 +1,10 @@
 
 import React from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { DataProvider } from './context/DataContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { DEMO_MODE } from './seedData';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { DialogContainer } from './components/ui/DialogContainer';
 import Layout from './components/Layout';
@@ -109,7 +108,6 @@ const JournalEntries = React.lazy(() => import('./pages/Accounting/JournalEntrie
 const GeneralLedger = React.lazy(() => import('./pages/Accounting/GeneralLedger'));
 const CostCenters = React.lazy(() => import('./pages/Accounting/CostCenters'));
 const FixedAssets = React.lazy(() => import('./pages/Accounting/FixedAssets'));
-const FinancialReports = React.lazy(() => import('./pages/Accounting/FinancialReports'));
 const TrialBalance = React.lazy(() => import('./pages/Accounting/TrialBalance'));
 const BalanceSheet = React.lazy(() => import('./pages/Accounting/BalanceSheet'));
 const IncomeStatement = React.lazy(() => import('./pages/Accounting/IncomeStatement'));
@@ -163,22 +161,9 @@ const ItemsRoute: React.FC = () => {
   const { tenant } = useAuth();
   return isWebRuntime() && tenant?.vertical === 'supermarket' ? <ItemsWeb /> : <Menu />;
 };
+const CategoriesRoute: React.FC = () => (isWebRuntime() ? <CategoriesWeb /> : <Categories />);
 const WebAuditLog = React.lazy(() => import('./pages/Settings/WebAuditLog'));
 const PlatformApp = React.lazy(() => import('./pages/platform/PlatformApp'));
-
-// ============================================
-// Super Admin
-// ============================================
-import AdminLayout from './components/admin/AdminLayout';
-const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard'));
-const TenantManagement = React.lazy(() => import('./pages/admin/TenantManagement'));
-const BranchManagement = React.lazy(() => import('./pages/admin/BranchManagement'));
-const Subscriptions = React.lazy(() => import('./pages/admin/Subscriptions'));
-const GlobalSettingsPage = React.lazy(() => import('./pages/admin/GlobalSettings'));
-const AuditLogs = React.lazy(() => import('./pages/admin/AuditLogs'));
-const AdminUsers = React.lazy(() => import('./pages/admin/AdminUsers'));
-const NotificationCenter = React.lazy(() => import('./pages/admin/NotificationCenter'));
-const MaintenancePage = React.lazy(() => import('./pages/admin/MaintenancePage'));
 
 interface ProtectedRouteProps {
   allowedRoles?: readonly UserRole[];
@@ -203,7 +188,9 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
   // desktop: legacy roles (proved equivalent by tests/platform-legacy.test.ts)
   if (access) {
     if (allowedRoles && !perms.canAccessPath(pathname)) {
-      return perms.homePath === pathname ? <NoAccess /> : <Navigate to={perms.homePath} replace />;
+      return (perms.homePath === pathname || !perms.canAccessPath(perms.homePath))
+        ? <NoAccess />
+        : <Navigate to={perms.homePath} replace />;
     }
   } else if (!isRoleAllowed(userRole, allowedRoles)) {
     const home = userRole ? ROLE_HOME[userRole] : '/login';
@@ -218,12 +205,28 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
     : <DataProvider><Outlet /></DataProvider>;
 };
 
-const NoAccess = () => (
-  <div className="min-h-dvh flex flex-col items-center justify-center gap-3 bg-background text-secondary font-cairo p-6 text-center">
-    <p className="text-white font-black text-lg">لا توجد شاشات متاحة لحسابك</p>
-    <p className="text-sm">اطلب من مدير المتجر منحك الصلاحيات المناسبة.</p>
-  </div>
-);
+const NoAccess = () => {
+  const { language } = useLanguage();
+  const { logout } = useAuth();
+  const ar = language === 'ar';
+  return (
+    <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-background text-secondary font-cairo p-6 text-center">
+      <p className="text-textPrimary font-black text-lg">
+        {ar ? 'لا توجد شاشات متاحة لحسابك' : 'No screens available for your account'}
+      </p>
+      <p className="text-sm max-w-md">
+        {ar ? 'اطلب من مدير المتجر منحك الصلاحيات المناسبة.' : 'Ask your store manager to grant you the appropriate permissions.'}
+      </p>
+      <button
+        type="button"
+        onClick={() => logout()}
+        className="mt-2 bg-primary text-background px-6 py-2.5 rounded-2xl font-black text-sm hover:opacity-90 transition-all"
+      >
+        {ar ? 'تسجيل الخروج / Sign Out' : 'Sign Out / تسجيل الخروج'}
+      </button>
+    </div>
+  );
+};
 
 const App: React.FC = () => {
   return (
@@ -261,7 +264,7 @@ const App: React.FC = () => {
                       <Route path="basic-data/customers" element={isWebRuntime() ? <CustomersWeb /> : <CustomersSetup />} />
                       <Route path="basic-data/suppliers" element={isWebRuntime() ? <SuppliersWeb /> : <SuppliersSetup />} />
                       <Route path="basic-data/branches" element={<BranchesWarehouses />} />
-                      <Route path="basic-data/categories" element={isWebRuntime() ? <CategoriesWeb /> : <Categories />} />
+                      <Route path="basic-data/categories" element={<CategoriesRoute />} />
                       <Route path="basic-data/items" element={<ItemsRoute />} />
                       <Route path="basic-data/price-lists" element={<PriceLists />} />
                       <Route path="basic-data/banks" element={<Banks />} />
@@ -408,8 +411,8 @@ const App: React.FC = () => {
 
                     {/* المسارات القديمة للتوافق — كلها محمية بنفس صلاحيات نظيراتها */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.basicData} />}>
-                      <Route path="menu" element={<Menu />} />
-                      <Route path="categories" element={<Categories />} />
+                      <Route path="menu" element={<ItemsRoute />} />
+                      <Route path="categories" element={<CategoriesRoute />} />
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.inventory} />}>
                       <Route path="inventory" element={<Inventory />} />
@@ -439,22 +442,8 @@ const App: React.FC = () => {
                   </Route>
                 </Route>
 
-                {/* Super Admin Routes — scaffold backed by mock data only: enabled in demo mode (VITE_DEMO_DATA=true), never in production */}
-                {DEMO_MODE && (
-                <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.superAdmin} withData />}>
-                <Route path="/super-admin" element={<AdminLayout />}>
-                  <Route index element={<AdminDashboard />} />
-                  <Route path="tenants" element={<TenantManagement />} />
-                  <Route path="branches" element={<BranchManagement />} />
-                  <Route path="subscriptions" element={<Subscriptions />} />
-                  <Route path="settings" element={<GlobalSettingsPage />} />
-                  <Route path="audit" element={<AuditLogs />} />
-                  <Route path="admins" element={<AdminUsers />} />
-                  <Route path="notifications" element={<NotificationCenter />} />
-                  <Route path="maintenance" element={<MaintenancePage />} />
-                </Route>
-                </Route>
-                )}
+                {/* Super Admin Routes */}
+                <Route path="/super-admin/*" element={<Navigate to={isWebRuntime() ? '/platform' : '/'} replace />} />
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

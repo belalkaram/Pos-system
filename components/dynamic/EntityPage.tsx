@@ -8,6 +8,7 @@ import { DataTable, type Column } from './DataTable';
 import { EntityForm } from './EntityForm';
 import { useAsync } from './useAsync';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
 import { ApiError } from '../../services/web/apiClient';
 import { dataApi } from '../../services/web/dataApi';
@@ -35,6 +36,7 @@ function display(f: FieldDef, v: unknown, rel?: Options): React.ReactNode {
 
 export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?: string; note?: React.ReactNode }> = ({ entity, title, subtitle, note }) => {
   const { access } = useAuth();
+  const { dir } = useLanguage();
   const { addToast } = useToastStore();
   const r = entity.resource;
   const perms = access?.permissions;
@@ -54,7 +56,7 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
       const target = ENTITIES[f.relation!];
       const labelField = target?.fields.find((x) => x.showInTable && x.type === 'text')?.name ?? 'id';
       try {
-        const res = await dataApi.list<Row>(f.relation!, { limit: 200 });
+        const res = await dataApi.list<Row>(f.relation!, { limit: 1000 });
         out[f.name] = res.data.map((x) => ({ value: x.id, label: String(x[labelField] ?? x.id) }));
       } catch { /* no read access to the target: plain text field */ }
     }
@@ -101,7 +103,7 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
   const sortable = tableFields.filter((f) => f.type !== 'textarea');
 
   return (
-    <div className="space-y-4 p-4 md:p-6" dir="rtl">
+    <div className="space-y-4 p-4 md:p-6" dir={dir}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black text-textPrimary">{title ?? entity.labelAr}</h1>

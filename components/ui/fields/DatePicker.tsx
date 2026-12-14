@@ -3,7 +3,7 @@
 // validation keep working. Gregorian calendar, Latin digits, dd/mm/yyyy display.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguageCode } from '../../../context/LanguageContext';
 import {
   addMonths,
@@ -35,6 +35,9 @@ const LABELS = {
     nextMonth: 'الشهر التالي',
     prevYear: 'السنة السابقة',
     nextYear: 'السنة التالية',
+    selectYear: 'اختر السنة',
+    prevYears: 'السنوات السابقة',
+    nextYears: 'السنوات التالية',
     calendar: 'التقويم',
   },
   en: {
@@ -46,6 +49,9 @@ const LABELS = {
     nextMonth: 'Next month',
     prevYear: 'Previous year',
     nextYear: 'Next year',
+    selectYear: 'Select year',
+    prevYears: 'Previous years',
+    nextYears: 'Next years',
     calendar: 'Calendar',
   },
 } as const;
@@ -113,13 +119,19 @@ export const DateInput = React.forwardRef<HTMLButtonElement, DateInputProps>(fun
   });
   const [view, setView] = useState<MonthYM>({ year: 0, month: 1 });
   const [focusIso, setFocusIso] = useState('');
+  const [showYears, setShowYears] = useState(false);
+  const [yearRangeStart, setYearRangeStart] = useState(() => Math.floor(new Date().getFullYear() / 12) * 12);
   const keyNav = useRef(false);
 
   const emit = (next: string) => onChange?.(syntheticChange<HTMLInputElement>(next, name, rest.id));
 
   const openPanel = () => {
     const base = parseISODate(iso) ?? parseISODate(todayISO());
-    if (base) setView({ year: base.year, month: base.month });
+    if (base) {
+      setView({ year: base.year, month: base.month });
+      setYearRangeStart(Math.floor(base.year / 12) * 12);
+    }
+    setShowYears(false);
     setFocusIso(iso || todayISO());
     keyNav.current = false;
     setOpen(true);
@@ -223,53 +235,104 @@ export const DateInput = React.forwardRef<HTMLButtonElement, DateInputProps>(fun
             onKeyDown={onPanelKeyDown}
             className="p-2 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary"
           >
-            <div className="flex items-center justify-between gap-1 mb-2 px-1">
-              <NavButton icon="prev" rtl={rtl} label={L.prevMonth} onClick={() => setView(addMonths(view, -1))} />
-              <div className="text-sm font-black text-center truncate">
-                {monthName(locale, view.month)} {view.year}
-              </div>
-              <NavButton icon="next" rtl={rtl} label={L.nextMonth} onClick={() => setView(addMonths(view, 1))} />
-            </div>
-
-            <div className="grid grid-cols-7 gap-1 mb-1">
-              {weekdays.map((w) => (
-                <div key={w} className="h-7 flex items-center justify-center text-[11px] font-black text-secondary">
-                  {w}
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7 gap-1">
-              {grid.map((cell) => {
-                const selected = cell.iso === iso;
-                const isToday = cell.iso === today;
-                const blocked = isDateOutOfRange(cell.iso, min, max);
-                const tabbable = cell.iso === (focusIso || iso || today);
-                return (
+            {showYears ? (
+              <>
+                <div className="flex items-center justify-between gap-1 mb-2 px-1">
+                  <NavButton icon="prev" rtl={rtl} label={L.prevYears} onClick={() => setYearRangeStart((y) => y - 12)} />
                   <button
-                    key={cell.iso}
                     type="button"
-                    data-iso={cell.iso}
-                    tabIndex={tabbable ? 0 : -1}
-                    disabled={blocked}
-                    onClick={() => pick(cell.iso)}
-                    onFocus={() => setFocusIso(cell.iso)}
-                    aria-pressed={selected}
-                    aria-label={formatDisplayDate(cell.iso)}
-                    className={[
-                      'h-9 w-9 mx-auto flex items-center justify-center rounded-xl text-xs font-bold tabular-nums transition-colors',
-                      selected ? 'bg-primary text-white shadow-md shadow-primary/30' : 'hover:bg-cardAccent/70',
-                      !selected && !cell.inMonth ? 'text-secondary/40' : '',
-                      !selected && isToday ? 'ring-1 ring-primary/60 text-primary' : '',
-                      blocked ? 'opacity-30 cursor-not-allowed hover:bg-transparent' : '',
-                      'outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-                    ].join(' ')}
+                    onClick={() => setShowYears(false)}
+                    className="px-2.5 py-1 rounded-xl text-sm font-black tabular-nums hover:bg-cardAccent/70 transition-colors"
                   >
-                    {cell.day}
+                    {yearRangeStart} - {yearRangeStart + 11}
                   </button>
-                );
-              })}
-            </div>
+                  <NavButton icon="next" rtl={rtl} label={L.nextYears} onClick={() => setYearRangeStart((y) => y + 12)} />
+                </div>
+                <div className="grid grid-cols-3 gap-2 py-1">
+                  {Array.from({ length: 12 }, (_, i) => yearRangeStart + i).map((y) => {
+                    const isSelectedYear = y === view.year;
+                    const isCurrentYear = y === new Date().getFullYear();
+                    return (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => {
+                          setView((v) => ({ ...v, year: y }));
+                          setShowYears(false);
+                        }}
+                        aria-pressed={isSelectedYear}
+                        className={[
+                          'py-2 px-2 rounded-xl text-xs font-bold tabular-nums transition-colors',
+                          isSelectedYear ? 'bg-primary text-white shadow-md shadow-primary/30' : 'hover:bg-cardAccent/70',
+                          !isSelectedYear && isCurrentYear ? 'ring-1 ring-primary/60 text-primary' : '',
+                        ].join(' ')}
+                      >
+                        {y}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-1 mb-2 px-1">
+                  <NavButton icon="prev" rtl={rtl} label={L.prevMonth} onClick={() => setView(addMonths(view, -1))} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setYearRangeStart(Math.floor(view.year / 12) * 12);
+                      setShowYears(true);
+                    }}
+                    aria-label={L.selectYear}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-sm font-black text-center hover:bg-cardAccent/70 transition-colors truncate"
+                  >
+                    <span className="truncate">{monthName(locale, view.month)} {view.year}</span>
+                    <ChevronDown size={13} className="opacity-60 shrink-0" />
+                  </button>
+                  <NavButton icon="next" rtl={rtl} label={L.nextMonth} onClick={() => setView(addMonths(view, 1))} />
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 mb-1">
+                  {weekdays.map((w) => (
+                    <div key={w} className="h-7 flex items-center justify-center text-[11px] font-black text-secondary">
+                      {w}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {grid.map((cell) => {
+                    const selected = cell.iso === iso;
+                    const isToday = cell.iso === today;
+                    const blocked = isDateOutOfRange(cell.iso, min, max);
+                    const tabbable = cell.iso === (focusIso || iso || today);
+                    return (
+                      <button
+                        key={cell.iso}
+                        type="button"
+                        data-iso={cell.iso}
+                        tabIndex={tabbable ? 0 : -1}
+                        disabled={blocked}
+                        onClick={() => pick(cell.iso)}
+                        onFocus={() => setFocusIso(cell.iso)}
+                        aria-pressed={selected}
+                        aria-label={formatDisplayDate(cell.iso)}
+                        className={[
+                          'h-9 w-9 mx-auto flex items-center justify-center rounded-xl text-xs font-bold tabular-nums transition-colors',
+                          selected ? 'bg-primary text-white shadow-md shadow-primary/30' : 'hover:bg-cardAccent/70',
+                          !selected && !cell.inMonth ? 'text-secondary/40' : '',
+                          !selected && isToday ? 'ring-1 ring-primary/60 text-primary' : '',
+                          blocked ? 'opacity-30 cursor-not-allowed hover:bg-transparent' : '',
+                          'outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+                        ].join(' ')}
+                      >
+                        {cell.day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
 
             <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-cardAccent">
               <button
@@ -325,11 +388,16 @@ export const MonthInput = React.forwardRef<HTMLButtonElement, MonthInputProps>(f
 
   const { open, setOpen, anchorRef, panelRef, style: panelStyle } = usePopover({ width: PANEL_WIDTH, estimatedHeight: 260 });
   const [year, setYear] = useState(new Date().getFullYear());
+  const [showYears, setShowYears] = useState(false);
+  const [yearRangeStart, setYearRangeStart] = useState(() => Math.floor(new Date().getFullYear() / 12) * 12);
 
   const emit = (next: string) => onChange?.(syntheticChange<HTMLInputElement>(next, name, rest.id));
 
   const openPanel = () => {
-    setYear(ym?.year ?? new Date().getFullYear());
+    const targetYear = ym?.year ?? new Date().getFullYear();
+    setYear(targetYear);
+    setYearRangeStart(Math.floor(targetYear / 12) * 12);
+    setShowYears(false);
     setOpen(true);
   };
 
@@ -380,32 +448,85 @@ export const MonthInput = React.forwardRef<HTMLButtonElement, MonthInputProps>(f
             }}
             className="p-2 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary"
           >
-            <div className="flex items-center justify-between gap-1 mb-3 px-1">
-              <NavButton icon="prev" rtl={rtl} label={L.prevYear} onClick={() => setYear(year - 1)} />
-              <div className="text-sm font-black tabular-nums">{year}</div>
-              <NavButton icon="next" rtl={rtl} label={L.nextYear} onClick={() => setYear(year + 1)} />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-                const selected = m === currentIndex;
-                const isNow = year === todayYM.getFullYear() && m === todayYM.getMonth() + 1;
-                return (
+            {showYears ? (
+              <>
+                <div className="flex items-center justify-between gap-1 mb-3 px-1">
+                  <NavButton icon="prev" rtl={rtl} label={L.prevYears} onClick={() => setYearRangeStart((y) => y - 12)} />
                   <button
-                    key={m}
                     type="button"
-                    onClick={() => pick(m)}
-                    aria-pressed={selected}
-                    className={[
-                      'py-2 px-2.5 rounded-[16px] text-xs font-bold truncate transition-colors',
-                      selected ? 'bg-primary text-white shadow-md shadow-primary/30' : 'hover:bg-cardAccent/70',
-                      !selected && isNow ? 'ring-1 ring-primary/60 text-primary' : '',
-                    ].join(' ')}
+                    onClick={() => setShowYears(false)}
+                    className="px-2.5 py-1 rounded-xl text-sm font-black tabular-nums hover:bg-cardAccent/70 transition-colors"
                   >
-                    {monthName(locale, m)}
+                    {yearRangeStart} - {yearRangeStart + 11}
                   </button>
-                );
-              })}
-            </div>
+                  <NavButton icon="next" rtl={rtl} label={L.nextYears} onClick={() => setYearRangeStart((y) => y + 12)} />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {Array.from({ length: 12 }, (_, i) => yearRangeStart + i).map((y) => {
+                    const isSelectedYear = y === year;
+                    const isCurrentYear = y === todayYM.getFullYear();
+                    return (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => {
+                          setYear(y);
+                          setShowYears(false);
+                        }}
+                        aria-pressed={isSelectedYear}
+                        className={[
+                          'py-2 px-2.5 rounded-[16px] text-xs font-bold tabular-nums transition-colors',
+                          isSelectedYear ? 'bg-primary text-white shadow-md shadow-primary/30' : 'hover:bg-cardAccent/70',
+                          !isSelectedYear && isCurrentYear ? 'ring-1 ring-primary/60 text-primary' : '',
+                        ].join(' ')}
+                      >
+                        {y}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-1 mb-3 px-1">
+                  <NavButton icon="prev" rtl={rtl} label={L.prevYear} onClick={() => setYear(year - 1)} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setYearRangeStart(Math.floor(year / 12) * 12);
+                      setShowYears(true);
+                    }}
+                    aria-label={L.selectYear}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-sm font-black tabular-nums hover:bg-cardAccent/70 transition-colors"
+                  >
+                    <span>{year}</span>
+                    <ChevronDown size={13} className="opacity-60 shrink-0" />
+                  </button>
+                  <NavButton icon="next" rtl={rtl} label={L.nextYear} onClick={() => setYear(year + 1)} />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                    const selected = m === currentIndex;
+                    const isNow = year === todayYM.getFullYear() && m === todayYM.getMonth() + 1;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => pick(m)}
+                        aria-pressed={selected}
+                        className={[
+                          'py-2 px-2.5 rounded-[16px] text-xs font-bold truncate transition-colors',
+                          selected ? 'bg-primary text-white shadow-md shadow-primary/30' : 'hover:bg-cardAccent/70',
+                          !selected && isNow ? 'ring-1 ring-primary/60 text-primary' : '',
+                        ].join(' ')}
+                      >
+                        {monthName(locale, m)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
             <div className="flex items-center justify-between mt-3 pt-2 border-t border-cardAccent">
               <button
                 type="button"

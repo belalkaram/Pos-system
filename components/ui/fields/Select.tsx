@@ -4,7 +4,7 @@
 // keyboard support (arrows, Home/End, Enter/Space, Escape, typeahead) and RTL-aware placement.
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import { useLanguageCode } from '../../../context/LanguageContext';
 import {
   collectOptions,
@@ -51,26 +51,43 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
     estimatedHeight: PANEL_ESTIMATED_HEIGHT,
   });
   const [active, setActive] = useState(-1);
+  const [query, setQuery] = useState('');
   const listRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const listId = useId();
-  const emptyText = lang === 'en' ? 'No options' : 'لا توجد خيارات';
+  const searchable = items.length > 8;
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!searchable || !q) return items;
+    return items.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q));
+  }, [items, query, searchable]);
+  const emptyText = items.length === 0
+    ? (lang === 'en' ? 'No options' : 'لا توجد خيارات')
+    : (lang === 'en' ? 'No matching options' : 'لا توجد نتائج مطابقة');
 
   const emit = (next: string) => {
     onChange?.(syntheticChange<HTMLSelectElement>(next, name, rest.id));
   };
 
   const openList = () => {
+    setQuery('');
     setActive(selectedIndex >= 0 ? selectedIndex : firstEnabledIndex(items));
     setOpen(true);
   };
 
   const commit = (index: number) => {
-    const item = items[index];
+    const item = filteredItems[index];
     if (!item || item.disabled) return;
     setOpen(false);
     if (item.value !== current) emit(item.value);
     anchorRef.current?.focus();
   };
+
+  useEffect(() => {
+    if (!open || !searchable) return;
+    const id = requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [open, searchable]);
 
   // keep the active option visible while navigating with the keyboard
   useEffect(() => {
@@ -95,19 +112,19 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setActive((i) => nextEnabledIndex(items, i, 1));
+        setActive((i) => nextEnabledIndex(filteredItems, i, 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
-        setActive((i) => nextEnabledIndex(items, i, -1));
+        setActive((i) => nextEnabledIndex(filteredItems, i, -1));
         break;
       case 'Home':
         e.preventDefault();
-        setActive(firstEnabledIndex(items));
+        setActive(firstEnabledIndex(filteredItems));
         break;
       case 'End':
         e.preventDefault();
-        setActive(lastEnabledIndex(items));
+        setActive(lastEnabledIndex(filteredItems));
         break;
       case 'Enter':
       case ' ':
@@ -123,9 +140,31 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
         break;
       default:
         if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          const idx = findByTypeahead(items, e.key, active);
+          const idx = findByTypeahead(filteredItems, e.key, active);
           if (idx >= 0) setActive(idx);
         }
+    }
+  };
+
+  const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setActive((i) => nextEnabledIndex(filteredItems, i, 1));
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setActive((i) => nextEnabledIndex(filteredItems, i, -1));
+        break;
+      case 'Enter':
+        e.preventDefault();
+        commit(active);
+        break;
+      case 'Escape':
+        e.preventDefault();
+        setOpen(false);
+        anchorRef.current?.focus();
+        break;
     }
   };
 
@@ -172,9 +211,33 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
             onClick={(e) => e.stopPropagation()}
             className="max-h-72 overflow-y-auto overflow-x-hidden p-2 bg-surface border border-cardAccent rounded-2xl shadow-2xl shadow-black/30 text-textPrimary custom-scrollbar"
           >
-            {items.length === 0 && <div className="px-4 py-2.5 text-xs font-bold text-secondary">{emptyText}</div>}
-            {items.map((o, i) => {
-              const isSelected = i === selectedIndex;
+            {searchable && (
+              <div className="sticky top-0 z-10 bg-surface pb-1.5 mb-1 border-b border-cardAccent/70">
+                <div className="relative">
+                  <Search size={13} className="absolute start-2.5 top-1/2 -translate-y-1/2 text-secondary pointer-events-none" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={query}
+                    onChange={(e) => {
+                      const nextQ = e.target.value;
+                      setQuery(nextQ);
+                      const qLower = nextQ.trim().toLowerCase();
+                      const nextList = qLower
+                        ? items.filter((o) => o.label.toLowerCase().includes(qLower) || o.value.toLowerCase().includes(qLower))
+                        : items;
+                      setActive(firstEnabledIndex(nextList));
+                    }}
+                    onKeyDown={onSearchKeyDown}
+                    placeholder={lang === 'en' ? 'Search...' : 'بحث...'}
+                    className="w-full ps-8 pe-2.5 py-1.5 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary outline-none focus:ring-1 focus:ring-primary/50"
+                  />
+                </div>
+              </div>
+            )}
+            {filteredItems.length === 0 && <div className="px-4 py-2.5 text-xs font-bold text-secondary">{emptyText}</div>}
+            {filteredItems.map((o, i) => {
+              const isSelected = o.value === current;
               const isActive = i === active;
               return (
                 <div

@@ -1,10 +1,39 @@
 // خدمة الطباعة الشاملة
 // Print Service - يوفر وظائف طباعة متنوعة لجميع أنواع التقارير والمستندات
 
-import { AppSettings, Order } from '../types';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
+import { AppSettings, Order, Shift } from '../types';
 import { escapeHtml as esc } from '../security/escapeHtml';
 import { presentDocument } from './documentViewer';
 import { lineTotal } from '../services/totals';
+
+function renderQrSvg(qrValue: string, size: number): string {
+  if (!qrValue || !qrValue.trim()) return '';
+  try {
+    return renderToStaticMarkup(React.createElement(QRCodeSVG, { value: qrValue, size, level: 'M' }));
+  } catch {
+    return '';
+  }
+}
+
+function paymentMethodLabel(order: Order): string {
+  const method = order.paymentMethod as string;
+  if (method === 'cash') return 'نقداً';
+  if (method === 'card') return 'بطاقة';
+  if (method === 'credit') return 'آجل';
+  if (method === 'split') {
+    const sp = (order as any).splitPayment as { cash?: number; card?: number } | undefined;
+    const cash = sp?.cash ?? (order as any).cashAmount;
+    const card = sp?.card ?? (order as any).cardAmount;
+    if (cash !== undefined || card !== undefined) {
+      return `نقدي + بطاقة (نقدي: ${Number(cash ?? 0).toFixed(2)} | بطاقة: ${Number(card ?? 0).toFixed(2)})`;
+    }
+    return 'نقدي + بطاقة';
+  }
+  return esc(method || '-');
+}
 
 // أنماط الطباعة المضغوطة (للطباعة في صفحة واحدة)
 const compactPrintStyles = `
@@ -490,7 +519,7 @@ export function printDocument(options: PrintOptions) {
         ` : ''}
         
         <div class="print-footer">
-          <p>${esc(footerNote || 'Smart Gourmet POS System')} © ${new Date().getFullYear()}</p>
+          <p>${esc(footerNote || settings.receiptFooter || settings.restaurantNameAr)} © ${new Date().getFullYear()}</p>
         </div>
       </div>
       
@@ -555,20 +584,30 @@ export function printPurchaseInvoice(options: {
   invoiceNumber: string;
   date: string;
   supplierName: string;
+  supplierVatNumber?: string;
   items: { name: string; quantity: number; price: number; total: number }[];
   totalAmount: number;
+  vat?: number;
+  subtotal?: number;
   paymentMethod: string;
   currency: string;
   settings: AppSettings;
   notes?: string;
 }) {
-  const { invoiceNumber, date, supplierName, items, totalAmount, paymentMethod, currency, settings, notes } = options;
+  const {
+    invoiceNumber, date, supplierName, supplierVatNumber, items, totalAmount,
+    vat, subtotal, paymentMethod, currency, settings, notes,
+  } = options;
+  const inputVat = Number(vat ?? (options as any).purchase?.vat ?? 0);
+  const itemsSum = items.reduce((s, item) => s + Number(item.total || 0), 0);
+  const computedSubtotal = subtotal ?? (inputVat > 0 && totalAmount >= inputVat ? Number((totalAmount - inputVat).toFixed(2)) : itemsSum);
 
   const content = `
-    <div style="display: flex; justify-content: space-between; background: #f5f5f5; padding: 8px; border-radius: 4px; margin-bottom: 8px; font-size: 10px;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; background: #f5f5f5; padding: 8px; border-radius: 4px; margin-bottom: 8px; font-size: 10px;">
       <span><strong>فاتورة:</strong> ${esc(invoiceNumber)}</span>
       <span><strong>التاريخ:</strong> ${esc(date)}</span>
       <span><strong>المورد:</strong> ${esc(supplierName)}</span>
+      ${supplierVatNumber ? `<span><strong>الرقم الضريبي للمورد:</strong> ${esc(supplierVatNumber)}</span>` : ''}
     </div>
     
     <table class="print-table">
@@ -595,8 +634,16 @@ export function printPurchaseInvoice(options: {
     </table>
     
     <div class="print-summary">
+      <div class="print-summary-row">
+        <span>المجموع قبل الضريبة</span>
+        <span>${computedSubtotal.toLocaleString()} ${esc(currency)}</span>
+      </div>
+      <div class="print-summary-row">
+        <span>ضريبة القيمة المضافة (المدخلات)</span>
+        <span>${inputVat.toLocaleString()} ${esc(currency)}</span>
+      </div>
       <div class="print-summary-row print-summary-total">
-        <span>الإجمالي</span>
+        <span>الإجمالي النهائي</span>
         <span>${totalAmount.toLocaleString()} ${esc(currency)}</span>
       </div>
       <div class="print-summary-row">
@@ -671,16 +718,24 @@ export function printTaxInvoiceA4(options: {
   currency: string;
   language: string;
   qrValue: string;
+  customer?: { name?: string; vatNumber?: string; address?: string };
 }) {
-  const { order, settings, currency, language, qrValue } = options;
+  const { order, settings, currency, language, qrValue, customer } = options;
+  const invoiceNo = (order as any).invoiceNumber || order.id;
+  const isTaxInvoice = Boolean(customer?.vatNumber?.trim());
+  const invoiceTitle = isTaxInvoice ? 'فاتورة ضريبية' : 'فاتورة ضريبية مبسطة';
+  const locale = language === 'ar' ? 'ar-SA' : 'en-US';
+  const created = new Date(order.createdAt);
+  const qrSvg = renderQrSvg(qrValue, 110);
+  const footerText = settings.receiptFooter || settings.restaurantNameAr;
 
   const html = `
     <!DOCTYPE html>
-    <html lang="ar" dir="rtl">
+    <html lang="${language === 'en' ? 'en' : 'ar'}" dir="${language === 'en' ? 'ltr' : 'rtl'}">
     <head>
       <meta charset="UTF-8">
-      <title>فاتورة ضريبية #${esc(order.id)}</title>
-      <style>${a4InvoiceStyles}</style>
+      <title>${esc(invoiceTitle)} #${esc(invoiceNo)}</title>
+      <style>${a4InvoiceStyles} .invoice-qr svg { display: inline-block; }</style>
     </head>
     <body>
       <div class="invoice-header">
@@ -691,22 +746,31 @@ export function printTaxInvoiceA4(options: {
           <p>${esc(settings.addressAr)}</p>
           <p>هاتف: ${esc(settings.phone)}</p>
         </div>
-        <div class="invoice-title">فاتورة ضريبية</div>
+        <div class="invoice-title">${esc(invoiceTitle)}</div>
       </div>
       
       <div class="invoice-info">
         <div class="invoice-info-group">
           <h4>معلومات الفاتورة</h4>
-          <p>رقم الفاتورة: #${esc(order.id)}</p>
-          <p>التاريخ: ${new Date(order.createdAt).toLocaleDateString('ar-EG')}</p>
-          <p>الوقت: ${new Date(order.createdAt).toLocaleTimeString('ar-EG')}</p>
+          <p>رقم الفاتورة: #${esc(invoiceNo)}</p>
+          ${invoiceNo !== order.id ? `<p>رقم الطلب: #${esc(order.id)}</p>` : ''}
+          <p>التاريخ: ${created.toLocaleDateString(locale)}</p>
+          <p>الوقت: ${created.toLocaleTimeString(locale)}</p>
         </div>
         <div class="invoice-info-group">
           <h4>معلومات إضافية</h4>
           <p>نوع الخدمة: ${order.type === 'dine-in' ? 'داخل المطعم' : order.type === 'takeaway' ? 'تيك أواي' : 'توصيل'}</p>
-          <p>طريقة الدفع: ${order.paymentMethod === 'cash' ? 'نقداً' : order.paymentMethod === 'card' ? 'بطاقة' : 'آجل'}</p>
+          <p>طريقة الدفع: ${paymentMethodLabel(order)}</p>
           <p>الموظف: ${esc(order.performedBy?.name || 'غير محدد')}</p>
         </div>
+        ${(isTaxInvoice || customer?.name) ? `
+          <div class="invoice-info-group" style="grid-column: 1 / -1; border-top: 1px solid #e5e5e5; padding-top: 10px;">
+            <h4>بيانات المشتري</h4>
+            ${customer?.name ? `<p>الاسم: ${esc(customer.name)}</p>` : ''}
+            ${customer?.vatNumber ? `<p>الرقم الضريبي للمشتري: ${esc(customer.vatNumber)}</p>` : ''}
+            ${customer?.address ? `<p>العنوان: ${esc(customer.address)}</p>` : ''}
+          </div>
+        ` : ''}
       </div>
       
       <table class="invoice-table">
@@ -744,7 +808,7 @@ export function printTaxInvoiceA4(options: {
           </div>
         ` : ''}
         <div class="invoice-total-row">
-          <span>ضريبة القيمة المضافة (${(settings.taxRate * 100)}%):</span>
+          <span>ضريبة القيمة المضافة (${Number((settings.taxRate * 100).toFixed(2))}%):</span>
           <span>${order.tax.toFixed(2)} ${esc(currency)}</span>
         </div>
         ${order.discount > 0 ? `
@@ -760,16 +824,16 @@ export function printTaxInvoiceA4(options: {
       </div>
       
       <div class="invoice-footer">
-        <p style="font-size: 10px; color: #666;">* جميع الأسعار تشمل ضريبة القيمة المضافة</p>
+        ${qrSvg ? `<div class="invoice-qr">${qrSvg}</div>` : ''}
         <div class="invoice-thanks">شكراً لزيارتكم ✨</div>
-        <div class="invoice-powered">Smart Gourmet POS System © ${new Date().getFullYear()}</div>
+        <div class="invoice-powered">${esc(footerText)} © ${new Date().getFullYear()}</div>
       </div>
       
     </body>
     </html>
   `;
 
-  presentDocument(html, `فاتورة ضريبية #${esc(order.id)}`, 'a4');
+  presentDocument(html, `${invoiceTitle} #${esc(invoiceNo)}`, 'a4');
 }
 
 // طباعة فاتورة حرارية (80mm)
@@ -781,14 +845,19 @@ export function printThermalReceipt(options: {
   qrValue: string;
 }) {
   const { order, settings, currency, language, qrValue } = options;
+  const invoiceNo = (order as any).invoiceNumber || order.id;
+  const locale = language === 'ar' ? 'ar-SA' : 'en-US';
+  const created = new Date(order.createdAt);
+  const qrSvg = renderQrSvg(qrValue, 110);
+  const footerText = settings.receiptFooter || settings.restaurantNameAr;
 
   const html = `
     <!DOCTYPE html>
     <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
-      <title>إيصال #${esc(order.id)}</title>
-      <style>${thermalReceiptStyles}</style>
+      <title>إيصال #${esc(invoiceNo)}</title>
+      <style>${thermalReceiptStyles} .receipt-qr svg { display: inline-block; }</style>
     </head>
     <body>
       <div class="receipt">
@@ -802,15 +871,19 @@ export function printThermalReceipt(options: {
         <div class="receipt-info">
           <div class="receipt-info-row">
             <span>رقم الفاتورة:</span>
-            <span style="font-weight: bold; font-size: 12px;">#${esc(order.id)}</span>
+            <span style="font-weight: bold; font-size: 12px;">#${esc(invoiceNo)}</span>
           </div>
           <div class="receipt-info-row">
             <span>التاريخ:</span>
-            <span>${new Date(order.createdAt).toLocaleDateString('ar-EG')}</span>
+            <span>${created.toLocaleDateString(locale)}</span>
           </div>
           <div class="receipt-info-row">
             <span>الوقت:</span>
-            <span>${new Date(order.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
+            <span>${created.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
+          <div class="receipt-info-row">
+            <span>طريقة الدفع:</span>
+            <span>${paymentMethodLabel(order)}</span>
           </div>
           <div class="receipt-info-row">
             <span>الكاشير:</span>
@@ -853,10 +926,12 @@ export function printThermalReceipt(options: {
         <div class="receipt-grand-total">
           ${order.total.toFixed(2)} ${esc(currency)}
         </div>
+
+        ${qrSvg ? `<div class="receipt-qr">${qrSvg}</div>` : ''}
         
         <div class="receipt-footer">
           <p>شكراً لزيارتكم</p>
-          <p>Smart Gourmet POS</p>
+          <p>${esc(footerText)}</p>
         </div>
       </div>
       
@@ -864,7 +939,123 @@ export function printThermalReceipt(options: {
     </html>
   `;
 
-  presentDocument(html, `إيصال #${esc(order.id)}`, 'thermal');
+  presentDocument(html, `إيصال #${esc(invoiceNo)}`, 'thermal');
+}
+
+// طباعة تقرير إغلاق الوردية (80mm Z-Report)
+export function printShiftZReport(options: {
+  shift: Shift;
+  settings: AppSettings;
+  currency: string;
+  language: string;
+}) {
+  const { shift, settings, currency, language } = options;
+  const locale = language === 'ar' ? 'ar-SA' : 'en-US';
+  const expectedCash = shift.expectedBalance ?? (
+    (shift.startBalance ?? 0) +
+    (shift.cashSales ?? 0) +
+    (shift.cashReceipts ?? 0) -
+    (shift.cashRefunds ?? 0) -
+    (shift.cashExpenses ?? 0)
+  );
+  const actualCounted = shift.endBalance;
+  const variance = shift.variance ?? (actualCounted !== undefined ? actualCounted - expectedCash : undefined);
+  const footerText = settings.receiptFooter || settings.restaurantNameAr;
+
+  const html = `
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+      <meta charset="UTF-8">
+      <title>تقرير إغلاق الوردية #${esc(shift.id)}</title>
+      <style>${thermalReceiptStyles}</style>
+    </head>
+    <body>
+      <div class="receipt">
+        <div class="receipt-header">
+          <h1>${esc(settings.restaurantNameAr)}</h1>
+          <p>${esc(settings.branchNameAr)}</p>
+          <p style="font-weight: bold; font-size: 11px; margin-top: 3px;">تقرير إغلاق الوردية (Z-Report)</p>
+        </div>
+
+        <div class="receipt-info">
+          <div class="receipt-info-row">
+            <span>رقم الوردية:</span>
+            <span>#${esc(shift.id)}</span>
+          </div>
+          <div class="receipt-info-row">
+            <span>الكاشير:</span>
+            <span>${esc(shift.userName)}</span>
+          </div>
+          <div class="receipt-info-row">
+            <span>وقت الفتح:</span>
+            <span>${new Date(shift.startTime).toLocaleString(locale)}</span>
+          </div>
+          <div class="receipt-info-row">
+            <span>وقت الإغلاق:</span>
+            <span>${shift.endTime ? new Date(shift.endTime).toLocaleString(locale) : 'مفتوحة'}</span>
+          </div>
+        </div>
+
+        <div class="receipt-totals">
+          <div class="receipt-total-row">
+            <span>العهدة الافتتاحية:</span>
+            <span>${(shift.startBalance ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row">
+            <span>مبيعات نقدية:</span>
+            <span>${(shift.cashSales ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row">
+            <span>مبيعات بطاقة:</span>
+            <span>${(shift.cardSales ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row">
+            <span>مبيعات آجلة:</span>
+            <span>${(shift.creditSales ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row" style="font-weight: bold; border-top: 1px dashed #000; padding-top: 3px;">
+            <span>إجمالي المبيعات:</span>
+            <span>${(shift.totalSales ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row">
+            <span>مرتجعات نقدية:</span>
+            <span>-${(shift.cashRefunds ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row">
+            <span>مقبوضات نقدية:</span>
+            <span>+${(shift.cashReceipts ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row">
+            <span>مصروفات نقدية:</span>
+            <span>-${(shift.cashExpenses ?? 0).toFixed(2)} ${esc(currency)}</span>
+          </div>
+        </div>
+
+        <div class="receipt-totals" style="border-top: 1px dashed #000; padding-top: 5px;">
+          <div class="receipt-total-row" style="font-weight: bold;">
+            <span>النقد المتوقع:</span>
+            <span>${expectedCash.toFixed(2)} ${esc(currency)}</span>
+          </div>
+          <div class="receipt-total-row">
+            <span>النقد المعدود فعلياً:</span>
+            <span>${actualCounted !== undefined ? `${actualCounted.toFixed(2)} ${esc(currency)}` : '-'}</span>
+          </div>
+          <div class="receipt-total-row" style="font-weight: bold;">
+            <span>الفرق (العجز / الزيادة):</span>
+            <span>${variance !== undefined ? `${variance.toFixed(2)} ${esc(currency)}` : '-'}</span>
+          </div>
+        </div>
+
+        <div class="receipt-footer">
+          <p>${esc(footerText)}</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  presentDocument(html, `تقرير وردية #${esc(shift.id)}`, 'thermal');
 }
 
 // طباعة تقرير مخزون
@@ -1025,17 +1216,81 @@ export function printAccountStatement(options: {
   });
 }
 
-// تحويل الأرقام إلى كلمات عربية
-function numberToArabicWords(num: number): string {
-  const ones = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
-  const tens = ['', 'عشر', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+// تحويل الأرقام إلى كلمات عربية (تفقيط يدعم المئات والآلاف والملايين والهللات)
+function chunkToArabic(n: number): string {
+  const ones = [
+    '', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة',
+    'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر',
+  ];
+  const tens = ['', 'عشرة', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
   const hundreds = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
 
-  if (num === 0) return 'صفر';
-  if (num < 10) return ones[num];
-  if (num < 100) return ones[num % 10] + (num % 10 ? ' و' : '') + tens[Math.floor(num / 10)];
-  if (num < 1000) return hundreds[Math.floor(num / 100)] + (num % 100 ? ' و' + numberToArabicWords(num % 100) : '');
-  if (num < 10000) return ones[Math.floor(num / 1000)] + ' آلاف' + (num % 1000 ? ' و' + numberToArabicWords(num % 1000) : '');
+  const parts: string[] = [];
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  if (h > 0) parts.push(hundreds[h]);
+  if (rem > 0) {
+    if (rem < 20) {
+      parts.push(ones[rem]);
+    } else {
+      const u = rem % 10;
+      const t = Math.floor(rem / 10);
+      if (u > 0) parts.push(`${ones[u]} و${tens[t]}`);
+      else parts.push(tens[t]);
+    }
+  }
+  return parts.join(' و');
+}
 
-  return num.toLocaleString('ar-EG');
+function integerToArabicWords(whole: number): string {
+  if (whole === 0) return 'صفر';
+  const parts: string[] = [];
+
+  const millions = Math.floor(whole / 1_000_000);
+  const thousands = Math.floor((whole % 1_000_000) / 1_000);
+  const rest = whole % 1_000;
+
+  if (millions > 0) {
+    if (millions === 1) parts.push('مليون');
+    else if (millions === 2) parts.push('مليونان');
+    else if (millions <= 10) parts.push(`${chunkToArabic(millions)} ملايين`);
+    else parts.push(`${chunkToArabic(millions)} مليوناً`);
+  }
+
+  if (thousands > 0) {
+    if (thousands === 1) parts.push('ألف');
+    else if (thousands === 2) parts.push('ألفان');
+    else if (thousands <= 10) parts.push(`${chunkToArabic(thousands)} آلاف`);
+    else parts.push(`${chunkToArabic(thousands)} ألفاً`);
+  }
+
+  if (rest > 0) {
+    parts.push(chunkToArabic(rest));
+  }
+
+  return parts.join(' و');
+}
+
+function numberToArabicWords(num: number): string {
+  if (!Number.isFinite(num)) return 'صفر';
+  const negative = num < 0;
+  const abs = Math.abs(num);
+  let whole = Math.floor(abs);
+  let halalas = Math.round((abs - whole) * 100);
+  if (halalas >= 100) {
+    whole += 1;
+    halalas = 0;
+  }
+
+  const wholeWords = integerToArabicWords(whole);
+  let result = wholeWords;
+  if (halalas > 0) {
+    const halalaWords =
+      halalas === 1 ? 'هللة واحدة' :
+      halalas === 2 ? 'هللتان' :
+      halalas <= 10 ? `${chunkToArabic(halalas)} هللات` :
+      `${chunkToArabic(halalas)} هللة`;
+    result = whole > 0 ? `${wholeWords} و${halalaWords}` : halalaWords;
+  }
+  return negative && (whole > 0 || halalas > 0) ? `سالب ${result}` : result;
 }

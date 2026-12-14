@@ -4,6 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { generateZatcaBase64 } from '../utils/zatca';
 import { Order, AppSettings } from '../types';
 import { lineTotal } from '../services/totals';
+import { isValidSaudiVat } from '../services/zatca/vat';
 
 interface ReceiptTemplateProps {
   order: Order;
@@ -14,13 +15,16 @@ interface ReceiptTemplateProps {
 }
 
 export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, settings, currency, language, t }) => {
-    const qrValue = generateZatcaBase64(
-        settings.restaurantNameAr,
-        settings.taxId,
-        order.createdAt,
-        order.total.toString(),
-        order.tax.toString()
-    );
+    const vatValid = isValidSaudiVat(settings.taxId);
+    const qrValue = vatValid
+        ? generateZatcaBase64(
+            settings.restaurantNameAr,
+            settings.taxId,
+            order.createdAt,
+            order.total.toString(),
+            order.tax.toString()
+        )
+        : '';
 
     return (
         <div className="receipt-template font-sans !text-black bg-white text-right p-4 w-full max-w-[400px] mx-auto border border-gray-100" dir="rtl">
@@ -78,7 +82,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
             <div className="space-y-1.5 text-sm mb-6 border-t-2 border-dashed border-black pt-4">
                 {order.discount > 0 && <div className="flex justify-between"><span className="!text-gray-600 text-xs">الخصم{order.promotions?.length ? ` (${order.promotions.map((p) => p.name).join('، ')})` : ''}:</span><span className="!text-black">-{order.discount.toFixed(2)}</span></div>}
                 <div className="flex justify-between font-bold"><span className="!text-gray-600 text-xs">المجموع قبل الضريبة:</span><span className="!text-black">{order.subtotal.toFixed(2)}</span></div>
-                {order.serviceCharge > 0 && <div className="flex justify-between"><span className="!text-gray-600 text-xs">رسوم الخدمة (12%):</span><span className="!text-black">{order.serviceCharge.toFixed(2)}</span></div>}
+                {order.serviceCharge > 0 && <div className="flex justify-between"><span className="!text-gray-600 text-xs">{`رسوم الخدمة (${Math.round((settings.serviceRate || 0) * 100)}%):`}</span><span className="!text-black">{order.serviceCharge.toFixed(2)}</span></div>}
                 <div className="flex justify-between font-bold"><span className="!text-gray-600 text-xs">ضريبة القيمة المضافة (شاملة):</span><span className="!text-black">{order.tax.toFixed(2)}</span></div>
                 
                 <div className="flex justify-between text-lg font-black pt-3 border-t-2 border-black mt-2">
@@ -90,7 +94,13 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
 
             {/* QR Code Section */}
             <div className="flex justify-center mb-6">
-                <QRCodeCanvas value={qrValue} size={110} level="M" includeMargin={false} />
+                {vatValid ? (
+                    <QRCodeCanvas value={qrValue} size={110} level="M" includeMargin={false} />
+                ) : (
+                    <p className="text-xs text-center text-red-600 font-bold border border-red-200 bg-red-50 px-3 py-2 rounded">
+                        تنبيه: الرقم الضريبي غير صالح أو غير مضبوط — تعذّر إنشاء رمز ZATCA QR
+                    </p>
+                )}
             </div>
             
             {/* Footer */}

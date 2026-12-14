@@ -33,7 +33,7 @@ export const WebSessionGate: React.FC<{ children: React.ReactNode }> = ({ childr
         </>
       ) : (
         <>
-          <p className="text-white font-black text-lg">تعذر تحميل بيانات المتجر</p>
+          <p className="text-textPrimary font-black text-lg">تعذر تحميل بيانات المتجر</p>
           <p className="text-sm">تحقق من الاتصال بالإنترنت ثم أعد المحاولة.</p>
           <button type="button" onClick={() => setAttempt((a) => a + 1)} className="bg-primary text-background px-6 py-2 rounded-xl font-black">
             إعادة المحاولة

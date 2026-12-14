@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, HelpCircle, MessageSquare, X } from 'lucide-react';
 import { useDialogStore } from '../../store/dialogStore';
+import { useLanguage } from '../../context/LanguageContext';
 
 export const DialogContainer: React.FC = () => {
   const { current, closeCurrent } = useDialogStore();
+  const { dir } = useLanguage();
   const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -48,7 +50,7 @@ export const DialogContainer: React.FC = () => {
   return (
     <div
       className="fixed inset-0 z-[290] flex items-center justify-center p-4 font-cairo animate-in fade-in duration-150"
-      dir="rtl"
+      dir={dir}
       role="dialog"
       aria-modal="true"
     >
@@ -101,6 +103,7 @@ export const DialogContainer: React.FC = () => {
         <div className="p-5 flex items-center justify-end gap-2.5">
           <button
             type="button"
+            autoFocus={isDanger}
             onClick={cancel}
             className="px-5 py-2.5 rounded-xl border border-cardAccent bg-background/60 text-secondary hover:text-textPrimary font-black text-xs transition-colors"
           >
@@ -108,7 +111,7 @@ export const DialogContainer: React.FC = () => {
           </button>
           <button
             type="submit"
-            autoFocus={current.kind === 'confirm'}
+            autoFocus={current.kind === 'confirm' && !isDanger}
             className={`px-5 py-2.5 rounded-xl font-black text-xs transition-all active:scale-95 ${
               isDanger
                 ? 'bg-red-500 text-white hover:bg-red-600'

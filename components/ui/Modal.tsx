@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { XCircle } from 'lucide-react';
 
 interface ModalContextType {
@@ -8,20 +8,44 @@ interface ModalContextType {
 
 const ModalContext = createContext<ModalContextType | undefined>(undefined);
 
+const SIZE_CLASSES = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
+} as const;
+
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
+  size?: keyof typeof SIZE_CLASSES;
   children?: React.ReactNode;
 }
 
-export const Modal = ({ isOpen, onClose, children }: ModalProps) => {
+export const Modal = ({ isOpen, onClose, size = 'md', children }: ModalProps) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
     <ModalContext.Provider value={{ onClose }}>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200"
+        role="dialog"
+        aria-modal="true"
+      >
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-        <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-md max-h-[calc(100dvh-2rem)] shadow-2xl relative z-10 overflow-hidden flex flex-col animate-in zoom-in duration-300">
+        <div className={`bg-surface rounded-3xl border border-cardAccent w-full ${SIZE_CLASSES[size]} max-h-[calc(100dvh-2rem)] shadow-2xl relative z-10 overflow-hidden flex flex-col animate-in zoom-in duration-300`}>
           {children}
         </div>
       </div>
