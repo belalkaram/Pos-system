@@ -2,7 +2,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
-import { canAccessPath } from '../security/routeGuard';
+import { usePermissions } from '../security/usePermissions';
 import { cashTender, pressCashKey, sanitizeCash } from '../services/cashTender';
 import { useDocumentViewer } from '../utils/documentViewer';
 import '../features/pos/pos.css';
@@ -14,23 +14,27 @@ import { useToastStore } from '../store/toastStore';
 import { useCartCalculation } from '../features/pos/hooks/useCartCalculation';
 import { Button, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
-import { CartItem, MenuItem, Order, ProductVariant, ProductAddon } from '../types';
+import { CartItem, InventoryItem, MenuItem, Order, ProductVariant, ProductAddon } from '../types';
 import { ReceiptTemplate } from '../components/ReceiptTemplate';
 import {
     Plus, Minus, CreditCard, Banknote, ShoppingBag,
     Printer, Utensils, Bike, LayoutGrid, CheckCircle2,
     Settings2, Trash2, PauseCircle, PlayCircle, MessageSquare,
-    Coins, DoorOpen, FileText, Menu as MenuIcon, X, Sun, Moon, LogOut,
+    Coins, DoorOpen, DoorClosed, FileText, Menu as MenuIcon, X, Sun, Moon, LogOut,
     LayoutDashboard, History, ChefHat, Receipt, BarChart3, Delete,
-    Coffee, CupSoda, Pizza, Sandwich, CakeSlice, Salad, Beef, ScanBarcode
+    Coffee, CupSoda, Pizza, Sandwich, CakeSlice, Salad, Beef, ScanBarcode, Globe
 } from 'lucide-react';
 import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
-import { repriceCart, customerDiscountAmount, PricingContext } from '../services/pricing';
+import { repriceCart, effectiveBasePrice, customerDiscountAmount, PricingContext } from '../services/pricing';
 import { lineTotal } from '../services/totals';
 import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
 import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
-import { fromMinor, toMinor } from '../services/money';
+import { fromMinor, round2, toMinor } from '../services/money';
+import type { SaleOrder } from '../services/business';
+import { isWebRuntime } from '../services/web/runtime';
+import { dataApi } from '../services/web/dataApi';
+import { localToday } from '../services/pos/promotions';
 import { Select } from '../components/ui/fields';
 import { confirmDialog } from '../store/dialogStore';
 import {
@@ -59,7 +63,7 @@ const MENU_LINKS = [
     { path: '/pos/reports', label: 'التقارير', icon: BarChart3 },
 ];
 
-const KEYPAD = ['1', '2', '3', 'exact', '4', '5', '6', '50', '7', '8', '9', '100', '.', '0', 'back', '500'];
+const KEYPAD = ['1', '2', '3', 'exact', '10', '4', '5', '6', 'C', '20', '7', '8', '9', '50', '100', '.', '0', 'back', '200', '500'];
 
 // Palette for categories
 const CATEGORY_COLORS = [
@@ -76,9 +80,11 @@ const CATEGORY_COLORS = [
 ];
 
 const POS: React.FC = () => {
-    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, flushNow, customers } = useData();
-    const { t, language } = useLanguage();
-    const { user, userRole, logout } = useAuth();
+    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, closeShift, flushNow, customers, orders, treasury, inventory } = useData();
+    const { t, language, setLanguage } = useLanguage();
+    const { user, userRole, logout, tenant } = useAuth();
+    const perms = usePermissions();
+    const isRetailMode = tenant?.posMode === 'retail' || !perms.canAccessPath('/pos/tables');
     const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
     const documentOpen = useDocumentViewer(v => !!v.doc);
@@ -86,12 +92,12 @@ const POS: React.FC = () => {
 
     const {
         cart, addToCart, removeFromCart, updateQuantity,
-        clearCart, holdOrder, heldOrders, resumeOrder, updateItemNote
+        clearCart, holdOrder, heldOrders, deleteHeldOrder, resumeOrder, updateItemNote
     } = useCartStore();
 
     const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
     const [mobileView, setMobileView] = useState<'items' | 'cart'>('items');
-    const [orderType, setOrderType] = useState<Order['type']>('takeaway');
+    const [orderType, setOrderType] = useState<Order['type']>(isRetailMode ? 'takeaway' : 'takeaway');
     const [cashReceived, setCashReceived] = useState<string>('');
     const [cashIsPreset, setCashIsPreset] = useState(false); // a quick button filled the amount: next digit replaces it
     const [showMenu, setShowMenu] = useState(false);
@@ -106,6 +112,8 @@ const POS: React.FC = () => {
 
     const [showShiftModal, setShowShiftModal] = useState(!activeShift && userRole === 'cashier');
     const [shiftStartBalance, setShiftStartBalance] = useState<number>(0);
+    const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
+    const [closeShiftBalance, setCloseShiftBalance] = useState<string>('');
 
     const [noteModal, setNoteModal] = useState<{ show: boolean, index?: number, value: string }>({ show: false, value: '' });
     const [selectionModal, setSelectionModal] = useState<{ show: boolean, product?: MenuItem }>({ show: false });
@@ -117,9 +125,20 @@ const POS: React.FC = () => {
     const scanDetector = useRef(createScanDetector());
     const [showHeldModal, setShowHeldModal] = useState(false);
     const [lastOrder, setLastOrder] = useState<Order | null>(null);
+    const [showSplitModal, setShowSplitModal] = useState(false);
+    const [splitCashInput, setSplitCashInput] = useState('');
+    const [editingQtyIdx, setEditingQtyIdx] = useState<number | null>(null);
+    const [editingQtyVal, setEditingQtyVal] = useState('');
+    const [expiredItemIds, setExpiredItemIds] = useState<Set<string>>(() => new Set());
 
     const [customerId, setCustomerId] = useState<string>('');
     const [priceListId, setPriceListId] = useState<string>('');
+    const [salesRepId, setSalesRepId] = useState<string>('');
+    const salesAgents = useMemo(
+        () => readList<{ id: string; name: string; isActive?: boolean }>('sales_agents_list').filter(a => a.isActive !== false),
+        []
+    );
+    const selectedAgent = useMemo(() => salesAgents.find(a => a.id === salesRepId), [salesAgents, salesRepId]);
     const pricingCtx = useMemo<PricingContext>(() => ({
         customerId: customerId || undefined,
         priceListId: priceListId || undefined,
@@ -128,9 +147,10 @@ const POS: React.FC = () => {
         customerDiscounts: readList('customer_discounts'),
     }), [customerId, priceListId, cart]);
     const pricedCart = useMemo(() => repriceCart(cart, pricingCtx), [cart, pricingCtx]);
-    const selectedTable = orderType === 'dine-in' ? tables.find(tb => tb.id === selectedTableId) : undefined;
+    const selectedTable = !isRetailMode && orderType === 'dine-in' ? tables.find(tb => tb.id === selectedTableId) : undefined;
     const tabOpen = hasTab(selectedTable);
-    const onTable = useMemo(() => (tabOpen ? tabLines(selectedTable) : []), [tabOpen, selectedTable]);
+    const rawOnTable = useMemo(() => (tabOpen ? tabLines(selectedTable) : []), [tabOpen, selectedTable]);
+    const onTable = useMemo(() => repriceCart(rawOnTable, pricingCtx), [rawOnTable, pricingCtx]);
     // what this payment settles: the table's open bill (if any) plus what is in the cart now
     const billLines = useMemo(() => (tabOpen ? mergeLines([...onTable, ...pricedCart]) : pricedCart), [tabOpen, onTable, pricedCart]);
     const itemsGross = billLines.reduce((n, i) => n + lineTotal(i.totalItemPrice, i.quantity), 0);
@@ -152,19 +172,38 @@ const POS: React.FC = () => {
         return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
     };
 
-    // The ref always holds the latest handler, so F1/F4 never act on stale order type, table or customer.
+    // The ref always holds the latest handler, so F1/F2/F3/F4/Enter/Escape never act on stale state.
     const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {});
     shortcuts.current = (e: KeyboardEvent) => {
-        if (e.key !== 'F1' && e.key !== 'F4') return;
+        if (e.repeat || documentOpen) return;
+        if (showSuccessModal) {
+            if (e.key === 'Enter' || e.key === 'Escape') {
+                e.preventDefault();
+                resetPOS();
+            }
+            return;
+        }
+        if (e.key !== 'F1' && e.key !== 'F2' && e.key !== 'F3' && e.key !== 'F4') return;
         e.preventDefault();
-        if (e.repeat || documentOpen || showMenu || showHeldModal || showShiftModal || showSuccessModal || noteModal.show || selectionModal.show) return;
-        if (!activeShift && userRole !== 'admin') return;
-        if (e.key === 'F1') finalizeOrder('cash'); else handleHold();
+        if (showMenu || showHeldModal || showShiftModal || showCloseShiftModal || showSplitModal || tableModal !== null || noteModal.show || selectionModal.show) return;
+        if (e.key === 'F4') { handleHold(); return; }
+        if (!activeShift) { addToast('يجب فتح وردية قبل إتمام الدفع', 'warning'); setShowShiftModal(true); return; }
+        if (e.key === 'F1') finalizeOrder('cash');
+        else if (e.key === 'F2') finalizeOrder('card');
+        else if (e.key === 'F3') {
+            if (!customerId) { addToast('اختر العميل أولاً للبيع الآجل', 'error'); return; }
+            finalizeOrder('credit');
+        }
     };
+    const isItemExpired = (itemId: string) => expiredItemIds.has(itemId) || expiredItemIds.has(`FG-${itemId}`);
     const handleScan = (code: string) => {
         const r = resolveScan(code, menuItems, settings.scaleBarcode ?? DEFAULT_SCALE_CONFIG);
         if (r.ok === false) { addToast((r as { message: string }).message, 'error'); return false; }
         const { item, quantity, source } = r as { item: MenuItem; quantity: number; source: string };
+        if (isItemExpired(item.id)) {
+            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" يحتوي على دفعة منتهية الصلاحية ولا يمكن بيعه` : `Blocked: "${item.nameEn}" has an expired batch`, 'error');
+            return false;
+        }
         if (source !== 'scale' && (item.variants.length > 0 || item.addons.length > 0)) { handleProductClick(item); return true; }
         addToCart(item, null, [], quantity);
         if (source === 'scale') addToast(`${language === 'ar' ? item.nameAr : item.nameEn}: ${quantity.toFixed(3)} كغ`, 'success');
@@ -191,13 +230,74 @@ const POS: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        if (isRetailMode && orderType === 'dine-in') setOrderType('takeaway');
+    }, [isRetailMode, orderType]);
+
+    useEffect(() => {
+        if (!isWebRuntime()) return;
+        let cancelled = false;
+        dataApi.list<Record<string, any>>('batches', { limit: 500 })
+            .then((res) => {
+                if (cancelled || !Array.isArray(res?.data)) return;
+                const today = localToday();
+                const expired = new Set<string>();
+                for (const b of res.data) {
+                    const exp = String(b.expiresOn || b.expiresAt || '').slice(0, 10);
+                    if (Number(b.quantity) > 0 && exp && exp < today && b.itemId) {
+                        expired.add(String(b.itemId));
+                    }
+                }
+                setExpiredItemIds(expired);
+            })
+            .catch(() => { /* offline or API unavailable */ });
+        return () => { cancelled = true; };
+    }, []);
+
+    useEffect(() => {
         const preSelected = localStorage.getItem('selectedTableId');
         if (preSelected) {
-            setSelectedTableId(preSelected);
-            setOrderType('dine-in');
+            if (!isRetailMode) {
+                setSelectedTableId(preSelected);
+                setOrderType('dine-in');
+            }
             localStorage.removeItem('selectedTableId');
         }
-    }, []);
+    }, [isRetailMode]);
+
+    const activeExpectedBalance = useMemo(() => {
+        if (!activeShift) return 0;
+        const shiftOrders = (orders as SaleOrder[]).filter(o => o.shiftId === activeShift.id);
+        let cashSalesM = 0;
+        let cashRefundsM = 0;
+        for (const o of shiftOrders) {
+            if (o.paymentMethod === 'cash') {
+                cashSalesM += toMinor(o.total);
+                cashRefundsM += toMinor(o.status === 'cancelled' ? o.total : (o.refunded?.total ?? 0));
+            } else if (o.paymentMethod === 'split' && o.splitPayment) {
+                cashSalesM += toMinor(o.splitPayment.cash);
+                const refTotalM = toMinor(o.status === 'cancelled' ? o.total : (o.refunded?.total ?? 0));
+                if (refTotalM > 0) {
+                    const fromTx = treasury
+                        .filter(t => t.referenceId === o.id && t.id.startsWith('TX-R-') && t.id.endsWith('-C'))
+                        .reduce((s, t) => s + toMinor(t.amount), 0);
+                    const cashRefM = fromTx > 0
+                        ? Math.min(refTotalM, fromTx)
+                        : (toMinor(o.total) > 0 ? Math.min(refTotalM, Math.round((refTotalM * toMinor(o.splitPayment.cash)) / toMinor(o.total))) : 0);
+                    cashRefundsM += cashRefM;
+                }
+            }
+        }
+        const shiftCashTx = treasury.filter(t =>
+            t.shiftId === activeShift.id
+            && !t.id.startsWith('TX-S-')
+            && !t.id.startsWith('TX-R-')
+            && !t.id.startsWith('VAR-')
+            && t.paymentMethod !== 'bank'
+        );
+        const cashReceipts = fromMinor(shiftCashTx.filter(t => t.type === 'income').reduce((s, t) => s + toMinor(t.amount), 0));
+        const cashExpenses = fromMinor(shiftCashTx.filter(t => t.type === 'expense').reduce((s, t) => s + toMinor(t.amount), 0));
+        return fromMinor(toMinor(activeShift.startBalance) + cashSalesM - cashRefundsM + toMinor(cashReceipts) - toMinor(cashExpenses));
+    }, [activeShift, orders, treasury]);
 
     const handleOpenShift = () => {
         if (shiftStartBalance < 0) {
@@ -206,10 +306,32 @@ const POS: React.FC = () => {
         }
         openShift(user || 'guest', user || 'المستخدم', shiftStartBalance);
         setShowShiftModal(false);
+        addToast('تم فتح الوردية بنجاح', 'success');
+    };
+
+    const handleCloseShift = () => {
+        if (!activeShift) return;
+        if (closeShiftBalance.trim() === '') {
+            addToast('أدخل الرصيد الفعلي في الدرج أولاً', 'error');
+            return;
+        }
+        const val = round2(Number(closeShiftBalance));
+        if (!Number.isFinite(val) || val < 0) {
+            addToast('أدخل الرصيد الفعلي بشكل صحيح', 'error');
+            return;
+        }
+        closeShift(val);
+        setShowCloseShiftModal(false);
+        setCloseShiftBalance('');
+        addToast('تم إغلاق الوردية بنجاح', 'success');
     };
 
     const handleProductClick = (item: MenuItem) => {
         if (!item.available) return;
+        if (isItemExpired(item.id)) {
+            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" يحتوي على دفعة منتهية الصلاحية ولا يمكن بيعه` : `Blocked: "${item.nameEn}" has an expired batch`, 'error');
+            return;
+        }
         if (item.variants.length > 0 || item.addons.length > 0) {
             // regular size (no surcharge) first; a 0-priced size stands for it when the menu defines one
             setSelectedVar(item.variants.find(v => !v.price) ?? null);
@@ -227,18 +349,71 @@ const POS: React.FC = () => {
         }
     };
 
+    const currentCartMeta = () => ({
+        customerId: customerId || undefined,
+        priceListId: priceListId || undefined,
+        salesRepId: salesRepId || undefined,
+        orderType,
+        tableId: selectedTableId || undefined,
+        total,
+        customerName: customers.find(c => c.id === customerId)?.name,
+    });
+
     const handleHold = () => {
         if (cart.length === 0) return;
-        holdOrder();
+        holdOrder(currentCartMeta());
+        setCustomerId('');
+        setPriceListId('');
+        setSalesRepId('');
+        setSelectedTableId(null);
+        setCashReceived('');
         addToast('تم تعليق الطلب', 'info');
+    };
+
+    const handleResumeHeldOrder = (held: typeof heldOrders[number]) => {
+        resumeOrder(held.id, { autoHoldCurrent: true, currentMeta: currentCartMeta() });
+        setCustomerId(held.customerId ?? '');
+        setPriceListId(held.priceListId ?? '');
+        setSalesRepId(held.salesRepId ?? '');
+        if (held.orderType && (!isRetailMode || held.orderType !== 'dine-in')) {
+            setOrderType(held.orderType);
+        }
+        setSelectedTableId(!isRetailMode && held.tableId ? held.tableId : null);
+        setCashReceived('');
+        setShowHeldModal(false);
     };
 
     const tableError = (r: { ok: boolean }) => { addToast(TAB_ERRORS[(r as { error?: string }).error ?? ''] ?? 'تعذر تنفيذ العملية', 'error'); };
 
+    const unpriceLine = (l: CartItem): CartItem => {
+        const orig = round2(l.basePrice + (l.selectedVariant?.price ?? 0) + (l.selectedAddons ?? []).reduce((s, a) => s + a.price, 0));
+        return orig === l.totalItemPrice ? l : { ...l, totalItemPrice: orig };
+    };
+
+    const kitchenMatchKey = (l: CartItem) =>
+        [l.id, l.selectedVariant?.id ?? '', (l.selectedAddons ?? []).map(a => a.id).sort().join(','), (l.notes ?? '').trim()].join('|');
+
+    const splitShareDiscount = (pickedLines: CartItem[]) => {
+        const pickedGrossMinor = pickedLines.reduce((n, i) => n + toMinor(lineTotal(i.totalItemPrice, i.quantity)), 0);
+        const totalGrossMinor = toMinor(itemsGross);
+        const orderDiscMinor = toMinor(orderDiscount);
+        if (totalGrossMinor <= 0 || orderDiscMinor <= 0 || pickedGrossMinor <= 0) {
+            return { discount: 0, promotions: [] as { promotionId: string; name: string; amount: number }[] };
+        }
+        const splitDiscMinor = pickedGrossMinor >= totalGrossMinor
+            ? orderDiscMinor
+            : Math.min(pickedGrossMinor, Math.round((orderDiscMinor * pickedGrossMinor) / totalGrossMinor));
+        const ratio = splitDiscMinor / orderDiscMinor;
+        const promotions = promo.applied
+            .map(a => ({ ...a, amount: pickedGrossMinor >= totalGrossMinor ? a.amount : round2(a.amount * ratio) }))
+            .filter(a => a.amount > 0);
+        return { discount: fromMinor(splitDiscMinor), promotions };
+    };
+
     /** Send the cart to the selected table's open bill (and to the kitchen) without payment. */
     const sendCartToTable = () => {
-        if (!selectedTable || pricedCart.length === 0) return;
-        const r = sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`);
+        if (!selectedTable || cart.length === 0) return;
+        const r = sendToTable(selectedTable, cart, new Date().toISOString(), `b${Date.now()}`);
         if (r.ok === false) { tableError(r); return; }
         updateTable(r.value);
         clearCart(); setMobileView('items');
@@ -252,21 +427,29 @@ const POS: React.FC = () => {
     };
 
     /** Pay the picked part of the table's bill as its own invoice; the rest stays on the table. */
-    const paySplit = (method: 'cash' | 'card') => {
+    const paySplit = (method: 'cash' | 'card' | 'credit') => {
         if (!selectedTable || saleDone.current) return;
-        if (!activeShift && userRole !== 'admin') { setShowShiftModal(true); return; }
+        if (!activeShift) { addToast('يجب فتح وردية قبل إتمام الدفع', 'warning'); setShowShiftModal(true); return; }
+        if (method === 'credit' && !customerId) { addToast('اختر العميل أولاً للبيع الآجل', 'error'); return; }
         const picked = takeLines(billLines, splitPicks);
         if (picked.ok === false) { tableError(picked); return; }
-        const base = pricedCart.length ? sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
+        const base = cart.length ? sendToTable(selectedTable, cart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
         if (base.ok === false) { tableError(base); return; }
-        const after = removeFromTab(base.value, picked.value.taken);
+        const unpricedTaken = picked.value.taken.map(unpriceLine);
+        const firstAttempt = removeFromTab(base.value, unpricedTaken);
+        const after = firstAttempt.ok ? firstAttempt : removeFromTab(base.value, picked.value.taken);
         if (after.ok === false) { tableError(after); return; }
-        const t = billTotals(picked.value.taken, settings, true);
+        const share = splitShareDiscount(picked.value.taken);
+        const t = billTotals(picked.value.taken, settings, true, share.discount);
         const order: Order = {
-            id: nextOrderNumber.toString(), items: picked.value.taken, subtotal: t.subtotal, discount: 0, serviceCharge: t.serviceCharge,
+            id: nextOrderNumber.toString(), items: picked.value.taken, subtotal: t.subtotal, discount: share.discount,
+            promotions: share.promotions.length ? share.promotions : undefined,
+            customerId: customerId || undefined,
+            serviceCharge: t.serviceCharge,
             tax: t.tax, total: t.total, paymentMethod: method, amountReceived: t.total, changeAmount: 0, type: 'dine-in',
             tableId: selectedTable.id, status: 'completed', createdAt: new Date().toISOString(),
             performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' },
+            ...(salesRepId ? { salesRepId, salesRepName: selectedAgent?.name } : {}),
         };
         const res = addOrder(order, { tableAfter: after.value });
         if (res && !res.ok) { addToast(res.message || 'تعذر إتمام البيع', 'error'); return; }
@@ -282,7 +465,7 @@ const POS: React.FC = () => {
         const other = tables.find(tb => tb.id === otherId);
         if (!selectedTable || !other) return;
         // the cart goes on the bill first so nothing is lost
-        const base = pricedCart.length ? sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
+        const base = cart.length ? sendToTable(selectedTable, cart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
         if (base.ok === false) { tableError(base); return; }
         const r = mergeTabs(base.value, other);
         if (r.ok === false) { tableError(r); return; }
@@ -302,11 +485,16 @@ const POS: React.FC = () => {
     };
 
     const finalizeOrder = async (method: 'cash' | 'card' | 'credit') => {
-        if (!activeShift && userRole !== 'admin') {
+        if (!activeShift) {
+            addToast('يجب فتح وردية قبل إتمام الدفع', 'warning');
             setShowShiftModal(true);
             return;
         }
         if (billLines.length === 0 || saleDone.current) return;
+        if (method === 'cash' && tender.shortfall > 0) {
+            addToast(`المبلغ المستلم أقل من الإجمالي (ناقص ${tender.shortfall.toFixed(2)})`, 'error');
+            return;
+        }
         if (method === 'credit' && !customerId) {
             addToast('اختر العميل أولاً للبيع الآجل', 'error');
             return;
@@ -319,18 +507,36 @@ const POS: React.FC = () => {
         // paying a table's open bill: its rounds were already sent to the kitchen, so the invoice is complete
         // and the table is freed; unsent cart lines are part of the bill too.
         let tableAfter: typeof selectedTable;
-        let kitchenBusy = false; // rounds not yet served stay on the kitchen screen as this paid invoice
+        let kitchenBusy = false; // rounds not yet ready/served stay on the kitchen screen as this paid invoice
+        let orderItems: CartItem[] = [...billLines];
         if (tabOpen && selectedTable) {
-            const sent = pricedCart.length ? sendToTable(selectedTable, pricedCart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
+            const sent = cart.length ? sendToTable(selectedTable, cart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
             if (sent.ok === false) { addToast(TAB_ERRORS[(sent as { error: string }).error] ?? 'تعذر الدفع', 'error'); return; }
-            kitchenBusy = pendingBatches(sent.value).length > 0;
+            const unservedBatches = pendingBatches(sent.value);
+            kitchenBusy = unservedBatches.length > 0;
             if (kitchenBusy && !(await confirmDialog('بعض أصناف الطاولة لم تُجهَّز في المطبخ بعد. إغلاق الحساب الآن؟', { title: 'إغلاق حساب الطاولة' }))) return;
+            if (kitchenBusy) {
+                const unservedQty = new Map<string, number>();
+                for (const b of unservedBatches) {
+                    for (const l of b.lines) {
+                        const k = kitchenMatchKey(l);
+                        unservedQty.set(k, Math.round(((unservedQty.get(k) ?? 0) + l.quantity) * 1000) / 1000);
+                    }
+                }
+                orderItems = billLines.map(l => {
+                    const k = kitchenMatchKey(l);
+                    const avail = unservedQty.get(k) ?? 0;
+                    const take = Math.min(l.quantity, avail);
+                    unservedQty.set(k, Math.max(0, Math.round((avail - take) * 1000) / 1000));
+                    return Object.assign({}, l, { kitchenQty: take });
+                });
+            }
             tableAfter = freeTable(sent.value);
         }
 
         const order: Order = {
             id: nextOrderNumber.toString(),
-            items: [...billLines],
+            items: orderItems,
             subtotal,
             discount: orderDiscount,
             promotions: promo.applied.length ? promo.applied : undefined,
@@ -345,7 +551,8 @@ const POS: React.FC = () => {
             tableId: selectedTableId || undefined,
             status: tableAfter && !kitchenBusy ? 'completed' : 'pending',
             createdAt: new Date().toISOString(),
-            performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' }
+            performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' },
+            ...(salesRepId ? { salesRepId, salesRepName: selectedAgent?.name } : {}),
         };
 
         const result = addOrder(order, tableAfter ? { tableAfter } : undefined);
@@ -369,7 +576,7 @@ const POS: React.FC = () => {
         setCashReceived('');
         // after a split payment the rest of the bill is still on the table: stay on it
         setSelectedTableId(id => (id && hasTab(tables.find(tb => tb.id === id)) ? id : null));
-        setCustomerId(''); setPriceListId('');
+        setCustomerId(''); setPriceListId(''); setSalesRepId('');
         setShowSuccessModal(false);
     };
 
@@ -384,7 +591,8 @@ const POS: React.FC = () => {
         );
 
         if (type === 'a4') {
-            printTaxInvoiceA4({ order, settings, currency, language, qrValue });
+            const cust = customers.find(c => c.id === order.customerId);
+            printTaxInvoiceA4({ order, settings, currency, language, qrValue, customer: cust ? { name: cust.name, vatNumber: cust.vatNumber, address: cust.address } : undefined });
         } else {
             printThermalReceipt({ order, settings, currency, language, qrValue });
         }
@@ -453,12 +661,18 @@ const POS: React.FC = () => {
                             onKeyDown={(e) => { if (e.key === 'Escape') setScanText(''); }} />
                     </form>
                     <button className={`pos-pill ${isCompactView ? 'is-on' : ''}`} aria-label="عرض مصغر" aria-pressed={isCompactView} onClick={() => setIsCompactView(!isCompactView)}><LayoutGrid size={18} /></button>
+                    <button className="pos-pill" aria-label={language === 'ar' ? 'التبديل للإنجليزية' : 'Switch to Arabic'} onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}><Globe size={16} /> {language === 'ar' ? 'EN' : 'AR'}</button>
                     <button className="pos-pill" aria-label="تغيير المظهر" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
                     <button className="pos-pill" onClick={() => setShowHeldModal(true)}>
                         <PauseCircle size={18} /> المعلقة
                         {heldOrders.length > 0 && <span className="pos-badge">{heldOrders.length}</span>}
                     </button>
-                    {canAccessPath(userRole, '/') && <button className="pos-pill" onClick={() => navigate('/')}><X size={18} /> خروج</button>}
+                    {!activeShift ? (
+                        <button className="pos-pill is-on" onClick={() => setShowShiftModal(true)}><DoorOpen size={18} /> فتح وردية</button>
+                    ) : (
+                        <button className="pos-pill" onClick={() => { setCloseShiftBalance(''); setShowCloseShiftModal(true); }}><DoorClosed size={18} /> الوردية</button>
+                    )}
+                    {perms.canAccessPath('/') && <button className="pos-pill" onClick={() => navigate('/')}><X size={18} /> خروج</button>}
                 </header>
 
                 <div className="pos-scroll">
@@ -472,6 +686,7 @@ const POS: React.FC = () => {
                                 const label = `${category?.nameAr} ${category?.nameEn}`;
                                 const Icon = CATEGORY_ICONS.find(([re]) => re.test(label))?.[1] || Utensils;
                                 const color = getCategoryColor(item.categoryId);
+                                const tilePrice = effectiveBasePrice(item.id, item.basePrice, pricingCtx);
                                 return (
                                     <button key={item.id} disabled={!item.available} onClick={() => handleProductClick(item)}
                                         className={`pos-tile pos-glass ${count > 0 ? 'is-picked' : ''}`}>
@@ -479,7 +694,7 @@ const POS: React.FC = () => {
                                             ? <img src={item.image} alt="" className="pos-dot" />
                                             : <span className="pos-dot" style={{ backgroundColor: color }}><Icon size={30} /></span>}
                                         <span className="pos-name">{language === 'ar' ? item.nameAr : item.nameEn}</span>
-                                        <span className="pos-price">{item.basePrice} {currency}</span>
+                                        <span className="pos-price">{tilePrice} {currency}</span>
                                         {count > 0 && <span className="pos-count">{count}</span>}
                                     </button>
                                 );
@@ -505,7 +720,7 @@ const POS: React.FC = () => {
                 <div className="pos-row">
                     <div className="pos-seg">
                         {[
-                            { id: 'dine-in', icon: Utensils, label: t('dine-in') },
+                            ...(isRetailMode ? [] : [{ id: 'dine-in', icon: Utensils, label: t('dine-in') }]),
                             { id: 'takeaway', icon: ShoppingBag, label: t('takeaway') },
                             { id: 'delivery', icon: Bike, label: t('delivery') }
                         ].map(type => (
@@ -515,7 +730,7 @@ const POS: React.FC = () => {
                 </div>
 
                 <div className="pos-row">
-                    {orderType === 'dine-in' && (
+                    {!isRetailMode && orderType === 'dine-in' && (
                         <Select aria-label="الطاولة" className="pos-field" value={selectedTableId || ''} onChange={e => setSelectedTableId(e.target.value)}>
                             <option value="">اختر الطاولة</option>
                             {tables.map(table => (
@@ -535,7 +750,14 @@ const POS: React.FC = () => {
                     </Select>
                 </div>
 
-                {orderType === 'dine-in' && selectedTable && (
+                <div className="pos-row">
+                    <Select aria-label="مندوب المبيعات" className="pos-field" value={salesRepId} onChange={e => setSalesRepId(e.target.value)}>
+                        <option value="">بدون مندوب</option>
+                        {salesAgents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    </Select>
+                </div>
+
+                {!isRetailMode && orderType === 'dine-in' && selectedTable && (
                     <div className="pos-row pos-table-actions">
                         <button className="pos-pill" disabled={pricedCart.length === 0} onClick={sendCartToTable}><Send size={15} /> إرسال للمطبخ</button>
                         <button className="pos-pill" disabled={billLines.length === 0} onClick={openSplit}><SplitSquareHorizontal size={15} /> تقسيم</button>
@@ -545,7 +767,7 @@ const POS: React.FC = () => {
                 )}
 
                 <div className="pos-lines custom-scrollbar">
-                    {tabOpen && (
+                    {!isRetailMode && tabOpen && (
                         <div className="pos-on-table">
                             <p className="pos-on-table-title">على {selectedTable?.name} (مُرسل للمطبخ)</p>
                             {onTable.map((l, i) => (
@@ -603,7 +825,7 @@ const POS: React.FC = () => {
                 </div>
 
                 <div className="pos-row">
-                    <button className="pos-pay cash" disabled={billLines.length === 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> نقدي F1</button>
+                    <button className="pos-pay cash" disabled={billLines.length === 0 || tender.shortfall > 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> نقدي F1</button>
                     <button className="pos-pay card" disabled={billLines.length === 0} onClick={() => finalizeOrder('card')}><CreditCard size={18} /> بطاقة</button>
                     <button className="pos-pay credit" disabled={billLines.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> آجل</button>
                 </div>
@@ -615,7 +837,7 @@ const POS: React.FC = () => {
                     <Modal.Header title="القائمة" />
                     <Modal.Body>
                         <div className="grid grid-cols-2 gap-2">
-                            {MENU_LINKS.filter(l => canAccessPath(userRole, l.path)).map(l => (
+                            {MENU_LINKS.filter(l => perms.canAccessPath(l.path) && !(isRetailMode && (l.path === '/pos/tables' || l.path === '/pos/kitchen'))).map(l => (
                                 <button key={l.path} onClick={() => navigate(l.path)} className="flex items-center gap-2 bg-background border border-cardAccent rounded-xl px-4 py-3 text-sm font-black">
                                     <l.icon size={18} className="text-primary" /> {l.label}
                                 </button>
@@ -631,7 +853,9 @@ const POS: React.FC = () => {
             {/* --- Standard Modals --- */}
 
             {/* Product Selection Modal */}
-            {selectionModal.show && selectionModal.product && (
+            {selectionModal.show && selectionModal.product && (() => {
+                const selBase = effectiveBasePrice(selectionModal.product.id, selectionModal.product.basePrice, pricingCtx);
+                return (
                 <Modal isOpen={selectionModal.show} onClose={() => setSelectionModal({ show: false })}>
                     <Modal.Header title="تخصيص الصنف" subtitle={language === 'ar' ? selectionModal.product.nameAr : selectionModal.product.nameEn} />
                     <Modal.Body>
@@ -646,7 +870,7 @@ const POS: React.FC = () => {
                                                 className={`p-3 rounded-xl border-2 text-right transition-all ${selectedVar === null ? 'border-primary bg-primary/5 text-textPrimary font-black' : 'border-cardAccent text-secondary'}`}
                                             >
                                                 <p className="text-sm">عادي</p>
-                                                <p className="text-xs opacity-60 mt-0.5">{selectionModal.product.basePrice.toFixed(2)} {currency}</p>
+                                                <p className="text-xs opacity-60 mt-0.5">{selBase.toFixed(2)} {currency}</p>
                                             </button>
                                         )}
                                         {selectionModal.product.variants.map(v => (
@@ -656,7 +880,7 @@ const POS: React.FC = () => {
                                                 className={`p-3 rounded-xl border-2 text-right transition-all ${selectedVar?.id === v.id ? 'border-primary bg-primary/5 text-textPrimary font-black' : 'border-cardAccent text-secondary'}`}
                                             >
                                                 <p className="text-sm">{v.nameAr}</p>
-                                                <p className="text-xs opacity-60 mt-0.5">{(selectionModal.product!.basePrice + (v.price || 0)).toFixed(2)} {currency}{v.price ? ` (+${v.price})` : ''}</p>
+                                                <p className="text-xs opacity-60 mt-0.5">{(selBase + (v.price || 0)).toFixed(2)} {currency}{v.price ? ` (+${v.price})` : ''}</p>
                                             </button>
                                         ))}
                                     </div>
@@ -687,11 +911,12 @@ const POS: React.FC = () => {
                     </Modal.Body>
                     <Modal.Footer>
                         <Button fullWidth size="lg" onClick={handleConfirmSelection}>
-                            تأكيد الإضافة · {(selectionModal.product.basePrice + (selectedVar?.price || 0) + selectedAds.reduce((n, a) => n + a.price, 0)).toFixed(2)} {currency}
+                            تأكيد الإضافة · {(selBase + (selectedVar?.price || 0) + selectedAds.reduce((n, a) => n + a.price, 0)).toFixed(2)} {currency}
                         </Button>
                     </Modal.Footer>
                 </Modal>
-            )}
+                );
+            })()}
 
             {/* Item Note Modal */}
             {noteModal.show && (
@@ -736,25 +961,33 @@ const POS: React.FC = () => {
                     <Modal.Header title={`تقسيم حساب ${selectedTable.name}`} subtitle="حدد ما يدفعه هذا الشخص الآن؛ الباقي يبقى على الطاولة" />
                     <Modal.Body>
                         <div className="space-y-2">
-                            {billLines.map((l, i) => (
+                            {billLines.map((l, i) => {
+                                const step = l.isWeighted ? 0.1 : 1;
+                                const pickedQty = splitPicks[i] ?? 0;
+                                return (
                                 <div key={i} className="flex items-center gap-2 bg-background border border-cardAccent rounded-xl px-3 py-2">
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-black truncate">{language === 'ar' ? l.nameAr : l.nameEn}{l.selectedVariant ? ` · ${l.selectedVariant.nameAr}` : ''}</p>
                                         <p className="text-xs text-secondary font-bold">{l.quantity} × {l.totalItemPrice.toFixed(2)}</p>
                                     </div>
-                                    <button className="pos-round" aria-label="إنقاص" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? Math.max(0, v - 1) : v)))}><Minus size={14} /></button>
-                                    <span className="w-8 text-center font-black">{splitPicks[i] ?? 0}</span>
-                                    <button className="pos-round" aria-label="زيادة" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? Math.min(l.quantity, v + 1) : v)))}><Plus size={14} /></button>
+                                    <button className="pos-round" aria-label="إنقاص" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? Math.max(0, Math.round((v - step) * 1000) / 1000) : v)))}><Minus size={14} /></button>
+                                    <span className="w-10 text-center font-black">{Number(pickedQty.toFixed(3))}</span>
+                                    <button className="pos-round" aria-label="زيادة" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? Math.min(l.quantity, Math.round((v + step) * 1000) / 1000) : v)))}><Plus size={14} /></button>
                                     <button className="text-xs font-black text-primary px-2" onClick={() => setSplitPicks(p => p.map((v, j) => (j === i ? l.quantity : v)))}>الكل</button>
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                         {(() => {
                             const picked = takeLines(billLines, splitPicks);
-                            const part = picked.ok ? billTotals(picked.value.taken, settings, true).total : 0;
+                            const partShare = picked.ok ? splitShareDiscount(picked.value.taken) : { discount: 0, promotions: [] };
+                            const part = picked.ok ? billTotals(picked.value.taken, settings, true, partShare.discount).total : 0;
                             return (
                                 <div className="mt-4 space-y-2">
                                     <div className="flex justify-between font-black"><span>المحدد للدفع</span><span>{part.toFixed(2)} {currency}</span></div>
+                                    {partShare.discount > 0 && (
+                                        <div className="flex justify-between text-xs font-bold text-accentGreen"><span>شامل حصة الخصم</span><span>-{partShare.discount.toFixed(2)} {currency}</span></div>
+                                    )}
                                     <div className="flex items-center justify-between gap-2 text-xs font-bold text-secondary bg-background border border-cardAccent rounded-xl px-3 py-2">
                                         <span>تقسيم بالتساوي على</span>
                                         <input aria-label="عدد الأشخاص" placeholder="2" inputMode="numeric" className="w-12 text-center bg-surface rounded-lg py-1 text-textPrimary font-black"
@@ -766,9 +999,10 @@ const POS: React.FC = () => {
                         })()}
                     </Modal.Body>
                     <Modal.Footer>
-                        <div className="grid grid-cols-2 gap-2 w-full">
+                        <div className="grid grid-cols-3 gap-2 w-full">
                             <Button fullWidth onClick={() => paySplit('cash')}><Coins size={16} /> دفع نقدي</Button>
                             <Button fullWidth variant="secondary" onClick={() => paySplit('card')}><CreditCard size={16} /> دفع بطاقة</Button>
+                            <Button fullWidth variant="outline" disabled={!customerId} onClick={() => paySplit('credit')}><Banknote size={16} /> آجل</Button>
                         </div>
                     </Modal.Footer>
                 </Modal>
@@ -811,14 +1045,14 @@ const POS: React.FC = () => {
                         <div className="grid grid-cols-3 gap-2">
                             <button
                                 onClick={() => handlePrintOrder(lastOrder, 'thermal')}
-                                className="flex flex-col items-center justify-center py-2.5 bg-primary text-background rounded-2xl font-black text-xs"
+                                className="flex flex-col items-center justify-center py-2.5 bg-primary text-white rounded-2xl font-black text-xs"
                             >
                                 <Printer size={18} />
                                 <span className="mt-1">حراري</span>
                             </button>
                             <button
                                 onClick={() => handlePrintOrder(lastOrder, 'a4')}
-                                className="flex flex-col items-center justify-center py-2.5 bg-accentBlue text-background rounded-2xl font-black text-xs"
+                                className="flex flex-col items-center justify-center py-2.5 bg-accentBlue text-white rounded-2xl font-black text-xs"
                             >
                                 <FileText size={18} />
                                 <span className="mt-1">A4</span>
@@ -834,16 +1068,49 @@ const POS: React.FC = () => {
 
             {/* Shift Modal */}
             {showShiftModal && (
-                <Modal isOpen={showShiftModal} onClose={() => { if (activeShift) setShowShiftModal(false); }}>
+                <Modal isOpen={showShiftModal} onClose={() => { if (activeShift || userRole !== 'cashier') setShowShiftModal(false); }}>
                     <Modal.Header title="بدء الوردية" />
                     <Modal.Body>
                         <div className="space-y-4">
                             <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">عهدة البداية</label>
-                            <input type="number" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
+                            <input type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
                         </div>
                     </Modal.Body>
                     <Modal.Footer>
-                        <Button fullWidth onClick={handleOpenShift}>تأكيد البدء</Button>
+                        <div className="flex gap-2 w-full">
+                            {userRole !== 'cashier' && <Button variant="outline" onClick={() => setShowShiftModal(false)}>إلغاء</Button>}
+                            <Button fullWidth onClick={handleOpenShift}>تأكيد البدء</Button>
+                        </div>
+                    </Modal.Footer>
+                </Modal>
+            )}
+
+            {/* Close Shift Modal */}
+            {showCloseShiftModal && activeShift && (
+                <Modal isOpen={showCloseShiftModal} onClose={() => setShowCloseShiftModal(false)}>
+                    <Modal.Header title="إغلاق الوردية" subtitle={`المستخدم: ${activeShift.userName}`} />
+                    <Modal.Body>
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-center bg-background/60 p-3 rounded-xl border border-cardAccent text-sm font-black">
+                                <span className="text-secondary">الرصيد المتوقع بالدرج</span>
+                                <span className="text-primary">{activeExpectedBalance.toLocaleString()} {currency}</span>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">الرصيد الفعلي بالدرج</label>
+                                <input type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={closeShiftBalance} onChange={e => setCloseShiftBalance(e.target.value)} />
+                            </div>
+                            {perms.canAccessPath('/pos/shifts') && (
+                                <button type="button" onClick={() => { setShowCloseShiftModal(false); navigate('/pos/shifts'); }} className="w-full py-2 text-xs font-black text-primary hover:underline">
+                                    عرض تفاصيل وسجل الورديات
+                                </button>
+                            )}
+                        </div>
+                    </Modal.Body>
+                    <Modal.Footer>
+                        <div className="grid grid-cols-2 gap-2 w-full">
+                            <Button variant="outline" onClick={() => setShowCloseShiftModal(false)}>إلغاء</Button>
+                            <Button variant="danger" onClick={handleCloseShift}>تأكيد الإغلاق</Button>
+                        </div>
                     </Modal.Footer>
                 </Modal>
             )}

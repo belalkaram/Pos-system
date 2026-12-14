@@ -207,7 +207,7 @@ const CustomerPricing: React.FC = () => {
                         ) : (
                             filteredPrices.map(price => {
                                 const diff = price.customPrice - price.standardPrice;
-                                const diffPercent = ((diff / price.standardPrice) * 100).toFixed(1);
+                                const diffPercent = price.standardPrice > 0 ? ((diff / price.standardPrice) * 100).toFixed(1) : null;
                                 return (
                                     <tr key={price.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
                                         <td className="p-3">
@@ -223,7 +223,7 @@ const CustomerPricing: React.FC = () => {
                                         <td className="p-3"><span className="font-black text-primary">{price.customPrice.toLocaleString()} {currency}</span></td>
                                         <td className="p-3 text-center">
                                             <span className={`px-2 py-1 rounded-lg text-xs font-black ${diff < 0 ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
-                                                {diff > 0 ? '+' : ''}{diffPercent}%
+                                                {diffPercent !== null ? `${diff > 0 ? '+' : ''}${diffPercent}%` : '—'}
                                             </span>
                                         </td>
                                         <td className="p-3 text-center">

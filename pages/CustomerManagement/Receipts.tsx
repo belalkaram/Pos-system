@@ -6,11 +6,12 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
     Receipt, Search, DollarSign, User, Calendar,
-    XCircle, Plus, FileText, TrendingUp, Printer
+    XCircle, Plus, TrendingUp, Printer, AlertTriangle
 } from 'lucide-react';
 import { Customer, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
+import { confirmDialog } from '../../store/dialogStore';
 import { Select, DateInput } from '../../components/ui/fields';
 
 const CustomerReceipts: React.FC = () => {
@@ -24,7 +25,8 @@ const CustomerReceipts: React.FC = () => {
     const [formData, setFormData] = useState({
         amount: 0,
         description: '',
-        date: new Date().toISOString().split('T')[0]
+        date: new Date().toISOString().split('T')[0],
+        paymentMethod: 'cash' as 'cash' | 'bank'
     });
 
     // فلترة سندات القبض من العملاء
@@ -52,23 +54,37 @@ const CustomerReceipts: React.FC = () => {
     }, [customerReceipts]);
 
     // تسجيل سند قبض
-    const handleAddReceipt = () => {
+    const handleAddReceipt = async () => {
         if (!selectedCustomer || formData.amount <= 0) {
             showAlert(language === 'ar' ? 'يرجى اختيار العميل وإدخال المبلغ' : 'Please select customer and enter amount');
             return;
         }
 
+        if (formData.amount > selectedCustomer.balance) {
+            const proceed = await confirmDialog(
+                language === 'ar'
+                    ? `المبلغ المدخل (${formData.amount.toLocaleString()}) يتجاوز رصيد العميل المستحق (${selectedCustomer.balance.toLocaleString()}). هل تريد المتابعة؟`
+                    : `Entered amount (${formData.amount.toLocaleString()}) exceeds customer's balance due (${selectedCustomer.balance.toLocaleString()}). Continue?`
+            );
+            if (!proceed) return;
+        }
+
         // balance + ledger are updated by addTransaction (settlement of a customer/supplier)
-        // إضافة سند القبض في الخزينة
-        addTransaction({
+        const res = addTransaction({
             id: Date.now().toString(),
             type: 'income',
             category: 'debt_payment',
+            paymentMethod: formData.paymentMethod,
             amount: formData.amount,
             date: formData.date,
             description: formData.description || `سند قبض من ${selectedCustomer.name}`,
             referenceId: selectedCustomer.id
         });
+
+        if (!res.ok) {
+            showAlert(res.message || (language === 'ar' ? 'تعذر تسجيل سند القبض' : 'Could not record receipt'));
+            return;
+        }
 
         closeModal();
     };
@@ -76,7 +92,7 @@ const CustomerReceipts: React.FC = () => {
     const closeModal = () => {
         setShowModal(false);
         setSelectedCustomer(null);
-        setFormData({ amount: 0, description: '', date: new Date().toISOString().split('T')[0] });
+        setFormData({ amount: 0, description: '', date: new Date().toISOString().split('T')[0], paymentMethod: 'cash' });
     };
 
     // البحث عن اسم العميل من المعاملة
@@ -101,6 +117,8 @@ const CustomerReceipts: React.FC = () => {
             settings
         });
     };
+
+    const exceedsBalance = selectedCustomer !== null && formData.amount > selectedCustomer.balance;
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
@@ -312,6 +330,30 @@ const CustomerReceipts: React.FC = () => {
                                     onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })}
                                     placeholder="0"
                                 />
+                                {exceedsBalance && (
+                                    <p className="text-xs font-bold text-yellow-500 flex items-center gap-1.5 mt-1">
+                                        <AlertTriangle size={14} />
+                                        {language === 'ar'
+                                            ? 'تنبيه: المبلغ يتجاوز الرصيد المستحق على العميل'
+                                            : 'Warning: Amount exceeds customer balance due'}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* طريقة التحصيل */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+                                    {language === 'ar' ? 'طريقة التحصيل' : 'Payment Method'}
+                                </label>
+                                <Select
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                    value={formData.paymentMethod}
+                                    placeholder={language === 'ar' ? 'اختر طريقة التحصيل...' : 'Select payment method...'}
+                                    onChange={e => setFormData({ ...formData, paymentMethod: e.target.value as 'cash' | 'bank' })}
+                                >
+                                    <option value="cash">{language === 'ar' ? 'نقداً' : 'Cash'}</option>
+                                    <option value="bank">{language === 'ar' ? 'تحويل بنكي' : 'Bank Transfer'}</option>
+                                </Select>
                             </div>
 
                             {/* التاريخ */}

@@ -78,13 +78,13 @@ const Presentation: React.FC = () => {
 
         {/* Left Side: Content */}
         <div className="space-y-4 animate-in fade-in slide-in-from-right duration-700">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 rounded-xl border border-white/10">
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-surface rounded-xl border border-cardAccent">
             <Zap size={14} className="text-primary" />
             <span className="text-xs font-black uppercase tracking-widest text-secondary">System Overview</span>
           </div>
 
           <div className="space-y-4">
-            <h1 className="text-3xl md:text-7xl font-black text-white leading-tight">
+            <h1 className="text-3xl md:text-7xl font-black text-textPrimary leading-tight">
               {currentSlide.title}
             </h1>
             <h2 className={`text-xl md:text-xl font-black bg-gradient-to-l ${currentSlide.color} bg-clip-text text-transparent`}>
@@ -97,27 +97,27 @@ const Presentation: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {currentSlide.features.map((feature, idx) => (
-              <div key={idx} className="flex items-center gap-3 bg-surface p-4 rounded-2xl border border-white/5 group hover:border-primary/30 transition-all">
+              <div key={idx} className="flex items-center gap-3 bg-surface p-4 rounded-2xl border border-cardAccent group hover:border-primary/30 transition-all">
                 <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${currentSlide.color} flex items-center justify-center text-white shrink-0 shadow-lg`}>
                   <ShieldCheck size={18} />
                 </div>
-                <span className="text-sm font-bold text-white/90">{feature}</span>
+                <span className="text-sm font-bold text-textPrimary">{feature}</span>
               </div>
             ))}
           </div>
 
           <div className="flex items-center gap-3 pt-8">
             <div className="flex gap-3">
-              <button onClick={prevSlide} className="p-4 bg-surface rounded-2xl border border-white/5 text-white hover:bg-primary hover:text-background transition-all">
+              <button onClick={prevSlide} className="p-4 bg-surface rounded-2xl border border-cardAccent text-textPrimary hover:bg-primary hover:text-background transition-all">
                 <ChevronRight size={24} />
               </button>
-              <button onClick={nextSlide} className="p-4 bg-surface rounded-2xl border border-white/5 text-white hover:bg-primary hover:text-background transition-all">
+              <button onClick={nextSlide} className="p-4 bg-surface rounded-2xl border border-cardAccent text-textPrimary hover:bg-primary hover:text-background transition-all">
                 <ChevronLeft size={24} />
               </button>
             </div>
             <div className="flex gap-2">
               {slides.map((_, idx) => (
-                <div key={idx} className={`h-1.5 rounded-full transition-all duration-500 ${idx === activeSlide ? 'w-8 bg-primary' : 'w-2 bg-white/10'}`} />
+                <div key={idx} className={`h-1.5 rounded-full transition-all duration-500 ${idx === activeSlide ? 'w-8 bg-primary' : 'w-2 bg-cardAccent'}`} />
               ))}
             </div>
           </div>
@@ -127,17 +127,19 @@ const Presentation: React.FC = () => {
         <div className="hidden lg:flex justify-center items-center animate-in zoom-in fade-in duration-1000">
           <div className="relative w-full aspect-square max-w-md">
             <div className={`absolute inset-0 bg-gradient-to-br ${currentSlide.color} rounded-3xl opacity-20 blur-[80px] animate-pulse`} />
-            <div className="relative bg-surface rounded-3xl border border-white/10 p-4 sm:p-6 shadow-2xl flex items-center justify-center">
-              <currentSlide.icon size={200} className={`text-transparent bg-gradient-to-br ${currentSlide.color} bg-clip-text opacity-80`} />
+            <div className="relative bg-surface rounded-3xl border border-cardAccent p-6 sm:p-10 shadow-2xl flex items-center justify-center">
+              <div className={`w-64 h-64 rounded-3xl bg-gradient-to-br ${currentSlide.color} flex items-center justify-center shadow-2xl`}>
+                <currentSlide.icon size={140} className="text-white drop-shadow-lg" />
+              </div>
 
               {/* Floating icons */}
-              <div className="absolute top-10 left-10 p-4 bg-background/80 rounded-2xl border border-white/10 shadow-xl animate-bounce" style={{ animationDuration: '3s' }}>
+              <div className="absolute top-10 left-10 p-4 bg-background/80 rounded-2xl border border-cardAccent shadow-xl animate-bounce" style={{ animationDuration: '3s' }}>
                 <Code2 className="text-primary" size={24} />
               </div>
-              <div className="absolute bottom-10 right-10 p-4 bg-background/80 rounded-2xl border border-white/10 shadow-xl animate-bounce" style={{ animationDuration: '4s' }}>
+              <div className="absolute bottom-10 right-10 p-4 bg-background/80 rounded-2xl border border-cardAccent shadow-xl animate-bounce" style={{ animationDuration: '4s' }}>
                 <Database className="text-accentBlue" size={24} />
               </div>
-              <div className="absolute top-1/2 -right-8 p-4 bg-background/80 rounded-2xl border border-white/10 shadow-xl animate-pulse">
+              <div className="absolute top-1/2 -right-8 p-4 bg-background/80 rounded-2xl border border-cardAccent shadow-xl animate-pulse">
                 <Globe className="text-accentGreen" size={24} />
               </div>
             </div>
@@ -147,21 +149,21 @@ const Presentation: React.FC = () => {
       </div>
 
       {/* Developer Credits Footer */}
-      <div className="w-full bg-surface/50 border-t border-white/5 py-8 mt-auto backdrop-blur-md">
+      <div className="w-full bg-surface/50 border-t border-cardAccent py-8 mt-auto backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center text-background font-black text-xl shadow-lg glow-primary">
               B
             </div>
             <div>
-              <h3 className="text-white font-black text-lg">Developed by <a href="https://belalkaram.dev" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Eng. Belal Karam</a></h3>
+              <h3 className="text-textPrimary font-black text-lg">Developed by <a href="https://belalkaram.dev" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Eng. Belal Karam</a></h3>
               <p className="text-secondary text-xs font-bold uppercase tracking-widest">Lead Software Architect</p>
             </div>
           </div>
 
-          <div className="flex gap-4 opacity-50">
-            <div className="flex items-center gap-2 text-white font-bold text-xs"><Layers size={14} /> v2.5.0</div>
-            <div className="flex items-center gap-2 text-white font-bold text-xs"><Copyright size={14} /> 2025 All Rights Reserved</div>
+          <div className="flex gap-4 opacity-70">
+            <div className="flex items-center gap-2 text-textPrimary font-bold text-xs"><Layers size={14} /> v2.5.0</div>
+            <div className="flex items-center gap-2 text-textPrimary font-bold text-xs"><Copyright size={14} /> 2025 All Rights Reserved</div>
           </div>
         </div>
       </div>

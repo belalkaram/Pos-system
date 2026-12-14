@@ -1,22 +1,29 @@
 // المحاسبة - الميزانية العمومية
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { PieChart, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { PieChart, TrendingUp, TrendingDown, DollarSign, Calendar, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
+import { DateInput } from '../../components/ui/fields';
 import { useLedger } from '../../services/useLedger';
 import { balanceSheet } from '../../services/accounting/reports';
+import { dateOnly } from '../../services/accounting/journal';
 import { ACC } from '../../services/accounting/chart';
 
 const BalanceSheet: React.FC = () => {
     const { settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const [asOf, setAsOf] = useState<string>('');
 
     // الميزانية من القيود المرحّلة فقط: الأصول = الخصوم + حقوق الملكية (شاملة أرباح الفترة غير المقفلة)
     const ledger = useLedger();
+    const postedInScope = useMemo(
+        () => ledger.entries.filter(e => e.status === 'posted' && (!asOf || dateOnly(e.date) <= asOf)),
+        [ledger.entries, asOf]
+    );
     const balanceData = useMemo(() => {
-        const r = balanceSheet(ledger.accounts, ledger.entries);
+        const r = balanceSheet(ledger.accounts, ledger.entries, asOf || undefined);
         const amt = (code: string) => r.assets.find(l => l.code === code)?.amount ?? 0;
         const cashBalance = amt(ACC.CASH), bankBalance = amt(ACC.BANK), receivables = amt(ACC.AR), inventoryValue = amt(ACC.INVENTORY);
         const payables = r.liabilities.find(l => l.code === ACC.AP)?.amount ?? 0;
@@ -27,16 +34,42 @@ const BalanceSheet: React.FC = () => {
             payables, totalCurrentLiabilities: r.totalLiabilities, totalLiabilities: r.totalLiabilities,
             equity: r.totalEquity, isBalanced: r.isBalanced,
         };
-    }, [ledger]);
+    }, [ledger, asOf]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
-            <div>
-                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}</h2>
-                <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'المركز المالي للمنشأة' : 'Financial position statement'}</p>
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
+                <div>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'الميزانية العمومية' : 'Balance Sheet'}</h2>
+                        <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-black ${
+                                balanceData.isBalanced
+                                    ? 'bg-accentGreen/10 border-accentGreen/20 text-accentGreen'
+                                    : 'bg-red-500/10 border-red-500/20 text-red-500'
+                            }`}
+                        >
+                            {balanceData.isBalanced ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+                            {balanceData.isBalanced
+                                ? (language === 'ar' ? 'متوازنة ✓' : 'Balanced ✓')
+                                : (language === 'ar' ? 'غير متوازنة' : 'Unbalanced')}
+                        </span>
+                    </div>
+                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'المركز المالي للمنشأة' : 'Financial position statement'}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                    <Calendar size={18} className="text-secondary" />
+                    <span className="text-xs font-black text-secondary">{language === 'ar' ? 'كما في تاريخ:' : 'As of:'}</span>
+                    <DateInput
+                        value={asOf}
+                        onChange={e => setAsOf(e.target.value)}
+                        placeholder={language === 'ar' ? 'حتى تاريخ اليوم (الكل)' : 'All dates'}
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary"
+                    />
+                </div>
             </div>
 
-            {ledger.entries.length === 0 ? (
+            {postedInScope.length === 0 ? (
                 <div className="bg-surface rounded-3xl border border-cardAccent">
                     <EmptyState
                         icon={PieChart}

@@ -2,24 +2,64 @@
 import React, { useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { DollarSign, TrendingUp, Package, Search } from 'lucide-react';
+import { DollarSign, TrendingUp, Package } from 'lucide-react';
+import { fromMinor, round2, toMinor } from '../../services/money';
 
 const ItemProfits: React.FC = () => {
-    const { inventory, orders, settings } = useData();
+    const { menuItems, inventory, orders, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const itemProfits = useMemo(() => {
-        const allOrders = orders || [];
+        const invCostById = new Map<string, number>(inventory.map(inv => [inv.id, inv.costPerUnit || 0]));
+        const salesByItem = new Map<string, { qty: number; revenueMinor: number }>();
 
-        return inventory.map(item => {
+        for (const order of orders || []) {
+            if (order.status === 'cancelled') continue;
+            const returnedMap = ((order as any).returnedQty ?? {}) as Record<string, number>;
+            const qtyByItemInOrder = new Map<string, number>();
+            for (const line of order.items || []) {
+                qtyByItemInOrder.set(line.id, (qtyByItemInOrder.get(line.id) ?? 0) + (line.quantity || 0));
+            }
+
+            // net ex-VAT revenue: allocate (subtotal - discount) across lines proportionally
+            const grossMinor = (order.items || []).reduce((s, l) => s + toMinor((l.totalItemPrice || 0) * (l.quantity || 0)), 0);
+            const netMinor = Math.max(0, toMinor(order.subtotal ?? 0) - toMinor(order.discount || 0));
+            const allocFactor = grossMinor > 0 && order.subtotal != null ? netMinor / grossMinor : 1;
+
+            for (const line of order.items || []) {
+                const lineQty = line.quantity || 0;
+                const totalForItem = qtyByItemInOrder.get(line.id) ?? 0;
+                if (lineQty <= 0 || totalForItem <= 0) continue;
+                const returnedForItem = Math.max(0, returnedMap[line.id] ?? 0);
+                const keptRatio = Math.max(0, totalForItem - returnedForItem) / totalForItem;
+                const netLineQty = lineQty * keptRatio;
+                const lineRevMinor = Math.round(toMinor((line.totalItemPrice || 0) * netLineQty) * allocFactor);
+
+                const acc = salesByItem.get(line.id) ?? { qty: 0, revenueMinor: 0 };
+                acc.qty += netLineQty;
+                acc.revenueMinor += lineRevMinor;
+                salesByItem.set(line.id, acc);
+            }
+        }
+
+        return menuItems.map(item => {
             const itemName = language === 'ar' ? item.nameAr : item.nameEn;
-            // البحث في الطلبات عن هذا الصنف
-            const soldItems = allOrders.flatMap(o => o.items || []).filter(i => i.id === item.id);
-            const totalSold = soldItems.reduce((sum, i) => sum + (i.quantity || 0), 0);
-            const totalRevenue = soldItems.reduce((sum, i) => sum + ((i.totalItemPrice || 0) * (i.quantity || 0)), 0);
-            const totalCost = totalSold * (item.costPerUnit || 0);
-            const profit = totalRevenue - totalCost;
+            const rec = salesByItem.get(item.id) ?? { qty: 0, revenueMinor: 0 };
+            const totalSold = Math.round(rec.qty * 1000) / 1000;
+            const totalRevenue = fromMinor(rec.revenueMinor);
+
+            const recipeCost = item.recipe && item.recipe.length > 0
+                ? item.recipe.reduce((sum, r) => sum + (r.quantity || 0) * (invCostById.get(r.inventoryItemId) ?? 0), 0)
+                : null;
+            const unitCost = round2(
+                recipeCost !== null
+                    ? recipeCost
+                    : (invCostById.get(item.id) ?? invCostById.get(`FG-${item.id}`) ?? item.cost ?? 0)
+            );
+
+            const totalCost = round2(totalSold * unitCost);
+            const profit = fromMinor(toMinor(totalRevenue) - toMinor(totalCost));
             const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
 
             return {
@@ -32,13 +72,18 @@ const ItemProfits: React.FC = () => {
                 margin
             };
         }).sort((a, b) => b.profit - a.profit);
-    }, [inventory, orders, language]);
+    }, [menuItems, inventory, orders, language]);
 
-    const stats = useMemo(() => ({
-        totalProfit: itemProfits.reduce((s, i) => s + i.profit, 0),
-        totalRevenue: itemProfits.reduce((s, i) => s + i.totalRevenue, 0),
-        avgMargin: itemProfits.length > 0 ? itemProfits.reduce((s, i) => s + i.margin, 0) / itemProfits.length : 0
-    }), [itemProfits]);
+    const stats = useMemo(() => {
+        const totalRevenueMinor = itemProfits.reduce((s, i) => s + toMinor(i.totalRevenue), 0);
+        const totalProfitMinor = itemProfits.reduce((s, i) => s + toMinor(i.profit), 0);
+        const soldItems = itemProfits.filter(i => i.totalSold > 0);
+        return {
+            totalProfit: fromMinor(totalProfitMinor),
+            totalRevenue: fromMinor(totalRevenueMinor),
+            avgMargin: soldItems.length > 0 ? soldItems.reduce((s, i) => s + i.margin, 0) / soldItems.length : 0
+        };
+    }, [itemProfits]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">

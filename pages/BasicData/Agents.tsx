@@ -49,17 +49,22 @@ const Agents: React.FC = () => {
     );
 
     const handleAdd = () => {
-        if (!formData.name || !formData.phone) {
+        if (!formData.name.trim() || !formData.phone.trim()) {
             showAlert(language === 'ar' ? 'يرجى إدخال اسم المندوب ورقم الهاتف' : 'Please enter agent name and phone');
+            return;
+        }
+        const rate = Number(formData.commissionRate);
+        if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+            showAlert(language === 'ar' ? 'نسبة العمولة يجب أن تكون بين 0 و 100%' : 'Commission rate must be between 0 and 100%');
             return;
         }
 
         const newAgent: Agent = {
             id: Date.now().toString(),
-            name: formData.name,
-            phone: formData.phone,
-            area: formData.area,
-            commissionRate: formData.commissionRate,
+            name: formData.name.trim(),
+            phone: formData.phone.trim(),
+            area: formData.area.trim(),
+            commissionRate: rate,
             isActive: true
         };
 
@@ -69,13 +74,22 @@ const Agents: React.FC = () => {
 
     const handleEdit = () => {
         if (!editingAgent) return;
+        if (!formData.name.trim() || !formData.phone.trim()) {
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم المندوب ورقم الهاتف' : 'Please enter agent name and phone');
+            return;
+        }
+        const rate = Number(formData.commissionRate);
+        if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+            showAlert(language === 'ar' ? 'نسبة العمولة يجب أن تكون بين 0 و 100%' : 'Commission rate must be between 0 and 100%');
+            return;
+        }
 
         saveAgents(agents.map(a => a.id === editingAgent.id ? {
             ...a,
-            name: formData.name,
-            phone: formData.phone,
-            area: formData.area,
-            commissionRate: formData.commissionRate
+            name: formData.name.trim(),
+            phone: formData.phone.trim(),
+            area: formData.area.trim(),
+            commissionRate: rate
         } : a));
         closeModal();
     };
@@ -274,9 +288,12 @@ const Agents: React.FC = () => {
                                     <td className="p-3"><span className="text-secondary">{agent.area}</span></td>
                                     <td className="p-3 text-center"><span className="font-black text-accentBlue">{agent.commissionRate}%</span></td>
                                     <td className="p-3 text-center">
-                                        <span className={`px-3 py-1 rounded-lg text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
+                                        <button
+                                            onClick={() => toggleActive(agent.id)}
+                                            className={`px-3 py-1 rounded-lg text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                        >
                                             {agent.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}
-                                        </span>
+                                        </button>
                                     </td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">

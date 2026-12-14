@@ -54,18 +54,18 @@ const Banks: React.FC = () => {
     );
 
     const handleAdd = () => {
-        if (!formData.name || !formData.accountNumber) {
+        if (!formData.name.trim() || !formData.accountNumber.trim()) {
             showAlert(language === 'ar' ? 'يرجى إدخال اسم البنك ورقم الحساب' : 'Please enter bank name and account number');
             return;
         }
 
         const newBank: Bank = {
             id: Date.now().toString(),
-            name: formData.name,
-            accountNumber: formData.accountNumber,
-            iban: formData.iban,
-            balance: formData.balance,
-            branch: formData.branch,
+            name: formData.name.trim(),
+            accountNumber: formData.accountNumber.trim(),
+            iban: formData.iban.trim(),
+            balance: Number(formData.balance) || 0,
+            branch: formData.branch.trim(),
             isActive: true
         };
 
@@ -75,16 +75,24 @@ const Banks: React.FC = () => {
 
     const handleEdit = () => {
         if (!editingBank) return;
+        if (!formData.name.trim() || !formData.accountNumber.trim()) {
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم البنك ورقم الحساب' : 'Please enter bank name and account number');
+            return;
+        }
 
         saveBanks(banks.map(b => b.id === editingBank.id ? {
             ...b,
-            name: formData.name,
-            accountNumber: formData.accountNumber,
-            iban: formData.iban,
-            balance: formData.balance,
-            branch: formData.branch
+            name: formData.name.trim(),
+            accountNumber: formData.accountNumber.trim(),
+            iban: formData.iban.trim(),
+            balance: b.balance,
+            branch: formData.branch.trim()
         } : b));
         closeModal();
+    };
+
+    const toggleActive = (id: string) => {
+        saveBanks(banks.map(b => b.id === id ? { ...b, isActive: !b.isActive } : b));
     };
 
     const openEditModal = (bank: Bank) => {
@@ -227,6 +235,15 @@ const Banks: React.FC = () => {
                                 <span className="text-secondary text-sm">{language === 'ar' ? 'الرصيد' : 'Balance'}</span>
                                 <span className="font-black text-xl text-accentGreen">{bank.balance.toLocaleString()} {currency}</span>
                             </div>
+                            <div className="mt-3 pt-3 border-t border-cardAccent flex items-center justify-between">
+                                <span className="text-xs text-secondary font-bold">{language === 'ar' ? 'الحالة' : 'Status'}</span>
+                                <button
+                                    onClick={() => toggleActive(bank.id)}
+                                    className={`px-3 py-1 rounded-lg text-xs font-black ${bank.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                >
+                                    {bank.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}
+                                </button>
+                            </div>
                         </div>
                     ))}
                     {filteredBanks.length === 0 && (
@@ -245,6 +262,7 @@ const Banks: React.FC = () => {
                                 <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الحساب' : 'Account #'}</th>
                                 <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الفرع' : 'Branch'}</th>
                                 <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
                                 <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
                         </thead>
@@ -255,6 +273,14 @@ const Banks: React.FC = () => {
                                     <td className="p-3"><span className="font-mono text-secondary">{bank.accountNumber}</span></td>
                                     <td className="p-3"><span className="text-secondary">{bank.branch}</span></td>
                                     <td className="p-3"><span className="font-black text-accentGreen">{bank.balance.toLocaleString()} {currency}</span></td>
+                                    <td className="p-3 text-center">
+                                        <button
+                                            onClick={() => toggleActive(bank.id)}
+                                            className={`px-3 py-1 rounded-lg text-xs font-black ${bank.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                        >
+                                            {bank.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}
+                                        </button>
+                                    </td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             <button onClick={() => openEditModal(bank)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
@@ -333,12 +359,13 @@ const Banks: React.FC = () => {
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
-                                        {language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}
+                                        {editingBank ? (language === 'ar' ? 'الرصيد الحالي (للقراءة فقط)' : 'Balance (Read-only)') : (language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance')}
                                     </label>
                                     <input
                                         type="number"
-                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
-                                        value={formData.balance || ''}
+                                        disabled={!!editingBank}
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                                        value={editingBank ? formData.balance : (formData.balance || '')}
                                         onChange={e => setFormData({ ...formData, balance: Number(e.target.value) })}
                                         placeholder="0.00"
                                     />

@@ -7,11 +7,11 @@ import { agentMonthSales } from '../../services/salesTeam';
 import { useData } from '../../context/DataContext';
 import {
     Target, Search, Plus, XCircle, Trash2, Edit3,
-    Calendar, TrendingUp, User
+    TrendingUp, User
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
-import { MonthInput } from '../../components/ui/fields';
+import { MonthInput, Select } from '../../components/ui/fields';
 
 interface SalesTarget {
     id: string;
@@ -26,9 +26,13 @@ interface SalesTarget {
 const SalesTargets: React.FC = () => {
     const { language } = useLanguage();
     const { settings, orders } = useData();
-    const agentNames: string[] = useMemo(() => (JSON.parse(localStorage.getItem('sales_agents_list') || '[]') as any[]).filter(a => a.isActive !== false).map(a => a.name), []);
+    const agentsList: { id: string; name: string; isActive?: boolean }[] = useMemo(
+        () => (JSON.parse(localStorage.getItem('sales_agents_list') || '[]') as any[]).filter(a => a.isActive !== false),
+        []
+    );
     // achieved is computed from the agent's real orders in the target month, not typed
-    const achievedOf = (target: { agentName: string; month: string }) => agentMonthSales(orders as any, target.agentName, target.month);
+    const achievedOf = (target: { agentId?: string; agentName: string; month: string }) =>
+        agentMonthSales(orders as any, target.agentName, target.month, target.agentId || undefined);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [targets, setTargets] = useState<SalesTarget[]>(() => {
@@ -41,6 +45,7 @@ const SalesTargets: React.FC = () => {
     const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
     const [editingTarget, setEditingTarget] = useState<SalesTarget | null>(null);
     const [formData, setFormData] = useState({
+        agentId: '',
         agentName: '',
         month: new Date().toISOString().slice(0, 7),
         targetAmount: 0,
@@ -58,16 +63,23 @@ const SalesTargets: React.FC = () => {
         return matchesSearch && matchesMonth;
     });
 
+    const resolveAgent = () => {
+        return agentsList.find(a => a.id === formData.agentId)
+            || agentsList.find(a => a.name.trim().toLowerCase() === formData.agentName.trim().toLowerCase());
+    };
+
     const handleAdd = () => {
-        if (!formData.agentName || formData.targetAmount <= 0) {
-            showAlert(language === 'ar' ? 'يرجى إدخال اسم المندوب والهدف' : 'Please enter agent name and target');
+        const agent = resolveAgent();
+        const agentName = agent?.name || formData.agentName.trim();
+        if (!agentName || formData.targetAmount <= 0) {
+            showAlert(language === 'ar' ? 'يرجى اختيار المندوب وإدخال الهدف' : 'Please select agent and enter target');
             return;
         }
 
         const newTarget: SalesTarget = {
             id: Date.now().toString(),
-            agentId: '',
-            agentName: formData.agentName,
+            agentId: agent?.id || formData.agentId || '',
+            agentName,
             month: formData.month,
             targetAmount: formData.targetAmount,
             achievedAmount: 0,
@@ -80,10 +92,17 @@ const SalesTargets: React.FC = () => {
 
     const handleEdit = () => {
         if (!editingTarget) return;
+        const agent = resolveAgent();
+        const agentName = agent?.name || formData.agentName.trim();
+        if (!agentName || formData.targetAmount <= 0) {
+            showAlert(language === 'ar' ? 'يرجى اختيار المندوب وإدخال الهدف' : 'Please select agent and enter target');
+            return;
+        }
 
         saveTargets(targets.map(t => t.id === editingTarget.id ? {
             ...t,
-            agentName: formData.agentName,
+            agentId: agent?.id || formData.agentId || t.agentId || '',
+            agentName,
             month: formData.month,
             targetAmount: formData.targetAmount,
             notes: formData.notes
@@ -92,8 +111,11 @@ const SalesTargets: React.FC = () => {
     };
 
     const openEditModal = (target: SalesTarget) => {
+        const matched = agentsList.find(a => a.id === target.agentId)
+            || agentsList.find(a => a.name.trim().toLowerCase() === target.agentName.trim().toLowerCase());
         setEditingTarget(target);
         setFormData({
+            agentId: target.agentId || matched?.id || '',
             agentName: target.agentName,
             month: target.month,
             targetAmount: target.targetAmount,
@@ -105,7 +127,7 @@ const SalesTargets: React.FC = () => {
     const closeModal = () => {
         setShowModal(false);
         setEditingTarget(null);
-        setFormData({ agentName: '', month: new Date().toISOString().slice(0, 7), targetAmount: 0, notes: '' });
+        setFormData({ agentId: '', agentName: '', month: new Date().toISOString().slice(0, 7), targetAmount: 0, notes: '' });
     };
 
     const handleDelete = async (id: string) => {
@@ -186,7 +208,7 @@ const SalesTargets: React.FC = () => {
                         <div>
                             <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المندوبين' : 'Agents'}</p>
                             <p className="text-xl font-black text-accentGreen">
-                                {new Set(filteredTargets.map(t => t.agentName)).size}
+                                {new Set(filteredTargets.map(t => t.agentId || t.agentName)).size}
                             </p>
                         </div>
                     </div>
@@ -266,16 +288,31 @@ const SalesTargets: React.FC = () => {
                         <div className="space-y-5">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
-                                    {language === 'ar' ? 'اسم المندوب' : 'Agent Name'} *
+                                    {language === 'ar' ? 'المندوب' : 'Agent'} *
                                 </label>
-                                <input
-                                    list="agent-names"
-                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
-                                    value={formData.agentName}
-                                    onChange={e => setFormData({ ...formData, agentName: e.target.value })}
-                                    placeholder={language === 'ar' ? 'أدخل اسم المندوب...' : 'Enter agent name...'}
-                                />
-                                <datalist id="agent-names">{agentNames.map(n => <option key={n} value={n} />)}</datalist>
+                                {agentsList.length > 0 ? (
+                                    <Select
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        value={formData.agentId}
+                                        placeholder={language === 'ar' ? 'اختر المندوب...' : 'Select agent...'}
+                                        onChange={e => {
+                                            const agent = agentsList.find(a => a.id === e.target.value);
+                                            setFormData({ ...formData, agentId: e.target.value, agentName: agent?.name || '' });
+                                        }}
+                                    >
+                                        <option value="">{language === 'ar' ? 'اختر المندوب...' : 'Select agent...'}</option>
+                                        {agentsList.map(a => (
+                                            <option key={a.id} value={a.id}>{a.name}</option>
+                                        ))}
+                                    </Select>
+                                ) : (
+                                    <input
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        value={formData.agentName}
+                                        onChange={e => setFormData({ ...formData, agentName: e.target.value })}
+                                        placeholder={language === 'ar' ? 'أدخل اسم المندوب...' : 'Enter agent name...'}
+                                    />
+                                )}
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">

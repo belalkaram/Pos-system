@@ -6,6 +6,8 @@ import { Plus, Trash2, MapPin, Warehouse as WarehouseIcon, Edit3, XCircle } from
 import { Warehouse } from '../types';
 import { Button, EmptyState, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
+import { confirmDialog } from '../store/dialogStore';
+import { showAlert } from '../store/toastStore';
 
 const Warehouses: React.FC = () => {
   const { warehouses, addWarehouse, updateWarehouse, deleteWarehouse } = useData();
@@ -35,6 +37,14 @@ const Warehouses: React.FC = () => {
       addWarehouse({ ...formData, id: Date.now().toString() });
     }
     setShowModal(false);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!(await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا المخزن؟' : 'Delete this warehouse?'))) return;
+    const res = deleteWarehouse(id);
+    if (!res.ok) {
+      showAlert(res.message || (language === 'ar' ? 'تعذر حذف المخزن' : 'Could not delete warehouse'));
+    }
   };
 
   return (
@@ -80,7 +90,7 @@ const Warehouses: React.FC = () => {
                   <Edit3 size={14} /> تعديل
                 </button>
                 {w.id !== '1' && (
-                  <button onClick={() => deleteWarehouse(w.id)} className="flex-1 py-2.5 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
+                  <button onClick={() => handleDelete(w.id)} className="flex-1 py-2.5 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
                     <Trash2 size={14} /> حذف
                   </button>
                 )}

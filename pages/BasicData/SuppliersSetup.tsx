@@ -26,40 +26,49 @@ const SuppliersSetup: React.FC = () => {
         phone: '',
         address: '',
         companyName: '',
+        vatNumber: '',
+        crNumber: '',
         balance: 0
     });
 
     const filteredSuppliers = suppliers.filter(s =>
-        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.phone.includes(searchQuery) ||
+        (s.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (s.phone || '').includes(searchQuery) ||
         (s.companyName && s.companyName.toLowerCase().includes(searchQuery.toLowerCase()))
     );
 
     const handleAdd = () => {
-        if (!formData.name) {
+        if (!formData.name.trim()) {
             showAlert(language === 'ar' ? 'يرجى إدخال اسم المورد' : 'Please enter supplier name');
             return;
         }
         addSupplier({
             id: Date.now().toString(),
-            name: formData.name,
+            name: formData.name.trim(),
             phone: formData.phone,
             address: formData.address,
             companyName: formData.companyName,
-            balance: Number(formData.balance)
+            vatNumber: formData.vatNumber.trim() || undefined,
+            crNumber: formData.crNumber.trim() || undefined,
+            balance: Number(formData.balance) || 0
         });
         closeModal();
     };
 
     const handleEdit = () => {
-        if (!editingSupplier || !formData.name) return;
+        if (!editingSupplier || !formData.name.trim()) {
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم المورد' : 'Please enter supplier name');
+            return;
+        }
         updateSupplier({
             ...editingSupplier,
-            name: formData.name,
+            name: formData.name.trim(),
             phone: formData.phone,
             address: formData.address,
             companyName: formData.companyName,
-            balance: Number(formData.balance)
+            vatNumber: formData.vatNumber.trim() || undefined,
+            crNumber: formData.crNumber.trim() || undefined,
+            balance: editingSupplier.balance
         });
         closeModal();
     };
@@ -68,9 +77,11 @@ const SuppliersSetup: React.FC = () => {
         setEditingSupplier(supplier);
         setFormData({
             name: supplier.name,
-            phone: supplier.phone,
+            phone: supplier.phone || '',
             address: supplier.address || '',
             companyName: supplier.companyName || '',
+            vatNumber: supplier.vatNumber || '',
+            crNumber: supplier.crNumber || '',
             balance: supplier.balance
         });
         setShowModal(true);
@@ -79,7 +90,7 @@ const SuppliersSetup: React.FC = () => {
     const closeModal = () => {
         setShowModal(false);
         setEditingSupplier(null);
-        setFormData({ name: '', phone: '', address: '', companyName: '', balance: 0 });
+        setFormData({ name: '', phone: '', address: '', companyName: '', vatNumber: '', crNumber: '', balance: 0 });
     };
 
     const handleDelete = async (id: string) => {
@@ -246,7 +257,7 @@ const SuppliersSetup: React.FC = () => {
 
             {/* List View */}
             {viewMode === 'list' && (
-                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-x-auto">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
@@ -350,13 +361,40 @@ const SuppliersSetup: React.FC = () => {
                                     placeholder={language === 'ar' ? 'أدخل عنوان المورد...' : 'Enter supplier address...'}
                                 />
                             </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+                                        {language === 'ar' ? 'الرقم الضريبي' : 'VAT Number'}
+                                    </label>
+                                    <input
+                                        dir="ltr"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                        value={formData.vatNumber}
+                                        onChange={e => setFormData({ ...formData, vatNumber: e.target.value })}
+                                        placeholder="3xxxxxxxxxxxxx3"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+                                        {language === 'ar' ? 'السجل التجاري' : 'CR Number'}
+                                    </label>
+                                    <input
+                                        dir="ltr"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                        value={formData.crNumber}
+                                        onChange={e => setFormData({ ...formData, crNumber: e.target.value })}
+                                        placeholder="10xxxxxxxx"
+                                    />
+                                </div>
+                            </div>
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
-                                    {language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}
+                                    {editingSupplier ? (language === 'ar' ? 'الرصيد الحالي (للقراءة فقط)' : 'Balance (Read-only)') : (language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance')}
                                 </label>
                                 <input
                                     type="number"
-                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                    disabled={!!editingSupplier}
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                                     value={formData.balance}
                                     onChange={e => setFormData({ ...formData, balance: Number(e.target.value) })}
                                     placeholder="0.00"

@@ -84,7 +84,12 @@ const BranchesWarehouses: React.FC = () => {
 
     const handleDelete = async (id: string) => {
         if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا المخزن؟' : 'Delete this warehouse?')) {
-            deleteWarehouse(id);
+            const res = deleteWarehouse(id);
+            if (!res.ok) {
+                showAlert(res.message || (language === 'ar' ? 'تعذر حذف المخزن' : 'Could not delete warehouse'), 'error');
+            } else {
+                showAlert(language === 'ar' ? 'تم حذف المخزن' : 'Warehouse deleted', 'success');
+            }
         }
     };
 

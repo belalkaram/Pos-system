@@ -1,14 +1,36 @@
-
-import React, { useMemo } from 'react';
+﻿
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { useLedger } from '../services/useLedger';
+import { incomeStatement } from '../services/accounting/reports';
 import { useLanguage } from '../context/LanguageContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Order } from '../types';
+import { fromMinor, toMinor } from '../services/money';
 import { 
   TrendingUp, ShoppingBag, AlertTriangle, DollarSign, 
   PieChart as PieIcon, Zap, Package, CheckCircle2,
-  Trophy, ArrowUpRight, BarChart3
+  Trophy, ArrowUpRight, BarChart3, Circle, X, Banknote, CreditCard, Wallet
 } from 'lucide-react';
+
+const localDateKey = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const orderNetTotal = (o: Order): number => {
+  const refunded = (o as Order & { refunded?: { total?: number } }).refunded?.total ?? 0;
+  return Math.max(0, fromMinor(toMinor(o.total) - toMinor(refunded)));
+};
+
+const netOrderItemQty = (order: Order, item: Order['items'][number], usedReturned: Record<string, number>): number => {
+  const returnedMap = (order as Order & { returnedQty?: Record<string, number> }).returnedQty;
+  if (!returnedMap || !returnedMap[item.id]) return item.quantity;
+  const alreadyDeducted = usedReturned[item.id] ?? 0;
+  const remainingReturn = Math.max(0, returnedMap[item.id] - alreadyDeducted);
+  const deductedHere = Math.min(item.quantity, remainingReturn);
+  usedReturned[item.id] = alreadyDeducted + deductedHere;
+  return Math.max(0, item.quantity - deductedHere);
+};
 
 // Palette mapping for consistent visualization
 const CHART_COLORS = ['#FF9F43', '#00CFDE', '#28C76F', '#EA5455', '#7367F0', '#F1C40F'];
@@ -29,48 +51,117 @@ const StatCard = ({ title, value, icon: Icon, colorClass, subtitle }: any) => (
   </div>
 );
 
-const Dashboard: React.FC = () => {
-  const { orders, inventory, settings, categories } = useData();
-  const { t, language } = useLanguage();
-  const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+type Timeframe = 'all' | 'today' | 'month';
+const CHECKLIST_KEY = 'dashboardSetupChecklistDismissed';
 
-  const totalSales = useMemo(() => orders.reduce((sum: number, o: Order) => sum + o.total, 0), [orders]);
-  const ordersCount = orders.length;
+const Dashboard: React.FC = () => {
+  const { orders, inventory, settings, categories, warehouses, activeShift } = useData();
+  const { t, language } = useLanguage();
+  const ar = language === 'ar';
+  const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+  const ledger = useLedger();
+  const [timeframe, setTimeframe] = useState<Timeframe>('all');
+  const [checklistDismissed, setChecklistDismissed] = useState<boolean>(() => {
+    try { return localStorage.getItem(CHECKLIST_KEY) === '1'; } catch { return false; }
+  });
+  const dismissChecklist = () => {
+    try { localStorage.setItem(CHECKLIST_KEY, '1'); } catch { /* ignore */ }
+    setChecklistDismissed(true);
+  };
+
+  const range = useMemo(() => {
+    const now = new Date();
+    if (timeframe === 'today') { const k = localDateKey(now); return { from: k, to: k }; }
+    if (timeframe === 'month') {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      return { from: localDateKey(first), to: localDateKey(now) };
+    }
+    return {} as { from?: string; to?: string };
+  }, [timeframe]);
+
+  const activeOrders = useMemo(() => orders.filter(o => {
+    if (o.status === 'cancelled') return false;
+    if (!range.from) return true;
+    const d = new Date(o.createdAt);
+    const key = isNaN(d.getTime()) ? String(o.createdAt || '').slice(0, 10) : localDateKey(d);
+    return key >= range.from && key <= (range.to as string);
+  }), [orders, range]);
+
+  const netProfit = useMemo(() => incomeStatement(ledger.accounts, ledger.entries, range).netIncome, [ledger, range]);
+
+  const paymentSplit = useMemo(() => {
+    let cash = 0, card = 0, credit = 0;
+    for (const o of activeOrders) {
+      const net = toMinor(orderNetTotal(o));
+      if (o.paymentMethod === 'cash') cash += net;
+      else if (o.paymentMethod === 'card') card += net;
+      else if (o.paymentMethod === 'credit') credit += net;
+      else if (o.paymentMethod === 'split' && o.splitPayment) {
+        const c = toMinor(o.splitPayment.cash || 0);
+        const k = toMinor(o.splitPayment.card || 0);
+        cash += Math.min(c, net);
+        card += Math.max(0, Math.min(k, net - Math.min(c, net)));
+      } else cash += net;
+    }
+    return { cash: fromMinor(cash), card: fromMinor(card), credit: fromMinor(credit) };
+  }, [activeOrders]);
+
+  const setupSteps = useMemo(() => [
+    { id: 'settings', done: !!(settings.restaurantNameAr || '').trim() && !!(settings.taxId || '').trim(), labelAr: 'إعداد بيانات المنشأة والضريبة', labelEn: 'Configure business & tax settings', to: '/settings/system' },
+    { id: 'warehouses', done: warehouses.length > 0, labelAr: 'إضافة المخازن', labelEn: 'Set up warehouses', to: '/basic-data/branches' },
+    { id: 'items', done: categories.length > 0 && inventory.length > 0, labelAr: 'إضافة الأقسام والأصناف', labelEn: 'Add categories & items', to: '/basic-data/categories' },
+    { id: 'shift', done: !!activeShift || orders.some(o => !!o.shiftId), labelAr: 'فتح وردية', labelEn: 'Open a shift', to: '/pos/shifts' },
+    { id: 'sale', done: orders.length > 0, labelAr: 'إجراء أول عملية بيع', labelEn: 'Make the first sale', to: '/pos' },
+  ], [settings, warehouses, categories, inventory, activeShift, orders]);
+  const setupDone = setupSteps.filter(s => s.done).length;
+  const showChecklist = !checklistDismissed && inventory.length === 0 && setupDone < setupSteps.length;
+  const totalSales = useMemo(
+    () => fromMinor(activeOrders.reduce((sum: number, o: Order) => sum + toMinor(orderNetTotal(o)), 0)),
+    [activeOrders]
+  );
+  const ordersCount = activeOrders.length;
   
   const lowStockItems = useMemo(() => inventory.filter(i => {
-    const totalQty = Object.values(i.warehouseQuantities).reduce((a: number, b: number) => a + b, 0);
+    const totalQty = Object.values(i.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0);
     return totalQty <= i.minLevel;
   }).length, [inventory]);
 
   const salesData = useMemo(() => {
-    const dates = Array.from({ length: 7 }, (_, i) => {
+    const days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date();
-      d.setDate(d.getDate() - i);
-      return d.toISOString().split('T')[0];
-    }).reverse();
-
-    return dates.map(date => {
-      const dayTotal = orders
-        .filter(o => o.createdAt.startsWith(date))
-        .reduce((sum: number, o: Order) => sum + o.total, 0);
-      return { 
-        name: new Date(date).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'short' }), 
-        total: dayTotal 
-      };
+      d.setDate(d.getDate() - (6 - i));
+      return { dateObj: d, key: localDateKey(d) };
     });
-  }, [orders, language]);
+
+    const totalsByDay = new Map<string, number>();
+    for (const o of activeOrders) {
+      const parsed = new Date(o.createdAt);
+      const key = isNaN(parsed.getTime()) ? String(o.createdAt || '').slice(0, 10) : localDateKey(parsed);
+      totalsByDay.set(key, (totalsByDay.get(key) ?? 0) + toMinor(orderNetTotal(o)));
+    }
+
+    return days.map(({ dateObj, key }) => ({
+      name: dateObj.toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'short' }),
+      total: fromMinor(totalsByDay.get(key) ?? 0),
+    }));
+  }, [activeOrders, language]);
 
   // تحليل توزيع الأقسام
   const categoryDistribution = useMemo(() => {
-    if (orders.length === 0) return [];
+    if (activeOrders.length === 0) return [];
     const stats: Record<string, number> = {};
     let grandTotal = 0;
 
-    orders.forEach(order => {
+    activeOrders.forEach(order => {
+      const usedReturned: Record<string, number> = {};
+      const hasReturnedQty = !!(order as Order & { returnedQty?: Record<string, number> }).returnedQty;
+      const refundScale = !hasReturnedQty && order.total > 0 ? orderNetTotal(order) / order.total : 1;
       order.items.forEach(item => {
+        const netQty = netOrderItemQty(order, item, usedReturned);
+        if (netQty <= 0) return;
         const cat = categories.find(c => c.id === item.categoryId);
         const catName = cat ? (language === 'ar' ? cat.nameAr : cat.nameEn) : (language === 'ar' ? 'أخرى' : 'Other');
-        const itemTotal = item.totalItemPrice * item.quantity;
+        const itemTotal = item.totalItemPrice * netQty * refundScale;
         stats[catName] = (stats[catName] || 0) + itemTotal;
         grandTotal += itemTotal;
       });
@@ -85,15 +176,20 @@ const Dashboard: React.FC = () => {
       }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
-  }, [orders, categories, language]);
+  }, [activeOrders, categories, language]);
 
   // تحليل الأصناف الأكثر مبيعاً (Top Selling Products)
   const topProducts = useMemo(() => {
-    if (orders.length === 0) return [];
+    if (activeOrders.length === 0) return [];
     const productStats: Record<string, { name: string, qty: number, revenue: number }> = {};
     
-    orders.forEach(order => {
+    activeOrders.forEach(order => {
+        const usedReturned: Record<string, number> = {};
+        const hasReturnedQty = !!(order as Order & { returnedQty?: Record<string, number> }).returnedQty;
+        const refundScale = !hasReturnedQty && order.total > 0 ? orderNetTotal(order) / order.total : 1;
         order.items.forEach(item => {
+            const netQty = netOrderItemQty(order, item, usedReturned);
+            if (netQty <= 0) return;
             const key = item.id;
             if (!productStats[key]) {
                 productStats[key] = { 
@@ -102,8 +198,8 @@ const Dashboard: React.FC = () => {
                     revenue: 0 
                 };
             }
-            productStats[key].qty += item.quantity;
-            productStats[key].revenue += item.totalItemPrice * item.quantity;
+            productStats[key].qty += netQty;
+            productStats[key].revenue += item.totalItemPrice * netQty * refundScale;
         });
     });
 
@@ -111,25 +207,67 @@ const Dashboard: React.FC = () => {
     const maxQty = sorted[0]?.qty || 1;
     
     return sorted.map(p => ({ ...p, percentage: Math.round((p.qty / maxQty) * 100) }));
-  }, [orders, language]);
+  }, [activeOrders, language]);
 
   return (
     <div className="space-y-4 pb-6 animate-in fade-in duration-700 font-cairo">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('dashboard')}</h2>
-          <p className="text-secondary text-xs mt-1 font-bold">تحليلات الأداء المالي والعمليات المباشرة</p>
+          <p className="text-secondary text-xs mt-1 font-bold">{ar ? 'تحليلات الأداء المالي والعمليات المباشرة' : 'Financial performance & live operations'}</p>
         </div>
-        <div className="flex items-center gap-2 px-4 py-2 bg-accentGreen/10 border border-accentGreen/20 rounded-2xl text-accentGreen text-xs font-black uppercase">
-          <Zap size={14} className="animate-pulse" /> مباشر
+        <div className="flex items-center gap-2">
+          <div className="flex bg-surface border border-cardAccent rounded-2xl p-1" role="group">
+            {([['all', 'الكل', 'All'], ['today', 'اليوم', 'Today'], ['month', 'هذا الشهر', 'This Month']] as [Timeframe, string, string][]).map(([k, a, e]) => (
+              <button key={k} onClick={() => setTimeframe(k)} className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${timeframe === k ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}>{ar ? a : e}</button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 px-4 py-2 bg-accentGreen/10 border border-accentGreen/20 rounded-2xl text-accentGreen text-xs font-black uppercase">
+            <Zap size={14} className="animate-pulse" /> {ar ? 'مباشر' : 'Live'}
+          </div>
         </div>
       </div>
 
+      {showChecklist && (
+        <div className="bg-surface p-4 sm:p-5 rounded-3xl border border-primary/30 shadow-sm">
+          <div className="flex justify-between items-start mb-3">
+            <div>
+              <h3 className="text-lg font-black text-textPrimary">{ar ? 'ابدأ بإعداد نظامك' : 'Get your system ready'}</h3>
+              <p className="text-xs text-secondary font-bold mt-1">{ar ? `${setupDone} من ${setupSteps.length} خطوات مكتملة` : `${setupDone} of ${setupSteps.length} steps complete`}</p>
+            </div>
+            <button onClick={dismissChecklist} aria-label={ar ? 'إخفاء' : 'Dismiss'} className="p-2 rounded-xl text-secondary hover:text-textPrimary hover:bg-background"><X size={16} /></button>
+          </div>
+          <ol className="grid grid-cols-1 md:grid-cols-5 gap-2">
+            {setupSteps.map((s, i) => (
+              <li key={s.id}>
+                <Link to={s.to} className={`flex items-center gap-2 p-3 rounded-2xl border text-xs font-black transition-all ${s.done ? 'border-accentGreen/30 bg-accentGreen/10 text-accentGreen' : 'border-cardAccent bg-background text-textPrimary hover:border-primary/40'}`}>
+                  {s.done ? <CheckCircle2 size={16} className="shrink-0" /> : <Circle size={16} className="shrink-0 text-secondary" />}
+                  <span>{i + 1}. {ar ? s.labelAr : s.labelEn}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <StatCard title={t('totalSales')} value={`${totalSales.toLocaleString()} ${currency}`} icon={DollarSign} colorClass="text-accentGreen" subtitle="إجمالي الدخل" />
+        <StatCard title={ar ? 'صافي الربح' : 'Net Profit'} value={`${netProfit.toLocaleString()} ${currency}`} icon={Wallet} colorClass={netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'} subtitle={ar ? 'من دفتر الأستاذ' : 'From the ledger'} />
         <StatCard title={t('totalOrders')} value={ordersCount} icon={ShoppingBag} colorClass="text-primary" subtitle="عدد الفواتير" />
         <StatCard title={t('lowStock')} value={lowStockItems} icon={AlertTriangle} colorClass="text-red-500" subtitle="أصناف النواقص" />
-        <StatCard title="متوسط الفاتورة" value={ordersCount > 0 ? (totalSales / ordersCount).toFixed(1) : 0} icon={TrendingUp} colorClass="text-accentBlue" subtitle="معدل صرف العميل" />
+        <StatCard title="متوسط الفاتورة" value={`${ordersCount > 0 ? (totalSales / ordersCount).toFixed(1) : '0'} ${currency}`} icon={TrendingUp} colorClass="text-accentBlue" subtitle="معدل صرف العميل" />
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        {([['cash', 'نقدي', 'Cash', Banknote, paymentSplit.cash], ['card', 'بطاقة', 'Card', CreditCard, paymentSplit.card], ['credit', 'آجل', 'Credit', Wallet, paymentSplit.credit]] as const).map(([k, a, e, Ico, v]) => (
+          <div key={k} className="bg-surface p-3 rounded-2xl border border-cardAccent flex items-center gap-3">
+            <Ico size={18} className="text-primary shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs text-secondary font-black">{ar ? a : e}</p>
+              <p className="text-sm font-black text-textPrimary truncate">{v.toLocaleString()} {currency}</p>
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -147,10 +285,10 @@ const Dashboard: React.FC = () => {
                     <stop offset="95%" stopColor="#ff9f43" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#9A9A9A', fontSize: 10, fontWeight: 'bold' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.2)" vertical={false} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--color-secondary, #8a8a8a)', fontSize: 10, fontWeight: 'bold' }} />
                 <YAxis hide />
-                <Tooltip contentStyle={{ backgroundColor: '#1e1e21', border: 'none', borderRadius: '16px', color: '#fff', fontSize: '12px' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-card-accent, rgba(128,128,128,0.3))', borderRadius: '16px', color: 'var(--color-text-primary)', fontSize: '12px' }} />
                 <Area type="monotone" dataKey="total" stroke="#ff9f43" fillOpacity={1} fill="url(#colorTotal)" strokeWidth={4} />
               </AreaChart>
             </ResponsiveContainer>
@@ -182,7 +320,7 @@ const Dashboard: React.FC = () => {
                 </div>
                 <div className="w-full space-y-2 max-h-[140px] overflow-y-auto no-scrollbar">
                     {categoryDistribution.map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-center text-xs font-bold bg-background/40 p-2.5 rounded-xl border border-white/5">
+                      <div key={idx} className="flex justify-between items-center text-xs font-bold bg-background/40 p-2.5 rounded-xl border border-cardAccent">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
                             <span className="text-textPrimary font-black truncate">{item.name}</span>
@@ -233,22 +371,27 @@ const Dashboard: React.FC = () => {
         <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
            <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><Package className="text-red-500" /> حالة المخزون (تحذيرات)</h3>
            <div className="space-y-3">
-              {inventory.filter(i => Object.values(i.warehouseQuantities).reduce((a: number, b: number) => a + b, 0) <= i.minLevel).slice(0, 4).map(item => (
+              {inventory.filter(i => Object.values(i.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0) <= i.minLevel).slice(0, 4).map(item => (
                 <div key={item.id} className="flex justify-between items-center p-4 bg-background/50 rounded-2xl border border-red-500/10 hover:border-red-500/30 transition-all">
                    <div className="flex items-center gap-3">
                       <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"></div>
                       <span className="text-sm font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</span>
                    </div>
                    <div className="text-left">
-                       <p className="text-xs font-black text-red-500">المتبقي: {Object.values(item.warehouseQuantities).reduce((a: number, b: number) => a + b, 0)} {item.unit}</p>
+                       <p className="text-xs font-black text-red-500">المتبقي: {Object.values(item.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0)} {item.unit}</p>
                        <p className="text-xs text-secondary font-bold">حد الأمان: {item.minLevel}</p>
                    </div>
                 </div>
               ))}
-              {lowStockItems === 0 && (
-                <div className="flex flex-col items-center justify-center py-10 opacity-30">
+              {inventory.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-10 text-secondary">
+                    <Package size={40} className="mb-2 opacity-40" />
+                    <p className="text-xs font-black">{ar ? 'لم تتم إضافة أصناف بعد' : 'No items added yet'}</p>
+                </div>
+              ) : lowStockItems === 0 && (
+                <div className="flex flex-col items-center justify-center py-10 opacity-60">
                     <CheckCircle2 size={40} className="text-accentGreen mb-2" />
-                    <p className="text-xs font-black">المخزون في حالة ممتازة</p>
+                    <p className="text-xs font-black text-textPrimary">المخزون في حالة ممتازة</p>
                 </div>
               )}
            </div>
@@ -258,9 +401,12 @@ const Dashboard: React.FC = () => {
       {/* آخر العمليات المالية */}
       <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
            <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><CheckCircle2 className="text-accentGreen" /> سجل العمليات الأخيرة</h3>
+           {activeOrders.length === 0 && (
+             <p className="text-center py-8 text-secondary text-xs font-bold">{ar ? 'لا توجد عمليات حديثة' : 'No recent operations'}</p>
+           )}
            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {orders.slice(0, 3).map(order => (
-                <div key={order.id} className="flex justify-between items-center p-3 bg-background/50 rounded-2xl border border-white/5 group hover:border-primary/20 transition-all">
+              {activeOrders.slice(0, 3).map(order => (
+                <div key={order.id} className="flex justify-between items-center p-3 bg-background/50 rounded-2xl border border-cardAccent group hover:border-primary/20 transition-all">
                    <div className="flex items-center gap-4">
                       <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background transition-all">
                          <ShoppingBag size={18} />
@@ -271,7 +417,7 @@ const Dashboard: React.FC = () => {
                       </div>
                    </div>
                    <div className="text-left">
-                       <p className="text-sm font-black text-accentGreen">{order.total.toLocaleString()} {currency}</p>
+                       <p className="text-sm font-black text-accentGreen">{orderNetTotal(order).toLocaleString()} {currency}</p>
                        <span className="text-xs px-2 py-0.5 bg-accentGreen/10 text-accentGreen rounded-md font-black">{t(order.paymentMethod as any)}</span>
                    </div>
                 </div>
@@ -283,3 +429,4 @@ const Dashboard: React.FC = () => {
 };
 
 export default Dashboard;
+

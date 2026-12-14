@@ -1,10 +1,10 @@
-
 import React, { useState, useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useToastStore } from '../store/toastStore';
-import { TrendingUp, TrendingDown, Plus, XCircle, Receipt, HandCoins, Landmark, Calculator, CheckCircle2, Lock, Unlock, Banknote, User } from 'lucide-react';
+import { fromMinor, toMinor } from '../services/money';
+import { TrendingUp, TrendingDown, HandCoins, Receipt, Landmark, Calculator, CheckCircle2, Lock, Banknote, User } from 'lucide-react';
 import { Button, EmptyState, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/fields';
@@ -13,15 +13,44 @@ import { Select } from '../components/ui/fields';
  * Treasury management view for monitoring cash flow, shift closures, and financial transactions
  */
 const Treasury: React.FC = () => {
-    const { treasury, settings, addTransaction, orders, activeShift, closeShift, shiftHistory } = useData();
+    const { treasury, settings, addTransaction, orders, activeShift, closeShift } = useData();
     const { t, language } = useLanguage();
     const { user, userRole } = useAuth();
     const { addToast } = useToastStore();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    const totalIncome = treasury.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
-    const totalExpense = treasury.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
-    const balance = totalIncome - totalExpense;
+    const totalIncome = useMemo(
+        () => fromMinor(treasury.filter(tr => tr.type === 'income').reduce((sum, tr) => sum + toMinor(tr.amount), 0)),
+        [treasury]
+    );
+    const totalExpense = useMemo(
+        () => fromMinor(treasury.filter(tr => tr.type === 'expense').reduce((sum, tr) => sum + toMinor(tr.amount), 0)),
+        [treasury]
+    );
+    const balance = fromMinor(toMinor(totalIncome) - toMinor(totalExpense));
+
+    // Cashier expected drawer balance matching DataContext.closeShift exactly
+    const expectedDrawerBalance = useMemo(() => {
+        if (!activeShift) return 0;
+        const shiftOrders = orders.filter(o => o.shiftId === activeShift.id);
+        const cashOrders = shiftOrders.filter(o => o.paymentMethod === 'cash');
+        const cashSalesMinor = cashOrders.reduce((s, o) => s + toMinor(o.total), 0);
+        const cashRefundsMinor = cashOrders.reduce((s, o) => {
+            const refundedTotal = (o as typeof o & { refunded?: { total?: number } }).refunded?.total ?? 0;
+            return s + toMinor(o.status === 'cancelled' ? o.total : refundedTotal);
+        }, 0);
+        const shiftCashTx = treasury.filter(tx =>
+            !tx.id.startsWith('TX-S-')
+            && !tx.id.startsWith('TX-R-')
+            && tx.paymentMethod !== 'bank'
+            && (tx.date || '') >= activeShift.startTime
+        );
+        const cashReceiptsMinor = shiftCashTx.filter(tx => tx.type === 'income').reduce((s, tx) => s + toMinor(tx.amount), 0);
+        const cashExpensesMinor = shiftCashTx.filter(tx => tx.type === 'expense').reduce((s, tx) => s + toMinor(tx.amount), 0);
+        return fromMinor(
+            toMinor(activeShift.startBalance) + cashSalesMinor - cashRefundsMinor + cashReceiptsMinor - cashExpensesMinor
+        );
+    }, [activeShift, orders, treasury]);
 
     // Closure States
     const [showCloseModal, setShowCloseModal] = useState(false);
@@ -55,15 +84,15 @@ const Treasury: React.FC = () => {
 
     const handleSaveTransaction = () => {
         if (amount <= 0) {
-            addToast('المبلغ يجب أن يكون أكبر من صفر', 'error');
+            addToast(language === 'ar' ? 'المبلغ يجب أن يكون أكبر من صفر' : 'Amount must be greater than zero', 'error');
             return;
         }
         if (!description.trim()) {
-            addToast('يرجى إدخال الوصف أو البيان', 'error');
+            addToast(language === 'ar' ? 'يرجى إدخال الوصف أو البيان' : 'Please enter a description', 'error');
             return;
         }
 
-        addTransaction({
+        const res = addTransaction({
             id: Date.now().toString(),
             type: transactionType,
             category: category as any,
@@ -72,18 +101,22 @@ const Treasury: React.FC = () => {
             description: description,
             performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' }
         });
+        if (!res.ok) {
+            addToast(res.message || (language === 'ar' ? 'تعذر تسجيل العملية' : 'Failed to record transaction'), 'error');
+            return;
+        }
         setShowModal(false);
-        addToast('تم تسجيل العملية بنجاح', 'success');
+        addToast(language === 'ar' ? 'تم تسجيل العملية بنجاح' : 'Transaction recorded successfully', 'success');
     };
 
     const handleCloseShiftAction = () => {
         if (actualBalance < 0) {
-            addToast('المبلغ الفعلي لا يمكن أن يكون سالباً', 'error');
+            addToast(language === 'ar' ? 'المبلغ الفعلي لا يمكن أن يكون سالباً' : 'Actual balance cannot be negative', 'error');
             return;
         }
         closeShift(actualBalance);
         setShowCloseModal(false);
-        addToast('تم إغلاق الوردية وترحيل التقرير للإدارة', 'success');
+        addToast(language === 'ar' ? 'تم إغلاق الوردية وترحيل التقرير للإدارة' : 'Shift closed and reported to management', 'success');
     };
 
     // واجهة الكاشير (إغلاق الوردية)
@@ -120,7 +153,7 @@ const Treasury: React.FC = () => {
                             </div>
                             <div className="bg-background/40 p-4 rounded-3xl border border-cardAccent">
                                 <p className="text-xs font-black text-secondary mb-1">المتوقع في الصندوق</p>
-                                <p className="text-lg font-black text-accentGreen">{(activeShift.startBalance + activeShift.totalSales).toLocaleString()}</p>
+                                <p className="text-lg font-black text-accentGreen">{expectedDrawerBalance.toLocaleString()}</p>
                             </div>
                         </div>
 
@@ -174,11 +207,48 @@ const Treasury: React.FC = () => {
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('treasury')}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">إدارة التدفقات النقدية والعهدة المالية</p>
+                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة التدفقات النقدية والعهدة المالية' : 'Manage cash flows and treasury custody'}</p>
                 </div>
                 <div className="flex gap-3">
                     <button onClick={() => openAddModal('income')} className="flex items-center gap-2 bg-accentGreen text-white px-6 py-3.5 rounded-2xl hover:opacity-90 transition-all font-black text-sm shadow-lg shadow-emerald-900/20"><HandCoins size={20} /> {t('receiptVoucher')}</button>
                     <button onClick={() => openAddModal('expense')} className="flex items-center gap-2 bg-red-600 text-white px-6 py-3.5 rounded-2xl hover:opacity-90 transition-all font-black text-sm shadow-lg shadow-red-900/20"><Receipt size={20} /> {t('paymentVoucher')}</button>
+                </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                    <div className="flex items-center gap-4">
+                        <div className="w-11 h-11 bg-accentGreen/10 rounded-2xl flex items-center justify-center">
+                            <TrendingUp className="text-accentGreen" size={24} />
+                        </div>
+                        <div>
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المقبوضات' : 'Total Income'}</p>
+                            <p className="text-xl font-black text-accentGreen">{totalIncome.toLocaleString()} {currency}</p>
+                        </div>
+                    </div>
+                </div>
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                    <div className="flex items-center gap-4">
+                        <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center">
+                            <TrendingDown className="text-red-500" size={24} />
+                        </div>
+                        <div>
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المدفوعات' : 'Total Expense'}</p>
+                            <p className="text-xl font-black text-red-500">{totalExpense.toLocaleString()} {currency}</p>
+                        </div>
+                    </div>
+                </div>
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                    <div className="flex items-center gap-4">
+                        <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center">
+                            <Landmark className="text-primary" size={24} />
+                        </div>
+                        <div>
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'رصيد الخزينة' : 'Treasury Balance'}</p>
+                            <p className={`text-xl font-black ${balance >= 0 ? 'text-primary' : 'text-red-500'}`}>{balance.toLocaleString()} {currency}</p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -187,52 +257,50 @@ const Treasury: React.FC = () => {
                     <table className="w-full text-sm text-right">
                         <thead className="text-xs text-secondary uppercase bg-background/30 border-b border-cardAccent">
                             <tr>
-                                <th className="px-5 py-3 font-black">التاريخ</th>
-                                <th className="px-5 py-3 font-black text-center">تم بواسطة</th>
+                                <th className="px-5 py-3 font-black">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                                <th className="px-5 py-3 font-black text-center">{language === 'ar' ? 'تم بواسطة' : 'Performed By'}</th>
                                 <th className="px-5 py-3 font-black text-center">{t('type')}</th>
-                                <th className="px-5 py-3 font-black">التصنيف</th>
+                                <th className="px-5 py-3 font-black">{language === 'ar' ? 'التصنيف' : 'Category'}</th>
                                 <th className="px-5 py-3 font-black">{t('description')}</th>
                                 <th className="px-5 py-3 font-black text-left">{t('amount')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-cardAccent">
-                                {
-                                    treasury.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={6} className="p-2">
-                                                <EmptyState
-                                                    compact
-                                                    icon={Banknote}
-                                                    title={language === 'ar' ? 'لا توجد حركات مالية بعد' : 'No treasury transactions yet'}
-                                                    description={language === 'ar' ? 'ستظهر هنا سندات القبض والصرف فور تسجيلها' : 'Receipt and payment vouchers will appear here'}
-                                                />
-                                            </td>
-                                        </tr>
-                                    ) : treasury.map(trx => (
-                                        <tr key={trx.id} className="hover:bg-background/40 transition-colors group">
-                                            <td className="px-5 py-3 whitespace-nowrap text-secondary font-bold">{new Date(trx.date).toLocaleDateString()}</td>
-                                            <td className="px-5 py-3">
-                                                <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs text-textPrimary">
-                                                    <User size={14} className="text-primary" />
-                                                    <span className="font-black">{trx.performedBy?.name || (language === 'ar' ? 'النظام' : 'System')}</span>
-                                                    {trx.performedBy?.role && <span className="opacity-40">({trx.performedBy.role})</span>}
-                                                </div>
-                                            </td>
-                                            <td className="px-5 py-3 text-center">
-                                                <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${trx.type === 'income' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
-                                                    {trx.type === 'income' ? t('receiptVoucher') : t('paymentVoucher')}
-                                                </span>
-                                            </td>
-                                            <td className="px-5 py-3 text-textPrimary font-bold">
-                                                {categories.find(c => c.id === trx.category)?.label || trx.category}
-                                            </td>
-                                            <td className="px-5 py-3 text-textPrimary font-bold">{trx.description}</td>
-                                            <td className={`px-5 py-3 font-black text-lg text-left ${trx.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
-                                                {trx.type === 'income' ? '+' : '-'}{trx.amount.toLocaleString()}
-                                            </td>
-                                        </tr>
-                                    ))
-                                }
+                            {treasury.length === 0 ? (
+                                <tr>
+                                    <td colSpan={6} className="p-2">
+                                        <EmptyState
+                                            compact
+                                            icon={Banknote}
+                                            title={language === 'ar' ? 'لا توجد حركات مالية بعد' : 'No treasury transactions yet'}
+                                            description={language === 'ar' ? 'ستظهر هنا سندات القبض والصرف فور تسجيلها' : 'Receipt and payment vouchers will appear here'}
+                                        />
+                                    </td>
+                                </tr>
+                            ) : treasury.map(trx => (
+                                <tr key={trx.id} className="hover:bg-background/40 transition-colors group">
+                                    <td className="px-5 py-3 whitespace-nowrap text-secondary font-bold">{new Date(trx.date).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')}</td>
+                                    <td className="px-5 py-3">
+                                        <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs text-textPrimary">
+                                            <User size={14} className="text-primary" />
+                                            <span className="font-black">{trx.performedBy?.name || (language === 'ar' ? 'النظام' : 'System')}</span>
+                                            {trx.performedBy?.role && <span className="opacity-40">({trx.performedBy.role})</span>}
+                                        </div>
+                                    </td>
+                                    <td className="px-5 py-3 text-center">
+                                        <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${trx.type === 'income' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
+                                            {trx.type === 'income' ? t('receiptVoucher') : t('paymentVoucher')}
+                                        </span>
+                                    </td>
+                                    <td className="px-5 py-3 text-textPrimary font-bold">
+                                        {categories.find(c => c.id === trx.category)?.label || trx.category}
+                                    </td>
+                                    <td className="px-5 py-3 text-textPrimary font-bold">{trx.description}</td>
+                                    <td className={`px-5 py-3 font-black text-lg text-left ${trx.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
+                                        {trx.type === 'income' ? '+' : '-'}{trx.amount.toLocaleString()}
+                                    </td>
+                                </tr>
+                            ))}
                         </tbody>
                     </table>
                 </div>
@@ -249,7 +317,7 @@ const Treasury: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">التصنيف</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'التصنيف' : 'Category'}</label>
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
                                     value={category} placeholder="اختر التصنيف..."

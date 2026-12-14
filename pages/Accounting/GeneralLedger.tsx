@@ -1,19 +1,23 @@
 // المحاسبة - الأستاذ العام
 // عرض حركة جميع الحسابات
 
-import { useLedger } from '../../services/useLedger';
 import React, { useState, useMemo } from 'react';
+import { useLedger } from '../../services/useLedger';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { generalLedger } from '../../services/accounting/reports';
+import { dateOnly } from '../../services/accounting/journal';
+import { isPostable } from '../../services/accounting/chart';
+import { fromMinor, toMinor } from '../../services/money';
 import {
-    BookOpen, Search, Calendar, Filter,
-    TrendingUp, TrendingDown, DollarSign
+    BookOpen, Search, TrendingUp, TrendingDown, DollarSign
 } from 'lucide-react';
 import { Select, DateInput } from '../../components/ui/fields';
 
-interface LedgerEntry {
+interface LedgerRowItem {
     id: string;
     date: string;
+    entryNumber: string;
     accountCode: string;
     accountName: string;
     description: string;
@@ -26,72 +30,96 @@ const GeneralLedger: React.FC = () => {
     const { settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const dateLocale = language === 'ar' ? 'ar-EG' : 'en-US';
 
-    // الحسابات من localStorage
     const ledgerState = useLedger();
     const accounts = ledgerState.accounts;
-
-    // القيود اليومية من localStorage
     const journalEntries = ledgerState.entries;
-
-    // بناء الأستاذ العام
-    const ledgerEntries = useMemo(() => {
-        const entries: LedgerEntry[] = [];
-
-        journalEntries
-            .filter((je: any) => je.status === 'posted')
-            .forEach((je: any) => {
-                je.lines?.forEach((line: any) => {
-                    entries.push({
-                        id: `${je.id}-${line.accountCode}-${entries.length}`,
-                        date: je.date,
-                        accountCode: line.accountCode || '',
-                        accountName: line.accountName,
-                        description: je.description,
-                        debit: line.debit || 0,
-                        credit: line.credit || 0,
-                        balance: 0
-                    });
-                });
-            });
-
-        return entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    }, [journalEntries]);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedAccount, setSelectedAccount] = useState<string>('all');
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
 
-    const filteredEntries = useMemo(() => {
-        let filtered = ledgerEntries.filter(e => {
-            const matchesSearch = e.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                e.accountName.toLowerCase().includes(searchQuery.toLowerCase());
-            const matchesAccount = selectedAccount === 'all' || e.accountName === selectedAccount;
-            const matchesDateFrom = !dateFrom || e.date >= dateFrom;
-            const matchesDateTo = !dateTo || e.date <= dateTo;
-            return matchesSearch && matchesAccount && matchesDateFrom && matchesDateTo;
-        });
+    const selectableAccounts = useMemo(() => {
+        const usedCodes = new Set<string>();
+        for (const je of journalEntries) {
+            if (je.status !== 'posted') continue;
+            for (const line of je.lines || []) usedCodes.add(line.accountCode);
+        }
+        return accounts
+            .filter(a => isPostable(a, accounts) || usedCodes.has(a.code))
+            .sort((a, b) => a.code.localeCompare(b.code));
+    }, [accounts, journalEntries]);
 
-        // الرصيد التراكمي لكل حساب على حدة (مدين - دائن)
-        const running: Record<string, number> = {};
-        return filtered.map(e => {
-            const key = e.accountCode || e.accountName;
-            running[key] = Math.round(((running[key] ?? 0) + e.debit - e.credit) * 100) / 100;
-            return { ...e, balance: running[key] };
-        });
-    }, [ledgerEntries, searchQuery, selectedAccount, dateFrom, dateTo]);
+    const { openingBalance, closingBalance, filteredEntries } = useMemo(() => {
+        const range = { from: dateFrom || undefined, to: dateTo || undefined };
+        const q = searchQuery.trim().toLowerCase();
+        const matchesQuery = (row: LedgerRowItem) =>
+            !q ||
+            row.description.toLowerCase().includes(q) ||
+            row.accountName.toLowerCase().includes(q) ||
+            row.accountCode.toLowerCase().includes(q) ||
+            row.entryNumber.toLowerCase().includes(q);
 
-    const stats = useMemo(() => ({
-        totalDebit: filteredEntries.reduce((sum, e) => sum + e.debit, 0),
-        totalCredit: filteredEntries.reduce((sum, e) => sum + e.credit, 0),
-        entriesCount: filteredEntries.length,
-        accountsCount: new Set(filteredEntries.map(e => e.accountName)).size
-    }), [filteredEntries]);
+        if (selectedAccount !== 'all') {
+            const acc = accounts.find(a => a.code === selectedAccount);
+            if (!acc) return { openingBalance: 0, closingBalance: 0, filteredEntries: [] as LedgerRowItem[] };
+            const gl = generalLedger(acc, journalEntries, range);
+            const accName = language === 'ar' ? acc.nameAr : acc.nameEn;
+            const rows: LedgerRowItem[] = gl.rows
+                .map((r, idx) => ({
+                    id: `${acc.code}-${r.entryNumber}-${idx}`,
+                    date: dateOnly(r.date),
+                    entryNumber: r.entryNumber,
+                    accountCode: acc.code,
+                    accountName: accName,
+                    description: r.description,
+                    debit: r.debit,
+                    credit: r.credit,
+                    balance: r.balance,
+                }))
+                .filter(matchesQuery);
+            return { openingBalance: gl.opening, closingBalance: gl.closing, filteredEntries: rows };
+        }
 
-    const uniqueAccounts = useMemo(() =>
-        [...new Set(ledgerEntries.map(e => e.accountName))],
-        [ledgerEntries]);
+        const allRows: LedgerRowItem[] = [];
+        for (const acc of selectableAccounts) {
+            const gl = generalLedger(acc, journalEntries, range);
+            const accName = language === 'ar' ? acc.nameAr : acc.nameEn;
+            gl.rows.forEach((r, idx) => {
+                allRows.push({
+                    id: `${acc.code}-${r.entryNumber}-${idx}`,
+                    date: dateOnly(r.date),
+                    entryNumber: r.entryNumber,
+                    accountCode: acc.code,
+                    accountName: accName,
+                    description: r.description,
+                    debit: r.debit,
+                    credit: r.credit,
+                    balance: r.balance,
+                });
+            });
+        }
+        allRows.sort((a, b) => a.date.localeCompare(b.date) || a.entryNumber.localeCompare(b.entryNumber));
+        const filtered = allRows.filter(matchesQuery);
+        return { openingBalance: 0, closingBalance: 0, filteredEntries: filtered };
+    }, [accounts, selectableAccounts, journalEntries, selectedAccount, dateFrom, dateTo, searchQuery, language]);
+
+    const stats = useMemo(() => {
+        const debitMinor = filteredEntries.reduce((sum, e) => sum + toMinor(e.debit), 0);
+        const creditMinor = filteredEntries.reduce((sum, e) => sum + toMinor(e.credit), 0);
+        return {
+            totalDebit: fromMinor(debitMinor),
+            totalCredit: fromMinor(creditMinor),
+            netDiff: fromMinor(debitMinor - creditMinor),
+            entriesCount: filteredEntries.length,
+            accountsCount: new Set(filteredEntries.map(e => e.accountCode)).size,
+        };
+    }, [filteredEntries]);
+
+    const formatDisplayDate = (isoDay: string) =>
+        new Date(dateOnly(isoDay) + 'T00:00:00').toLocaleDateString(dateLocale);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
@@ -124,8 +152,10 @@ const GeneralLedger: React.FC = () => {
                         onChange={(e) => setSelectedAccount(e.target.value)}
                     >
                         <option value="all">{language === 'ar' ? 'جميع الحسابات' : 'All Accounts'}</option>
-                        {uniqueAccounts.map(acc => (
-                            <option key={acc} value={acc}>{acc}</option>
+                        {selectableAccounts.map(acc => (
+                            <option key={acc.code} value={acc.code}>
+                                {acc.code} - {language === 'ar' ? acc.nameAr : acc.nameEn}
+                            </option>
                         ))}
                     </Select>
 
@@ -183,8 +213,16 @@ const GeneralLedger: React.FC = () => {
                             <DollarSign className="text-accentBlue" size={24} />
                         </div>
                         <div>
-                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'الحسابات' : 'Accounts'}</p>
-                            <p className="text-xl font-black text-accentBlue">{stats.accountsCount}</p>
+                            <p className="text-secondary text-xs font-bold">
+                                {selectedAccount !== 'all'
+                                    ? (language === 'ar' ? 'الرصيد الختامي' : 'Closing Balance')
+                                    : (language === 'ar' ? 'الحسابات' : 'Accounts')}
+                            </p>
+                            <p className="text-xl font-black text-accentBlue">
+                                {selectedAccount !== 'all'
+                                    ? `${closingBalance.toLocaleString()} ${currency}`
+                                    : stats.accountsCount}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -196,6 +234,7 @@ const GeneralLedger: React.FC = () => {
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم القيد' : 'Entry #'}</th>
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحساب' : 'Account'}</th>
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'مدين' : 'Debit'}</th>
@@ -204,9 +243,22 @@ const GeneralLedger: React.FC = () => {
                         </tr>
                     </thead>
                     <tbody>
+                        {selectedAccount !== 'all' && (dateFrom || openingBalance !== 0) && (
+                            <tr className="border-b border-cardAccent/50 bg-primary/5">
+                                <td className="p-3 text-secondary font-bold">{dateFrom ? formatDisplayDate(dateFrom) : '-'}</td>
+                                <td className="p-3 text-secondary font-bold">-</td>
+                                <td className="p-3 font-black text-primary">
+                                    {selectedAccount} - {language === 'ar' ? accounts.find(a => a.code === selectedAccount)?.nameAr : accounts.find(a => a.code === selectedAccount)?.nameEn}
+                                </td>
+                                <td className="p-3 font-bold text-textPrimary">{language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}</td>
+                                <td className="p-3"></td>
+                                <td className="p-3"></td>
+                                <td className="p-3 font-black text-accentBlue">{openingBalance.toLocaleString()} {currency}</td>
+                            </tr>
+                        )}
                         {filteredEntries.length === 0 ? (
                             <tr>
-                                <td colSpan={6} className="p-4 sm:p-6 text-center">
+                                <td colSpan={7} className="p-4 sm:p-6 text-center">
                                     <BookOpen size={48} className="mx-auto text-secondary/30 mb-4" />
                                     <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد قيود' : 'No entries found'}</p>
                                     <p className="text-secondary/60 text-sm mt-2">{language === 'ar' ? 'أضف قيود يومية وقم بترحيلها' : 'Add and post journal entries'}</p>
@@ -215,8 +267,9 @@ const GeneralLedger: React.FC = () => {
                         ) : (
                             filteredEntries.map(entry => (
                                 <tr key={entry.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(entry.date).toLocaleDateString('ar-EG')}</span></td>
-                                    <td className="p-3"><span className="font-black text-primary">{entry.accountName}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{formatDisplayDate(entry.date)}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{entry.entryNumber}</span></td>
+                                    <td className="p-3"><span className="font-black text-primary">{entry.accountCode} - {entry.accountName}</span></td>
                                     <td className="p-3"><span className="text-textPrimary">{entry.description}</span></td>
                                     <td className="p-3">
                                         {entry.debit > 0 && <span className="font-black text-red-500">{entry.debit.toLocaleString()}</span>}
@@ -233,15 +286,15 @@ const GeneralLedger: React.FC = () => {
                             ))
                         )}
                     </tbody>
-                    {filteredEntries.length > 0 && (
+                    {(filteredEntries.length > 0 || (selectedAccount !== 'all' && openingBalance !== 0)) && (
                         <tfoot>
                             <tr className="bg-background/50 border-t-2 border-cardAccent">
-                                <td colSpan={3} className="p-3 font-black text-textPrimary text-right">{language === 'ar' ? 'الإجمالي' : 'Total'}</td>
+                                <td colSpan={4} className="p-3 font-black text-textPrimary text-right">{language === 'ar' ? 'الإجمالي' : 'Total'}</td>
                                 <td className="p-3"><span className="font-black text-red-500">{stats.totalDebit.toLocaleString()}</span></td>
                                 <td className="p-3"><span className="font-black text-accentGreen">{stats.totalCredit.toLocaleString()}</span></td>
                                 <td className="p-3">
-                                    <span className={`font-black ${stats.totalDebit - stats.totalCredit >= 0 ? 'text-accentBlue' : 'text-red-500'}`}>
-                                        {(stats.totalDebit - stats.totalCredit).toLocaleString()} {currency}
+                                    <span className={`font-black ${(selectedAccount !== 'all' ? closingBalance : stats.netDiff) >= 0 ? 'text-accentBlue' : 'text-red-500'}`}>
+                                        {(selectedAccount !== 'all' ? closingBalance : stats.netDiff).toLocaleString()} {currency}
                                     </span>
                                 </td>
                             </tr>

@@ -1,79 +1,192 @@
-// الإعدادات - سجل المراقبة
-import React, { useState, useMemo } from 'react';
+// الإعدادات - سجل النشاط والمراجعة (للقراءة فقط)
+import React, { useMemo, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { FileText, Search, Calendar, User, Activity } from 'lucide-react';
+import { useData } from '../../context/DataContext';
+import { Search, User } from 'lucide-react';
 import { Select } from '../../components/ui/fields';
+import { loadCancelled } from '../../services/store';
 
-interface AuditLog { id: string; timestamp: string; user: string; action: string; entity: string; details?: string; }
+type ActivityKind = 'order' | 'purchase' | 'treasury' | 'stock' | 'shift' | 'cancelled';
+
+interface ActivityEntry {
+    id: string;
+    timestamp: string;
+    user: string;
+    kind: ActivityKind;
+    entity: string;
+    details: string;
+}
 
 const AuditLog: React.FC = () => {
     const { language } = useLanguage();
+    const ar = language === 'ar';
+    const { orders, purchases, treasury, stockMovements, shiftHistory, inventory, settings } = useData();
+    const currency = ar ? settings.currencyAr : settings.currencyEn;
+
     const [searchQuery, setSearchQuery] = useState('');
-    const [filterAction, setFilterAction] = useState('all');
+    const [filterType, setFilterType] = useState<'all' | ActivityKind>('all');
 
-    const logs = useMemo<AuditLog[]>(() => {
-        const stored = JSON.parse(localStorage.getItem('audit_logs') || '[]');
-        if (stored.length === 0) {
-            return [
-                { id: '1', timestamp: new Date().toISOString(), user: 'Admin', action: 'login', entity: 'System', details: 'تسجيل دخول ناجح' },
-                { id: '2', timestamp: new Date(Date.now() - 3600000).toISOString(), user: 'Admin', action: 'create', entity: 'فاتورة بيع #001', details: 'إنشاء فاتورة جديدة' },
-                { id: '3', timestamp: new Date(Date.now() - 7200000).toISOString(), user: 'Admin', action: 'update', entity: 'إعدادات النظام', details: 'تحديث الإعدادات' }
-            ];
+    const logs = useMemo<ActivityEntry[]>(() => {
+        const itemsById = new Map(inventory.map((i) => [i.id, ar ? i.nameAr : i.nameEn]));
+        const entries: ActivityEntry[] = [];
+
+        for (const o of orders) {
+            const numLabel = (o as any).invoiceNumber ?? o.id.slice(-6);
+            entries.push({
+                id: `ord-${o.id}`,
+                timestamp: o.completedAt || o.createdAt,
+                user: o.performedBy?.name || (ar ? 'النظام' : 'System'),
+                kind: 'order',
+                entity: ar ? `فاتورة بيع #${numLabel}` : `Sale #${numLabel}`,
+                details: `${o.total.toLocaleString()} ${currency} (${o.status === 'cancelled' ? (ar ? 'ملغاة' : 'Cancelled') : o.paymentMethod})`,
+            });
         }
-        return stored;
-    }, []);
 
-    const actions = [
+        for (const p of purchases) {
+            const numLabel = (p as any).docNumber || p.invoiceNumber || p.id.slice(-6);
+            entries.push({
+                id: `pur-${p.id}`,
+                timestamp: p.date,
+                user: p.performedBy?.name || (ar ? 'النظام' : 'System'),
+                kind: 'purchase',
+                entity: ar ? `فاتورة شراء #${numLabel}` : `Purchase #${numLabel}`,
+                details: `${p.totalAmount.toLocaleString()} ${currency}${p.supplierName ? ` — ${p.supplierName}` : ''}`,
+            });
+        }
+
+        for (const tx of treasury) {
+            entries.push({
+                id: `tx-${tx.id}`,
+                timestamp: tx.date,
+                user: tx.performedBy?.name || (ar ? 'النظام' : 'System'),
+                kind: 'treasury',
+                entity: tx.type === 'income' ? (ar ? 'سند قبض' : 'Receipt') : (ar ? 'سند صرف' : 'Payment'),
+                details: `${tx.amount.toLocaleString()} ${currency} — ${tx.description}`,
+            });
+        }
+
+        for (const m of stockMovements) {
+            const itemName = itemsById.get(m.itemId) || m.itemId;
+            entries.push({
+                id: `stk-${m.id}`,
+                timestamp: m.date,
+                user: ar ? 'المخزون' : 'Inventory',
+                kind: 'stock',
+                entity: ar ? `حركة مخزون (${m.type})` : `Stock (${m.type})`,
+                details: `${itemName}: ${m.quantity}${m.notes ? ` — ${m.notes}` : ''}`,
+            });
+        }
+
+        for (const s of shiftHistory) {
+            entries.push({
+                id: `shf-${s.id}`,
+                timestamp: s.endTime || s.startTime,
+                user: s.userName || (ar ? 'كاشير' : 'Cashier'),
+                kind: 'shift',
+                entity: ar ? `إغلاق وردية #${s.id.slice(-6)}` : `Shift #${s.id.slice(-6)}`,
+                details: ar
+                    ? `المبيعات: ${(s.totalSales || 0).toLocaleString()} ${currency}${s.variance !== undefined ? ` | الفرق: ${s.variance}` : ''}`
+                    : `Sales: ${(s.totalSales || 0).toLocaleString()} ${currency}`,
+            });
+        }
+
+        for (const c of loadCancelled()) {
+            entries.push({
+                id: `can-${c.id}`,
+                timestamp: c.deletedAt || c.date,
+                user: c.deletedBy || (ar ? 'النظام' : 'System'),
+                kind: 'cancelled',
+                entity: ar ? `إلغاء ${c.type === 'sale' ? 'بيع' : 'شراء'} #${c.number}` : `Cancelled ${c.type} #${c.number}`,
+                details: `${c.total.toLocaleString()} ${currency} — ${c.reason}`,
+            });
+        }
+
+        return entries.sort((a, b) => (new Date(b.timestamp).getTime() || 0) - (new Date(a.timestamp).getTime() || 0));
+    }, [orders, purchases, treasury, stockMovements, shiftHistory, inventory, ar, currency]);
+
+    const types: { id: 'all' | ActivityKind; ar: string; en: string }[] = [
         { id: 'all', ar: 'الكل', en: 'All' },
-        { id: 'login', ar: 'تسجيل دخول', en: 'Login' },
-        { id: 'create', ar: 'إنشاء', en: 'Create' },
-        { id: 'update', ar: 'تحديث', en: 'Update' },
-        { id: 'delete', ar: 'حذف', en: 'Delete' }
+        { id: 'order', ar: 'المبيعات', en: 'Sales' },
+        { id: 'purchase', ar: 'المشتريات', en: 'Purchases' },
+        { id: 'treasury', ar: 'الخزينة', en: 'Treasury' },
+        { id: 'stock', ar: 'المخزون', en: 'Stock' },
+        { id: 'shift', ar: 'الورديات', en: 'Shifts' },
+        { id: 'cancelled', ar: 'الإلغاءات', en: 'Cancellations' },
     ];
 
-    const filtered = logs.filter(l => {
-        const matchesSearch = l.user.toLowerCase().includes(searchQuery.toLowerCase()) || l.entity.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesAction = filterAction === 'all' || l.action === filterAction;
-        return matchesSearch && matchesAction;
-    });
+    const filtered = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return logs.filter((l) => {
+            const matchesType = filterType === 'all' || l.kind === filterType;
+            const matchesSearch =
+                !q ||
+                l.user.toLowerCase().includes(q) ||
+                l.entity.toLowerCase().includes(q) ||
+                l.details.toLowerCase().includes(q);
+            return matchesType && matchesSearch;
+        });
+    }, [logs, searchQuery, filterType]);
 
-    const getActionColor = (action: string) => {
-        switch (action) { case 'login': return 'bg-accentBlue/10 text-accentBlue'; case 'create': return 'bg-accentGreen/10 text-accentGreen'; case 'update': return 'bg-primary/10 text-primary'; case 'delete': return 'bg-red-500/10 text-red-500'; default: return 'bg-secondary/10 text-secondary'; }
+    const getTypeColor = (kind: ActivityKind) => {
+        switch (kind) {
+            case 'order': return 'bg-accentGreen/10 text-accentGreen';
+            case 'purchase': return 'bg-accentBlue/10 text-accentBlue';
+            case 'treasury': return 'bg-primary/10 text-primary';
+            case 'stock': return 'bg-amber-500/10 text-amber-500';
+            case 'shift': return 'bg-purple-500/10 text-purple-400';
+            case 'cancelled': return 'bg-red-500/10 text-red-500';
+        }
     };
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'سجل المراقبة' : 'Audit Log'}</h2>
-                    <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'تتبع جميع العمليات والتعديلات التي قام بها المستخدمون داخل النظام' : 'Track all user actions and system changes'}</p>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{ar ? 'سجل النشاط والمراجعة' : 'Activity Log'}</h2>
+                    <p className="text-secondary text-sm font-bold mt-1">{ar ? 'سجل للقراءة فقط يعرض أحدث العمليات المسجلة في النظام' : 'Read-only activity log aggregated from system transactions'}</p>
                 </div>
-                <div className="flex gap-3">
-                    <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-48" /></div>
-                    <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterAction} onChange={e => setFilterAction(e.target.value)}>{actions.map(a => <option key={a.id} value={a.id}>{language === 'ar' ? a.ar : a.en}</option>)}</Select>
+                <div className="flex gap-3 flex-wrap">
+                    <div className="relative">
+                        <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
+                        <input
+                            type="text"
+                            placeholder={ar ? 'بحث...' : 'Search...'}
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-56"
+                        />
+                    </div>
+                    <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value as 'all' | ActivityKind)}>
+                        {types.map(t => <option key={t.id} value={t.id}>{ar ? t.ar : t.en}</option>)}
+                    </Select>
                 </div>
             </div>
 
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
-                    <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الوقت' : 'Time'}</th>
-                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المستخدم' : 'User'}</th>
-                        <th className="text-center p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الإجراء' : 'Action'}</th>
-                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'العنصر' : 'Entity'}</th>
-                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'التفاصيل' : 'Details'}</th>
-                    </tr></thead>
+                    <thead>
+                        <tr className="border-b border-cardAccent bg-background/50">
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{ar ? 'الوقت' : 'Time'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{ar ? 'المستخدم' : 'User'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase">{ar ? 'النوع' : 'Type'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{ar ? 'العملية' : 'Entity'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{ar ? 'التفاصيل' : 'Details'}</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-4 sm:p-6 text-center text-secondary">{language === 'ar' ? 'لا توجد سجلات' : 'No logs'}</td></tr> :
-                            filtered.map(l => (
+                        {filtered.length === 0 ? (
+                            <tr><td colSpan={5} className="p-6 text-center text-secondary font-bold">{ar ? 'لا توجد سجلات' : 'No activity logs'}</td></tr>
+                        ) : (
+                            filtered.slice(0, 200).map((l) => (
                                 <tr key={l.id} className="border-b border-cardAccent/50 hover:bg-background/30">
-                                    <td className="p-3 text-secondary text-sm">{new Date(l.timestamp).toLocaleString('ar-EG')}</td>
+                                    <td className="p-3 text-secondary text-sm whitespace-nowrap">{l.timestamp ? new Date(l.timestamp).toLocaleString(ar ? 'ar-EG' : 'en-US') : '—'}</td>
                                     <td className="p-3"><div className="flex items-center gap-2"><User size={14} className="text-secondary" /><span className="font-bold text-textPrimary">{l.user}</span></div></td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${getActionColor(l.action)}`}>{actions.find(a => a.id === l.action)?.[language === 'ar' ? 'ar' : 'en'] || l.action}</span></td>
-                                    <td className="p-3 text-textPrimary">{l.entity}</td>
-                                    <td className="p-3 text-secondary text-sm">{l.details || '-'}</td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(l.kind)}`}>{types.find(t => t.id === l.kind)?.[ar ? 'ar' : 'en'] || l.kind}</span></td>
+                                    <td className="p-3 text-textPrimary font-bold">{l.entity}</td>
+                                    <td className="p-3 text-secondary text-sm">{l.details || '—'}</td>
                                 </tr>
-                            ))}
+                            ))
+                        )}
                     </tbody>
                 </table>
             </div>

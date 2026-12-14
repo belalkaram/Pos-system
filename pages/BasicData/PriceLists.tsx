@@ -88,17 +88,19 @@ const PriceLists: React.FC = () => {
         (p.name || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
 
+    const clampDiscount = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0);
+
     const handleAdd = () => {
-        if (!formData.name) {
+        if (!formData.name.trim()) {
             showAlert(language === 'ar' ? 'يرجى إدخال اسم القائمة' : 'Please enter list name');
             return;
         }
 
         const newList: PriceList = {
             id: Date.now().toString(),
-            name: formData.name,
+            name: formData.name.trim(),
             description: formData.description,
-            discountPercent: formData.discountPercent,
+            discountPercent: clampDiscount(Number(formData.discountPercent)),
             items: [],
             isActive: true
         };
@@ -109,12 +111,16 @@ const PriceLists: React.FC = () => {
 
     const handleEdit = () => {
         if (!editingList) return;
+        if (!formData.name.trim()) {
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم القائمة' : 'Please enter list name');
+            return;
+        }
 
         savePriceLists(priceLists.map(p => p.id === editingList.id ? {
             ...p,
-            name: formData.name,
+            name: formData.name.trim(),
             description: formData.description,
-            discountPercent: formData.discountPercent
+            discountPercent: clampDiscount(Number(formData.discountPercent))
         } : p));
         closeModal();
     };
@@ -225,66 +231,113 @@ const PriceLists: React.FC = () => {
                 </div>
             </div>
 
-            {/* Price Lists Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {filteredLists.map(list => (
-                    <div
-                        key={list.id}
-                        className={`bg-surface p-4 rounded-3xl border transition-all group cursor-pointer ${selectedListId === list.id ? 'border-primary ring-2 ring-primary/20' : 'border-cardAccent hover:border-primary/40'
-                            } ${!list.isActive && 'opacity-60'}`}
-                        onClick={() => setSelectedListId(list.id === selectedListId ? null : list.id)}
-                    >
-                        <div className="flex items-start justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                                    <Tag className="text-primary" size={24} />
+            {/* Price Lists Grid / List */}
+            {viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {filteredLists.map(list => (
+                        <div
+                            key={list.id}
+                            className={`bg-surface p-4 rounded-3xl border transition-all group cursor-pointer ${selectedListId === list.id ? 'border-primary ring-2 ring-primary/20' : 'border-cardAccent hover:border-primary/40'
+                                } ${!list.isActive && 'opacity-60'}`}
+                            onClick={() => setSelectedListId(list.id === selectedListId ? null : list.id)}
+                        >
+                            <div className="flex items-start justify-between mb-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                                        <Tag className="text-primary" size={24} />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-black text-textPrimary">{list.name}</h3>
+                                        <p className="text-xs text-secondary">{list.description}</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 className="font-black text-textPrimary">{list.name}</h3>
-                                    <p className="text-xs text-secondary">{list.description}</p>
+                                <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                                    <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
+                                        <Edit3 size={14} />
+                                    </button>
+                                    <button onClick={(e) => { e.stopPropagation(); handleDelete(list.id); }} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                        <Trash2 size={14} />
+                                    </button>
                                 </div>
                             </div>
-                            <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
-                                    <Edit3 size={14} />
-                                </button>
-                                <button onClick={(e) => { e.stopPropagation(); handleDelete(list.id); }} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
-                                    <Trash2 size={14} />
-                                </button>
-                            </div>
-                        </div>
 
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <Percent size={16} className="text-accentBlue" />
-                                <span className="font-black text-accentBlue">{list.discountPercent}%</span>
-                                <span className="text-secondary text-sm">{language === 'ar' ? 'خصم' : 'discount'}</span>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <Percent size={16} className="text-accentBlue" />
+                                    <span className="font-black text-accentBlue">{list.discountPercent}%</span>
+                                    <span className="text-secondary text-sm">{language === 'ar' ? 'خصم' : 'discount'}</span>
+                                </div>
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); toggleActive(list.id); }}
+                                    className={`px-3 py-1 rounded-lg text-xs font-black ${list.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                >
+                                    {list.isActive ? (language === 'ar' ? 'نشطة' : 'Active') : (language === 'ar' ? 'معطلة' : 'Inactive')}
+                                </button>
                             </div>
-                            <button
-                                onClick={(e) => { e.stopPropagation(); toggleActive(list.id); }}
-                                className={`px-3 py-1 rounded-lg text-xs font-black ${list.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
-                            >
-                                {list.isActive ? (language === 'ar' ? 'نشطة' : 'Active') : (language === 'ar' ? 'معطلة' : 'Inactive')}
-                            </button>
                         </div>
-                    </div>
-                ))}
-                {filteredLists.length === 0 && (
-                    <div className="col-span-full text-center py-10">
-                        <Tag size={48} className="mx-auto text-secondary/30 mb-4" />
-                        <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد قوائم أسعار' : 'No price lists found'}</p>
-                    </div>
-                )}
-            </div>
+                    ))}
+                    {filteredLists.length === 0 && (
+                        <div className="col-span-full text-center py-10">
+                            <Tag size={48} className="mx-auto text-secondary/30 mb-4" />
+                            <p className="text-secondary font-bold">{language === 'ar' ? 'لا توجد قوائم أسعار' : 'No price lists found'}</p>
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
+                    <table className="w-full">
+                        <thead>
+                            <tr className="border-b border-cardAccent bg-background/50">
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'القائمة' : 'List'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوصف' : 'Description'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'نسبة الخصم' : 'Discount'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filteredLists.length === 0 ? (
+                                <tr><td colSpan={5} className="p-6 text-center text-secondary font-bold">{language === 'ar' ? 'لا توجد قوائم أسعار' : 'No price lists found'}</td></tr>
+                            ) : (
+                                filteredLists.map(list => (
+                                    <tr
+                                        key={list.id}
+                                        onClick={() => setSelectedListId(list.id === selectedListId ? null : list.id)}
+                                        className={`border-b border-cardAccent/50 hover:bg-background/30 transition-colors cursor-pointer ${selectedListId === list.id ? 'bg-primary/5' : ''}`}
+                                    >
+                                        <td className="p-3 font-black text-textPrimary">{list.name}</td>
+                                        <td className="p-3 text-secondary text-sm">{list.description || '—'}</td>
+                                        <td className="p-3 text-center font-black text-accentBlue">{list.discountPercent}%</td>
+                                        <td className="p-3 text-center">
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); toggleActive(list.id); }}
+                                                className={`px-3 py-1 rounded-lg text-xs font-black ${list.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                            >
+                                                {list.isActive ? (language === 'ar' ? 'نشطة' : 'Active') : (language === 'ar' ? 'معطلة' : 'Inactive')}
+                                            </button>
+                                        </td>
+                                        <td className="p-3">
+                                            <div className="flex justify-center gap-2">
+                                                <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
+                                                <button onClick={(e) => { e.stopPropagation(); handleDelete(list.id); }} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            )}
 
             {/* Selected List Items Preview */}
             {selectedList && (
                 <div className="bg-surface rounded-3xl border border-cardAccent p-4">
                     <h3 className="font-black text-textPrimary text-lg mb-4">
-                        {language === 'ar' ? 'أصناف القائمة:' : 'List Items:'} {selectedList.name}
+                        {language === 'ar' ? 'أصناف القائمة:' : 'List Items:'} {selectedList.name} ({menuItems.length})
                     </h3>
-                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-                        {menuItems.slice(0, 8).map(item => {
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 max-h-96 overflow-y-auto custom-scrollbar">
+                        {menuItems.map(item => {
                             const basePrice = Number((item as any).basePrice ?? (item as any).price ?? 0);
                             const discountedPrice = basePrice * (1 - selectedList.discountPercent / 100);
                             return (

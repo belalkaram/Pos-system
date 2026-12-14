@@ -4,126 +4,129 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { AttendanceRecord } from '../../types';
 import {
     Plus, XCircle, Calendar,
-    CheckCircle, XIcon, AlertCircle
+    CheckCircle, XIcon, AlertCircle, Clock
 } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
 import { showAlert } from '../../store/toastStore';
 import { Select, DateInput } from '../../components/ui/fields';
 
-interface AttendanceRecord {
-    id: string;
-    employeeId: string;
-    date: string;
-    checkIn?: string;
-    checkOut?: string;
-    status: 'present' | 'absent' | 'late' | 'leave';
-    notes?: string;
-}
+const localToday = (d = new Date()) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const computeHours = (checkInStr: string, checkOutStr: string): number => {
+    if (!checkInStr || !checkOutStr) return 0;
+    if (checkInStr.includes('T') || checkOutStr.includes('T')) {
+        const ms = new Date(checkOutStr).getTime() - new Date(checkInStr).getTime();
+        return ms > 0 ? parseFloat((ms / (1000 * 60 * 60)).toFixed(2)) : 0;
+    }
+    const [h1, m1] = checkInStr.split(':').map(Number);
+    const [h2, m2] = checkOutStr.split(':').map(Number);
+    if ([h1, m1, h2, m2].some(Number.isNaN)) return 0;
+    const diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+    return diff > 0 ? parseFloat((diff / 60).toFixed(2)) : 0;
+};
 
 const Attendance: React.FC = () => {
-    const { employees } = useData();
+    const { employees, attendance, setAttendance, checkIn, checkOut, addManualAttendance } = useData();
     const { language } = useLanguage();
-
-    const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => {
-        const saved = localStorage.getItem('attendance_records');
-        return saved ? JSON.parse(saved) : [];
-    });
+    const dateLocale = language === 'ar' ? 'ar-EG' : 'en-US';
 
     const [showModal, setShowModal] = useState(false);
-    const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+    const [selectedDate, setSelectedDate] = useState(localToday);
     const [formData, setFormData] = useState({
         employeeId: '',
         checkIn: '',
         checkOut: '',
         status: 'present' as AttendanceRecord['status'],
-        notes: ''
     });
-
-    const saveAttendance = (records: AttendanceRecord[]) => {
-        localStorage.setItem('attendance_records', JSON.stringify(records));
-        setAttendance(records);
-    };
 
     // حضور اليوم المحدد
     const todayAttendance = useMemo(() => {
         return attendance.filter(a => a.date === selectedDate);
     }, [attendance, selectedDate]);
 
-    // الموظفين الذين لم يحضروا بعد
-    const absentEmployees = useMemo(() => {
-        const presentIds = todayAttendance.map(a => a.employeeId);
-        return employees.filter(e => !presentIds.includes(e.id));
+    // الموظفون الذين لم يسجل لهم سجل في هذا اليوم
+    const unrecordedEmployees = useMemo(() => {
+        const recordedIds = new Set(todayAttendance.map(a => a.employeeId));
+        return employees.filter(e => !recordedIds.has(e.id));
     }, [employees, todayAttendance]);
 
     // إحصائيات اليوم
     const stats = useMemo(() => ({
         present: todayAttendance.filter(a => a.status === 'present').length,
         late: todayAttendance.filter(a => a.status === 'late').length,
-        absent: absentEmployees.length,
-        leave: todayAttendance.filter(a => a.status === 'leave').length
-    }), [todayAttendance, absentEmployees]);
+        absent: todayAttendance.filter(a => a.status === 'absent').length + unrecordedEmployees.length,
+        totalHours: parseFloat(todayAttendance.reduce((s, a) => s + (a.hoursWorked || 0), 0).toFixed(2)),
+    }), [todayAttendance, unrecordedEmployees]);
 
-    // تسجيل حضور
+    // تسجيل حضور يدوي عبر DataContext
     const handleAdd = () => {
         if (!formData.employeeId) {
             showAlert(language === 'ar' ? 'يرجى اختيار الموظف' : 'Please select employee');
             return;
         }
 
-        // التحقق من عدم تسجيل نفس الموظف
         const exists = attendance.some(a =>
             a.employeeId === formData.employeeId && a.date === selectedDate
         );
         if (exists) {
-            showAlert(language === 'ar' ? 'تم تسجيل حضور هذا الموظف مسبقاً' : 'This employee already has attendance record for today');
+            showAlert(language === 'ar' ? 'تم تسجيل حضور هذا الموظف مسبقاً' : 'This employee already has attendance record for this date');
             return;
         }
+
+        const hoursWorked = formData.status === 'absent'
+            ? 0
+            : computeHours(formData.checkIn, formData.checkOut);
 
         const newRecord: AttendanceRecord = {
             id: Date.now().toString(),
             employeeId: formData.employeeId,
             date: selectedDate,
-            checkIn: formData.checkIn,
-            checkOut: formData.checkOut,
+            checkIn: formData.status === 'absent' ? '' : (formData.checkIn || new Date().toISOString()),
+            checkOut: formData.status === 'absent' ? undefined : (formData.checkOut || undefined),
+            hoursWorked,
             status: formData.status,
-            notes: formData.notes
         };
 
-        saveAttendance([...attendance, newRecord]);
+        addManualAttendance(newRecord);
         closeModal();
     };
 
     // تسجيل حضور سريع
     const quickCheckIn = (employeeId: string) => {
-        const now = new Date();
-        const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-
-        const newRecord: AttendanceRecord = {
+        if (selectedDate === localToday()) {
+            checkIn(employeeId);
+            return;
+        }
+        addManualAttendance({
             id: Date.now().toString(),
             employeeId,
             date: selectedDate,
-            checkIn: time,
-            status: 'present'
-        };
-
-        saveAttendance([...attendance, newRecord]);
+            checkIn: new Date().toISOString(),
+            hoursWorked: 0,
+            status: 'present',
+        });
     };
 
     // تسجيل انصراف
-    const quickCheckOut = (recordId: string) => {
-        const now = new Date();
-        const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-
-        saveAttendance(attendance.map(a =>
-            a.id === recordId ? { ...a, checkOut: time } : a
-        ));
+    const quickCheckOut = (record: AttendanceRecord) => {
+        if (selectedDate === localToday()) {
+            checkOut(record.employeeId);
+            return;
+        }
+        const nowIso = new Date().toISOString();
+        const hoursWorked = computeHours(record.checkIn, nowIso);
+        setAttendance(prev =>
+            prev.map(a => (a.id === record.id ? { ...a, checkOut: nowIso, hoursWorked } : a))
+        );
     };
 
     const closeModal = () => {
         setShowModal(false);
-        setFormData({ employeeId: '', checkIn: '', checkOut: '', status: 'present', notes: '' });
+        setFormData({ employeeId: '', checkIn: '', checkOut: '', status: 'present' });
     };
 
     const getEmployeeDisplayName = (employee: any) => {
@@ -138,22 +141,28 @@ const Attendance: React.FC = () => {
         return getEmployeeDisplayName(emp);
     };
 
+    const formatTimeValue = (val?: string) => {
+        if (!val) return '-';
+        if (val.includes('T') && !Number.isNaN(Date.parse(val))) {
+            return new Date(val).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+        }
+        return val;
+    };
+
     const getStatusColor = (status: AttendanceRecord['status']) => {
         switch (status) {
             case 'present': return 'bg-accentGreen/10 text-accentGreen';
             case 'late': return 'bg-primary/10 text-primary';
             case 'absent': return 'bg-red-500/10 text-red-500';
-            case 'leave': return 'bg-accentBlue/10 text-accentBlue';
             default: return 'bg-secondary/10 text-secondary';
         }
     };
 
     const getStatusName = (status: AttendanceRecord['status']) => {
-        const names = {
+        const names: Record<AttendanceRecord['status'], string> = {
             present: language === 'ar' ? 'حاضر' : 'Present',
             late: language === 'ar' ? 'متأخر' : 'Late',
             absent: language === 'ar' ? 'غائب' : 'Absent',
-            leave: language === 'ar' ? 'إجازة' : 'Leave'
         };
         return names[status];
     };
@@ -223,11 +232,11 @@ const Attendance: React.FC = () => {
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <div className="flex items-center gap-4">
                         <div className="w-11 h-11 bg-accentBlue/10 rounded-2xl flex items-center justify-center">
-                            <Calendar className="text-accentBlue" size={24} />
+                            <Clock className="text-accentBlue" size={24} />
                         </div>
                         <div>
-                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجازات' : 'On Leave'}</p>
-                            <p className="text-xl font-black text-accentBlue">{stats.leave}</p>
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'ساعات العمل' : 'Hours Worked'}</p>
+                            <p className="text-xl font-black text-accentBlue">{stats.totalHours}</p>
                         </div>
                     </div>
                 </div>
@@ -237,7 +246,7 @@ const Attendance: React.FC = () => {
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <div className="p-4 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                     <h3 className="font-black text-textPrimary text-lg">
-                        {language === 'ar' ? 'سجل الحضور' : 'Attendance Record'} - {new Date(selectedDate).toLocaleDateString('ar-EG')}
+                        {language === 'ar' ? 'سجل الحضور' : 'Attendance Record'} - {new Date(selectedDate + 'T00:00:00').toLocaleDateString(dateLocale)}
                     </h3>
                     <span className="text-secondary text-sm font-bold">
                         {employees.length} {language === 'ar' ? 'موظف' : 'employees'}
@@ -249,14 +258,15 @@ const Attendance: React.FC = () => {
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموظف' : 'Employee'}</th>
                             <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحضور' : 'Check In'}</th>
                             <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الانصراف' : 'Check Out'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الساعات' : 'Hours'}</th>
                             <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
                             <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {todayAttendance.length === 0 && absentEmployees.length === 0 ? (
+                        {todayAttendance.length === 0 && unrecordedEmployees.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="p-2">
+                                <td colSpan={6} className="p-2">
                                     <EmptyState
                                         compact
                                         icon={Calendar}
@@ -267,22 +277,24 @@ const Attendance: React.FC = () => {
                             </tr>
                         ) : (
                             <>
-                                {/* الموظفين الحاضرين */}
                                 {todayAttendance.map(record => (
-                                    <tr key={record.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
+                                    <tr key={record.id} className={`border-b border-cardAccent/50 hover:bg-background/30 transition-colors ${record.status === 'absent' ? 'bg-red-500/5' : ''}`}>
                                         <td className="p-3">
                                             <div className="flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl bg-accentGreen/10 flex items-center justify-center font-black text-lg text-accentGreen border border-accentGreen/20">
+                                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg border ${record.status === 'absent' ? 'bg-red-500/10 text-red-500 border-red-500/20' : 'bg-accentGreen/10 text-accentGreen border-accentGreen/20'}`}>
                                                     {getEmployeeName(record.employeeId).charAt(0)}
                                                 </div>
                                                 <span className="font-black text-textPrimary">{getEmployeeName(record.employeeId)}</span>
                                             </div>
                                         </td>
                                         <td className="p-3 text-center">
-                                            <span className="font-bold text-accentGreen">{record.checkIn || '-'}</span>
+                                            <span className="font-bold text-accentGreen">{formatTimeValue(record.checkIn)}</span>
                                         </td>
                                         <td className="p-3 text-center">
-                                            <span className="font-bold text-red-400">{record.checkOut || '-'}</span>
+                                            <span className="font-bold text-red-400">{formatTimeValue(record.checkOut)}</span>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            <span className="font-bold text-secondary">{record.hoursWorked > 0 ? record.hoursWorked : '-'}</span>
                                         </td>
                                         <td className="p-3 text-center">
                                             <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(record.status)}`}>
@@ -290,9 +302,9 @@ const Attendance: React.FC = () => {
                                             </span>
                                         </td>
                                         <td className="p-3 text-center">
-                                            {!record.checkOut && (
+                                            {record.status !== 'absent' && !record.checkOut && (
                                                 <button
-                                                    onClick={() => quickCheckOut(record.id)}
+                                                    onClick={() => quickCheckOut(record)}
                                                     className="px-4 py-2 bg-red-500/10 text-red-500 rounded-xl text-sm font-bold hover:bg-red-500 hover:text-white transition-all"
                                                 >
                                                     {language === 'ar' ? 'تسجيل انصراف' : 'Check Out'}
@@ -302,8 +314,7 @@ const Attendance: React.FC = () => {
                                     </tr>
                                 ))}
 
-                                {/* الموظفين الغائبين */}
-                                {absentEmployees.map(emp => (
+                                {unrecordedEmployees.map(emp => (
                                     <tr key={emp.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors bg-red-500/5">
                                         <td className="p-3">
                                             <div className="flex items-center gap-4">
@@ -313,6 +324,7 @@ const Attendance: React.FC = () => {
                                                 <span className="font-black text-textPrimary">{getEmployeeDisplayName(emp)}</span>
                                             </div>
                                         </td>
+                                        <td className="p-3 text-center"><span className="text-secondary">-</span></td>
                                         <td className="p-3 text-center"><span className="text-secondary">-</span></td>
                                         <td className="p-3 text-center"><span className="text-secondary">-</span></td>
                                         <td className="p-3 text-center">
@@ -361,7 +373,7 @@ const Attendance: React.FC = () => {
                                     onChange={e => setFormData({ ...formData, employeeId: e.target.value })}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الموظف...' : 'Select Employee...'}</option>
-                                    {absentEmployees.map(emp => (
+                                    {unrecordedEmployees.map(emp => (
                                         <option key={emp.id} value={emp.id}>{getEmployeeDisplayName(emp)}</option>
                                     ))}
                                 </Select>
@@ -406,20 +418,8 @@ const Attendance: React.FC = () => {
                                 >
                                     <option value="present">{language === 'ar' ? 'حاضر' : 'Present'}</option>
                                     <option value="late">{language === 'ar' ? 'متأخر' : 'Late'}</option>
-                                    <option value="leave">{language === 'ar' ? 'إجازة' : 'Leave'}</option>
+                                    <option value="absent">{language === 'ar' ? 'غائب' : 'Absent'}</option>
                                 </Select>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
-                                    {language === 'ar' ? 'ملاحظات' : 'Notes'}
-                                </label>
-                                <input
-                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
-                                    value={formData.notes}
-                                    onChange={e => setFormData({ ...formData, notes: e.target.value })}
-                                    placeholder={language === 'ar' ? 'ملاحظات إضافية...' : 'Additional notes...'}
-                                />
                             </div>
 
                             <button

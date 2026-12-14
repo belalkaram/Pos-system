@@ -3,8 +3,8 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
-import { round2 } from '../../services/money';
-import { CreditCard, Search, Plus, XCircle, Trash2, User, Calendar, DollarSign } from 'lucide-react';
+import { fromMinor, round2, toMinor } from '../../services/money';
+import { Search, Plus, XCircle } from 'lucide-react';
 import { Select } from '../../components/ui/fields';
 
 interface Installment { id: string; customerId: string; customerName: string; totalAmount: number; paidAmount: number; monthlyAmount: number; startDate: string; months: number; status: 'active' | 'completed'; }
@@ -25,7 +25,7 @@ const Installments: React.FC = () => {
     const handleAdd = () => {
         const customer = customers.find(c => c.id === formData.customerId);
         if (!customer || formData.totalAmount <= 0 || formData.months < 1) return;
-        if (formData.totalAmount > customer.balance) {
+        if (toMinor(formData.totalAmount) > toMinor(customer.balance)) {
             addToast(`مبلغ التقسيط أكبر من مديونية العميل (${customer.balance.toLocaleString()})`, 'error');
             return;
         }
@@ -41,20 +41,33 @@ const Installments: React.FC = () => {
     const makePayment = (id: string) => {
         const inst = installments.find(i => i.id === id);
         if (!inst || inst.status === 'completed') return;
-        const amount = round2(Math.min(inst.monthlyAmount, inst.totalAmount - inst.paidAmount));
+        const remainingMinor = Math.max(0, toMinor(inst.totalAmount) - toMinor(inst.paidAmount));
+        const amount = fromMinor(Math.min(toMinor(inst.monthlyAmount), remainingMinor));
         if (amount <= 0) return;
         const n = Math.round(inst.paidAmount / (inst.monthlyAmount || 1)) + 1;
         // each installment is a real customer receipt: treasury + ledger + customer balance
-        addTransaction({
+        const res = addTransaction({
             id: `INS-${inst.id}-${n}`, type: 'income', category: 'debt_payment', amount,
             date: new Date().toISOString(), description: `قسط ${n} من ${inst.months} - ${inst.customerName}`, referenceId: inst.customerId,
         });
-        const newPaid = round2(inst.paidAmount + amount);
-        save(installments.map(i => i.id !== id ? i : { ...i, paidAmount: newPaid, status: newPaid >= i.totalAmount ? 'completed' : 'active' }));
+        if (!res.ok) {
+            addToast(res.message || (language === 'ar' ? 'تعذر تسجيل دفع القسط' : 'Failed to record installment payment'), 'error');
+            return;
+        }
+        const newPaid = fromMinor(toMinor(inst.paidAmount) + toMinor(amount));
+        save(installments.map(i => i.id !== id ? i : {
+            ...i,
+            paidAmount: newPaid,
+            status: toMinor(newPaid) >= toMinor(inst.totalAmount) ? 'completed' : 'active'
+        }));
     };
 
     const filtered = installments.filter(i => i.customerName.toLowerCase().includes(searchQuery.toLowerCase()));
-    const stats = useMemo(() => ({ total: installments.length, active: installments.filter(i => i.status === 'active').length, totalDue: installments.reduce((s, i) => s + (i.totalAmount - i.paidAmount), 0) }), [installments]);
+    const stats = useMemo(() => ({
+        total: installments.length,
+        active: installments.filter(i => i.status === 'active').length,
+        totalDue: fromMinor(installments.reduce((s, i) => s + Math.max(0, toMinor(i.totalAmount) - toMinor(i.paidAmount)), 0)),
+    }), [installments]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">

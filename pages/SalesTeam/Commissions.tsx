@@ -52,7 +52,8 @@ const Commissions: React.FC = () => {
         if (!c || c.status === 'paid') return;
         if (c.commissionAmount <= 0) { addToast('لا توجد عمولة مستحقة', 'error'); return; }
         const day = new Date().toISOString();
-        addTransaction({ id: c.id, type: 'expense', category: 'salaries', amount: c.commissionAmount, date: day, description: `عمولة ${c.agentName} - ${c.month}` });
+        const res = addTransaction({ id: c.id, type: 'expense', category: 'salaries', amount: c.commissionAmount, date: day, description: `عمولة ${c.agentName} - ${c.month}` });
+        if (!res.ok) { addToast(res.message || (language === 'ar' ? 'تعذر صرف العمولة' : 'Could not pay commission'), 'error'); return; }
         const next = [...paidRecords, { id: c.id, paidDate: day.slice(0, 10), amount: c.commissionAmount }];
         localStorage.setItem('sales_commissions_paid', JSON.stringify(next));
         setPaidRecords(next);

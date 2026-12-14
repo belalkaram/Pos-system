@@ -5,8 +5,8 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
-    ClipboardList, Search, Plus, XCircle, Trash2, Edit3,
-    Package, CheckCircle, Clock, AlertCircle, Play, Pause
+    ClipboardList, Search, Plus, XCircle, Trash2,
+    CheckCircle, Clock, Play
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
@@ -26,7 +26,7 @@ interface ManufacturingOrder {
 }
 
 const ManufacturingOrders: React.FC = () => {
-    const { settings, menuItems, completeProduction } = useData();
+    const { menuItems, completeProduction } = useData();
     const { language } = useLanguage();
 
     const [orders, setOrders] = useState<ManufacturingOrder[]>(() => {
@@ -37,8 +37,8 @@ const ManufacturingOrders: React.FC = () => {
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
-    const [editingOrder, setEditingOrder] = useState<ManufacturingOrder | null>(null);
     const [formData, setFormData] = useState({
+        recipeId: '',
         recipeName: '',
         quantity: 1,
         notes: ''
@@ -62,7 +62,9 @@ const ManufacturingOrders: React.FC = () => {
     });
 
     const handleAdd = () => {
-        if (!formData.recipeName || formData.quantity <= 0) {
+        const recipe = recipes.find((r: any) => r.id === formData.recipeId)
+            || recipes.find((r: any) => r.name === formData.recipeName);
+        if (!recipe || formData.quantity <= 0) {
             showAlert(language === 'ar' ? 'يرجى اختيار الوصفة وإدخال الكمية' : 'Please select recipe and enter quantity');
             return;
         }
@@ -70,8 +72,8 @@ const ManufacturingOrders: React.FC = () => {
         const newOrder: ManufacturingOrder = {
             id: Date.now().toString(),
             orderNumber: `MO-${Date.now().toString().slice(-6)}`,
-            recipeId: '',
-            recipeName: formData.recipeName,
+            recipeId: recipe.id,
+            recipeName: recipe.name,
             quantity: formData.quantity,
             status: 'pending',
             notes: formData.notes,
@@ -86,12 +88,21 @@ const ManufacturingOrders: React.FC = () => {
         if (status === 'completed') {
             // completing consumes raw materials and adds the finished product to inventory
             const order = orders.find(o => o.id === id);
-            const recipe = recipes.find((r: any) => r.name === order?.recipeName);
+            const recipe = recipes.find((r: any) => order?.recipeId && r.id === order.recipeId)
+                || recipes.find((r: any) => r.name === order?.recipeName);
             if (!order || !recipe) { showAlert(language === 'ar' ? 'الوصفة غير موجودة' : 'Recipe not found'); return; }
             const outName = menuItems.find(m => m.id === recipe.outputItemId)?.nameAr || recipe.name;
             const res = completeProduction({
-                orderId: order.id, outputItemId: recipe.outputItemId, outputName: outName,
-                recipeYield: recipe.outputQuantity || 1, ingredients: recipe.ingredients, quantity: order.quantity,
+                orderId: order.id,
+                outputItemId: recipe.outputItemId,
+                outputName: outName,
+                recipeYield: recipe.outputQuantity || 1,
+                ingredients: (recipe.ingredients || []).map((ing: any) => ({
+                    itemId: ing.itemId,
+                    quantity: ing.quantity,
+                    unit: ing.unit,
+                })),
+                quantity: order.quantity,
             });
             if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر إتمام أمر التصنيع' : 'Could not complete order')); return; }
         }
@@ -110,11 +121,17 @@ const ManufacturingOrders: React.FC = () => {
 
     const closeModal = () => {
         setShowModal(false);
-        setEditingOrder(null);
-        setFormData({ recipeName: '', quantity: 1, notes: '' });
+        setFormData({ recipeId: '', recipeName: '', quantity: 1, notes: '' });
     };
 
     const handleDelete = async (id: string) => {
+        const order = orders.find(o => o.id === id);
+        if (order?.status === 'completed') {
+            showAlert(language === 'ar'
+                ? 'لا يمكن حذف أمر تصنيع مكتمل حفاظاً على تناسق المخزون وحركة التصنيع'
+                : 'Cannot delete a completed manufacturing order to preserve inventory and movement history');
+            return;
+        }
         if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الأمر؟' : 'Delete this order?')) {
             saveOrders(orders.filter(o => o.id !== id));
         }
@@ -283,7 +300,7 @@ const ManufacturingOrders: React.FC = () => {
                                                     <CheckCircle size={14} />
                                                 </button>
                                             )}
-                                            <button onClick={() => handleDelete(order.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                            <button onClick={() => handleDelete(order.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all" title={order.status === 'completed' ? (language === 'ar' ? 'غير مسموح بحذف أمر مكتمل' : 'Cannot delete completed order') : (language === 'ar' ? 'حذف' : 'Delete')}>
                                                 <Trash2 size={14} />
                                             </button>
                                         </div>
@@ -315,13 +332,16 @@ const ManufacturingOrders: React.FC = () => {
                                 </label>
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
-                                    value={formData.recipeName}
+                                    value={formData.recipeId}
                                     placeholder={language === 'ar' ? 'اختر الوصفة...' : 'Select Recipe...'}
-                                    onChange={e => setFormData({ ...formData, recipeName: e.target.value })}
+                                    onChange={e => {
+                                        const selected = recipes.find((r: any) => r.id === e.target.value);
+                                        setFormData({ ...formData, recipeId: e.target.value, recipeName: selected?.name || '' });
+                                    }}
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الوصفة...' : 'Select Recipe...'}</option>
                                     {recipes.map((r: any) => (
-                                        <option key={r.id} value={r.name}>{r.name}</option>
+                                        <option key={r.id} value={r.id}>{r.name}</option>
                                     ))}
                                 </Select>
                             </div>

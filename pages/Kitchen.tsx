@@ -73,11 +73,11 @@ const KitchenTicket = React.memo(({
                 <div className="flex justify-between items-start mb-3">
                     <div className="space-y-0.5">
                         <div className="flex items-center gap-1.5">
-                            <span className={`${isCompact ? 'text-lg' : 'text-xl'} font-black text-white`}>{label ?? `#${order.id.slice(-4)}`}</span>
+                            <span className={`${isCompact ? 'text-lg' : 'text-xl'} font-black text-textPrimary`}>{label ?? `#${order.id.slice(-4)}`}</span>
                             {isLate && <AlertTriangle size={14} className="text-red-500" />}
                         </div>
                         <p className="text-xs font-black text-secondary uppercase tracking-widest truncate max-w-[80px]">
-                            {order.type === 'dine-in' ? (table?.name || 'طاولة') : 'سفري'}
+                            {order.type === 'dine-in' ? (table?.name || 'طاولة') : order.type === 'delivery' ? 'توصيل' : 'سفري'}
                         </p>
                     </div>
                     <div className={`px-1.5 py-0.5 rounded-lg text-xs font-black flex items-center gap-1 text-white shadow-sm ${getBadgeColor()}`}>
@@ -87,15 +87,29 @@ const KitchenTicket = React.memo(({
 
                 <div className="space-y-1.5">
                     {order.items.map((item, idx) => (
-                        <div key={idx} className="bg-background/40 p-1.5 rounded-lg border border-white/5">
-                            <div className="flex gap-2 items-center">
+                        <div key={idx} className="bg-background/40 p-1.5 rounded-lg border border-cardAccent">
+                            <div className="flex gap-2 items-start">
                                 <span className="text-xs font-black text-primary">{item.quantity}x</span>
-                                <div className="min-w-0">
-                                    <span className="text-xs font-black text-white block truncate">{item.nameAr}</span>
+                                <div className="min-w-0 flex-1">
+                                    <span className="text-xs font-black text-textPrimary block truncate">{item.nameAr}</span>
                                     {item.selectedVariant && (
-                                        <span className="text-xs font-bold text-accentBlue block leading-none">
+                                        <span className="text-xs font-bold text-accentBlue block leading-none mt-0.5">
                                             {item.selectedVariant.nameAr}
                                         </span>
+                                    )}
+                                    {item.selectedAddons && item.selectedAddons.length > 0 && (
+                                        <div className="flex flex-wrap gap-1 mt-1">
+                                            {item.selectedAddons.map((addon, aIdx) => (
+                                                <span key={addon.id || aIdx} className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-accentGreen/15 text-accentGreen">
+                                                    + {addon.nameAr || addon.nameEn}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {item.notes && item.notes.trim() && (
+                                        <p className="text-[11px] font-black text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5 mt-1 break-words">
+                                            ملاحظة: {item.notes.trim()}
+                                        </p>
                                     )}
                                 </div>
                             </div>
@@ -104,15 +118,15 @@ const KitchenTicket = React.memo(({
                 </div>
             </div>
 
-            <div className="p-2 bg-background/80 border-t border-white/5">
+            <div className="p-2 bg-background/80 border-t border-cardAccent">
                 {order.status === 'pending' && (
                     <button onClick={() => onUpdateStatus(order.id, 'preparing')} className="w-full py-2 bg-blue-600 text-white rounded-lg font-black text-xs hover:bg-blue-700 transition-all">بدء التحضير</button>
                 )}
                 {order.status === 'preparing' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'ready')} className="w-full py-2 bg-accentGreen text-background rounded-lg font-black text-xs hover:bg-accentGreen/90 transition-all">جاهز</button>
+                    <button onClick={() => onUpdateStatus(order.id, 'ready')} className="w-full py-2 bg-accentGreen text-white rounded-lg font-black text-xs hover:bg-accentGreen/90 transition-all">جاهز</button>
                 )}
                 {order.status === 'ready' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'completed')} className="w-full py-2 bg-white text-background rounded-lg font-black text-xs hover:bg-gray-100 transition-all">إتمام</button>
+                    <button onClick={() => onUpdateStatus(order.id, 'completed')} className="w-full py-2 bg-emerald-500 text-white rounded-lg font-black text-xs hover:bg-emerald-600 transition-all">إتمام</button>
                 )}
             </div>
         </div>
@@ -131,7 +145,15 @@ const Kitchen: React.FC = () => {
     const tickets = useMemo<Ticket[]>(() => {
         const paid: Ticket[] = orders
             .filter(o => o.status !== 'completed' && o.status !== 'cancelled')
-            .map(o => ({ key: `o-${o.id}`, order: o }));
+            .map(o => {
+                const hasKitchenFilter = o.items.some(it => typeof (it as any).kitchenQty === 'number');
+                if (!hasKitchenFilter) return { key: `o-${o.id}`, order: o };
+                const filteredItems = o.items
+                    .map(it => ({ ...it, quantity: Number((it as any).kitchenQty) || 0 }))
+                    .filter(it => it.quantity > 0);
+                return { key: `o-${o.id}`, order: { ...o, items: filteredItems } };
+            })
+            .filter(tk => tk.order.items.length > 0);
         const rounds: Ticket[] = tables.flatMap(tb => (tb.tab?.batches ?? [])
             .filter(b => b.lines.length > 0 && b.status !== 'served')
             .map(b => ({
@@ -178,13 +200,13 @@ const Kitchen: React.FC = () => {
 
     return (
         <div className="h-full bg-background font-cairo overflow-hidden flex flex-col gap-3">
-            <div className="flex flex-col xl:flex-row justify-between items-center gap-3 bg-surface p-3 rounded-2xl border border-white/5">
+            <div className="flex flex-col xl:flex-row justify-between items-center gap-3 bg-surface p-3 rounded-2xl border border-cardAccent">
                 <div className="flex items-center gap-3">
                     <div className="w-8 h-8 bg-orange-600 rounded-lg flex items-center justify-center text-white shadow-lg">
                         <Flame size={16} />
                     </div>
                     <div>
-                        <h2 className="text-lg font-black text-white leading-tight">شاشة طلبات المطبخ</h2>
+                        <h2 className="text-lg font-black text-textPrimary leading-tight">شاشة طلبات المطبخ</h2>
                         <p className="text-xs font-bold text-secondary">متابعة وتحديث حالة الطلبات الواردة من الكاشير لحظياً</p>
                         <div className="flex items-center gap-2 mt-0.5">
                              <button onClick={() => setIsMuted(!isMuted)} className={`text-xs font-black uppercase ${isMuted ? 'text-red-500' : 'text-accentGreen'}`}>
@@ -200,10 +222,10 @@ const Kitchen: React.FC = () => {
                             <RotateCcw size={14} /> تراجع
                         </button>
                     )}
-                    <button onClick={() => setIsCompact(!isCompact)} aria-pressed={isCompact} className="flex items-center gap-1.5 bg-background border border-white/10 px-3 py-1.5 rounded-xl font-black text-xs text-secondary hover:text-white transition-all">
+                    <button onClick={() => setIsCompact(!isCompact)} aria-pressed={isCompact} className="flex items-center gap-1.5 bg-background border border-cardAccent px-3 py-1.5 rounded-xl font-black text-xs text-secondary hover:text-textPrimary transition-all">
                         {isCompact ? <Maximize2 size={14} /> : <Minimize2 size={14} />} {isCompact ? 'عرض موسّع' : 'عرض مضغوط'}
                     </button>
-                    <div className="flex bg-background p-1 rounded-xl border border-white/10 max-w-[60vw] overflow-x-auto no-scrollbar">
+                    <div className="flex bg-background p-1 rounded-xl border border-cardAccent max-w-[60vw] overflow-x-auto no-scrollbar">
                         <button onClick={() => setStationFilter('all')} className={`px-3 py-1 rounded-lg font-black text-xs transition-all ${stationFilter === 'all' ? 'bg-primary text-background shadow-sm' : 'text-secondary'}`}>الكل</button>
                         {categories.map(cat => (
                              <button key={cat.id} onClick={() => setStationFilter(cat.id)} className={`px-3 py-1 rounded-lg font-black text-xs whitespace-nowrap transition-all ${stationFilter === cat.id ? 'bg-primary text-background shadow-sm' : 'text-secondary'}`}>{cat.nameAr}</button>
@@ -214,7 +236,7 @@ const Kitchen: React.FC = () => {
 
             {/* تصغير مربعات إجمالي المطلوب الآن */}
             {consolidatedItems.length > 0 && (
-                <div className="bg-surface/30 p-2 rounded-xl border border-white/5 overflow-x-auto no-scrollbar">
+                <div className="bg-surface/30 p-2 rounded-xl border border-cardAccent overflow-x-auto no-scrollbar">
                     <div className="flex gap-2 min-w-max">
                         <div className="flex items-center gap-1 px-2 text-primary">
                             <ListOrdered size={14} />
@@ -223,7 +245,7 @@ const Kitchen: React.FC = () => {
                         {consolidatedItems.map((item, idx) => (
                             <div key={idx} className="bg-background px-3 py-1.5 rounded-lg border border-primary/10 flex items-center gap-2 shadow-sm">
                                 <span className="text-sm font-black text-primary leading-none">{item.qty}</span>
-                                <span className="text-xs font-black text-white truncate max-w-[70px]">{item.name}</span>
+                                <span className="text-xs font-black text-textPrimary truncate max-w-[70px]">{item.name}</span>
                             </div>
                         ))}
                     </div>

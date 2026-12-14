@@ -3,68 +3,45 @@
 
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useData } from '../../context/DataContext';
 import {
     ClipboardList, Search, Plus, XCircle, Trash2, Edit3,
-    ChevronDown, ChevronRight, Folder, FileText, LayoutGrid, List
+    ChevronDown, ChevronRight, Folder, FileText, List
 } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
+import { Account, ACC, NORMAL_DEBIT } from '../../services/accounting/chart';
+import { trialBalance } from '../../services/accounting/reports';
+import { fromMinor, toMinor } from '../../services/money';
+import { KEYS, loadLedger, notifyLedgerChanged } from '../../services/store';
+import { useLedger } from '../../services/useLedger';
 
-// Types للحسابات
-interface Account {
-    id: string;
-    code: string;
-    nameAr: string;
-    nameEn: string;
-    type: 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
-    parentId: string | null;
-    level: number;
-    isActive: boolean;
-    balance: number;
-}
-
-// الحسابات الافتراضية
-const DEFAULT_ACCOUNTS: Account[] = [
-    // الأصول
-    { id: '1', code: '1', nameAr: 'الأصول', nameEn: 'Assets', type: 'asset', parentId: null, level: 0, isActive: true, balance: 0 },
-    { id: '11', code: '11', nameAr: 'الأصول المتداولة', nameEn: 'Current Assets', type: 'asset', parentId: '1', level: 1, isActive: true, balance: 0 },
-    { id: '111', code: '111', nameAr: 'النقدية', nameEn: 'Cash', type: 'asset', parentId: '11', level: 2, isActive: true, balance: 0 },
-    { id: '112', code: '112', nameAr: 'البنوك', nameEn: 'Banks', type: 'asset', parentId: '11', level: 2, isActive: true, balance: 0 },
-    { id: '113', code: '113', nameAr: 'العملاء', nameEn: 'Accounts Receivable', type: 'asset', parentId: '11', level: 2, isActive: true, balance: 0 },
-    { id: '114', code: '114', nameAr: 'المخزون', nameEn: 'Inventory', type: 'asset', parentId: '11', level: 2, isActive: true, balance: 0 },
-    { id: '12', code: '12', nameAr: 'الأصول الثابتة', nameEn: 'Fixed Assets', type: 'asset', parentId: '1', level: 1, isActive: true, balance: 0 },
-    // الخصوم
-    { id: '2', code: '2', nameAr: 'الخصوم', nameEn: 'Liabilities', type: 'liability', parentId: null, level: 0, isActive: true, balance: 0 },
-    { id: '21', code: '21', nameAr: 'الخصوم المتداولة', nameEn: 'Current Liabilities', type: 'liability', parentId: '2', level: 1, isActive: true, balance: 0 },
-    { id: '211', code: '211', nameAr: 'الموردين', nameEn: 'Accounts Payable', type: 'liability', parentId: '21', level: 2, isActive: true, balance: 0 },
-    // حقوق الملكية
-    { id: '3', code: '3', nameAr: 'حقوق الملكية', nameEn: 'Equity', type: 'equity', parentId: null, level: 0, isActive: true, balance: 0 },
-    { id: '31', code: '31', nameAr: 'رأس المال', nameEn: 'Capital', type: 'equity', parentId: '3', level: 1, isActive: true, balance: 0 },
-    { id: '32', code: '32', nameAr: 'الأرباح المحتجزة', nameEn: 'Retained Earnings', type: 'equity', parentId: '3', level: 1, isActive: true, balance: 0 },
-    // الإيرادات
-    { id: '4', code: '4', nameAr: 'الإيرادات', nameEn: 'Revenue', type: 'revenue', parentId: null, level: 0, isActive: true, balance: 0 },
-    { id: '41', code: '41', nameAr: 'إيرادات المبيعات', nameEn: 'Sales Revenue', type: 'revenue', parentId: '4', level: 1, isActive: true, balance: 0 },
-    // المصروفات
-    { id: '5', code: '5', nameAr: 'المصروفات', nameEn: 'Expenses', type: 'expense', parentId: null, level: 0, isActive: true, balance: 0 },
-    { id: '51', code: '51', nameAr: 'تكلفة المبيعات', nameEn: 'Cost of Sales', type: 'expense', parentId: '5', level: 1, isActive: true, balance: 0 },
-    { id: '52', code: '52', nameAr: 'مصروفات إدارية', nameEn: 'Admin Expenses', type: 'expense', parentId: '5', level: 1, isActive: true, balance: 0 },
-    { id: '53', code: '53', nameAr: 'مصروفات تشغيلية', nameEn: 'Operating Expenses', type: 'expense', parentId: '5', level: 1, isActive: true, balance: 0 },
-];
+const SYSTEM_CODES = new Set<string>(Object.values(ACC));
 
 const ChartOfAccounts: React.FC = () => {
     const { language } = useLanguage();
+    const { settings } = useData();
+    const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const ledger = useLedger();
 
-    const [accounts, setAccounts] = useState<Account[]>(() => {
-        const saved = localStorage.getItem('chart_of_accounts');
-        return saved ? JSON.parse(saved) : DEFAULT_ACCOUNTS;
-    });
+    const [accounts, setAccounts] = useState<Account[]>(() => loadLedger().accounts);
+
+    const referencedCodes = useMemo(() => {
+        const used = new Set<string>();
+        for (const entry of ledger.entries) {
+            for (const line of entry.lines || []) {
+                if (line.accountCode) used.add(line.accountCode);
+            }
+        }
+        return used;
+    }, [ledger.entries]);
 
     const [showModal, setShowModal] = useState(false);
     const [viewMode, setViewMode] = useState<'tree' | 'list'>('tree');
     const [searchQuery, setSearchQuery] = useState('');
-    const [expandedIds, setExpandedIds] = useState<string[]>(['1', '2', '3', '4', '5']);
+    const [expandedIds, setExpandedIds] = useState<string[]>(['1000', '1100', '1200', '2000', '2100', '3000', '4000', '5000']);
     const [editingAccount, setEditingAccount] = useState<Account | null>(null);
     const [formData, setFormData] = useState({
         code: '',
@@ -75,21 +52,112 @@ const ChartOfAccounts: React.FC = () => {
     });
 
     const saveAccounts = (newAccounts: Account[]) => {
-        localStorage.setItem('chart_of_accounts', JSON.stringify(newAccounts));
+        localStorage.setItem(KEYS.accounts, JSON.stringify(newAccounts));
         setAccounts(newAccounts);
+        notifyLedgerChanged();
     };
 
-    const filteredAccounts = accounts.filter(a =>
-        a.nameAr.includes(searchQuery) ||
-        a.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.code.includes(searchQuery)
-    );
+    const isProtectedCode = (code: string) => SYSTEM_CODES.has(code) || referencedCodes.has(code);
+
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
+    const filteredAccounts = useMemo(() => {
+        if (!normalizedQuery) return accounts;
+        return accounts.filter(a =>
+            a.nameAr.toLowerCase().includes(normalizedQuery) ||
+            a.nameEn.toLowerCase().includes(normalizedQuery) ||
+            a.code.toLowerCase().includes(normalizedQuery)
+        );
+    }, [accounts, normalizedQuery]);
+
+    // Tree search: show accounts matching code/nameAr/nameEn OR having any matching descendant, and auto-expand ancestors
+    const treeFilter = useMemo(() => {
+        if (!normalizedQuery) {
+            return { directMatchIds: new Set<string>(), visibleIds: null as Set<string> | null, autoExpandIds: new Set<string>() };
+        }
+        const directMatchIds = new Set<string>();
+        for (const a of accounts) {
+            if (
+                a.code.toLowerCase().includes(normalizedQuery) ||
+                a.nameAr.toLowerCase().includes(normalizedQuery) ||
+                a.nameEn.toLowerCase().includes(normalizedQuery)
+            ) {
+                directMatchIds.add(a.id);
+            }
+        }
+        const byId = new Map<string, Account>(accounts.map(a => [a.id, a]));
+        const visibleIds = new Set<string>(directMatchIds);
+        const autoExpandIds = new Set<string>();
+        for (const id of directMatchIds) {
+            let cur = byId.get(id);
+            const guard = new Set<string>();
+            while (cur?.parentId && !guard.has(cur.parentId)) {
+                guard.add(cur.parentId);
+                visibleIds.add(cur.parentId);
+                autoExpandIds.add(cur.parentId);
+                cur = byId.get(cur.parentId);
+            }
+        }
+        return { directMatchIds, visibleIds, autoExpandIds };
+    }, [accounts, normalizedQuery]);
+
+    // Live posted account balances from trialBalance (with parent rollups)
+    const balanceByCode = useMemo(() => {
+        const tb = trialBalance(ledger.accounts, ledger.entries);
+        const rawNetMinor = new Map<string, number>(); // debit - credit in minor units
+        for (const row of tb.rows) {
+            rawNetMinor.set(row.code, toMinor(row.debit) - toMinor(row.credit));
+        }
+
+        const childrenByParent = new Map<string, Account[]>();
+        for (const acc of accounts) {
+            if (!acc.parentId) continue;
+            const list = childrenByParent.get(acc.parentId) ?? [];
+            list.push(acc);
+            childrenByParent.set(acc.parentId, list);
+        }
+
+        const subtreeNetMinor = (acc: Account, seen = new Set<string>()): number => {
+            if (seen.has(acc.id)) return 0;
+            seen.add(acc.id);
+            let net = rawNetMinor.get(acc.code) ?? 0;
+            for (const child of childrenByParent.get(acc.id) ?? []) {
+                net += subtreeNetMinor(child, seen);
+            }
+            return net;
+        };
+
+        const balances = new Map<string, number>();
+        for (const acc of accounts) {
+            const net = subtreeNetMinor(acc);
+            const naturalMinor = NORMAL_DEBIT[acc.type] ? net : -net;
+            balances.set(acc.code, fromMinor(naturalMinor));
+        }
+        return balances;
+    }, [accounts, ledger.accounts, ledger.entries]);
 
     // بناء الشجرة
     const buildTree = (parentId: string | null = null): Account[] => {
         return accounts
-            .filter(a => a.parentId === parentId)
+            .filter(a => a.parentId === parentId && (!treeFilter.visibleIds || treeFilter.visibleIds.has(a.id)))
             .sort((a, b) => a.code.localeCompare(b.code));
+    };
+
+    const highlightMatch = (text: string) => {
+        if (!normalizedQuery || !text) return text;
+        const lower = text.toLowerCase();
+        const idx = lower.indexOf(normalizedQuery);
+        if (idx === -1) return text;
+        const before = text.slice(0, idx);
+        const match = text.slice(idx, idx + normalizedQuery.length);
+        const after = text.slice(idx + normalizedQuery.length);
+        return (
+            <>
+                {before}
+                <mark className="bg-primary/25 text-primary rounded px-0.5">{match}</mark>
+                {after}
+            </>
+        );
     };
 
     const toggleExpand = (id: string) => {
@@ -99,13 +167,15 @@ const ChartOfAccounts: React.FC = () => {
     };
 
     const handleAdd = () => {
-        if (!formData.code || !formData.nameAr) {
+        const code = formData.code.trim();
+        const nameAr = formData.nameAr.trim();
+        if (!code || !nameAr) {
             showAlert(language === 'ar' ? 'يرجى إدخال الكود والاسم' : 'Please enter code and name');
             return;
         }
 
         // التحقق من عدم تكرار الكود
-        if (accounts.some(a => a.code === formData.code)) {
+        if (accounts.some(a => a.code === code)) {
             showAlert(language === 'ar' ? 'هذا الكود مستخدم مسبقاً' : 'This code is already in use');
             return;
         }
@@ -115,14 +185,15 @@ const ChartOfAccounts: React.FC = () => {
 
         const newAccount: Account = {
             id: Date.now().toString(),
-            code: formData.code,
-            nameAr: formData.nameAr,
-            nameEn: formData.nameEn || formData.nameAr,
+            code,
+            nameAr,
+            nameEn: formData.nameEn.trim() || nameAr,
             type: formData.type,
             parentId: formData.parentId || null,
             level,
             isActive: true,
-            balance: 0
+            balance: 0,
+            postable: true,
         };
 
         saveAccounts([...accounts, newAccount]);
@@ -130,16 +201,28 @@ const ChartOfAccounts: React.FC = () => {
     };
 
     const handleEdit = () => {
-        if (!editingAccount || !formData.code || !formData.nameAr) return;
+        const code = formData.code.trim();
+        const nameAr = formData.nameAr.trim();
+        if (!editingAccount || !code || !nameAr) return;
+
+        if (code !== editingAccount.code && isProtectedCode(editingAccount.code)) {
+            showAlert(language === 'ar' ? 'لا يمكن تغيير كود حساب نظام أساسي أو حساب مرتبط بقيود' : 'Cannot rename code of a system or referenced account');
+            return;
+        }
+
+        if (accounts.some(a => a.id !== editingAccount.id && a.code === code)) {
+            showAlert(language === 'ar' ? 'هذا الكود مستخدم مسبقاً' : 'This code is already in use');
+            return;
+        }
 
         const parentAccount = accounts.find(a => a.id === formData.parentId);
         const level = parentAccount ? parentAccount.level + 1 : 0;
 
         const updatedAccount: Account = {
             ...editingAccount,
-            code: formData.code,
-            nameAr: formData.nameAr,
-            nameEn: formData.nameEn || formData.nameAr,
+            code,
+            nameAr,
+            nameEn: formData.nameEn.trim() || nameAr,
             type: formData.type,
             parentId: formData.parentId || null,
             level
@@ -168,6 +251,16 @@ const ChartOfAccounts: React.FC = () => {
     };
 
     const handleDelete = async (id: string) => {
+        const target = accounts.find(a => a.id === id);
+        if (!target) return;
+        if (SYSTEM_CODES.has(target.code)) {
+            showAlert(language === 'ar' ? 'لا يمكن حذف حساب نظام أساسي' : 'Cannot delete a system account');
+            return;
+        }
+        if (referencedCodes.has(target.code)) {
+            showAlert(language === 'ar' ? 'لا يمكن حذف حساب مرتبط بقيود يومية' : 'Cannot delete an account referenced in journal entries');
+            return;
+        }
         const hasChildren = accounts.some(a => a.parentId === id);
         if (hasChildren) {
             showAlert(language === 'ar' ? 'لا يمكن حذف حساب له حسابات فرعية' : 'Cannot delete account with sub-accounts');
@@ -205,12 +298,16 @@ const ChartOfAccounts: React.FC = () => {
     const renderTreeItem = (account: Account) => {
         const children = buildTree(account.id);
         const hasChildren = children.length > 0;
-        const isExpanded = expandedIds.includes(account.id);
+        const isExpanded = normalizedQuery
+            ? treeFilter.autoExpandIds.has(account.id) || expandedIds.includes(account.id)
+            : expandedIds.includes(account.id);
+        const isDirectMatch = treeFilter.directMatchIds.has(account.id);
+        const bal = balanceByCode.get(account.code) ?? 0;
 
         return (
             <div key={account.id}>
                 <div
-                    className={`flex items-center gap-2 sm:gap-3 py-2.5 px-2 sm:px-4 hover:bg-background/50 transition-colors rounded-xl group`}
+                    className={`flex items-center gap-2 sm:gap-3 py-2.5 px-2 sm:px-4 hover:bg-background/50 transition-colors rounded-xl group ${isDirectMatch ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
                     style={{ paddingRight: `${account.level * 24 + 16}px` }}
                 >
                     <button
@@ -226,9 +323,13 @@ const ChartOfAccounts: React.FC = () => {
                         {hasChildren ? <Folder size={16} className="text-primary" /> : <FileText size={16} className="text-secondary" />}
                     </div>
 
-                    <span className="text-sm font-bold text-secondary">{account.code}</span>
+                    <span className="text-sm font-bold text-secondary">{highlightMatch(account.code)}</span>
                     <span className="font-black text-textPrimary flex-1">
-                        {language === 'ar' ? account.nameAr : account.nameEn}
+                        {highlightMatch(language === 'ar' ? account.nameAr : account.nameEn)}
+                    </span>
+
+                    <span className={`text-xs sm:text-sm font-black tabular-nums ${bal < 0 ? 'text-red-500' : bal > 0 ? 'text-textPrimary' : 'text-secondary'}`}>
+                        {bal.toLocaleString()} {currency}
                     </span>
 
                     <span className={`px-2 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
@@ -350,39 +451,47 @@ const ChartOfAccounts: React.FC = () => {
             {/* List View */}
             {viewMode === 'list' && (
                 <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                    <table className="w-full">
-                        <thead>
-                            <tr className="border-b border-cardAccent bg-background/50">
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكود' : 'Code'}</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
-                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
-                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المستوى' : 'Level'}</th>
-                                <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                                {
-                                    filteredAccounts.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={5} className="p-2">
-                                                <EmptyState
-                                                    compact
-                                                    icon={ClipboardList}
-                                                    title={language === 'ar' ? 'لا توجد حسابات مطابقة' : 'No matching accounts'}
-                                                    description={language === 'ar' ? 'جرّب تعديل البحث أو أضف حساباً جديداً إلى شجرة الحسابات' : 'Try adjusting your search or add a new account'}
-                                                />
-                                            </td>
-                                        </tr>
-                                    ) : filteredAccounts.sort((a, b) => a.code.localeCompare(b.code)).map(account => (
+                    <div className="overflow-x-auto">
+                        <table className="w-full">
+                            <thead>
+                                <tr className="border-b border-cardAccent bg-background/50">
+                                    <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الكود' : 'Code'}</th>
+                                    <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
+                                    <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'النوع' : 'Type'}</th>
+                                    <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المستوى' : 'Level'}</th>
+                                    <th className="text-left p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                                    <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredAccounts.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="p-2">
+                                            <EmptyState
+                                                compact
+                                                icon={ClipboardList}
+                                                title={language === 'ar' ? 'لا توجد حسابات مطابقة' : 'No matching accounts'}
+                                                description={language === 'ar' ? 'جرّب تعديل البحث أو أضف حساباً جديداً إلى شجرة الحسابات' : 'Try adjusting your search or add a new account'}
+                                            />
+                                        </td>
+                                    </tr>
+                                ) : [...filteredAccounts].sort((a, b) => a.code.localeCompare(b.code)).map(account => {
+                                    const bal = balanceByCode.get(account.code) ?? 0;
+                                    return (
                                         <tr key={account.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                            <td className="p-3"><span className="font-bold text-secondary">{account.code}</span></td>
-                                            <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? account.nameAr : account.nameEn}</span></td>
+                                            <td className="p-3"><span className="font-bold text-secondary">{highlightMatch(account.code)}</span></td>
+                                            <td className="p-3"><span className="font-black text-textPrimary">{highlightMatch(language === 'ar' ? account.nameAr : account.nameEn)}</span></td>
                                             <td className="p-3 text-center">
                                                 <span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(account.type)}`}>
                                                     {getTypeName(account.type)}
                                                 </span>
                                             </td>
                                             <td className="p-3 text-center"><span className="font-bold text-secondary">{account.level}</span></td>
+                                            <td className="p-3 text-left">
+                                                <span className={`font-black tabular-nums ${bal < 0 ? 'text-red-500' : bal > 0 ? 'text-textPrimary' : 'text-secondary'}`}>
+                                                    {bal.toLocaleString()} {currency}
+                                                </span>
+                                            </td>
                                             <td className="p-3">
                                                 <div className="flex justify-center gap-2">
                                                     <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
@@ -390,10 +499,11 @@ const ChartOfAccounts: React.FC = () => {
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
-                                }
-                        </tbody>
-                    </table>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             )}
 
@@ -417,10 +527,11 @@ const ChartOfAccounts: React.FC = () => {
                                         {language === 'ar' ? 'كود الحساب' : 'Account Code'} *
                                     </label>
                                     <input
-                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                        className={`w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none ${editingAccount && isProtectedCode(editingAccount.code) ? 'opacity-60 cursor-not-allowed' : ''}`}
                                         value={formData.code}
+                                        disabled={Boolean(editingAccount && isProtectedCode(editingAccount.code))}
                                         onChange={e => setFormData({ ...formData, code: e.target.value })}
-                                        placeholder="111"
+                                        placeholder="1110"
                                     />
                                 </div>
                                 <div className="space-y-2">

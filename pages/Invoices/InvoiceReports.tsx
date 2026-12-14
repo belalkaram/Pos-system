@@ -2,35 +2,76 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
-import { FileText, Calendar, TrendingUp, TrendingDown, DollarSign, BarChart } from 'lucide-react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 import { DateInput } from '../../components/ui/fields';
+import type { PurchaseDoc, SaleOrder } from '../../services/business';
+import { fromMinor, toMinor } from '../../services/money';
+
+const readList = (key: string): any[] => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+};
 
 const InvoiceReports: React.FC = () => {
-    const { settings } = useData();
+    const { settings, orders, purchases } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    const [dateRange, setDateRange] = useState({ from: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0], to: new Date().toISOString().split('T')[0] });
+    const [dateRange, setDateRange] = useState({
+        from: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
+        to: new Date().toISOString().split('T')[0],
+    });
 
     const data = useMemo(() => {
-        // استخدام localStorage للحصول على البيانات
-        const allSales = JSON.parse(localStorage.getItem('sales') || '[]');
-        const allPurchases = JSON.parse(localStorage.getItem('purchaseOrders') || '[]');
+        const filteredSales = (orders as SaleOrder[]).filter(o => {
+            if (o.status === 'cancelled') return false;
+            const d = (o.createdAt || '').slice(0, 10);
+            return d >= dateRange.from && d <= dateRange.to;
+        });
+        const filteredPurchases = (purchases as PurchaseDoc[]).filter(p => {
+            if (p.status === 'cancelled') return false;
+            const d = (p.date || '').slice(0, 10);
+            return d >= dateRange.from && d <= dateRange.to;
+        });
 
-        const filteredSales = allSales.filter((s: any) => s.date >= dateRange.from && s.date <= dateRange.to);
-        const filteredPurchases = allPurchases.filter((p: any) => p.date >= dateRange.from && p.date <= dateRange.to);
-        const salesReturns = JSON.parse(localStorage.getItem('sales_returns') || '[]').filter((r: any) => r.date >= dateRange.from && r.date <= dateRange.to);
-        const purchaseReturns = JSON.parse(localStorage.getItem('purchase_returns') || '[]').filter((r: any) => r.date >= dateRange.from && r.date <= dateRange.to);
+        const lsSalesReturns = readList('sales_returns').filter((r: any) => (r.date || '') >= dateRange.from && (r.date || '') <= dateRange.to);
+        const lsPurchaseReturns = readList('purchase_returns').filter((r: any) => (r.date || '') >= dateRange.from && (r.date || '') <= dateRange.to);
+
+        const grossSalesMinor = filteredSales.reduce((s, o) => s + toMinor(o.total), 0);
+        const orderRefundedMinor = filteredSales.reduce((s, o) => s + toMinor(o.refunded?.total ?? 0), 0);
+        const lsSalesReturnsMinor = lsSalesReturns.reduce((s, r: any) => s + toMinor(r.total || 0), 0);
+        const salesReturnsMinor = Math.max(orderRefundedMinor, lsSalesReturnsMinor);
+        const salesReturnsCount = Math.max(
+            lsSalesReturns.length,
+            filteredSales.filter(o => (o.refunded?.total ?? 0) > 0).length
+        );
+
+        const grossPurchasesMinor = filteredPurchases.reduce((s, p) => s + toMinor(p.totalAmount), 0);
+        const purchaseRefundedMinor = filteredPurchases.reduce((s, p) => s + toMinor(p.refunded ?? 0), 0);
+        const lsPurchaseReturnsMinor = lsPurchaseReturns.reduce((s, r: any) => s + toMinor(r.total || 0), 0);
+        const purchaseReturnsMinor = Math.max(purchaseRefundedMinor, lsPurchaseReturnsMinor);
+        const purchaseReturnsCount = Math.max(
+            lsPurchaseReturns.length,
+            filteredPurchases.filter(p => (p.refunded ?? 0) > 0).length
+        );
 
         return {
-            salesCount: filteredSales.length, salesTotal: filteredSales.reduce((s: number, v: any) => s + (v.total || 0), 0),
-            purchasesCount: filteredPurchases.length, purchasesTotal: filteredPurchases.reduce((s: number, v: any) => s + (v.total || 0), 0),
-            salesReturnsCount: salesReturns.length, salesReturnsTotal: salesReturns.reduce((s: number, v: any) => s + v.total, 0),
-            purchaseReturnsCount: purchaseReturns.length, purchaseReturnsTotal: purchaseReturns.reduce((s: number, v: any) => s + v.total, 0),
-            netSales: filteredSales.reduce((s: number, v: any) => s + (v.total || 0), 0) - salesReturns.reduce((s: number, v: any) => s + v.total, 0),
-            netPurchases: filteredPurchases.reduce((s: number, v: any) => s + (v.total || 0), 0) - purchaseReturns.reduce((s: number, v: any) => s + v.total, 0)
+            salesCount: filteredSales.length,
+            salesTotal: fromMinor(grossSalesMinor),
+            purchasesCount: filteredPurchases.length,
+            purchasesTotal: fromMinor(grossPurchasesMinor),
+            salesReturnsCount,
+            salesReturnsTotal: fromMinor(salesReturnsMinor),
+            purchaseReturnsCount,
+            purchaseReturnsTotal: fromMinor(purchaseReturnsMinor),
+            netSales: fromMinor(Math.max(0, grossSalesMinor - salesReturnsMinor)),
+            netPurchases: fromMinor(Math.max(0, grossPurchasesMinor - purchaseReturnsMinor)),
         };
-    }, [dateRange]);
+    }, [dateRange, orders, purchases]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">

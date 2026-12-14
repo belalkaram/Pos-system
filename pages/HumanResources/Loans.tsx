@@ -4,9 +4,10 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { fromMinor, toMinor } from '../../services/money';
 import {
     Banknote, Search, Plus, XCircle, Trash2,
-    User, Calendar, DollarSign, CheckCircle
+    DollarSign
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
@@ -25,7 +26,7 @@ interface Loan {
 }
 
 const Loans: React.FC = () => {
-    const { employees, settings, postHrCash } = useData();
+    const { employees, settings, postHrCash, revertHrCash } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -84,12 +85,13 @@ const Loans: React.FC = () => {
     const makePayment = (loanId: string) => {
         const loan = loans.find(l => l.id === loanId);
         if (!loan || loan.status !== 'active') return;
-        const posted = postHrCash({ kind: 'loan_repay', id: `${loanId}-${loan.payments.length + 1}`, employeeName: loan.employeeName, amount: Math.min(loan.monthlyInstallment, loan.remainingAmount) });
+        const paymentAmount = fromMinor(Math.min(toMinor(loan.monthlyInstallment), toMinor(loan.remainingAmount)));
+        if (paymentAmount <= 0) return;
+        const posted = postHrCash({ kind: 'loan_repay', id: `${loanId}-${loan.payments.length + 1}`, employeeName: loan.employeeName, amount: paymentAmount });
         if (!posted.ok) { showAlert(posted.message || 'تعذر تسجيل السداد'); return; }
         saveLoans(loans.map(l => {
             if (l.id === loanId && l.status === 'active') {
-                const paymentAmount = Math.min(l.monthlyInstallment, l.remainingAmount);
-                const newRemaining = l.remainingAmount - paymentAmount;
+                const newRemaining = fromMinor(Math.max(0, toMinor(l.remainingAmount) - toMinor(paymentAmount)));
                 return {
                     ...l,
                     remainingAmount: newRemaining,
@@ -107,16 +109,23 @@ const Loans: React.FC = () => {
     };
 
     const handleDelete = async (id: string) => {
-        if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذه السلفة؟' : 'Delete this loan?')) {
-            saveLoans(loans.filter(l => l.id !== id));
+        const loan = loans.find(l => l.id === id);
+        if (!loan) return;
+        if (!(await confirmDialog(language === 'ar' ? 'هل تريد حذف هذه السلفة؟' : 'Delete this loan?'))) return;
+        const hasRepayments = (loan.payments?.length ?? 0) > 0 || toMinor(loan.remainingAmount) < toMinor(loan.amount);
+        const res = revertHrCash('loan_issue', loan.id, { hasRepayments });
+        if (!res.ok) {
+            showAlert(res.message || (language === 'ar' ? 'تعذر حذف السلفة وعكس قيدها' : 'Failed to reverse loan entry'));
+            return;
         }
+        saveLoans(loans.filter(l => l.id !== id));
     };
 
     const stats = useMemo(() => ({
         totalLoans: loans.length,
         activeLoans: loans.filter(l => l.status === 'active').length,
-        totalAmount: loans.reduce((sum, l) => sum + l.amount, 0),
-        remainingAmount: loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.remainingAmount, 0)
+        totalAmount: fromMinor(loans.reduce((sum, l) => sum + toMinor(l.amount), 0)),
+        remainingAmount: fromMinor(loans.filter(l => l.status === 'active').reduce((sum, l) => sum + toMinor(l.remainingAmount), 0))
     }), [loans]);
 
     return (
@@ -300,7 +309,7 @@ const Loans: React.FC = () => {
                                 >
                                     <option value="">{language === 'ar' ? 'اختر الموظف...' : 'Select Employee...'}</option>
                                     {employees.map(e => (
-                                        <option key={e.id} value={e.id}>{e.nameAr}</option>
+                                        <option key={e.id} value={e.id}>{language === 'ar' ? e.nameAr : (e.nameEn || e.nameAr)}</option>
                                     ))}
                                 </Select>
                             </div>

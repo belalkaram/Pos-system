@@ -4,7 +4,7 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { commissionFor } from '../../services/salesTeam';
+import { agentMonthSales, commissionFor } from '../../services/salesTeam';
 import { round2 } from '../../services/money';
 import {
     Users, TrendingUp, DollarSign, Target, Award,
@@ -38,11 +38,21 @@ const SalesTeamDashboard: React.FC = () => {
         const inPeriod = (iso: string) => selectedPeriod === 'today' ? iso.slice(0, 10) === todayStr
             : selectedPeriod === 'week' ? new Date(iso).getTime() >= weekAgo : iso.slice(0, 7) === month;
         return list.filter(x => x.isActive !== false).map(x => {
-            const achieved = round2((orders as any[])
-                .filter(o => o.status !== 'cancelled' && o.performedBy?.name?.trim().toLowerCase() === String(x.name).trim().toLowerCase() && inPeriod(o.createdAt))
-                .reduce((sum, o) => sum + o.total - (o.refunded?.total ?? 0), 0));
-            const target = targets.filter(t => t.month === month && String(t.agentName).trim().toLowerCase() === String(x.name).trim().toLowerCase())
+            const achieved = selectedPeriod === 'month'
+                ? agentMonthSales(orders as any[], x.name, month, x.id)
+                : agentMonthSales(
+                    (orders as any[]).filter(o => inPeriod(o.createdAt)).map(o => ({ ...o, createdAt: `${month}-01` })),
+                    x.name,
+                    month,
+                    x.id
+                );
+            const monthlyTarget = targets.filter(t => t.month === month && (t.agentId ? t.agentId === x.id : String(t.agentName).trim().toLowerCase() === String(x.name).trim().toLowerCase()))
                 .reduce((sum, t) => sum + t.targetAmount, 0);
+            const target = selectedPeriod === 'today'
+                ? round2(monthlyTarget / 30)
+                : selectedPeriod === 'week'
+                    ? round2(monthlyTarget / 4.33)
+                    : monthlyTarget;
             return { id: x.id, name: x.name, phone: x.phone || '', target, achieved, commission: commissionFor(achieved, x.commissionRate || 0) };
         });
     }, [orders, selectedPeriod]);

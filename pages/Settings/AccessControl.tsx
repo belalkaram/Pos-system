@@ -31,12 +31,14 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-
 // ====================================================================== page
 const AccessControl: React.FC = () => {
   const perms = usePermissions();
+  const canAny = perms.can('users') || perms.can('roles') || perms.can('branches');
   const tabs = ([
     { id: 'users', label: 'المستخدمون', icon: Users, show: perms.can('users') },
     { id: 'roles', label: 'الأدوار والصلاحيات', icon: ShieldCheck, show: perms.can('roles') },
-    { id: 'branches', label: 'الفروع', icon: Building2, show: perms.can('branches') || perms.can('users') },
+    { id: 'branches', label: 'الفروع', icon: Building2, show: perms.can('branches') },
   ] as const).filter((t) => t.show);
   const [tab, setTab] = useState<Tab>(tabs[0]?.id ?? 'users');
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id;
 
   return (
     <div className="p-4 md:p-6 space-y-4" dir="rtl">
@@ -46,16 +48,16 @@ const AccessControl: React.FC = () => {
       </div>
       <div role="tablist" className="flex gap-2 flex-wrap">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl font-black text-sm border ${tab === t.id ? 'bg-primary text-background border-primary' : 'border-cardAccent text-secondary bg-surface'}`}>
+          <button key={t.id} role="tab" aria-selected={activeTab === t.id} onClick={() => setTab(t.id)}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl font-black text-sm border ${activeTab === t.id ? 'bg-primary text-background border-primary' : 'border-cardAccent text-secondary bg-surface'}`}>
             <t.icon size={16} /> {t.label}
           </button>
         ))}
       </div>
-      {tabs.length === 0 && <p className="text-secondary font-bold">ليست لديك صلاحية على هذه الصفحة.</p>}
-      {tab === 'users' && perms.can('users') && <UsersTab />}
-      {tab === 'roles' && perms.can('roles') && <RolesTab />}
-      {tab === 'branches' && <BranchesTab />}
+      {(!canAny || tabs.length === 0) && <p className="text-secondary font-bold">ليست لديك صلاحية على هذه الصفحة.</p>}
+      {activeTab === 'users' && perms.can('users') && <UsersTab />}
+      {activeTab === 'roles' && perms.can('roles') && <RolesTab />}
+      {activeTab === 'branches' && perms.can('branches') && <BranchesTab />}
     </div>
   );
 };

@@ -35,14 +35,15 @@ const ExpirySummary: React.FC = () => {
   const soon = localToday(new Date(Date.now() + 30 * 86_400_000));
   const s = useAsync(async () => {
     const [items, batches] = await Promise.all([
-      dataApi.list<Record<string, any>>('items', { limit: 200 }),
-      dataApi.list<Record<string, any>>('batches', { limit: 200, sort: 'expiresOn', dir: 'asc' }),
+      dataApi.list<Record<string, any>>('items', { limit: 1000 }),
+      dataApi.list<Record<string, any>>('batches', { limit: 1000, sort: 'expiresOn', dir: 'asc' }),
     ]);
     const names = new Map(items.data.map((i) => [i.id, i.nameAr]));
     const live = batches.data.filter((b) => Number(b.quantity) > 0);
     return {
       expired: live.filter((b) => b.expiresOn < today).map((b) => ({ ...b, name: names.get(b.itemId) ?? '—' })),
       soon: live.filter((b) => b.expiresOn >= today && b.expiresOn <= soon).map((b) => ({ ...b, name: names.get(b.itemId) ?? '—' })),
+      truncated: items.total > 1000 || batches.total > 1000,
     };
   }, [today]);
   if (!s.data) return null;
@@ -53,9 +54,16 @@ const ExpirySummary: React.FC = () => {
     </div>
   );
   return (
-    <div className="grid gap-3 md:grid-cols-2" role="status">
-      {chip('border-red-500/30 bg-red-500/10 text-red-300', 'منتهية الصلاحية (لا تُباع)', s.data.expired)}
-      {chip('border-amber-500/30 bg-amber-500/10 text-amber-200', 'تنتهي خلال 30 يوماً', s.data.soon)}
+    <div className="space-y-2" role="status">
+      <div className="grid gap-3 md:grid-cols-2">
+        {chip('border-red-500/30 bg-red-500/10 text-red-300', 'منتهية الصلاحية (لا تُباع)', s.data.expired)}
+        {chip('border-amber-500/30 bg-amber-500/10 text-amber-200', 'تنتهي خلال 30 يوماً', s.data.soon)}
+      </div>
+      {s.data.truncated && (
+        <p className="text-xs font-bold text-amber-400">
+          تنبيه: يوجد أكثر من 1000 سجل؛ قد لا يشمل هذا الملخص جميع الدفعات أو الأصناف.
+        </p>
+      )}
     </div>
   );
 };

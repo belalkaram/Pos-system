@@ -6,14 +6,17 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useLedger } from '../../services/useLedger';
 import { partyStatement } from '../../services/accounting/ledger';
+import { fromMinor, toMinor } from '../../services/money';
 import {
-    Search, DollarSign, User, Calendar, FileSpreadsheet,
-    TrendingUp, TrendingDown, Filter, ChevronDown, Printer
+    Search, User, FileSpreadsheet,
+    TrendingUp, TrendingDown, Printer
 } from 'lucide-react';
 import { Select, DateInput } from '../../components/ui/fields';
+import { printAccountStatement } from '../../utils/printService';
+import { showAlert } from '../../store/toastStore';
 
 const CustomerAccounts: React.FC = () => {
-    const { customers, orders, treasury: transactions, settings } = useData();
+    const { customers, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -29,20 +32,32 @@ const CustomerAccounts: React.FC = () => {
 
     // Statement rows come from the posted journal only (credit sales, receipts, returns, opening balance)
     const ledgerState = useLedger();
-    const customerTransactions = useMemo(() => {
+    const allCustomerEntries = useMemo(() => {
         if (selectedCustomerId === 'all') return [];
-        return partyStatement(ledgerState.entries, 'customer', selectedCustomerId)
+        return partyStatement(ledgerState.entries, 'customer', selectedCustomerId);
+    }, [selectedCustomerId, ledgerState]);
+
+    const openingBalance = useMemo(() => {
+        if (!dateFrom) return 0;
+        const minor = allCustomerEntries
+            .filter(t => t.date < dateFrom)
+            .reduce((bal, t) => bal + toMinor(t.debit) - toMinor(t.credit), 0);
+        return fromMinor(minor);
+    }, [allCustomerEntries, dateFrom]);
+
+    const customerTransactions = useMemo(() => {
+        return allCustomerEntries
             .filter(t => (!dateFrom || t.date >= dateFrom) && (!dateTo || t.date <= dateTo));
-    }, [selectedCustomerId, ledgerState, dateFrom, dateTo]);
+    }, [allCustomerEntries, dateFrom, dateTo]);
 
     // حساب الرصيد التراكمي
     const transactionsWithBalance = useMemo(() => {
-        let runningBalance = 0;
+        let runningBalance = toMinor(openingBalance);
         return customerTransactions.map(t => {
-            runningBalance += t.debit - t.credit;
-            return { ...t, balance: runningBalance };
+            runningBalance += toMinor(t.debit) - toMinor(t.credit);
+            return { ...t, balance: fromMinor(runningBalance) };
         });
-    }, [customerTransactions]);
+    }, [customerTransactions, openingBalance]);
 
     // إحصائيات إجمالية
     const stats = useMemo(() => {
@@ -67,7 +82,35 @@ const CustomerAccounts: React.FC = () => {
                     </p>
                 </div>
 
-                <button className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm">
+                <button
+                    onClick={() => {
+                        if (!selectedCustomer) {
+                            showAlert(language === 'ar' ? 'اختر عميلاً محدداً أولاً لطباعة كشف الحساب' : 'Select a specific customer first to print statement');
+                            return;
+                        }
+                        const closingBalance = transactionsWithBalance.length > 0
+                            ? transactionsWithBalance[transactionsWithBalance.length - 1].balance
+                            : openingBalance;
+                        printAccountStatement({
+                            accountName: selectedCustomer.name,
+                            accountType: 'customer',
+                            dateFrom: dateFrom || '-',
+                            dateTo: dateTo || new Date().toISOString().split('T')[0],
+                            openingBalance,
+                            transactions: transactionsWithBalance.map(t => ({
+                                date: t.date,
+                                description: t.description,
+                                debit: t.debit,
+                                credit: t.credit,
+                                balance: t.balance,
+                            })),
+                            closingBalance,
+                            currency,
+                            settings,
+                        });
+                    }}
+                    className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm"
+                >
                     <Printer size={20} />
                     {language === 'ar' ? 'طباعة كشف الحساب' : 'Print Statement'}
                 </button>
@@ -240,7 +283,7 @@ const CustomerAccounts: React.FC = () => {
                     )}
 
                     {/* Statement Table */}
-                    <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
+                    <div className="bg-surface rounded-3xl border border-cardAccent overflow-x-auto">
                         <div className="p-4 border-b border-cardAccent bg-background/30 flex justify-between items-center">
                             <h3 className="font-black text-textPrimary text-lg">
                                 {language === 'ar' ? 'كشف الحساب التفصيلي' : 'Detailed Statement'}
@@ -263,7 +306,16 @@ const CustomerAccounts: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {transactionsWithBalance.length === 0 ? (
+                                {dateFrom && (
+                                    <tr className="border-b border-cardAccent/50 bg-background/20">
+                                        <td className="p-3"><span className="text-secondary font-bold">{new Date(dateFrom).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</span></td>
+                                        <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? 'رصيد افتتاحي (ما قبل الفترة)' : 'Opening Balance (prior)'}</span></td>
+                                        <td className="p-3"><span className="text-secondary/30">-</span></td>
+                                        <td className="p-3"><span className="text-secondary/30">-</span></td>
+                                        <td className="p-3"><span className={`font-black ${openingBalance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>{openingBalance.toLocaleString()} {currency}</span></td>
+                                    </tr>
+                                )}
+                                {transactionsWithBalance.length === 0 && !dateFrom ? (
                                     <tr>
                                         <td colSpan={5} className="p-4 sm:p-6 text-center">
                                             <FileSpreadsheet size={48} className="mx-auto text-secondary/30 mb-4" />
@@ -277,7 +329,7 @@ const CustomerAccounts: React.FC = () => {
                                         <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
                                             <td className="p-3">
                                                 <span className="text-secondary font-bold">
-                                                    {new Date(t.date).toLocaleDateString('ar-EG')}
+                                                    {new Date(t.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}
                                                 </span>
                                             </td>
                                             <td className="p-3">

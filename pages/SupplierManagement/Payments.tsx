@@ -5,7 +5,7 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
-    Receipt, Search, DollarSign, Truck, Calendar,
+    Search, DollarSign, Truck, Calendar,
     XCircle, Plus, TrendingDown, Printer, CreditCard
 } from 'lucide-react';
 import { Supplier, TreasuryTransaction } from '../../types';
@@ -25,13 +25,18 @@ const SupplierPayments: React.FC = () => {
         amount: 0,
         description: '',
         date: new Date().toISOString().split('T')[0],
-        paymentMethod: 'cash'
+        paymentMethod: 'cash' as 'cash' | 'bank' | 'check',
+        checkNumber: '',
+        bankName: '',
+        dueDate: new Date().toISOString().split('T')[0]
     });
 
-    // فلترة سندات الصرف للموردين
+    // فلترة سندات الصرف للموردين (استبعاد سندات الشراء النقدية المباشرة TX-P-*)
     const supplierPayments = useMemo(() => {
         return treasury.filter(t =>
-            t.type === 'expense' && (t.category === 'purchases' || t.description?.includes('سند صرف'))
+            t.type === 'expense'
+            && !t.id.startsWith('TX-P-')
+            && (t.category === 'purchases' || t.description?.includes('سند صرف'))
         ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [treasury]);
 
@@ -59,17 +64,49 @@ const SupplierPayments: React.FC = () => {
             return;
         }
 
+        if (formData.paymentMethod === 'check') {
+            const checkNumber = formData.checkNumber.trim() || `CHK-${Date.now().toString().slice(-6)}`;
+            const checks = JSON.parse(localStorage.getItem('checks') || '[]');
+            localStorage.setItem('checks', JSON.stringify([
+                ...checks,
+                {
+                    id: Date.now().toString(),
+                    number: checkNumber,
+                    bank: formData.bankName.trim(),
+                    amount: formData.amount,
+                    date: formData.date,
+                    dueDate: formData.dueDate || formData.date,
+                    type: 'issued',
+                    status: 'pending',
+                    party: selectedSupplier.name,
+                    partyId: selectedSupplier.id
+                }
+            ]));
+            showAlert(
+                language === 'ar'
+                    ? `تم تسجيل شيك صادر معلق رقم ${checkNumber} (سيُخصم من رصيد المورد عند التحصيل من شاشة الشيكات)`
+                    : `Pending issued check #${checkNumber} recorded (supplier balance updates on collection in Checks)`
+            );
+            closeModal();
+            return;
+        }
+
         // balance + ledger are updated by addTransaction (settlement of a customer/supplier)
-        // إضافة سند الصرف في الخزينة
-        addTransaction({
+        const res = addTransaction({
             id: Date.now().toString(),
             type: 'expense',
             category: 'purchases',
+            paymentMethod: formData.paymentMethod,
             amount: formData.amount,
             date: formData.date,
             description: formData.description || `سند صرف إلى ${selectedSupplier.name}`,
             referenceId: selectedSupplier.id
         });
+
+        if (!res.ok) {
+            showAlert(res.message || (language === 'ar' ? 'تعذر تسجيل سند الصرف' : 'Could not record payment'));
+            return;
+        }
 
         closeModal();
     };
@@ -77,7 +114,15 @@ const SupplierPayments: React.FC = () => {
     const closeModal = () => {
         setShowModal(false);
         setSelectedSupplier(null);
-        setFormData({ amount: 0, description: '', date: new Date().toISOString().split('T')[0], paymentMethod: 'cash' });
+        setFormData({
+            amount: 0,
+            description: '',
+            date: new Date().toISOString().split('T')[0],
+            paymentMethod: 'cash',
+            checkNumber: '',
+            bankName: '',
+            dueDate: new Date().toISOString().split('T')[0]
+        });
     };
 
     // البحث عن اسم المورد من المعاملة
@@ -255,7 +300,7 @@ const SupplierPayments: React.FC = () => {
             {/* Modal سند صرف جديد */}
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300 max-h-[90dvh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="text-xl font-black text-textPrimary">
                                 {language === 'ar' ? 'سند صرف جديد' : 'New Payment Voucher'}
@@ -324,13 +369,38 @@ const SupplierPayments: React.FC = () => {
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                     value={formData.paymentMethod}
                                     placeholder={language === 'ar' ? 'اختر طريقة الدفع...' : 'Select payment method...'}
-                                    onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })}
+                                    onChange={e => setFormData({ ...formData, paymentMethod: e.target.value as 'cash' | 'bank' | 'check' })}
                                 >
                                     <option value="cash">{language === 'ar' ? 'نقداً' : 'Cash'}</option>
                                     <option value="bank">{language === 'ar' ? 'تحويل بنكي' : 'Bank Transfer'}</option>
                                     <option value="check">{language === 'ar' ? 'شيك' : 'Check'}</option>
                                 </Select>
                             </div>
+
+                            {formData.paymentMethod === 'check' && (
+                                <div className="p-3 bg-background/60 border border-cardAccent rounded-2xl space-y-3">
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <input
+                                            className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-sm"
+                                            value={formData.checkNumber}
+                                            onChange={e => setFormData({ ...formData, checkNumber: e.target.value })}
+                                            placeholder={language === 'ar' ? 'رقم الشيك' : 'Check #'}
+                                        />
+                                        <input
+                                            className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-sm"
+                                            value={formData.bankName}
+                                            onChange={e => setFormData({ ...formData, bankName: e.target.value })}
+                                            placeholder={language === 'ar' ? 'اسم البنك' : 'Bank'}
+                                        />
+                                    </div>
+                                    <DateInput
+                                        className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-sm"
+                                        value={formData.dueDate}
+                                        placeholder={language === 'ar' ? 'تاريخ الاستحقاق' : 'Due Date'}
+                                        onChange={e => setFormData({ ...formData, dueDate: e.target.value })}
+                                    />
+                                </div>
+                            )}
 
                             {/* التاريخ */}
                             <div className="space-y-2">

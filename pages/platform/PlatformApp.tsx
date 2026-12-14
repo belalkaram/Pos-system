@@ -2,8 +2,9 @@
 // Dashboard per business type, tenants (create / status / plan / modules / retry provisioning) and platform audit.
 // Every action is enforced and audited by /api/platform; this UI only presents it.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { Activity, ArrowRight, Building, Copy, ExternalLink, LayoutDashboard, LogOut, Plus, RefreshCw, Search, ShieldAlert, Store, User } from 'lucide-react';
+import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Activity, ArrowRight, Building, Copy, ExternalLink, LayoutDashboard, LogOut, Menu, Plus, RefreshCw, Search, ShieldAlert, Store, User, X } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 import { Modal } from '../../components/ui/Modal';
 import { DataTable, type Column } from '../../components/dynamic/DataTable';
 import { useAsync } from '../../components/dynamic/useAsync';
@@ -32,9 +33,11 @@ const StatusBadge: React.FC<{ s: TenantStatus }> = ({ s }) => (
 type AuthState = { kind: 'loading' } | { kind: 'out' } | { kind: 'in'; name: string; email: string } | { kind: 'error'; message: string };
 
 const PlatformApp: React.FC = () => {
+  const { dir } = useLanguage();
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
   const [changingPw, setChangingPw] = useState(false);
   const [twoFactor, setTwoFactor] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const check = () => {
     setAuth({ kind: 'loading' });
     platformApi.me().then(
@@ -68,14 +71,36 @@ const PlatformApp: React.FC = () => {
     { to: '/platform/audit', end: false, label: 'سجل المنصة', icon: Activity },
   ];
   return (
-    <div className="platform-console min-h-screen bg-background text-textPrimary flex" dir="rtl">
-      <aside className="w-60 shrink-0 bg-surface border-l border-cardAccent p-4 flex flex-col gap-1">
-        <div className="mb-4">
-          <p className="font-black text-primary text-lg">إدارة المنصة</p>
-          <p className="text-xs text-secondary font-bold truncate">{auth.name || auth.email}</p>
+    <div className="platform-console min-h-screen bg-background text-textPrimary flex flex-col md:flex-row" dir={dir}>
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-surface border-b border-cardAccent">
+        <p className="font-black text-primary text-base">إدارة المنصة</p>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(v => !v)}
+          aria-label="Toggle Menu"
+          className="p-2 rounded-xl bg-background border border-cardAccent text-textPrimary"
+        >
+          {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
+      </div>
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+      <aside className={`${mobileMenuOpen ? 'fixed inset-y-0 start-0 z-50 flex' : 'hidden'} md:flex w-60 shrink-0 bg-surface border-e border-cardAccent p-4 flex-col gap-1`}>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="min-w-0">
+            <p className="font-black text-primary text-lg">إدارة المنصة</p>
+            <p className="text-xs text-secondary font-bold truncate">{auth.name || auth.email}</p>
+          </div>
+          <button type="button" onClick={() => setMobileMenuOpen(false)} className="md:hidden p-1.5 text-secondary hover:text-textPrimary">
+            <X size={16} />
+          </button>
         </div>
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end}
+          <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMobileMenuOpen(false)}
             className={({ isActive }) => `flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-sm ${isActive ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}>
             <n.icon size={16} /> {n.label}
           </NavLink>
@@ -101,9 +126,10 @@ const PlatformApp: React.FC = () => {
 };
 export default PlatformApp;
 
-const Centered: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="platform-console min-h-screen bg-background flex items-center justify-center p-4" dir="rtl">{children}</div>
-);
+const Centered: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { dir } = useLanguage();
+  return <div className="platform-console min-h-screen bg-background flex items-center justify-center p-4" dir={dir}>{children}</div>;
+};
 
 const PlatformLogin: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const [email, setEmail] = useState('');
@@ -218,8 +244,14 @@ const lim = (n: number) => (n >= 1e9 || !Number.isFinite(n) ? '∞' : String(n))
 
 // ====================================================================== tenants list
 const TenantsPage: React.FC = () => {
-  const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
-  const [vertical, setVertical] = useState(params.get('vertical') ?? '');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const vertical = searchParams.get('vertical') ?? '';
+  const setVertical = (v: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (v) next.set('vertical', v);
+    else next.delete('vertical');
+    setSearchParams(next, { replace: true });
+  };
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');

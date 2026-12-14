@@ -1,95 +1,291 @@
-// الإعدادات - إدارة المستخدمين
-import React, { useState, useMemo } from 'react';
+// الإعدادات - إدارة المستخدمين (سطح المكتب)
+import React, { useMemo, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { Users, Plus, Search, XCircle, Edit3, Trash2, Shield } from 'lucide-react';
+import { useData } from '../../context/DataContext';
+import { Plus, Search, XCircle, Edit3, Trash2, KeyRound } from 'lucide-react';
 import { confirmDialog } from '../../store/dialogStore';
+import { useToastStore } from '../../store/toastStore';
 import { Select } from '../../components/ui/fields';
+import { saveEmployeeCredentials } from '../../security/authClient';
+import { Employee } from '../../types';
 
-interface User { id: string; name: string; email: string; role: string; isActive: boolean; createdAt: string; }
+const ROLES = [
+    { id: 'admin', ar: 'مدير النظام', en: 'Admin' },
+    { id: 'manager', ar: 'مدير', en: 'Manager' },
+    { id: 'accountant', ar: 'محاسب', en: 'Accountant' },
+    { id: 'cashier', ar: 'كاشير', en: 'Cashier' },
+    { id: 'chef', ar: 'شيف', en: 'Chef' },
+];
 
 const UserManagement: React.FC = () => {
     const { language } = useLanguage();
-    const [users, setUsers] = useState<User[]>(() => JSON.parse(localStorage.getItem('system_users') || '[]'));
+    const ar = language === 'ar';
+    const { employees, addEmployee, updateEmployee, deleteEmployee, settings } = useData();
+    const { addToast } = useToastStore();
+
     const [showModal, setShowModal] = useState(false);
+    const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
-    const [formData, setFormData] = useState({ name: '', email: '', role: 'cashier', password: '' });
+    const [saving, setSaving] = useState(false);
+    const [formData, setFormData] = useState({
+        nameAr: '',
+        nameEn: '',
+        phone: '',
+        username: '',
+        role: 'cashier',
+        password: '',
+    });
 
-    const roles = [
-        { id: 'admin', ar: 'مدير النظام', en: 'Admin' },
-        { id: 'manager', ar: 'مدير', en: 'Manager' },
-        { id: 'accountant', ar: 'محاسب', en: 'Accountant' },
-        { id: 'cashier', ar: 'كاشير', en: 'Cashier' },
-        { id: 'chef', ar: 'شيف', en: 'Chef' }
-    ];
-
-    const save = (data: User[]) => { localStorage.setItem('system_users', JSON.stringify(data)); setUsers(data); };
-
-    const handleAdd = () => {
-        if (!formData.name || !formData.email) return;
-        save([...users, { id: Date.now().toString(), name: formData.name, email: formData.email, role: formData.role, isActive: true, createdAt: new Date().toISOString().split('T')[0] }]);
-        setShowModal(false); setFormData({ name: '', email: '', role: 'cashier', password: '' });
+    const openAdd = () => {
+        setEditingEmp(null);
+        setFormData({ nameAr: '', nameEn: '', phone: '', username: '', role: 'cashier', password: '' });
+        setShowModal(true);
     };
 
-    const toggleActive = (id: string) => save(users.map(u => u.id === id ? { ...u, isActive: !u.isActive } : u));
-    const deleteUser = async (id: string) => { if (await confirmDialog(language === 'ar' ? 'حذف المستخدم؟' : 'Delete user?')) save(users.filter(u => u.id !== id)); };
+    const openEdit = (emp: Employee) => {
+        setEditingEmp(emp);
+        setFormData({
+            nameAr: emp.nameAr || '',
+            nameEn: emp.nameEn || '',
+            phone: emp.phone || '',
+            username: emp.username || '',
+            role: emp.role || 'cashier',
+            password: '',
+        });
+        setShowModal(true);
+    };
 
-    const filtered = users.filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || u.email.toLowerCase().includes(searchQuery.toLowerCase()));
-    const stats = useMemo(() => ({ total: users.length, active: users.filter(u => u.isActive).length }), [users]);
+    const handleSave = async () => {
+        const nameAr = formData.nameAr.trim();
+        const username = formData.username.trim().toLowerCase();
+        const password = formData.password;
+
+        if (nameAr.length < 2) {
+            addToast(ar ? 'يرجى إدخال اسم المستخدم (حرفان على الأقل)' : 'Name is required (min 2 chars)', 'error');
+            return;
+        }
+        if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) {
+            addToast(ar ? 'اسم الدخول يجب أن يكون 3-32 حرفاً إنجليزياً صغيراً أو أرقاماً أو (. _ -)' : 'Username must be 3-32 lowercase alphanumeric / ._- chars', 'error');
+            return;
+        }
+
+        const adminUser = (settings.adminUsername || 'admin').trim().toLowerCase();
+        const duplicate =
+            username === adminUser ||
+            employees.some((e) => e.id !== editingEmp?.id && (e.username || '').trim().toLowerCase() === username);
+        if (duplicate) {
+            addToast(ar ? 'اسم الدخول مستخدم بالفعل، اختر اسماً آخر' : 'Username is already taken', 'error');
+            return;
+        }
+
+        const isNewCred = !editingEmp || !editingEmp.username;
+        if ((isNewCred && !password) || (password && password.length < 8)) {
+            addToast(ar ? 'كلمة المرور يجب ألا تقل عن 8 أحرف' : 'Password must be at least 8 characters', 'error');
+            return;
+        }
+
+        setSaving(true);
+        try {
+            const cred = await saveEmployeeCredentials({
+                username,
+                password: password || undefined,
+                previousUsername: editingEmp?.username || undefined,
+            });
+            if (!cred.ok) {
+                addToast(cred.reason || (ar ? 'تعذر حفظ بيانات الدخول' : 'Failed to save credentials'), 'error');
+                return;
+            }
+
+            if (editingEmp) {
+                updateEmployee({
+                    ...editingEmp,
+                    nameAr,
+                    nameEn: formData.nameEn.trim() || nameAr,
+                    phone: formData.phone.trim(),
+                    role: formData.role,
+                    username,
+                    password: cred.keepPlain && password ? password : cred.keepPlain ? editingEmp.password : '',
+                });
+                addToast(ar ? 'تم تحديث بيانات المستخدم' : 'User updated', 'success');
+            } else {
+                const now = new Date();
+                const joinDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                addEmployee({
+                    id: Date.now().toString(),
+                    nameAr,
+                    nameEn: formData.nameEn.trim() || nameAr,
+                    role: formData.role,
+                    baseSalary: 0,
+                    penaltyDays: 0,
+                    absenceDays: 0,
+                    bonuses: 0,
+                    insurance: 0,
+                    status: 'active',
+                    joinDate,
+                    shiftStart: '09:00',
+                    shiftEnd: '17:00',
+                    phone: formData.phone.trim(),
+                    username,
+                    password: cred.keepPlain ? password : '',
+                });
+                addToast(ar ? 'تم إضافة المستخدم بنجاح' : 'User created', 'success');
+            }
+            setShowModal(false);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const toggleActive = (emp: Employee) => {
+        updateEmployee({ ...emp, status: emp.status === 'active' ? 'inactive' : 'active' });
+    };
+
+    const handleDelete = async (emp: Employee) => {
+        if (await confirmDialog(ar ? `حذف المستخدم «${emp.nameAr}»؟` : `Delete user "${emp.nameEn}"?`)) {
+            deleteEmployee(emp.id);
+            addToast(ar ? 'تم حذف المستخدم' : 'User deleted', 'success');
+        }
+    };
+
+    const filtered = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return employees;
+        return employees.filter((e) =>
+            (e.nameAr || '').toLowerCase().includes(q) ||
+            (e.nameEn || '').toLowerCase().includes(q) ||
+            (e.username || '').toLowerCase().includes(q) ||
+            (e.phone || '').includes(q)
+        );
+    }, [employees, searchQuery]);
+
+    const stats = useMemo(
+        () => ({
+            total: employees.length,
+            active: employees.filter((e) => e.status === 'active').length,
+        }),
+        [employees]
+    );
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex justify-between items-center flex-wrap gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'إدارة المستخدمين' : 'User Management'}</h2>
-                    <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'إضافة حسابات المستخدمين وتحديد الأدوار وحالة التفعيل' : 'Manage user accounts, roles, and activation status'}</p>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{ar ? 'إدارة المستخدمين' : 'User Management'}</h2>
+                    <p className="text-secondary text-sm font-bold mt-1">{ar ? 'ربط حسابات الموظفين وتحديث بيانات الدخول والأدوار' : 'Manage staff login credentials, roles, and activation status'}</p>
                 </div>
                 <div className="flex gap-3">
-                    <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-48" /></div>
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'مستخدم جديد' : 'New User'}</button>
+                    <div className="relative">
+                        <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
+                        <input
+                            type="text"
+                            placeholder={ar ? 'بحث...' : 'Search...'}
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-56"
+                        />
+                    </div>
+                    <button onClick={openAdd} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm">
+                        <Plus size={20} />{ar ? 'مستخدم جديد' : 'New User'}
+                    </button>
                 </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-                <div className="bg-surface p-4 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي المستخدمين' : 'Total Users'}</p><p className="text-xl font-black text-textPrimary">{stats.total}</p></div>
-                <div className="bg-surface p-4 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{language === 'ar' ? 'مستخدمين نشطين' : 'Active Users'}</p><p className="text-xl font-black text-accentGreen">{stats.active}</p></div>
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{ar ? 'إجمالي المستخدمين' : 'Total Users'}</p><p className="text-xl font-black text-textPrimary">{stats.total}</p></div>
+                <div className="bg-surface p-4 rounded-3xl border border-cardAccent"><p className="text-secondary text-xs font-bold">{ar ? 'المستخدمون النشطون' : 'Active Users'}</p><p className="text-xl font-black text-accentGreen">{stats.active}</p></div>
             </div>
 
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
                 <table className="w-full">
-                    <thead><tr className="border-b border-cardAccent bg-background/50">
-                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الاسم' : 'Name'}</th>
-                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'البريد' : 'Email'}</th>
-                        <th className="text-center p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الصلاحية' : 'Role'}</th>
-                        <th className="text-center p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الحالة' : 'Status'}</th>
-                        <th className="text-center p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
-                    </tr></thead>
+                    <thead>
+                        <tr className="border-b border-cardAccent bg-background/50">
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{ar ? 'الاسم' : 'Name'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase">{ar ? 'اسم الدخول' : 'Username'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase">{ar ? 'الصلاحية' : 'Role'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase">{ar ? 'الحالة' : 'Status'}</th>
+                            <th className="text-center p-3 text-xs font-black text-secondary uppercase">{ar ? 'إجراءات' : 'Actions'}</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        {filtered.length === 0 ? <tr><td colSpan={5} className="p-4 sm:p-6 text-center text-secondary">{language === 'ar' ? 'لا يوجد مستخدمين' : 'No users'}</td></tr> :
-                            filtered.map(u => (
+                        {filtered.length === 0 ? (
+                            <tr><td colSpan={5} className="p-6 text-center text-secondary font-bold">{ar ? 'لا يوجد مستخدمون' : 'No users'}</td></tr>
+                        ) : (
+                            filtered.map((u) => (
                                 <tr key={u.id} className="border-b border-cardAccent/50 hover:bg-background/30">
-                                    <td className="p-3 font-black text-textPrimary">{u.name}</td>
-                                    <td className="p-3 text-secondary">{u.email}</td>
-                                    <td className="p-3 text-center"><span className="px-3 py-1 rounded-lg text-xs font-black bg-primary/10 text-primary">{roles.find(r => r.id === u.role)?.[language === 'ar' ? 'ar' : 'en']}</span></td>
-                                    <td className="p-3 text-center"><button onClick={() => toggleActive(u.id)} className={`px-3 py-1 rounded-lg text-xs font-black ${u.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{u.isActive ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'معطل' : 'Inactive')}</button></td>
-                                    <td className="p-3 text-center"><button onClick={() => deleteUser(u.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button></td>
+                                    <td className="p-3">
+                                        <p className="font-black text-textPrimary">{ar ? u.nameAr : u.nameEn}</p>
+                                        {u.phone && <p className="text-xs text-secondary font-bold" dir="ltr">{u.phone}</p>}
+                                    </td>
+                                    <td className="p-3 text-secondary font-mono font-bold" dir="ltr">{u.username || '—'}</td>
+                                    <td className="p-3 text-center">
+                                        <span className="px-3 py-1 rounded-lg text-xs font-black bg-primary/10 text-primary">
+                                            {ROLES.find((r) => r.id === u.role)?.[ar ? 'ar' : 'en'] || u.role}
+                                        </span>
+                                    </td>
+                                    <td className="p-3 text-center">
+                                        <button
+                                            onClick={() => toggleActive(u)}
+                                            className={`px-3 py-1 rounded-lg text-xs font-black ${u.status === 'active' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
+                                        >
+                                            {u.status === 'active' ? (ar ? 'نشط' : 'Active') : (ar ? 'معطل' : 'Inactive')}
+                                        </button>
+                                    </td>
+                                    <td className="p-3 text-center">
+                                        <div className="flex justify-center gap-2">
+                                            <button onClick={() => openEdit(u)} title={ar ? 'تعديل / كلمة المرور' : 'Edit / Password'} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
+                                                {u.username ? <Edit3 size={14} /> : <KeyRound size={14} />}
+                                            </button>
+                                            <button onClick={() => handleDelete(u)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    </td>
                                 </tr>
-                            ))}
+                            ))
+                        )}
                     </tbody>
                 </table>
             </div>
 
-            {showModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5">
-                    <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'مستخدم جديد' : 'New User'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
-                    <div className="space-y-4">
-                        <input placeholder={language === 'ar' ? 'الاسم' : 'Name'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} />
-                        <input placeholder={language === 'ar' ? 'البريد الإلكتروني' : 'Email'} type="email" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} />
-                        <input placeholder={language === 'ar' ? 'كلمة المرور' : 'Password'} type="password" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} />
-                        <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.role} placeholder={language === 'ar' ? 'اختر الدور...' : 'Select Role...'} onChange={e => setFormData({ ...formData, role: e.target.value })}>{roles.map(r => <option key={r.id} value={r.id}>{language === 'ar' ? r.ar : r.en}</option>)}</Select>
-                        <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
+            {showModal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-4 sm:p-6 space-y-4">
+                        <div className="flex justify-between items-center">
+                            <h3 className="text-xl font-black text-textPrimary">{editingEmp ? (ar ? 'تعديل بيانات المستخدم' : 'Edit User') : (ar ? 'مستخدم جديد' : 'New User')}</h3>
+                            <button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button>
+                        </div>
+                        <div className="space-y-3">
+                            <div>
+                                <label className="text-xs font-black text-secondary block mb-1">{ar ? 'الاسم *' : 'Name *'}</label>
+                                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-xs font-black text-secondary block mb-1">{ar ? 'اسم الدخول *' : 'Username *'}</label>
+                                    <input dir="ltr" autoComplete="off" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-mono font-bold" value={formData.username} onChange={e => setFormData({ ...formData, username: e.target.value })} placeholder="cashier1" />
+                                </div>
+                                <div>
+                                    <label className="text-xs font-black text-secondary block mb-1">{ar ? 'الهاتف' : 'Phone'}</label>
+                                    <input dir="ltr" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-xs font-black text-secondary block mb-1">{editingEmp?.username ? (ar ? 'كلمة مرور جديدة (اتركه فارغاً للإبقاء على الحالية)' : 'New Password (optional)') : (ar ? 'كلمة المرور (8 أحرف على الأقل) *' : 'Password (min 8 chars) *')}</label>
+                                <input type="password" autoComplete="new-password" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} />
+                            </div>
+                            <div>
+                                <label className="text-xs font-black text-secondary block mb-1">{ar ? 'الدور / الصلاحية' : 'Role'}</label>
+                                <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>
+                                    {ROLES.map(r => <option key={r.id} value={r.id}>{ar ? r.ar : r.en}</option>)}
+                                </Select>
+                            </div>
+                            <button disabled={saving} onClick={handleSave} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary disabled:opacity-50">
+                                {saving ? '...' : editingEmp ? (ar ? 'حفظ التغييرات' : 'Save Changes') : (ar ? 'إضافة' : 'Add')}
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>}
+            )}
         </div>
     );
 };

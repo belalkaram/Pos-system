@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Download, Upload, Clock, AlertCircle, ShieldCheck, RefreshCw } from 'lucide-react';
 import { createBackupDetailed, restoreBackupDetailed, runAutoBackupNow, listBackups, BackupFileInfo } from '../../utils/backup';
 import { confirmDialog } from '../../store/dialogStore';
+import { isWebRuntime } from '../../services/web/runtime';
 
 const Backup: React.FC = () => {
     const { language } = useLanguage();
@@ -13,10 +14,13 @@ const Backup: React.FC = () => {
     const [autoRunning, setAutoRunning] = useState(false);
     const [files, setFiles] = useState<BackupFileInfo[]>([]);
     const [message, setMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
-    const isDesktop = !!(window as any).ipcRenderer;
+    const isDesktop = !isWebRuntime();
 
-    const refresh = async () => setFiles(await listBackups());
-    useEffect(() => { void refresh(); }, []);
+    const refresh = async () => {
+        if (!isDesktop) return;
+        setFiles(await listBackups());
+    };
+    useEffect(() => { void refresh(); }, [isDesktop]);
 
     const lastAuto = files.find(f => f.name.startsWith('auto_backup_'));
 
@@ -69,14 +73,22 @@ const Backup: React.FC = () => {
                     </button>
                 </div>
 
-                <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent text-center">
-                    <div className="w-14 h-14 bg-accentBlue/10 rounded-full flex items-center justify-center mx-auto mb-4"><Upload size={32} className="text-accentBlue" /></div>
-                    <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'استعادة البيانات' : 'Restore Data'}</h3>
-                    <p className="text-secondary text-sm mb-4">{ar ? 'استعادة من نسخة سابقة (يتم التحقق من الملف أولاً)' : 'Restore from a previous backup (validated first)'}</p>
-                    <button onClick={handleRestore} disabled={restoring} className={`w-full bg-accentBlue text-white py-2.5 rounded-2xl font-black flex items-center justify-center gap-2 ${restoring ? 'opacity-50' : ''}`}>
-                        {restoring ? <><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />{ar ? 'جاري...' : 'Restoring...'}</> : <><Upload size={20} />{ar ? 'اختر ملف النسخة' : 'Select Backup File'}</>}
-                    </button>
-                </div>
+                {isDesktop ? (
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent text-center">
+                        <div className="w-14 h-14 bg-accentBlue/10 rounded-full flex items-center justify-center mx-auto mb-4"><Upload size={32} className="text-accentBlue" /></div>
+                        <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'استعادة البيانات' : 'Restore Data'}</h3>
+                        <p className="text-secondary text-sm mb-4">{ar ? 'استعادة من نسخة سابقة (يتم التحقق من الملف أولاً)' : 'Restore from a previous backup (validated first)'}</p>
+                        <button onClick={handleRestore} disabled={restoring} className={`w-full bg-accentBlue text-white py-2.5 rounded-2xl font-black flex items-center justify-center gap-2 ${restoring ? 'opacity-50' : ''}`}>
+                            {restoring ? <><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />{ar ? 'جاري...' : 'Restoring...'}</> : <><Upload size={20} />{ar ? 'اختر ملف النسخة' : 'Select Backup File'}</>}
+                        </button>
+                    </div>
+                ) : (
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent text-center flex flex-col justify-center">
+                        <div className="w-14 h-14 bg-accentGreen/10 rounded-full flex items-center justify-center mx-auto mb-4"><ShieldCheck size={32} className="text-accentGreen" /></div>
+                        <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'النسخ التلقائي والاستعادة السحابية' : 'Cloud Backup & Restore'}</h3>
+                        <p className="text-secondary text-sm">{ar ? 'يتم حفظ النسخ الاحتياطية التلقائية وإدارة الاستعادة مركزياً على الخادم من لوحة إدارة المنصة.' : 'Automatic backups and restore are managed centrally on the server via the Platform console.'}</p>
+                    </div>
+                )}
             </div>
 
             {isDesktop && (

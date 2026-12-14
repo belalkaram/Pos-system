@@ -18,9 +18,17 @@ import { generateZatcaBase64 } from '../utils/zatca';
 import { showAlert } from '../store/toastStore';
 import { promptDialog } from '../store/dialogStore';
 import { DateInput } from '../components/ui/fields';
+import type { SaleOrder } from '../services/business';
+import { fromMinor, round2, toMinor } from '../services/money';
+import { usePermissions } from '../security/usePermissions';
+
+const PAGE_SIZE = 25;
 
 const Sales: React.FC = () => {
-    const { orders, settings, updateOrderStatus } = useData();
+    const { orders, settings, updateOrderStatus, customers } = useData();
+    const perms = usePermissions();
+    const canVoid = perms.can('sales_invoices', 'void');
+    const [page, setPage] = useState(1);
     const { t, language } = useLanguage();
     const { userRole } = useAuth();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -40,7 +48,11 @@ const Sales: React.FC = () => {
     // Advanced Filtering Logic
     const filteredOrders = useMemo(() => {
         return orders.filter(order => {
-            const matchesSearch = order.id.toLowerCase().includes(searchQuery.toLowerCase());
+            const q = searchQuery.trim().toLowerCase();
+            const o = order as any;
+            const custName = o.customerName || (customers || []).find((c: any) => c.id === order.customerId)?.name || '';
+            const haystack = [order.id, o.invoiceNumber, custName, order.performedBy?.name, ...order.items.map(i => `${i.nameAr || ''} ${i.nameEn || ''}`)].filter(Boolean).join(' ').toLowerCase();
+            const matchesSearch = !q || haystack.includes(q);
             const matchesType = typeFilter === 'all' || order.type === typeFilter;
             const matchesPayment = paymentFilter === 'all' || order.paymentMethod === paymentFilter;
             const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
@@ -51,12 +63,17 @@ const Sales: React.FC = () => {
 
             return matchesSearch && matchesType && matchesPayment && matchesStatus && matchesDateFrom && matchesDateTo;
         });
-    }, [orders, searchQuery, typeFilter, paymentFilter, statusFilter, dateFrom, dateTo]);
+    }, [orders, customers, searchQuery, typeFilter, paymentFilter, statusFilter, dateFrom, dateTo]);
 
-    // Dynamic Statistics based on filtered results
-    const totalGross = filteredOrders.reduce((acc, o) => acc + o.total, 0);
-    const totalTax = filteredOrders.reduce((acc, o) => acc + o.tax, 0);
-    const totalNet = totalGross - totalTax;
+    const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+    const currentPage = Math.min(page, totalPages);
+    const pagedOrders = useMemo(() => filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE), [filteredOrders, currentPage]);
+    React.useEffect(() => { setPage(1); }, [searchQuery, typeFilter, paymentFilter, statusFilter, dateFrom, dateTo]);
+
+    const activeOrders = useMemo(() => filteredOrders.filter(o => o.status !== 'cancelled'), [filteredOrders]);
+    const totalGross = fromMinor(activeOrders.reduce((acc, o) => acc + Math.max(0, toMinor(o.total) - toMinor((o as SaleOrder).refunded?.total ?? 0)), 0));
+    const totalTax = fromMinor(activeOrders.reduce((acc, o) => acc + Math.max(0, toMinor(o.tax) - toMinor((o as SaleOrder).refunded?.tax ?? 0)), 0));
+    const totalNet = fromMinor(toMinor(totalGross) - toMinor(totalTax));
 
     const handlePrintAction = (order: Order, type: 'a4' | 'thermal' = 'thermal') => {
         const qrValue = generateZatcaBase64(
@@ -68,7 +85,8 @@ const Sales: React.FC = () => {
         );
 
         if (type === 'a4') {
-            printTaxInvoiceA4({ order, settings, currency, language, qrValue });
+            const cust = (customers || []).find(c => c.id === order.customerId);
+            printTaxInvoiceA4({ order, settings, currency, language, qrValue, customer: cust ? { name: cust.name, vatNumber: cust.vatNumber, address: cust.address } : undefined });
         } else {
             printThermalReceipt({ order, settings, currency, language, qrValue });
         }
@@ -81,6 +99,7 @@ const Sales: React.FC = () => {
 
     // إلغاء فاتورة = حالة ملغاة بسبب + عكس المخزون والخزينة والقيد (لا حذف فعلي)
     const handleCancelOrder = async (order: Order) => {
+        if (!canVoid) { showAlert('ليست لديك صلاحية إلغاء الفواتير'); return; }
         const reason = await promptDialog('سبب إلغاء الفاتورة (مطلوب):');
         if (!reason || !reason.trim()) return;
         const res = updateOrderStatus(order.id, 'cancelled', reason.trim());
@@ -258,7 +277,7 @@ const Sales: React.FC = () => {
                         <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-red-500/10 rounded-full blur-2xl group-hover:bg-red-500/20 transition-all" />
                     </div>
                     <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group">
-                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">صافي الربح المفلتر</p>
+                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">{language === 'ar' ? 'صافي المبيعات (بدون ضريبة)' : 'Filtered Net Sales (Ex-VAT)'}</p>
                         <h3 className="text-xl sm:text-xl font-black text-primary group-hover:scale-105 transition-transform duration-500">{totalNet.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all" />
                     </div>
@@ -291,11 +310,11 @@ const Sales: React.FC = () => {
                                     </td>
                                 </tr>
                             ) : (
-                                filteredOrders.map(order => (
-                                    <tr key={order.id} className="hover:bg-background/40 transition-colors group">
+                                pagedOrders.map(order => { const saleOrder = order as SaleOrder; const isCancelled = order.status === 'cancelled'; const refundedTotal = saleOrder.refunded?.total ?? 0; const isRefunded = !isCancelled && refundedTotal > 0; const netOrderTotal = Math.max(0, round2(order.total - refundedTotal)); return (
+                                    <tr key={order.id} className={`hover:bg-background/40 transition-colors group ${isCancelled ? 'opacity-60' : ''}`}>
                                         <td className="px-5 py-3">
                                             <div className="flex flex-col">
-                                                <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg font-black text-sm w-fit">#{order.id}</span>
+                                                <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg font-black text-sm w-fit">#{order.id}</span>{isCancelled && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-red-500/15 text-red-500 w-fit">ملغاة</span>}{isRefunded && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 w-fit">مرتجع جزئي (-{refundedTotal.toLocaleString()} {currency})</span>}
                                             </div>
                                         </td>
                                         <td className="px-5 py-3 text-center">
@@ -323,21 +342,30 @@ const Sales: React.FC = () => {
                                             </div>
                                         </td>
                                         <td className="px-5 py-3 text-left">
-                                            <span className="text-lg font-black text-textPrimary">{order.total.toLocaleString()} <span className="text-xs opacity-40">{currency}</span></span>
+                                            <div className="flex flex-col items-end"><span className={`text-lg font-black text-textPrimary ${isCancelled ? 'line-through' : ''}`}>{order.total.toLocaleString()} <span className="text-xs opacity-40">{currency}</span></span>{isRefunded && <span className="text-xs font-black text-amber-500">الصافي: {netOrderTotal.toLocaleString()} {currency}</span>}</div>
                                         </td>
                                         <td className="px-5 py-3">
                                             <div className="flex justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                 <button onClick={() => handleViewAction(order)} className="p-3 bg-background border border-cardAccent text-secondary hover:text-textPrimary rounded-xl transition-all shadow-sm" title="معاينة"><Eye size={18} /></button>
                                                 <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title="طباعة"><Printer size={18} /></button>
-                                                {order.status !== 'cancelled' && <button onClick={() => handleCancelOrder(order)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm" title="إلغاء الفاتورة"><XCircle size={18} /></button>}
+                                                {canVoid && order.status !== 'cancelled' && <button onClick={() => handleCancelOrder(order)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm" title="إلغاء الفاتورة"><XCircle size={18} /></button>}
                                             </div>
                                         </td>
                                     </tr>
-                                ))
+                                    ); })
                             )}
                         </tbody>
                     </table>
                 </div>
+                {filteredOrders.length > PAGE_SIZE && (
+                    <div className="flex items-center justify-between p-3 border-t border-cardAccent text-sm text-textPrimary">
+                        <span className="text-secondary font-bold">{filteredOrders.length} / {currentPage} - {totalPages}</span>
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>{language === 'ar' ? 'السابق' : 'Prev'}</Button>
+                            <Button variant="outline" size="sm" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>{language === 'ar' ? 'التالي' : 'Next'}</Button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Invoice View Modal */}

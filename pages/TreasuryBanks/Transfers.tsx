@@ -2,38 +2,86 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
-import { ArrowLeftRight, Plus, Search, XCircle } from 'lucide-react';
+import { fromMinor, toMinor } from '../../services/money';
+import { ArrowLeftRight, Plus, XCircle } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { Select } from '../../components/ui/fields';
 
 interface Transfer { id: string; date: string; fromAccount: string; toAccount: string; amount: number; notes?: string; }
+interface BankOption { id: string; name: string; isActive?: boolean; }
+
+const CASH_LABEL = 'الصندوق';
+const DEFAULT_BANK_LABEL = 'البنك';
 
 const Transfers: React.FC = () => {
     const { language } = useLanguage();
     const { settings, postCashTransfer } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const dateLocale = language === 'ar' ? 'ar-EG' : 'en-US';
 
-    const [transfers, setTransfers] = useState<Transfer[]>(() => JSON.parse(localStorage.getItem('internal_transfers') || '[]'));
+    const [transfers, setTransfers] = useState<Transfer[]>(() => {
+        try {
+            return JSON.parse(localStorage.getItem('internal_transfers') || '[]');
+        } catch {
+            return [];
+        }
+    });
     const [showModal, setShowModal] = useState(false);
     const [formData, setFormData] = useState({ fromAccount: '', toAccount: '', amount: 0, notes: '' });
 
+    const banks = useMemo<BankOption[]>(() => {
+        try {
+            const raw = localStorage.getItem('banks_list');
+            return raw ? JSON.parse(raw) : [];
+        } catch {
+            return [];
+        }
+    }, [showModal]);
+
     // the ledger has two liquid accounts: cash on hand (1110) and bank/card settlements (1120)
-    const accounts = ['الصندوق', 'البنك'];
-    const kindOf = (name: string): 'cash' | 'bank' => (name === 'الصندوق' ? 'cash' : 'bank');
+    const accounts = useMemo(() => {
+        const bankNames = banks.filter(b => b.isActive !== false).map(b => b.name).filter(Boolean);
+        return [CASH_LABEL, DEFAULT_BANK_LABEL, ...bankNames.filter(n => n !== DEFAULT_BANK_LABEL && n !== CASH_LABEL)];
+    }, [banks]);
+
+    const kindOf = (name: string): 'cash' | 'bank' => (name === CASH_LABEL ? 'cash' : 'bank');
 
     const save = (data: Transfer[]) => { localStorage.setItem('internal_transfers', JSON.stringify(data)); setTransfers(data); };
 
     const handleAdd = () => {
         if (!formData.fromAccount || !formData.toAccount || formData.amount <= 0) return;
-        if (formData.fromAccount === formData.toAccount) { showAlert(language === 'ar' ? 'اختر حسابين مختلفين' : 'Choose two different accounts'); return; }
+        const fromKind = kindOf(formData.fromAccount);
+        const toKind = kindOf(formData.toAccount);
+        if (formData.fromAccount === formData.toAccount || fromKind === toKind) {
+            showAlert(language === 'ar' ? 'اختر حساباً نقدياً وحساباً بنكياً مختلفين' : 'Choose one cash account and one bank account');
+            return;
+        }
+        const bankLabel = fromKind === 'bank' ? formData.fromAccount : formData.toAccount;
+        const bankTag = bankLabel !== DEFAULT_BANK_LABEL ? bankLabel : '';
+        const composedNotes = [bankTag, formData.notes.trim()].filter(Boolean).join(' - ');
+
         const id = Date.now().toString();
-        const res = postCashTransfer({ id, from: kindOf(formData.fromAccount), to: kindOf(formData.toAccount), amount: formData.amount, notes: formData.notes });
+        const res = postCashTransfer({
+            id,
+            from: fromKind,
+            to: toKind,
+            amount: formData.amount,
+            notes: composedNotes || undefined,
+        });
         if (!res.ok) { showAlert(res.message || 'تعذر تنفيذ التحويل'); return; }
-        save([...transfers, { id, date: new Date().toISOString().split('T')[0], ...formData }]);
-        setShowModal(false); setFormData({ fromAccount: '', toAccount: '', amount: 0, notes: '' });
+        save([...transfers, {
+            id,
+            date: new Date().toISOString().split('T')[0],
+            fromAccount: formData.fromAccount,
+            toAccount: formData.toAccount,
+            amount: formData.amount,
+            notes: composedNotes || undefined,
+        }]);
+        setShowModal(false);
+        setFormData({ fromAccount: '', toAccount: '', amount: 0, notes: '' });
     };
 
-    const total = transfers.reduce((s, t) => s + t.amount, 0);
+    const total = fromMinor(transfers.reduce((s, t) => s + toMinor(t.amount), 0));
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
@@ -63,7 +111,7 @@ const Transfers: React.FC = () => {
                         {transfers.length === 0 ? <tr><td colSpan={5} className="p-4 sm:p-6 text-center"><ArrowLeftRight size={48} className="mx-auto text-secondary/30 mb-4" /><p className="text-secondary">{language === 'ar' ? 'لا توجد تحويلات' : 'No transfers'}</p></td></tr> :
                             transfers.map(t => (
                                 <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30">
-                                    <td className="p-3 text-secondary">{new Date(t.date).toLocaleDateString('ar-EG')}</td>
+                                    <td className="p-3 text-secondary">{new Date(t.date + 'T00:00:00').toLocaleDateString(dateLocale)}</td>
                                     <td className="p-3 text-red-500 font-bold">{t.fromAccount}</td>
                                     <td className="p-3 text-accentGreen font-bold">{t.toAccount}</td>
                                     <td className="p-3 text-primary font-black">{t.amount.toLocaleString()} {currency}</td>

@@ -4,9 +4,14 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useLedger } from '../../services/useLedger';
+import { accountBalance } from '../../services/accounting/reports';
+import { ACC } from '../../services/accounting/chart';
+import { fromMinor, toMinor } from '../../services/money';
+import { TreasuryTransaction } from '../../types';
 import {
     Banknote, Search, Plus, XCircle, Wallet,
-    TrendingUp, TrendingDown, ArrowUpDown, Calendar
+    TrendingUp, TrendingDown, Calendar
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { Select } from '../../components/ui/fields';
@@ -24,13 +29,27 @@ interface CashTransaction {
 const CashManagement: React.FC = () => {
     const { settings, treasury, addTransaction } = useData();
     const { language } = useLanguage();
+    const ledger = useLedger();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    // single source of truth: the treasury (same rows as the Treasury page and the ledger), not a private list
-    const transactions = useMemo<CashTransaction[]>(() => treasury.map(t => ({
-        id: t.id, date: t.date.slice(0, 10), type: t.type === 'income' ? 'in' : 'out', amount: t.amount,
-        description: t.description, category: t.category, reference: t.referenceId,
-    })), [treasury]);
+    // Filter cash-only rows so bank/card rows don't pollute cash movements
+    const transactions = useMemo<CashTransaction[]>(() => treasury
+        .filter(t => t.paymentMethod !== 'bank')
+        .map(t => ({
+            id: t.id,
+            date: t.date.slice(0, 10),
+            type: t.type === 'income' ? 'in' : 'out',
+            amount: t.amount,
+            description: t.description,
+            category: t.category,
+            reference: t.referenceId,
+        })), [treasury]);
+
+    // Authoritative Cash GL 1110 balance from the ledger
+    const glCashBalance = useMemo(
+        () => accountBalance(ledger.accounts, ledger.entries, ACC.CASH),
+        [ledger.accounts, ledger.entries]
+    );
 
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -39,9 +58,21 @@ const CashManagement: React.FC = () => {
         type: 'in' as 'in' | 'out',
         amount: 0,
         description: '',
-        category: '',
+        category: 'general' as TreasuryTransaction['category'],
         reference: ''
     });
+
+    const categories: { value: TreasuryTransaction['category']; labelAr: string; labelEn: string }[] = [
+        { value: 'general', labelAr: 'عام', labelEn: 'General' },
+        { value: 'debt_payment', labelAr: 'تسوية ذمم', labelEn: 'Debt Settlement' },
+        { value: 'sales', labelAr: 'مبيعات', labelEn: 'Sales' },
+        { value: 'purchases', labelAr: 'مشتريات', labelEn: 'Purchases' },
+        { value: 'salaries', labelAr: 'رواتب', labelEn: 'Salaries' },
+        { value: 'rent', labelAr: 'إيجار', labelEn: 'Rent' },
+        { value: 'maintenance', labelAr: 'صيانة', labelEn: 'Maintenance' },
+        { value: 'utilities', labelAr: 'مرافق وكهرباء', labelEn: 'Utilities' },
+        { value: 'other', labelAr: 'أخرى', labelEn: 'Other' },
+    ];
 
     const filteredTransactions = transactions.filter(t => {
         const matchesSearch = t.description.toLowerCase().includes(searchQuery.toLowerCase());
@@ -50,39 +81,48 @@ const CashManagement: React.FC = () => {
     }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     const handleAdd = () => {
-        if (formData.amount <= 0 || !formData.description) {
+        if (formData.amount <= 0 || !formData.description.trim()) {
             showAlert(language === 'ar' ? 'يرجى إدخال المبلغ والوصف' : 'Please enter amount and description');
             return;
         }
 
-        addTransaction({
+        const res = addTransaction({
             id: `CASH-${Date.now()}`,
             type: formData.type === 'in' ? 'income' : 'expense',
-            category: 'other',
+            category: formData.category,
+            paymentMethod: 'cash',
             amount: formData.amount,
             date: new Date().toISOString(),
-            description: formData.category ? `${formData.description} (${formData.category})` : formData.description,
+            description: formData.description.trim(),
+            referenceId: formData.reference.trim() || undefined,
         });
+        if (!res.ok) {
+            showAlert(res.message || (language === 'ar' ? 'تعذر تسجيل الحركة النقدية' : 'Failed to record cash transaction'));
+            return;
+        }
         closeModal();
     };
 
     const closeModal = () => {
         setShowModal(false);
-        setFormData({ type: 'in', amount: 0, description: '', category: '', reference: '' });
+        setFormData({ type: 'in', amount: 0, description: '', category: 'general', reference: '' });
     };
 
     const stats = useMemo(() => {
-        const totalIn = transactions.filter(t => t.type === 'in').reduce((sum, t) => sum + t.amount, 0);
-        const totalOut = transactions.filter(t => t.type === 'out').reduce((sum, t) => sum + t.amount, 0);
-        const todayTransactions = transactions.filter(t => t.date === new Date().toISOString().split('T')[0]);
+        const totalInMinor = transactions.filter(t => t.type === 'in').reduce((sum, t) => sum + toMinor(t.amount), 0);
+        const totalOutMinor = transactions.filter(t => t.type === 'out').reduce((sum, t) => sum + toMinor(t.amount), 0);
+        const todayStr = new Date().toISOString().split('T')[0];
+        const todayTransactions = transactions.filter(t => t.date === todayStr);
+        const todayInMinor = todayTransactions.filter(t => t.type === 'in').reduce((sum, t) => sum + toMinor(t.amount), 0);
+        const todayOutMinor = todayTransactions.filter(t => t.type === 'out').reduce((sum, t) => sum + toMinor(t.amount), 0);
         return {
-            balance: totalIn - totalOut,
-            totalIn,
-            totalOut,
-            todayIn: todayTransactions.filter(t => t.type === 'in').reduce((sum, t) => sum + t.amount, 0),
-            todayOut: todayTransactions.filter(t => t.type === 'out').reduce((sum, t) => sum + t.amount, 0)
+            balance: glCashBalance,
+            totalIn: fromMinor(totalInMinor),
+            totalOut: fromMinor(totalOutMinor),
+            todayIn: fromMinor(todayInMinor),
+            todayOut: fromMinor(todayOutMinor),
         };
-    }, [transactions]);
+    }, [transactions, glCashBalance]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
@@ -93,7 +133,7 @@ const CashManagement: React.FC = () => {
                         {language === 'ar' ? 'إدارة النقدية' : 'Cash Management'}
                     </h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
-                        {language === 'ar' ? 'متابعة حركة الصندوق' : 'Track cash flow'}
+                        {language === 'ar' ? 'متابعة حركة الصندوق (حساب 1110)' : 'Track cash flow (GL 1110)'}
                     </p>
                 </div>
 
@@ -134,7 +174,7 @@ const CashManagement: React.FC = () => {
                             <Wallet className="text-primary" size={24} />
                         </div>
                         <div>
-                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'رصيد الصندوق' : 'Cash Balance'}</p>
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'رصيد الصندوق (1110)' : 'Cash Balance (1110)'}</p>
                             <p className="text-xl font-black text-primary">{stats.balance.toLocaleString()} {currency}</p>
                         </div>
                     </div>
@@ -201,7 +241,7 @@ const CashManagement: React.FC = () => {
                         ) : (
                             filteredTransactions.map(t => (
                                 <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date + 'T00:00:00').toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')}</span></td>
                                     <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-lg text-xs font-black ${t.type === 'in' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>
                                             {t.type === 'in' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}
@@ -248,6 +288,21 @@ const CashManagement: React.FC = () => {
                                 >
                                     {language === 'ar' ? 'صادر' : 'Cash Out'}
                                 </button>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+                                    {language === 'ar' ? 'التصنيف' : 'Category'}
+                                </label>
+                                <Select
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                    value={formData.category}
+                                    onChange={e => setFormData({ ...formData, category: e.target.value as TreasuryTransaction['category'] })}
+                                >
+                                    {categories.map(c => (
+                                        <option key={c.value} value={c.value}>{language === 'ar' ? c.labelAr : c.labelEn}</option>
+                                    ))}
+                                </Select>
                             </div>
 
                             <div className="space-y-2">

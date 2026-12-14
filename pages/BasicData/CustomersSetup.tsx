@@ -26,40 +26,54 @@ const CustomersSetup: React.FC = () => {
         name: '',
         phone: '',
         address: '',
-        balance: 0
+        balance: 0,
+        creditLimit: '' as string | number,
+        vatNumber: '',
+        crNumber: ''
     });
 
     // تصفية العملاء حسب البحث
     const filteredCustomers = customers.filter(c =>
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.phone.includes(searchQuery)
+        (c.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (c.phone || '').includes(searchQuery)
     );
 
     // إضافة عميل جديد
     const handleAdd = () => {
-        if (!formData.name) {
+        if (!formData.name.trim()) {
             showAlert(language === 'ar' ? 'يرجى إدخال اسم العميل' : 'Please enter customer name');
             return;
         }
+        const limitNum = formData.creditLimit === '' ? undefined : Number(formData.creditLimit);
         addCustomer({
             id: Date.now().toString(),
-            name: formData.name,
+            name: formData.name.trim(),
             phone: formData.phone,
             address: formData.address,
-            balance: Number(formData.balance)
+            balance: Number(formData.balance) || 0,
+            ...(formData.vatNumber.trim() ? { vatNumber: formData.vatNumber.trim() } : {}),
+            ...(formData.crNumber.trim() ? { crNumber: formData.crNumber.trim() } : {}),
+            ...(limitNum !== undefined && Number.isFinite(limitNum) && limitNum >= 0 ? { creditLimit: limitNum } : {})
         });
         closeModal();
     };
 
     // تعديل عميل
     const handleEdit = () => {
-        if (!editingCustomer || !formData.name) return;
+        if (!editingCustomer || !formData.name.trim()) {
+            showAlert(language === 'ar' ? 'يرجى إدخال اسم العميل' : 'Please enter customer name');
+            return;
+        }
+        const limitNum = formData.creditLimit === '' ? undefined : Number(formData.creditLimit);
         updateCustomer({
             ...editingCustomer,
-            name: formData.name,
+            name: formData.name.trim(),
             phone: formData.phone,
             address: formData.address,
-            balance: Number(formData.balance)
+            balance: editingCustomer.balance,
+            vatNumber: formData.vatNumber.trim() || undefined,
+            crNumber: formData.crNumber.trim() || undefined,
+            creditLimit: limitNum !== undefined && Number.isFinite(limitNum) && limitNum >= 0 ? limitNum : undefined
         });
         closeModal();
     };
@@ -69,9 +83,12 @@ const CustomersSetup: React.FC = () => {
         setEditingCustomer(customer);
         setFormData({
             name: customer.name,
-            phone: customer.phone,
+            phone: customer.phone || '',
             address: customer.address || '',
-            balance: customer.balance
+            balance: customer.balance,
+            creditLimit: customer.creditLimit ?? '',
+            vatNumber: customer.vatNumber || '',
+            crNumber: customer.crNumber || ''
         });
         setShowModal(true);
     };
@@ -80,7 +97,7 @@ const CustomersSetup: React.FC = () => {
     const closeModal = () => {
         setShowModal(false);
         setEditingCustomer(null);
-        setFormData({ name: '', phone: '', address: '', balance: 0 });
+        setFormData({ name: '', phone: '', address: '', balance: 0, creditLimit: '', vatNumber: '', crNumber: '' });
     };
 
     // حذف عميل
@@ -254,8 +271,8 @@ const CustomersSetup: React.FC = () => {
 
             {/* List View */}
             {viewMode === 'list' && (
-                <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                    <table className="w-full">
+                <div className="bg-surface rounded-3xl border border-cardAccent overflow-x-auto">
+                    <table className="w-full min-w-[640px]">
                         <thead>
                             <tr className="border-b border-cardAccent bg-background/50">
                                 <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">
@@ -371,17 +388,58 @@ const CustomersSetup: React.FC = () => {
                                     placeholder={language === 'ar' ? 'أدخل العنوان' : 'Enter address'}
                                 />
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
-                                    {language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}
-                                </label>
-                                <input
-                                    type="number"
-                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
-                                    value={formData.balance}
-                                    onChange={e => setFormData({ ...formData, balance: Number(e.target.value) })}
-                                    placeholder="0"
-                                />
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+                                        {editingCustomer ? (language === 'ar' ? 'الرصيد الحالي (للقراءة فقط)' : 'Balance (Read-only)') : (language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance')}
+                                    </label>
+                                    <input
+                                        type="number"
+                                        disabled={!!editingCustomer}
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                                        value={formData.balance}
+                                        onChange={e => setFormData({ ...formData, balance: Number(e.target.value) })}
+                                        placeholder="0"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+                                        {language === 'ar' ? 'الحد الائتماني (اختياري)' : 'Credit Limit (Optional)'}
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                        value={formData.creditLimit}
+                                        onChange={e => setFormData({ ...formData, creditLimit: e.target.value })}
+                                        placeholder={language === 'ar' ? 'غير محدد' : 'Unlimited'}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block">
+                                        {language === 'ar' ? 'الرقم الضريبي (اختياري)' : 'VAT Number (Optional)'}
+                                    </label>
+                                    <input
+                                        dir="ltr"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                        value={formData.vatNumber}
+                                        onChange={e => setFormData({ ...formData, vatNumber: e.target.value })}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block">
+                                        {language === 'ar' ? 'السجل التجاري (اختياري)' : 'CR Number (Optional)'}
+                                    </label>
+                                    <input
+                                        dir="ltr"
+                                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
+                                        value={formData.crNumber}
+                                        onChange={e => setFormData({ ...formData, crNumber: e.target.value })}
+                                    />
+                                </div>
                             </div>
 
                             <button

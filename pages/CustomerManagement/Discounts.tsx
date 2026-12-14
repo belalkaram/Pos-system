@@ -6,7 +6,7 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
     Percent, Search, Plus, XCircle, Trash2, Edit3,
-    User, Package, DollarSign
+    User
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
@@ -53,8 +53,12 @@ const CustomerDiscounts: React.FC = () => {
         d.customerName.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
+    const clampDiscountValue = (type: 'percentage' | 'fixed', value: number) =>
+        type === 'percentage' ? Math.max(0, Math.min(100, value)) : Math.max(0, value);
+
     const handleAdd = () => {
-        if (!formData.customerId || formData.discountValue <= 0) {
+        const discountValue = clampDiscountValue(formData.discountType, formData.discountValue);
+        if (!formData.customerId || discountValue <= 0) {
             showAlert(language === 'ar' ? 'يرجى اختيار العميل وإدخال قيمة الخصم' : 'Please select customer and enter discount value');
             return;
         }
@@ -67,7 +71,7 @@ const CustomerDiscounts: React.FC = () => {
             customerId: formData.customerId,
             customerName: customer.name,
             discountType: formData.discountType,
-            discountValue: formData.discountValue,
+            discountValue,
             minPurchase: formData.minPurchase || undefined,
             maxDiscount: formData.maxDiscount || undefined,
             isActive: true
@@ -79,6 +83,11 @@ const CustomerDiscounts: React.FC = () => {
 
     const handleEdit = () => {
         if (!editingDiscount) return;
+        const discountValue = clampDiscountValue(formData.discountType, formData.discountValue);
+        if (discountValue <= 0) {
+            showAlert(language === 'ar' ? 'يرجى إدخال قيمة خصم صحيحة' : 'Please enter a valid discount value');
+            return;
+        }
 
         const customer = customers.find(c => c.id === formData.customerId);
 
@@ -87,7 +96,7 @@ const CustomerDiscounts: React.FC = () => {
             customerId: formData.customerId,
             customerName: customer?.name || d.customerName,
             discountType: formData.discountType,
-            discountValue: formData.discountValue,
+            discountValue,
             minPurchase: formData.minPurchase || undefined,
             maxDiscount: formData.maxDiscount || undefined
         } : d));
@@ -306,6 +315,8 @@ const CustomerDiscounts: React.FC = () => {
                                     </label>
                                     <input
                                         type="number"
+                                        min={0}
+                                        max={formData.discountType === 'percentage' ? 100 : undefined}
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.discountValue || ''}
                                         onChange={e => setFormData({ ...formData, discountValue: Number(e.target.value) })}

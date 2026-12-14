@@ -7,8 +7,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
 import { buildVehicleOrder, vehicleWarehouseId } from '../../services/mobileSales';
 import {
-    ShoppingCart, Search, Calendar, Car, User,
-    CheckCircle, Clock, XCircle, MapPin, DollarSign, Plus
+    ShoppingCart, Search, Car, User,
+    CheckCircle, Clock, XCircle, DollarSign, Plus
 } from 'lucide-react';
 import { Select, DateInput } from '../../components/ui/fields';
 
@@ -19,6 +19,9 @@ interface SalesOperation {
     driverName: string;
     customerId: string;
     customerName: string;
+    routeId?: string;
+    routeName?: string;
+    priceListId?: string;
     items: { name: string; qty: number; price: number }[];
     lines?: { itemId: string; qty: number }[];
     paymentMethod?: 'cash' | 'credit';
@@ -30,7 +33,7 @@ interface SalesOperation {
 }
 
 const Operations: React.FC = () => {
-    const { customers, settings, menuItems, addVehicleSale, nextOrderNumber } = useData();
+    const { customers, settings, menuItems, addVehicleSale, updateOrderStatus, nextOrderNumber } = useData();
     const { addToast } = useToastStore();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -51,37 +54,68 @@ const Operations: React.FC = () => {
 
     const filteredOperations = operations.filter(o => {
         const matchesSearch = o.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            o.vehiclePlate.includes(searchQuery);
+            o.vehiclePlate.includes(searchQuery) ||
+            (o.routeName || '').toLowerCase().includes(searchQuery.toLowerCase());
         const matchesStatus = filterStatus === 'all' || o.status === filterStatus;
         const matchesDate = o.date === selectedDate;
         return matchesSearch && matchesStatus && matchesDate;
     });
 
     const vehicles: any[] = useMemo(() => JSON.parse(localStorage.getItem('mobile_sales_vehicles') || '[]'), []);
+    const salesRoutes: any[] = useMemo(() => JSON.parse(localStorage.getItem('sales_routes') || '[]'), []);
+    const priceLists: any[] = useMemo(() => JSON.parse(localStorage.getItem('price_lists') || '[]'), []);
+
     const [showModal, setShowModal] = useState(false);
-    const [form, setForm] = useState({ vehicleId: '', customerId: '', paymentMethod: 'cash' as 'cash' | 'credit', lines: [{ itemId: '', qty: 1 }] });
-    const pricingCtx = (customerId?: string) => ({
-        customerId, customerPrices: JSON.parse(localStorage.getItem('customer_prices') || '[]'), priceLists: [], customerDiscounts: [],
+    const [cancelTarget, setCancelTarget] = useState<SalesOperation | null>(null);
+    const [cancelReason, setCancelReason] = useState('');
+    const [form, setForm] = useState({
+        vehicleId: '',
+        routeId: '',
+        customerId: '',
+        priceListId: '',
+        paymentMethod: 'cash' as 'cash' | 'credit',
+        lines: [{ itemId: '', qty: 1 }]
     });
-    const estimate = (customerId: string | undefined, lines: { itemId: string; qty: number }[], method: 'cash' | 'credit') =>
-        buildVehicleOrder({ id: 'x', lines, menuItems, settings, customerId, method, pricing: pricingCtx(customerId), now: new Date().toISOString() });
+
+    const pricingCtx = (customerId?: string, priceListId?: string) => ({
+        customerId,
+        priceListId: priceListId || undefined,
+        customerPrices: JSON.parse(localStorage.getItem('customer_prices') || '[]'),
+        priceLists,
+        customerDiscounts: JSON.parse(localStorage.getItem('customer_discounts') || '[]'),
+    });
+
+    const estimate = (customerId: string | undefined, lines: { itemId: string; qty: number }[], method: 'cash' | 'credit', priceListId?: string) =>
+        buildVehicleOrder({ id: 'x', lines, menuItems, settings, customerId, method, pricing: pricingCtx(customerId, priceListId), now: new Date().toISOString() });
 
     const handleCreate = () => {
         const v = vehicles.find(x => x.id === form.vehicleId);
         const c = customers.find(x => x.id === form.customerId);
+        const route = salesRoutes.find(r => r.id === form.routeId);
         const lines = form.lines.filter(l => l.itemId && l.qty > 0);
         if (!v) { addToast('اختر السيارة', 'error'); return; }
         if (form.paymentMethod === 'credit' && !c) { addToast('البيع الآجل يتطلب عميلاً', 'error'); return; }
-        const est = estimate(c?.id, lines, form.paymentMethod);
+        const est = estimate(c?.id, lines, form.paymentMethod, form.priceListId);
         if (!est.ok) { addToast((est as { message: string }).message, 'error'); return; }
         saveOperations([...operations, {
-            id: Date.now().toString(), vehicleId: v.id, vehiclePlate: v.plateNumber, driverName: v.driverName || '',
-            customerId: c?.id || '', customerName: c?.name || 'عميل نقدي',
+            id: Date.now().toString(),
+            vehicleId: v.id,
+            vehiclePlate: v.plateNumber,
+            driverName: v.driverName || '',
+            customerId: c?.id || '',
+            customerName: c?.name || 'عميل نقدي',
+            routeId: route?.id || undefined,
+            routeName: route?.name || undefined,
+            priceListId: form.priceListId || undefined,
             items: est.order.items.map(i => ({ name: i.nameAr, qty: i.quantity, price: i.totalItemPrice })),
-            lines, paymentMethod: form.paymentMethod, total: est.order.total, status: 'pending', date: selectedDate,
+            lines,
+            paymentMethod: form.paymentMethod,
+            total: est.order.total,
+            status: 'pending',
+            date: selectedDate,
         }]);
         setShowModal(false);
-        setForm({ vehicleId: '', customerId: '', paymentMethod: 'cash', lines: [{ itemId: '', qty: 1 }] });
+        setForm({ vehicleId: '', routeId: '', customerId: '', priceListId: '', paymentMethod: 'cash', lines: [{ itemId: '', qty: 1 }] });
     };
 
     const updateStatus = (id: string, status: SalesOperation['status']) => {
@@ -90,8 +124,14 @@ const Operations: React.FC = () => {
         if (status === 'delivered') {
             // delivery = a real sale from the van's own stock (inventory, VAT, revenue, COGS, customer balance)
             const b = buildVehicleOrder({
-                id: nextOrderNumber.toString(), lines: op.lines || [], menuItems, settings, customerId: op.customerId || undefined,
-                method: op.paymentMethod || 'cash', pricing: pricingCtx(op.customerId || undefined), now: new Date().toISOString(),
+                id: nextOrderNumber.toString(),
+                lines: op.lines || [],
+                menuItems,
+                settings,
+                customerId: op.customerId || undefined,
+                method: op.paymentMethod || 'cash',
+                pricing: pricingCtx(op.customerId || undefined, op.priceListId),
+                now: new Date().toISOString(),
                 by: { name: op.driverName || 'مندوب', role: 'driver' }, // attributes the sale to the driver for commissions
             });
             if (!b.ok) { addToast((b as { message: string }).message, 'error'); return; }
@@ -100,7 +140,33 @@ const Operations: React.FC = () => {
             saveOperations(operations.map(o => o.id === id ? { ...o, status, orderId: b.order.id, total: b.order.total } : o));
             return;
         }
-        saveOperations(operations.map(o => o.id === id ? { ...o, status } : o));
+        if (status === 'cancelled') {
+            if (op.status === 'delivered') {
+                setCancelTarget(op);
+                setCancelReason('');
+                return;
+            }
+            saveOperations(operations.map(o => o.id === id ? { ...o, status } : o));
+        }
+    };
+
+    const confirmCancelDelivered = () => {
+        if (!cancelTarget) return;
+        const reason = cancelReason.trim();
+        if (!reason) {
+            addToast(language === 'ar' ? 'يرجى إدخال سبب الإلغاء' : 'Cancellation reason is required', 'error');
+            return;
+        }
+        if (cancelTarget.orderId) {
+            const res = updateOrderStatus(cancelTarget.orderId, 'cancelled', reason);
+            if (!res.ok) {
+                addToast(res.message || (language === 'ar' ? 'تعذر إلغاء العملية' : 'Could not cancel operation'), 'error');
+                return;
+            }
+        }
+        saveOperations(operations.map(o => o.id === cancelTarget.id ? { ...o, status: 'cancelled', notes: reason } : o));
+        setCancelTarget(null);
+        setCancelReason('');
     };
 
     const getStatusColor = (status: SalesOperation['status']) => {
@@ -252,7 +318,7 @@ const Operations: React.FC = () => {
                                             </div>
                                             <div>
                                                 <span className="font-black text-textPrimary block">{op.vehiclePlate}</span>
-                                                <span className="text-xs text-secondary">{op.driverName}</span>
+                                                <span className="text-xs text-secondary">{op.driverName}{op.routeName ? ` • ${op.routeName}` : ''}</span>
                                             </div>
                                         </div>
                                     </td>
@@ -289,6 +355,15 @@ const Operations: React.FC = () => {
                                                     </button>
                                                 </>
                                             )}
+                                            {op.status === 'delivered' && (
+                                                <button
+                                                    onClick={() => updateStatus(op.id, 'cancelled')}
+                                                    className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"
+                                                    title={language === 'ar' ? 'إلغاء العملية المسلمة' : 'Cancel delivered operation'}
+                                                >
+                                                    <XCircle size={14} />
+                                                </button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -297,6 +372,7 @@ const Operations: React.FC = () => {
                     </tbody>
                 </table>
             </div>
+
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 sm:p-4">
                     <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90vh] overflow-y-auto">
@@ -306,10 +382,39 @@ const Operations: React.FC = () => {
                                 <option value="">اختر السيارة...</option>
                                 {vehicles.map(v => <option key={v.id} value={v.id}>{v.plateNumber} - {v.model}</option>)}
                             </Select>
+                            {salesRoutes.length > 0 && (
+                                <Select
+                                    aria-label="خط السير"
+                                    placeholder="خط السير (اختياري)..."
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                    value={form.routeId}
+                                    onChange={e => {
+                                        const route = salesRoutes.find(r => r.id === e.target.value);
+                                        setForm({
+                                            ...form,
+                                            routeId: e.target.value,
+                                            vehicleId: (!form.vehicleId && route?.vehicleId) ? route.vehicleId : form.vehicleId
+                                        });
+                                    }}
+                                >
+                                    <option value="">{language === 'ar' ? 'بدون خط سير' : 'No Route'}</option>
+                                    {salesRoutes
+                                        .filter((r: any) => !form.vehicleId || !r.vehicleId || r.vehicleId === form.vehicleId)
+                                        .map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                                </Select>
+                            )}
                             <Select aria-label="العميل" placeholder="اختر العميل (أو عميل نقدي)..." className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
                                 <option value="">عميل نقدي</option>
                                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </Select>
+                            {priceLists.length > 0 && (
+                                <Select aria-label="قائمة الأسعار" placeholder="قائمة الأسعار (اختياري)..." className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.priceListId} onChange={e => setForm({ ...form, priceListId: e.target.value })}>
+                                    <option value="">{language === 'ar' ? 'السعر الافتراضي' : 'Default Pricing'}</option>
+                                    {priceLists.filter((pl: any) => pl.isActive !== false).map((pl: any) => (
+                                        <option key={pl.id} value={pl.id}>{pl.name}</option>
+                                    ))}
+                                </Select>
+                            )}
                             <div className="flex gap-3">
                                 <button onClick={() => setForm({ ...form, paymentMethod: 'cash' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'cash' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>نقدي</button>
                                 <button onClick={() => setForm({ ...form, paymentMethod: 'credit' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'credit' ? 'bg-primary text-background' : 'bg-background border border-cardAccent text-secondary'}`}>آجل</button>
@@ -325,8 +430,41 @@ const Operations: React.FC = () => {
                                 </div>
                             ))}
                             <button onClick={() => setForm({ ...form, lines: [...form.lines, { itemId: '', qty: 1 }] })} className="text-primary font-black text-sm">+ صنف آخر</button>
-                            {(() => { const e = estimate(form.customerId || undefined, form.lines.filter(l => l.itemId && l.qty > 0), form.paymentMethod); return e.ok ? <p className="text-center font-black text-primary">الإجمالي: {e.order.total.toLocaleString()} {currency}</p> : null; })()}
+                            {(() => { const e = estimate(form.customerId || undefined, form.lines.filter(l => l.itemId && l.qty > 0), form.paymentMethod, form.priceListId); return e.ok ? <p className="text-center font-black text-primary">الإجمالي: {e.order.total.toLocaleString()} {currency}</p> : null; })()}
                             <button onClick={handleCreate} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black text-sm glow-primary">حفظ العملية</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {cancelTarget && (
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-md shadow-2xl p-4 sm:p-6">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-black text-textPrimary">
+                                {language === 'ar' ? 'إلغاء عملية مسلمة' : 'Cancel Delivered Operation'}
+                            </h3>
+                            <button onClick={() => setCancelTarget(null)} className="text-secondary"><XCircle size={22} /></button>
+                        </div>
+                        <div className="space-y-4">
+                            <p className="text-sm text-secondary font-bold">
+                                {language === 'ar'
+                                    ? `سيتم إلغاء الفاتورة المرتبطة بالعملية (${cancelTarget.customerName}) وإرجاع المخزون للسيارة.`
+                                    : `This will cancel the associated sale order for ${cancelTarget.customerName} and restore vehicle stock.`}
+                            </p>
+                            <input
+                                type="text"
+                                className="w-full px-3 py-2.5 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
+                                value={cancelReason}
+                                onChange={e => setCancelReason(e.target.value)}
+                                placeholder={language === 'ar' ? 'سبب الإلغاء...' : 'Cancellation reason...'}
+                            />
+                            <button
+                                onClick={confirmCancelDelivered}
+                                className="w-full bg-red-500 text-white py-2.5 rounded-2xl font-black text-sm hover:opacity-90 transition-opacity"
+                            >
+                                {language === 'ar' ? 'تأكيد الإلغاء' : 'Confirm Cancellation'}
+                            </button>
                         </div>
                     </div>
                 </div>

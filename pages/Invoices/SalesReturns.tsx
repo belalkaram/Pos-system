@@ -9,7 +9,7 @@ import { Select } from '../../components/ui/fields';
 interface SalesReturn { id: string; date: string; originalInvoice: string; customerName: string; items: { itemId: string; name: string; qty: number; price: number }[]; total: number; reason: string }
 
 const SalesReturns: React.FC = () => {
-    const { orders, settings, returnSale } = useData();
+    const { orders, settings, returnSale, menuItems } = useData();
     const { language } = useLanguage();
     const ar = language === 'ar';
     const currency = ar ? settings.currencyAr : settings.currencyEn;
@@ -24,9 +24,9 @@ const SalesReturns: React.FC = () => {
 
     const eligible = useMemo(() => (orders as SaleOrder[]).filter(o => o.status !== 'cancelled'), [orders]);
     const order = eligible.find(o => o.id === orderId);
-    const remaining = (o: SaleOrder, itemId: string, q: number) => q - (o.returnedQty?.[itemId] ?? 0);
+    const remaining = (o: SaleOrder, itemId: string, q: number) => Math.max(0, Math.round((q - (o.returnedQty?.[itemId] ?? 0)) * 1000) / 1000);
     // pool cart lines of the same menu item (different variants) into one returnable row
-    const pooled = (o: SaleOrder) => [...o.items.reduce((m, it) => m.set(it.id, { id: it.id, nameAr: it.nameAr, quantity: (m.get(it.id)?.quantity ?? 0) + it.quantity }), new Map<string, { id: string; nameAr: string; quantity: number }>()).values()];
+    const pooled = (o: SaleOrder) => [...o.items.reduce((m, it) => { const prev = m.get(it.id); const isWeighted = Boolean(prev?.isWeighted || it.isWeighted || menuItems.find(mi => mi.id === it.id)?.isWeighted); return m.set(it.id, { id: it.id, nameAr: it.nameAr, quantity: Math.round(((prev?.quantity ?? 0) + it.quantity) * 1000) / 1000, isWeighted }); }, new Map<string, { id: string; nameAr: string; quantity: number; isWeighted: boolean }>()).values()];
 
     const reset = () => { setShowModal(false); setOrderId(''); setQtys({}); setReason(''); setError(''); };
 
@@ -96,7 +96,7 @@ const SalesReturns: React.FC = () => {
                             return (
                                 <div key={it.id} className="flex items-center justify-between gap-3 bg-background p-3 rounded-2xl border border-cardAccent">
                                     <span className="font-bold text-textPrimary text-sm">{it.nameAr} <span className="text-secondary">({ar ? 'المتاح للإرجاع' : 'left'}: {left})</span></span>
-                                    <input type="number" min={0} max={left} disabled={left <= 0} className="w-20 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.id] ?? 0} placeholder="0" onChange={e => setQtys({ ...qtys, [it.id]: Math.max(0, Math.min(left, Math.floor(Number(e.target.value) || 0))) })} />
+                                    <input type="number" min={0} max={left} step={it.isWeighted ? '0.001' : '1'} disabled={left <= 0} className="w-24 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.id] ?? 0} placeholder="0" onChange={e => { const clamped = Math.max(0, Math.min(left, Number(e.target.value) || 0)); const val = it.isWeighted ? Math.round(clamped * 1000) / 1000 : Math.floor(clamped); setQtys({ ...qtys, [it.id]: val }); }} />
                                 </div>
                             );
                         })}

@@ -7,10 +7,12 @@ import {
     Plus, Edit3, Trash2, XCircle, ChefHat, Coffee, Cake,
     UtensilsCrossed, Settings2, Trash, Archive, Download,
     UploadCloud, FileSpreadsheet, AlertCircle, CheckCircle2,
-    Sparkles, ExternalLink, Image as ImageIcon, FileJson, ArrowLeftRight,
-    LayoutGrid, List
+    Sparkles, Image as ImageIcon, FileJson, ArrowLeftRight,
+    LayoutGrid, List, Search
 } from 'lucide-react';
 import { useToastStore } from '../store/toastStore';
+import { confirmDialog } from '../store/dialogStore';
+import { round2 } from '../services/money';
 import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
 import { EmptyState } from '../components/ui/Atoms';
 import { Select } from '../components/ui/fields';
@@ -31,6 +33,10 @@ const Menu: React.FC = () => {
     const [isEdit, setIsEdit] = useState(false);
     const [activeTab, setActiveTab] = useState<'info' | 'recipe'>('info');
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [categoryFilter, setCategoryFilter] = useState('all');
+    const [currentPage, setCurrentPage] = useState(1);
+    const PAGE_SIZE = 24;
 
     const [formData, setFormData] = useState<MenuItem>({
         id: '',
@@ -58,6 +64,13 @@ const Menu: React.FC = () => {
         setIsEdit(true);
         setActiveTab('info');
         setShowModal(true);
+    };
+
+    const handleDeleteItem = async (item: MenuItem) => {
+        const label = language === 'ar' ? item.nameAr : item.nameEn;
+        if (await confirmDialog(`هل أنت متأكد من حذف الصنف "${label}"؟`, { title: 'حذف صنف', danger: true })) {
+            deleteMenuItem(item.id);
+        }
     };
 
     const addVariantField = () => {
@@ -130,7 +143,7 @@ const Menu: React.FC = () => {
                 const jsonData = (await readSheetRows(event.target?.result as ArrayBuffer, file.name)) as any[][];
 
                 const rows = jsonData.slice(1);
-                const mergedItemsMap = new Map<string, MenuItem>();
+                const groupedRows = new Map<string, { nameAr: string; nameEn: string; categoryId: string; price: number; optionName: string }[]>();
                 const tempCategoriesMap = new Map<string, Category>();
 
                 categories.forEach(c => {
@@ -164,40 +177,39 @@ const Menu: React.FC = () => {
                             if (normalizedCatEn) tempCategoriesMap.set(normalizedCatEn, targetCat);
                         }
 
-                        const existingItem = mergedItemsMap.get(nameAr);
-                        if (existingItem) {
-                            existingItem.variants.push({
-                                id: `VAR-${Date.now()}-${Math.random()}`,
-                                nameAr: optionName || `خيار ${existingItem.variants.length + 1}`,
-                                nameEn: optionName || `Option ${existingItem.variants.length + 1}`,
-                                price: price
-                            });
-                        } else {
-                            const newItem: MenuItem = {
-                                id: `PROD-${Date.now()}-${Math.random()}`,
-                                nameAr,
-                                nameEn: nameEn || nameAr,
-                                categoryId: targetCat.id,
-                                basePrice: price,
-                                cost: 0,
-                                available: true,
-                                image: '',
-                                variants: optionName ? [{
-                                    id: `VAR-${Date.now()}-${Math.random()}`,
-                                    nameAr: optionName,
-                                    nameEn: optionName,
-                                    price: price
-                                }] : [],
-                                addons: [],
-                                recipe: []
-                            };
-                            mergedItemsMap.set(nameAr, newItem);
-                        }
+                        const existingGroup = groupedRows.get(nameAr) || [];
+                        existingGroup.push({ nameAr, nameEn: nameEn || nameAr, categoryId: targetCat.id, price, optionName });
+                        groupedRows.set(nameAr, existingGroup);
                     }
                 });
 
                 let importedCount = 0;
-                mergedItemsMap.forEach(item => {
+                groupedRows.forEach((itemRows) => {
+                    const first = itemRows[0];
+                    const plainRow = itemRows.find(r => !r.optionName);
+                    const basePrice = plainRow ? plainRow.price : Math.min(...itemRows.map(r => r.price));
+                    const variants: ProductVariant[] = itemRows
+                        .filter(r => r.optionName || itemRows.length > 1)
+                        .filter(r => !(plainRow && r === plainRow))
+                        .map((r, idx) => ({
+                            id: `VAR-${Date.now()}-${Math.random()}`,
+                            nameAr: r.optionName || `خيار ${idx + 1}`,
+                            nameEn: r.optionName || `Option ${idx + 1}`,
+                            price: Math.max(0, round2(r.price - basePrice)),
+                        }));
+                    const item: MenuItem = {
+                        id: `PROD-${Date.now()}-${Math.random()}`,
+                        nameAr: first.nameAr,
+                        nameEn: first.nameEn,
+                        categoryId: first.categoryId,
+                        basePrice: round2(basePrice),
+                        cost: 0,
+                        available: true,
+                        image: '',
+                        variants,
+                        addons: [],
+                        recipe: [],
+                    };
                     addMenuItem(item);
                     importedCount++;
                 });
@@ -247,7 +259,45 @@ const Menu: React.FC = () => {
                 </div>
             </div>
 
-            {menuItems.length === 0 ? (
+            <div className="flex flex-wrap gap-3 items-center bg-surface p-3 rounded-2xl border border-cardAccent">
+                <div className="relative flex-1 min-w-[220px]">
+                    <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary" />
+                    <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                        placeholder={language === 'ar' ? 'بحث باسم الصنف أو الباركود...' : 'Search item name or barcode...'}
+                        className="w-full pr-10 pl-3 py-2 bg-background border border-cardAccent rounded-xl text-sm font-bold text-textPrimary outline-none focus:border-primary"
+                    />
+                </div>
+                <div className="w-full sm:w-56">
+                    <Select
+                        value={categoryFilter}
+                        onChange={(e) => { setCategoryFilter(e.target.value); setCurrentPage(1); }}
+                        className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-sm font-bold text-textPrimary"
+                    >
+                        <option value="all">{language === 'ar' ? 'كل الأقسام' : 'All Categories'}</option>
+                        {categories.map((c) => (
+                            <option key={c.id} value={c.id}>{language === 'ar' ? c.nameAr : c.nameEn}</option>
+                        ))}
+                    </Select>
+                </div>
+            </div>
+
+            {(() => {
+                const q = searchQuery.trim().toLowerCase();
+                const filteredMenu = menuItems.filter((item) => {
+                    if (categoryFilter !== 'all' && item.categoryId !== categoryFilter) return false;
+                    if (!q) return true;
+                    return item.nameAr.toLowerCase().includes(q)
+                        || item.nameEn.toLowerCase().includes(q)
+                        || (item.barcode || '').toLowerCase().includes(q)
+                        || (item.plu || '').toLowerCase().includes(q);
+                });
+                const totalPages = Math.max(1, Math.ceil(filteredMenu.length / PAGE_SIZE));
+                const safePage = Math.min(currentPage, totalPages);
+                const pageItems = filteredMenu.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+                if (menuItems.length === 0) return (
                 <div className="bg-surface rounded-3xl border border-cardAccent">
                     <EmptyState
                         icon={UtensilsCrossed}
@@ -257,12 +307,13 @@ const Menu: React.FC = () => {
                         onAction={handleOpenAdd}
                     />
                 </div>
-            ) : (
+                );
+                return (
                 <>
                     {/* Grid View */}
                     {viewMode === 'grid' && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                            {menuItems.map((item) => {
+                            {pageItems.map((item) => {
                                 const category = categories.find(c => c.id === item.categoryId);
                                 return (
                                     <div key={item.id} className="bg-surface rounded-3xl border border-cardAccent p-4 hover:border-primary/50 transition-all group relative overflow-hidden shadow-sm">
@@ -272,15 +323,22 @@ const Menu: React.FC = () => {
                                             </div>
                                             <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                 <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-primary rounded-xl transition-all"><Edit3 size={16} /></button>
-                                                <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-red-500 rounded-xl transition-all"><Trash2 size={16} /></button>
+                                                <button onClick={() => void handleDeleteItem(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-red-500 rounded-xl transition-all"><Trash2 size={16} /></button>
                                             </div>
                                         </div>
                                         <div className="relative z-10">
                                             <h3 className="font-black text-textPrimary text-lg mb-1 truncate">{language === 'ar' ? item.nameAr : item.nameEn}</h3>
-                                            <div className="flex items-center gap-2 mb-4">
+                                            <div className="flex items-center justify-between gap-2 mb-4">
                                                 <span className="text-xs font-black text-secondary uppercase tracking-widest bg-background px-2 py-1 rounded-md border border-cardAccent">
                                                     {category ? (language === 'ar' ? category.nameAr : category.nameEn) : 'بدون قسم'}
                                                 </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => updateMenuItem({ ...item, available: !item.available })}
+                                                    className={`px-2 py-1 rounded-md text-xs font-black border ${item.available ? 'bg-accentGreen/10 text-accentGreen border-accentGreen/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}
+                                                >
+                                                    {item.available ? (language === 'ar' ? 'متوفر' : 'Available') : (language === 'ar' ? 'غير متوفر' : 'Unavailable')}
+                                                </button>
                                             </div>
                                             <p className="text-xl font-black text-primary">{item.basePrice} <span className="text-xs text-secondary font-bold">{currency}</span></p>
                                             <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar">
@@ -297,20 +355,21 @@ const Menu: React.FC = () => {
 
                     {/* List View */}
                     {viewMode === 'list' && (
-                        <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
+                        <div className="bg-surface rounded-3xl border border-cardAccent overflow-x-auto animate-in fade-in duration-500">
                             <table className="w-full">
                                 <thead>
                                     <tr className="border-b border-cardAccent bg-background/50">
                                         <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الصنف</th>
                                         <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">القسم</th>
                                         <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">السعر</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الحالة</th>
                                         <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الأحجام</th>
                                         <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الإضافات</th>
                                         <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {menuItems.map((item) => {
+                                    {pageItems.map((item) => {
                                         const category = categories.find(c => c.id === item.categoryId);
                                         return (
                                             <tr key={item.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
@@ -330,6 +389,15 @@ const Menu: React.FC = () => {
                                                     <span className="text-xs text-secondary mr-1">{currency}</span>
                                                 </td>
                                                 <td className="p-3">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateMenuItem({ ...item, available: !item.available })}
+                                                        className={`px-2 py-1 rounded-lg text-xs font-black border ${item.available ? 'bg-accentGreen/10 text-accentGreen border-accentGreen/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}
+                                                    >
+                                                        {item.available ? (language === 'ar' ? 'متوفر' : 'Available') : (language === 'ar' ? 'غير متوفر' : 'Unavailable')}
+                                                    </button>
+                                                </td>
+                                                <td className="p-3">
                                                     {item.variants.length > 0 ? (
                                                         <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg">{item.variants.length}</span>
                                                     ) : <span className="text-secondary">-</span>}
@@ -342,7 +410,7 @@ const Menu: React.FC = () => {
                                                 <td className="p-3">
                                                     <div className="flex justify-center gap-2">
                                                         <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
-                                                        <button onClick={() => deleteMenuItem(item.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                        <button onClick={() => void handleDeleteItem(item)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -352,8 +420,19 @@ const Menu: React.FC = () => {
                             </table>
                         </div>
                     )}
+
+                    {totalPages > 1 && (
+                        <div className="flex items-center justify-between bg-surface px-4 py-3 rounded-2xl border border-cardAccent text-xs font-black text-secondary">
+                            <span>{language === 'ar' ? `صفحة ${safePage} من ${totalPages} (${filteredMenu.length} صنف)` : `Page ${safePage} / ${totalPages} (${filteredMenu.length} items)`}</span>
+                            <div className="flex gap-2">
+                                <button type="button" disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-xl bg-background border border-cardAccent disabled:opacity-40">{language === 'ar' ? 'السابق' : 'Prev'}</button>
+                                <button type="button" disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} className="px-3 py-1.5 rounded-xl bg-background border border-cardAccent disabled:opacity-40">{language === 'ar' ? 'التالي' : 'Next'}</button>
+                            </div>
+                        </div>
+                    )}
                 </>
-            )}
+                );
+            })()}
 
             {/* Import Modal */}
             {showImportModal && (
@@ -369,9 +448,9 @@ const Menu: React.FC = () => {
                             <div className="bg-primary/5 p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-4">
                                 <div className="flex items-center gap-3 mb-2">
                                     <Sparkles className="text-primary animate-pulse" size={28} />
-                                    <h4 className="text-xl font-black text-textPrimary">محول المنيو بالذكاء الاصطناعي</h4>
+                                    <h4 className="text-xl font-black text-textPrimary">دليل استيراد قائمة الأصناف</h4>
                                 </div>
-                                <p className="text-sm text-secondary font-bold leading-relaxed">حوّل صورة منيو مطعمك الورقية إلى ملف إكسيل جاهز للاستيراد في ثوانٍ معدودة باتباع هذه الخطوات:</p>
+                                <p className="text-sm text-secondary font-bold leading-relaxed">جهّز ملف إكسيل لقائمة الأصناف والأقسام والأسعار واستورده في النظام بسهولة عبر الخطوات التالية:</p>
 
                                 <div className="space-y-4 pt-4">
                                     <div className="flex gap-4">
@@ -384,25 +463,22 @@ const Menu: React.FC = () => {
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">2</div>
                                         <div>
-                                            <p className="font-black text-textPrimary text-sm">رفع المنيو للقالب المثالي</p>
-                                            <p className="text-xs text-secondary mt-1">ادخل للرابط، ارفع (صورة المنيو) و (قالب الدمج) معاً</p>
-                                            <a href="https://ai.studio/apps/drive/1kJDFfJQCG0NuUFHyZ-k1d23KB9LjMm1m?fullscreenApplet=true" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 bg-primary text-background px-4 py-2 rounded-xl font-black text-xs hover:opacity-90 transition-all shadow-lg glow-primary">
-                                                فتح محول الذكاء الاصطناعي <ExternalLink size={14} />
-                                            </a>
+                                            <p className="font-black text-textPrimary text-sm">تعبئة ملف الإكسيل</p>
+                                            <p className="text-xs text-secondary mt-1">أدخل الأصناف والأقسام والأسعار والأحجام في أعمدة القالب</p>
                                         </div>
                                     </div>
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">3</div>
                                         <div>
-                                            <p className="font-black text-textPrimary text-sm">توليد وتحميل الملف</p>
-                                            <p className="text-xs text-secondary mt-1">اضغط على زرار (توليد الملف) في الموقع الخارجي وحمّل النتيجة</p>
+                                            <p className="font-black text-textPrimary text-sm">حفظ الملف</p>
+                                            <p className="text-xs text-secondary mt-1">احفظ ملف الإكسيل بصيغة xlsx أو csv بعد الانتهاء من تعبئته</p>
                                         </div>
                                     </div>
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">4</div>
                                         <div>
                                             <p className="font-black text-textPrimary text-sm">الرفع النهائي هنا</p>
-                                            <p className="text-xs text-secondary mt-1">استخدم زر الرفع على اليسار لرفع الملف الذي تم توليده</p>
+                                            <p className="text-xs text-secondary mt-1">استخدم زر الرفع على اليسار لرفع ملف الإكسيل المحفوظ</p>
                                         </div>
                                     </div>
                                 </div>
@@ -464,10 +540,20 @@ const Menu: React.FC = () => {
                                         <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} placeholder="أدخل اسم الصنف بالإنجليزية..." onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
                                         <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} placeholder="0.00" onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label htmlFor="mi-cost" className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'التكلفة' : 'Cost Price'}</label>
+                                        {(formData.recipe || []).some(r => r.inventoryItemId && r.quantity > 0) ? (
+                                            <div className="w-full px-3 py-2 bg-background/50 border border-cardAccent rounded-2xl text-accentGreen font-black text-sm">
+                                                {round2(calculateCost()).toFixed(2)} {currency} <span className="text-[11px] text-secondary font-bold">({language === 'ar' ? 'من الوصفة' : 'from recipe'})</span>
+                                            </div>
+                                        ) : (
+                                            <input id="mi-cost" type="number" min={0} step="any" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.cost} placeholder="0.00" onChange={e => setFormData({ ...formData, cost: Math.max(0, Number(e.target.value) || 0) })} />
+                                        )}
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('category')}</label>
@@ -594,11 +680,19 @@ const Menu: React.FC = () => {
                             if (!name) { addToast('اكتب اسم الصنف', 'error'); setActiveTab('info'); return; }
                             if (!(Number(formData.basePrice) >= 0)) { addToast('السعر غير صحيح', 'error'); setActiveTab('info'); return; }
                             if (!formData.categoryId) { addToast('اختر القسم (أضف قسماً من «فئات الأصناف» أولاً)', 'error'); setActiveTab('info'); return; }
+                            const cleanRecipe = (formData.recipe || []).filter(r => r.inventoryItemId && r.quantity > 0);
+                            const computedCost = cleanRecipe.length > 0
+                                ? round2(cleanRecipe.reduce((total, item) => {
+                                    const invItem = inventory.find(i => i.id === item.inventoryItemId);
+                                    return total + (invItem ? invItem.costPerUnit * item.quantity : 0);
+                                }, 0))
+                                : Math.max(0, round2(Number(formData.cost) || 0));
                             const clean: MenuItem = {
                                 ...formData, nameAr: name, nameEn: formData.nameEn.trim() || name,
+                                cost: computedCost,
                                 variants: formData.variants.filter(v => v.nameAr.trim()).map(v => ({ ...v, nameEn: v.nameEn || v.nameAr, price: Number(v.price) || 0 })),
                                 addons: formData.addons.filter(a => a.nameAr.trim()).map(a => ({ ...a, price: Number(a.price) || 0 })),
-                                recipe: (formData.recipe || []).filter(r => r.inventoryItemId && r.quantity > 0),
+                                recipe: cleanRecipe,
                             };
                             if (isEdit) updateMenuItem(clean); else addMenuItem(clean);
                             setShowModal(false);

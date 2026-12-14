@@ -1,16 +1,19 @@
-
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Purchase, PurchaseItem } from '../types';
-import { Plus, Trash2, Truck, XCircle, ShoppingBag, Warehouse as WarehouseIcon, Printer, Eye, FileDown } from 'lucide-react';
+import { Plus, Trash2, XCircle, Printer } from 'lucide-react';
 import { printPurchaseInvoice } from '../utils/printService';
 import { showAlert } from '../store/toastStore';
 import { promptDialog } from '../store/dialogStore';
-import { Select } from '../components/ui/fields';
+import { Select, DateInput } from '../components/ui/fields';
+import { fromMinor, mulBp, round2, toBp, toMinor } from '../services/money';
+
+const PAGE_SIZE = 25;
+const todayISO = () => new Date().toISOString().split('T')[0];
 
 const Purchases: React.FC = () => {
-  const { purchases, addPurchase, deletePurchase, inventory, settings, suppliers, warehouses } = useData();
+  const { purchases, addPurchase, deletePurchase, inventory, settings, suppliers, warehouses, menuItems, ensureRetailInventoryItem } = useData();
   const { t, language } = useLanguage();
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -23,31 +26,136 @@ const Purchases: React.FC = () => {
   const [selectedInventoryId, setSelectedInventoryId] = useState('');
   const [quantity, setQuantity] = useState(0);
   const [cost, setCost] = useState(0);
+  const [applyVat, setApplyVat] = useState(true);
+  const [customVat, setCustomVat] = useState<string>('');
+  const [purchaseDate, setPurchaseDate] = useState(todayISO());
+  const [dueDate, setDueDate] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
-  const handleAddItem = () => {
-    if (!selectedInventoryId || quantity <= 0 || cost <= 0) return;
-    const invItem = inventory.find(i => i.id === selectedInventoryId);
-    if (!invItem) return;
-    const newItem: PurchaseItem = { inventoryItemId: selectedInventoryId, itemName: language === 'ar' ? invItem.nameAr : invItem.nameEn, quantity: Number(quantity), cost: Number(cost), total: Number(quantity) * Number(cost) };
-    setPurchaseItems(prev => [...prev, newItem]);
-    setSelectedInventoryId(''); setQuantity(0); setCost(0);
+  const pickableItems = useMemo(() => {
+    const invIds = new Set(inventory.map(i => i.id));
+    const extra = menuItems
+      .filter(m => !invIds.has(m.id) && (!m.recipe || m.recipe.length === 0))
+      .map(m => ({ id: m.id, label: `${m.nameAr} (منتج جاهز)` }));
+    return [...inventory.map(i => ({ id: i.id, label: i.nameAr })), ...extra];
+  }, [inventory, menuItems]);
+
+  const filteredPurchases = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return purchases;
+    return purchases.filter(p => [p.invoiceNumber, p.supplierName, p.date, ...p.items.map(i => i.itemName)].filter(Boolean).join(' ').toLowerCase().includes(q));
+  }, [purchases, search]);
+  const totalPages = Math.max(1, Math.ceil(filteredPurchases.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedPurchases = filteredPurchases.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const storeWarehouses = useMemo(() => warehouses.filter(w => !w.id.startsWith('VEH-')), [warehouses]);
+  const effectiveWarehouseId = warehouseId || storeWarehouses[0]?.id || '';
+
+  const draftSubtotal = useMemo(
+    () => fromMinor(purchaseItems.reduce((s, i) => s + toMinor(round2(i.quantity * i.cost)), 0)),
+    [purchaseItems]
+  );
+
+  const vatRate = settings.taxRate > 0 ? settings.taxRate : 0.15;
+  const effectiveVat = useMemo(() => {
+    if (customVat !== '') return Math.max(0, round2(parseFloat(customVat) || 0));
+    if (!applyVat) return 0;
+    return fromMinor(mulBp(toMinor(draftSubtotal), toBp(vatRate)));
+  }, [applyVat, customVat, draftSubtotal, vatRate]);
+
+  const draftTotal = round2(draftSubtotal + effectiveVat);
+
+  const closeModal = () => {
+    setShowModal(false);
+    setPurchaseItems([]);
+    setInvoiceNumber('');
+    setSupplierId('');
+    setWarehouseId('');
+    setPaymentMethod('cash');
+    setSelectedInventoryId('');
+    setQuantity(0);
+    setCost(0);
+    setApplyVat(true);
+    setCustomVat('');
+    setPurchaseDate(todayISO());
+    setDueDate('');
+    setErrors({});
   };
 
-  const effectiveWarehouseId = warehouseId || warehouses[0]?.id || '';
+  const handleAddItem = () => {
+    const e: Record<string, string> = {};
+    if (!selectedInventoryId) e.item = 'اختر الصنف';
+    if (!(quantity > 0)) e.quantity = 'أدخل كمية أكبر من صفر';
+    if (!(cost > 0)) e.cost = 'أدخل سعراً أكبر من صفر';
+    if (Object.keys(e).length) { setErrors(prev => ({ ...prev, ...e })); return; }
+    const invItem = inventory.find(i => i.id === selectedInventoryId) ?? ensureRetailInventoryItem(selectedInventoryId);
+    if (!invItem) { setErrors(prev => ({ ...prev, item: 'تعذر تجهيز الصنف للمخزون' })); return; }
+    setErrors(prev => ({ ...prev, item: '', quantity: '', cost: '' }));
+    const newItem: PurchaseItem = {
+      inventoryItemId: selectedInventoryId,
+      itemName: language === 'ar' ? invItem.nameAr : invItem.nameEn,
+      quantity: Number(quantity),
+      cost: Number(cost),
+      total: round2(Number(quantity) * Number(cost)),
+    };
+    setPurchaseItems(prev => [...prev, newItem]);
+    setSelectedInventoryId('');
+    setQuantity(0);
+    setCost(0);
+  };
+
+  const handleRemoveDraftItem = (index: number) => {
+    setPurchaseItems(prev => prev.filter((_, idx) => idx !== index));
+  };
 
   const handleSave = () => {
-    if (purchaseItems.length === 0) { showAlert('أضف صنفاً واحداً على الأقل'); return; }
-    const total = Math.round(purchaseItems.reduce((s, i) => s + Math.round(i.total * 100), 0)) / 100;
+    const e: Record<string, string> = {};
+    if (purchaseItems.length === 0) e.items = 'أضف صنفاً واحداً على الأقل';
+    if (!effectiveWarehouseId) e.warehouse = 'اختر المخزن أولاً';
+    if (paymentMethod === 'credit' && !supplierId) e.supplier = 'اختر المورد للشراء الآجل';
+    if (!purchaseDate) e.date = 'حدد تاريخ الفاتورة';
+    if (dueDate && dueDate < purchaseDate) e.dueDate = 'تاريخ الاستحقاق قبل تاريخ الفاتورة';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+
+    const subtotalMinor = toMinor(draftSubtotal);
+    const vatMinor = toMinor(effectiveVat);
+    const grandTotalMinor = subtotalMinor + vatMinor;
+    const grandTotal = fromMinor(grandTotalMinor);
+
+    let allocatedVat = 0;
+    const finalItems: PurchaseItem[] = purchaseItems.map((item, idx) => {
+      const baseMinor = toMinor(round2(item.quantity * item.cost));
+      if (vatMinor <= 0 || subtotalMinor <= 0) {
+        return { ...item, total: fromMinor(baseMinor) };
+      }
+      const itemVat = idx === purchaseItems.length - 1
+        ? vatMinor - allocatedVat
+        : Math.round((vatMinor * baseMinor) / subtotalMinor);
+      allocatedVat += itemVat;
+      const incTotal = fromMinor(baseMinor + itemVat);
+      const incCost = item.quantity > 0 ? round2(incTotal / item.quantity) : item.cost;
+      return { ...item, cost: incCost, total: incTotal };
+    });
+
     const res = addPurchase({
-      id: Date.now().toString(), supplierId: supplierId || undefined, supplierName: suppliers.find(s => s.id === supplierId)?.name,
-      warehouseId: effectiveWarehouseId, invoiceNumber, date: new Date().toISOString().split('T')[0],
-      items: purchaseItems.map(i => ({ ...i, total: Math.round(i.quantity * i.cost * 100) / 100 })),
-      totalAmount: Math.round(purchaseItems.reduce((s, i) => s + Math.round(i.quantity * i.cost * 100), 0)) / 100,
+      id: Date.now().toString(),
+      supplierId: supplierId || undefined,
+      supplierName: suppliers.find(s => s.id === supplierId)?.name,
+      warehouseId: effectiveWarehouseId,
+      invoiceNumber,
+      date: purchaseDate,
+      dueDate: dueDate || undefined,
+      items: finalItems,
+      totalAmount: grandTotal,
+      vat: effectiveVat,
       paymentMethod,
     });
     if (!res.ok) { showAlert(res.message || 'تعذر حفظ الفاتورة'); return; }
-    setPurchaseItems([]); setInvoiceNumber(''); setSupplierId('');
-    setShowModal(false);
+    closeModal();
   };
 
   // حذف = إلغاء بسبب (لا حذف فعلي): يعكس المخزون والخزينة وحساب المورد
@@ -64,6 +172,7 @@ const Purchases: React.FC = () => {
       invoiceNumber: purchase.invoiceNumber || purchase.id.slice(-8),
       date: purchase.date,
       supplierName: purchase.supplierName || 'غير محدد',
+      supplierVatNumber: suppliers.find(s => s.id === purchase.supplierId)?.vatNumber,
       items: purchase.items.map(item => ({
         name: item.itemName,
         quantity: item.quantity,
@@ -71,6 +180,8 @@ const Purchases: React.FC = () => {
         total: item.total
       })),
       totalAmount: purchase.totalAmount,
+      vat: purchase.vat ?? 0,
+      subtotal: round2(purchase.totalAmount - (purchase.vat ?? 0)),
       paymentMethod: purchase.paymentMethod,
       currency,
       settings,
@@ -82,7 +193,7 @@ const Purchases: React.FC = () => {
     <div className="space-y-4 pb-6 font-cairo">
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
-          <h2 className="text-xl sm:text-xl font-black text-white">{t('purchases')}</h2>
+          <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('purchases')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">توثيق فواتير المشتريات وتوريد المخزون</p>
         </div>
         <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
@@ -90,10 +201,17 @@ const Purchases: React.FC = () => {
         </button>
       </div>
 
-      <div className="bg-surface rounded-3xl border border-white/5 overflow-hidden shadow-2xl">
+      <input
+        className="w-full sm:w-80 px-3 py-2 bg-surface border border-cardAccent rounded-2xl text-textPrimary font-bold text-sm"
+        placeholder="بحث بالمورد / رقم الفاتورة / الصنف..."
+        value={search}
+        onChange={e => { setSearch(e.target.value); setPage(1); }}
+      />
+
+      <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-right">
-            <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-white/5">
+            <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
               <tr>
                 <th className="px-5 py-3 font-black tracking-widest">{t('date')}</th>
                 <th className="px-5 py-3 font-black tracking-widest">{t('supplier')}</th>
@@ -102,19 +220,25 @@ const Purchases: React.FC = () => {
                 <th className="px-5 py-3 font-black tracking-widest text-left">{t('action')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
-              {purchases.map(p => (
+            <tbody className="divide-y divide-cardAccent">
+              {pagedPurchases.length === 0 && (
+                <tr><td colSpan={5} className="text-center py-12">
+                  <p className="font-black text-secondary mb-3">{purchases.length === 0 ? 'لا توجد فواتير مشتريات بعد' : 'لا توجد نتائج مطابقة'}</p>
+                  {purchases.length === 0 && <button onClick={() => setShowModal(true)} className="inline-flex items-center gap-2 bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm"><Plus size={18} /> {t('addPurchase')}</button>}
+                </td></tr>
+              )}
+              {pagedPurchases.map(p => (
                 <tr key={p.id} className={`hover:bg-background/40 transition-colors group ${(p as any).status === 'cancelled' ? 'opacity-50 line-through' : ''}`}>
-                  <td className="px-5 py-3 font-bold text-white">{p.date}</td>
+                  <td className="px-5 py-3 font-bold text-textPrimary">{p.date}</td>
                   <td className="px-5 py-3 font-bold text-secondary">{p.supplierName}</td>
                   <td className="px-5 py-3 font-bold text-secondary">{p.invoiceNumber || '-'}</td>
                   <td className="px-5 py-3 text-left font-black text-accentGreen">{p.totalAmount.toLocaleString()} {currency}</td>
                   <td className="px-5 py-3">
                     <div className="flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all">
-                      <button onClick={() => handlePrintPurchase(p)} className="p-3 bg-background border border-white/5 text-primary rounded-xl hover:bg-primary hover:text-white transition-all" title="طباعة">
+                      <button onClick={() => handlePrintPurchase(p)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all" title="طباعة">
                         <Printer size={16} />
                       </button>
-                      <button disabled={(p as any).status === 'cancelled'} onClick={() => handleCancel(p.id)} className="p-3 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all" title="إلغاء الفاتورة">
+                      <button disabled={(p as any).status === 'cancelled'} onClick={() => handleCancel(p.id)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all" title="إلغاء الفاتورة">
                         <Trash2 size={16} />
                       </button>
                     </div>
@@ -124,75 +248,146 @@ const Purchases: React.FC = () => {
             </tbody>
           </table>
         </div>
+        {filteredPurchases.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between p-3 border-t border-cardAccent text-sm">
+            <span className="text-secondary font-bold">{currentPage} / {totalPages}</span>
+            <div className="flex gap-2">
+              <button disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="px-4 py-1.5 rounded-xl border border-cardAccent text-textPrimary font-black disabled:opacity-40">السابق</button>
+              <button disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} className="px-4 py-1.5 rounded-xl border border-cardAccent text-textPrimary font-black disabled:opacity-40">التالي</button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Add Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-2xl shadow-2xl p-3 sm:p-5 max-h-[90dvh] overflow-y-auto">
+          <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-3 sm:p-5 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-black text-white">{t('addPurchase')}</h3>
-              <button onClick={() => setShowModal(false)} className="text-secondary hover:text-white transition-colors"><XCircle size={22} /></button>
+              <h3 className="text-xl font-black text-textPrimary">{t('addPurchase')}</h3>
+              <button onClick={closeModal} className="text-secondary hover:text-textPrimary transition-colors" aria-label="إغلاق"><XCircle size={22} /></button>
             </div>
             <div className="space-y-4">
+              {Object.values(errors).some(Boolean) && (
+                <div role="alert" className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-xs font-black text-red-500 space-y-1">
+                  {Object.values(errors).filter(Boolean).map((m, i) => <p key={i}>{m}</p>)}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('date')}</label>
+                  <DateInput value={purchaseDate} clearable={false} onChange={e => setPurchaseDate(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">تاريخ الاستحقاق (اختياري)</label>
+                  <DateInput value={dueDate} min={purchaseDate} onChange={e => setDueDate(e.target.value)} />
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('supplier')}</label>
-                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={supplierId} placeholder="اختر المورد..." onChange={e => setSupplierId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={supplierId} placeholder="اختر المورد..." onChange={e => setSupplierId(e.target.value)}>
                     <option value="">اختر مورد</option>
                     {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('invoiceNum')}</label>
-                  <input className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={invoiceNumber} placeholder="رقم الفاتورة المرجعي..." onChange={e => setInvoiceNumber(e.target.value)} />
+                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={invoiceNumber} placeholder="رقم الفاتورة المرجعي..." onChange={e => setInvoiceNumber(e.target.value)} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">المخزن</label>
-                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={effectiveWarehouseId} placeholder="اختر المخزن..." onChange={e => setWarehouseId(e.target.value)}>
-                    {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={effectiveWarehouseId} placeholder="اختر المخزن..." onChange={e => setWarehouseId(e.target.value)}>
+                    {storeWarehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">طريقة الدفع</label>
-                  <Select className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-white font-bold" value={paymentMethod} placeholder="اختر طريقة الدفع..." onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
+                  <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={paymentMethod} placeholder="اختر طريقة الدفع..." onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
                     <option value="cash">نقدي (من الخزينة)</option>
                     <option value="credit">آجل (على المورد)</option>
                   </Select>
                 </div>
               </div>
 
-              <div className="bg-background rounded-3xl p-4 border border-white/5 space-y-4">
+              <div className="bg-background rounded-3xl p-4 border border-cardAccent space-y-4">
                 <h4 className="text-xs font-black text-primary uppercase">إضافة صنف للفاتورة</h4>
                 <div className="grid grid-cols-2 gap-4">
-                  <Select className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={selectedInventoryId} placeholder="اختر الصنف..." onChange={e => setSelectedInventoryId(e.target.value)}>
+                  <Select className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-xs font-bold text-textPrimary" value={selectedInventoryId} placeholder="اختر الصنف..." onChange={e => setSelectedInventoryId(e.target.value)}>
                     <option value="">اختر الصنف</option>
-                    {inventory.map(inv => <option key={inv.id} value={inv.id}>{inv.nameAr}</option>)}
+                    {pickableItems.map(inv => <option key={inv.id} value={inv.id}>{inv.label}</option>)}
                   </Select>
                   <div className="flex gap-2">
-                    <input type="number" placeholder="الكمية" className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={quantity || ''} onChange={e => setQuantity(Number(e.target.value))} />
-                    <input type="number" placeholder="السعر" className="w-full px-3 py-2 bg-surface border border-white/5 rounded-xl text-xs font-bold text-white" value={cost || ''} onChange={e => setCost(Number(e.target.value))} />
+                    <input type="number" min={0} step="any" placeholder="الكمية" className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-xs font-bold text-textPrimary" value={quantity || ''} onChange={e => setQuantity(Number(e.target.value))} />
+                    <input type="number" min={0} step="any" placeholder="السعر" className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-xs font-bold text-textPrimary" value={cost || ''} onChange={e => setCost(Number(e.target.value))} />
                   </div>
                 </div>
-                <button onClick={handleAddItem} className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl text-xs font-black transition-all">إضافة للفاتورة</button>
+                <button type="button" onClick={handleAddItem} className="w-full py-2.5 bg-background hover:bg-cardAccent text-textPrimary rounded-xl text-xs font-black transition-all">إضافة للفاتورة</button>
               </div>
 
               <div className="space-y-2">
                 {purchaseItems.map((item, idx) => (
-                  <div key={idx} className="flex justify-between items-center p-4 bg-background rounded-2xl border border-white/5">
-                    <div>
-                      <p className="text-sm font-black text-white">{item.itemName}</p>
+                  <div key={idx} className="flex justify-between items-center p-4 bg-background rounded-2xl border border-cardAccent gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-black text-textPrimary truncate">{item.itemName}</p>
                       <p className="text-xs text-secondary">{item.quantity} وحدة × {item.cost}</p>
                     </div>
-                    <p className="font-black text-primary">{item.total} {currency}</p>
+                    <p className="font-black text-primary whitespace-nowrap">{item.total.toLocaleString()} {currency}</p>
+                    <button type="button" aria-label="حذف الصنف" onClick={() => handleRemoveDraftItem(idx)} className="p-2 bg-surface border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all">
+                      <Trash2 size={15} />
+                    </button>
                   </div>
                 ))}
               </div>
 
-              <button onClick={handleSave} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-lg shadow-xl active:scale-95 transition-all mt-4">حفظ الفاتورة</button>
+              {/* VAT & Totals Summary */}
+              {purchaseItems.length > 0 && (
+                <div className="bg-background rounded-2xl p-4 border border-cardAccent space-y-3">
+                  <div className="flex justify-between text-xs font-bold text-secondary">
+                    <span>المجموع الفرعي (قبل الضريبة)</span>
+                    <span className="text-textPrimary font-black">{draftSubtotal.toLocaleString()} {currency}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-xs font-black text-textPrimary cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-primary"
+                        checked={applyVat}
+                        onChange={e => { setApplyVat(e.target.checked); setCustomVat(''); }}
+                      />
+                      تطبيق ضريبة القيمة المضافة ({Math.round(vatRate * 100)}%)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-secondary font-bold">مبلغ الضريبة:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        aria-label="مبلغ ضريبة القيمة المضافة"
+                        className="w-28 px-2.5 py-1.5 bg-surface border border-cardAccent rounded-xl text-xs font-black text-textPrimary text-center"
+                        value={customVat !== '' ? customVat : effectiveVat.toFixed(2)}
+                        onChange={e => {
+                          const v = e.target.value;
+                          setCustomVat(v);
+                          setApplyVat((parseFloat(v) || 0) > 0);
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-between items-center pt-2 border-t border-cardAccent text-sm font-black">
+                    <span className="text-textPrimary">الإجمالي شامل الضريبة</span>
+                    <span className="text-accentGreen text-lg">{draftTotal.toLocaleString()} {currency}</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2 pt-2">
+                <button type="button" onClick={closeModal} className="bg-background text-secondary py-3 rounded-2xl font-black text-sm border border-cardAccent">إلغاء</button>
+                <button type="button" onClick={handleSave} className="col-span-2 bg-primary text-background py-3 rounded-2xl font-black text-lg shadow-xl active:scale-95 transition-all">حفظ الفاتورة</button>
+              </div>
             </div>
           </div>
         </div>

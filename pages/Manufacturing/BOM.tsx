@@ -11,6 +11,8 @@ import {
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
+import { convertQty } from '../../services/inventory';
+import { round2 } from '../../services/money';
 
 // Type للوصفة
 interface BOMItem {
@@ -171,7 +173,7 @@ const BOM: React.FC = () => {
     const calculateRecipeCost = (recipe: BOMItem) => {
         return recipe.ingredients.reduce((sum, ing) => {
             const item = inventory.find(i => i.id === ing.itemId);
-            return sum + (item ? item.costPerUnit * ing.quantity : 0);
+            return round2(sum + (item ? convertQty(ing.quantity, ing.unit, item.unit) * item.costPerUnit : 0));
         }, 0);
     };
 

@@ -4,6 +4,8 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
+import { useLedger } from '../../services/useLedger';
+import { fromMinor, toMinor } from '../../services/money';
 import {
     Target, Search, Plus, XCircle, Trash2, Edit3,
     Building, DollarSign, TrendingUp
@@ -24,12 +26,55 @@ interface CostCenter {
 const CostCenters: React.FC = () => {
     const { language } = useLanguage();
     const { settings } = useData();
+    const ledger = useLedger();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [costCenters, setCostCenters] = useState<CostCenter[]>(() => {
         const saved = localStorage.getItem('cost_centers');
         return saved ? JSON.parse(saved) : [];
     });
+
+    const metricsByCenter = useMemo(() => {
+        const buckets = new Map<string, { expenseMinor: number; revenueMinor: number }>();
+        for (const entry of ledger.entries) {
+            if (entry.status !== 'posted' || entry.isClosing) continue;
+            for (const line of entry.lines || []) {
+                if (!line.costCenterId) continue;
+                const acc = ledger.accounts.find(a => a.code === line.accountCode);
+                const isExpense = acc ? acc.type === 'expense' : line.accountCode.startsWith('5');
+                const isRevenue = acc ? acc.type === 'revenue' : line.accountCode.startsWith('4');
+                const cur = buckets.get(line.costCenterId) ?? { expenseMinor: 0, revenueMinor: 0 };
+                if (isExpense) {
+                    cur.expenseMinor += toMinor(line.debit) - toMinor(line.credit);
+                } else if (isRevenue) {
+                    cur.revenueMinor += toMinor(line.credit) - toMinor(line.debit);
+                }
+                buckets.set(line.costCenterId, cur);
+            }
+        }
+        const result = new Map<string, { spent: number; revenue: number; netProfit: number }>();
+        for (const [id, b] of buckets) {
+            result.set(id, {
+                spent: fromMinor(b.expenseMinor),
+                revenue: fromMinor(b.revenueMinor),
+                netProfit: fromMinor(b.revenueMinor - b.expenseMinor),
+            });
+        }
+        return result;
+    }, [ledger.entries, ledger.accounts]);
+
+    const centersWithSpent = useMemo(
+        () => costCenters.map(c => {
+            const m = metricsByCenter.get(c.id);
+            return {
+                ...c,
+                spent: m?.spent ?? 0,
+                revenue: m?.revenue ?? 0,
+                netProfit: m?.netProfit ?? 0,
+            };
+        }),
+        [costCenters, metricsByCenter]
+    );
 
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -46,7 +91,7 @@ const CostCenters: React.FC = () => {
         setCostCenters(data);
     };
 
-    const filteredCenters = costCenters.filter(c =>
+    const filteredCenters = centersWithSpent.filter(c =>
         c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.code.includes(searchQuery)
     );
@@ -108,11 +153,11 @@ const CostCenters: React.FC = () => {
     };
 
     const stats = useMemo(() => ({
-        total: costCenters.length,
-        active: costCenters.filter(c => c.isActive).length,
-        totalBudget: costCenters.reduce((sum, c) => sum + c.budget, 0),
-        totalSpent: costCenters.reduce((sum, c) => sum + c.spent, 0)
-    }), [costCenters]);
+        total: centersWithSpent.length,
+        active: centersWithSpent.filter(c => c.isActive).length,
+        totalBudget: fromMinor(centersWithSpent.reduce((sum, c) => sum + toMinor(c.budget), 0)),
+        totalSpent: fromMinor(centersWithSpent.reduce((sum, c) => sum + toMinor(c.spent), 0))
+    }), [centersWithSpent]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
@@ -229,6 +274,18 @@ const CostCenters: React.FC = () => {
                                     <span className="text-secondary text-sm">{language === 'ar' ? 'المصروف' : 'Spent'}</span>
                                     <span className="font-black text-red-500">{center.spent.toLocaleString()} {currency}</span>
                                 </div>
+                                {center.revenue !== 0 && (
+                                    <>
+                                        <div className="flex justify-between items-center mb-2">
+                                            <span className="text-secondary text-sm">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</span>
+                                            <span className="font-black text-accentGreen">{center.revenue.toLocaleString()} {currency}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center mb-3">
+                                            <span className="text-secondary text-sm">{language === 'ar' ? 'صافي الربح' : 'Net Profit'}</span>
+                                            <span className={`font-black ${center.netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>{center.netProfit.toLocaleString()} {currency}</span>
+                                        </div>
+                                    </>
+                                )}
                                 <div className="w-full bg-cardAccent rounded-full h-2 overflow-hidden">
                                     <div
                                         className={`h-full rounded-full transition-all ${usagePercent > 90 ? 'bg-red-500' : usagePercent > 70 ? 'bg-yellow-500' : 'bg-accentGreen'}`}
@@ -240,7 +297,7 @@ const CostCenters: React.FC = () => {
 
                             <div className="flex flex-wrap gap-3 justify-between items-center">
                                 <span className="text-secondary text-sm">{language === 'ar' ? 'المتبقي' : 'Remaining'}</span>
-                                <span className="font-black text-accentGreen">{(center.budget - center.spent).toLocaleString()} {currency}</span>
+                                <span className="font-black text-accentGreen">{fromMinor(toMinor(center.budget) - toMinor(center.spent)).toLocaleString()} {currency}</span>
                             </div>
                         </div>
                     );

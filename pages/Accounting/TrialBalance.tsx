@@ -1,8 +1,9 @@
 // المحاسبة - ميزان المراجعة
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { Scale, TrendingUp, TrendingDown } from 'lucide-react';
+import { Scale, TrendingUp, TrendingDown, Calendar } from 'lucide-react';
+import { DateInput } from '../../components/ui/fields';
 import { useLedger } from '../../services/useLedger';
 import { trialBalance } from '../../services/accounting/reports';
 
@@ -10,19 +11,42 @@ const TrialBalance: React.FC = () => {
     const { settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const [from, setFrom] = useState<string>('');
+    const [to, setTo] = useState<string>('');
 
     // ميزان المراجعة يُحسب من القيود المرحّلة فقط (وليس من حقل balance في الحسابات)
     const ledger = useLedger();
     const trialBalanceData = useMemo(() => {
-        const tb = trialBalance(ledger.accounts, ledger.entries);
+        const tb = trialBalance(ledger.accounts, ledger.entries, {
+            from: from || undefined,
+            to: to || undefined,
+        });
         return { items: tb.rows.map(r => ({ id: r.code, code: r.code, nameAr: r.nameAr, nameEn: r.nameEn, debit: r.debit, credit: r.credit })), totalDebit: tb.totalDebit, totalCredit: tb.totalCredit, isBalanced: tb.isBalanced };
-    }, [ledger]);
+    }, [ledger, from, to]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
-            <div>
-                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'ميزان المراجعة' : 'Trial Balance'}</h2>
-                <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'ملخص أرصدة الحسابات' : 'Summary of account balances'}</p>
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
+                <div>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'ميزان المراجعة' : 'Trial Balance'}</h2>
+                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'ملخص أرصدة الحسابات' : 'Summary of account balances'}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                    <Calendar size={18} className="text-secondary" />
+                    <DateInput
+                        value={from}
+                        onChange={e => setFrom(e.target.value)}
+                        placeholder={language === 'ar' ? 'من تاريخ' : 'From'}
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary"
+                    />
+                    <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
+                    <DateInput
+                        value={to}
+                        onChange={e => setTo(e.target.value)}
+                        placeholder={language === 'ar' ? 'إلى تاريخ' : 'To'}
+                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary"
+                    />
+                </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -47,7 +71,8 @@ const TrialBalance: React.FC = () => {
             </div>
 
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
-                <table className="w-full">
+                <div className="overflow-x-auto">
+                    <table className="w-full">
                     <thead><tr className="border-b border-cardAccent bg-background/50">
                         <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'رقم الحساب' : 'Account No.'}</th>
                         <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
@@ -76,6 +101,7 @@ const TrialBalance: React.FC = () => {
                         </tr>
                     </tfoot>
                 </table>
+                </div>
             </div>
         </div>
     );

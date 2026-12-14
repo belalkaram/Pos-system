@@ -6,11 +6,14 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useLedger } from '../../services/useLedger';
 import { partyStatement } from '../../services/accounting/ledger';
+import { fromMinor, toMinor } from '../../services/money';
 import {
-    FileText, Search, Calendar, User,
+    FileText, User, Printer,
     TrendingUp, TrendingDown, DollarSign
 } from 'lucide-react';
 import { Select, DateInput } from '../../components/ui/fields';
+import { printAccountStatement } from '../../utils/printService';
+import { showAlert } from '../../store/toastStore';
 
 const SupplierAccountsPage: React.FC = () => {
     const { suppliers, settings } = useData();
@@ -23,41 +26,69 @@ const SupplierAccountsPage: React.FC = () => {
 
     // Statement rows come from the posted journal only (purchases, payments, returns, opening balance)
     const ledgerState = useLedger();
-    const transactions = useMemo(() => {
-        const rows: any[] = [];
-        suppliers
-            .filter(sp => selectedSupplier === 'all' || sp.id === selectedSupplier)
-            .forEach(sp => {
-                partyStatement(ledgerState.entries, 'supplier', sp.id).forEach(r => rows.push({
-                    ...r, supplierId: sp.id, supplierName: sp.name,
-                }));
-            });
-        return rows
-            .filter(t => (!dateFrom || t.date >= dateFrom) && (!dateTo || t.date <= dateTo))
-            .sort((x, y) => x.date.localeCompare(y.date));
-    }, [ledgerState, suppliers, selectedSupplier, dateFrom, dateTo]);
+    const { withBalance, periodRows } = useMemo(() => {
+        const allRowsWithBalance: any[] = [];
+        const rawPeriodRows: any[] = [];
+        const targetSuppliers = suppliers.filter(sp => selectedSupplier === 'all' || sp.id === selectedSupplier);
 
-    // حساب الأرصدة
-    const withBalance = useMemo(() => {
-        let runningBalance = 0;
-        return transactions.map(t => {
-            runningBalance += t.debit - t.credit;
-            return { ...t, balance: runningBalance };
+        targetSuppliers.forEach(sp => {
+            const entries = partyStatement(ledgerState.entries, 'supplier', sp.id);
+            const openingMinor = dateFrom
+                ? entries.filter(r => r.date < dateFrom).reduce((b, r) => b + toMinor(r.debit) - toMinor(r.credit), 0)
+                : 0;
+            const inRange = entries.filter(t => (!dateFrom || t.date >= dateFrom) && (!dateTo || t.date <= dateTo));
+
+            if (dateFrom && (selectedSupplier !== 'all' || openingMinor !== 0)) {
+                allRowsWithBalance.push({
+                    id: `open-${sp.id}`,
+                    date: dateFrom,
+                    supplierId: sp.id,
+                    supplierName: sp.name,
+                    description: language === 'ar' ? 'رصيد افتتاحي (ما قبل الفترة)' : 'Opening Balance (prior)',
+                    debit: 0,
+                    credit: 0,
+                    balance: fromMinor(openingMinor),
+                    isOpening: true,
+                });
+            }
+
+            let runningMinor = openingMinor;
+            inRange.forEach(r => {
+                runningMinor += toMinor(r.debit) - toMinor(r.credit);
+                const row = {
+                    ...r,
+                    supplierId: sp.id,
+                    supplierName: sp.name,
+                    balance: fromMinor(runningMinor),
+                };
+                rawPeriodRows.push(row);
+                allRowsWithBalance.push(row);
+            });
         });
-    }, [transactions]);
+
+        allRowsWithBalance.sort((x, y) => {
+            const cmp = x.date.localeCompare(y.date);
+            if (cmp !== 0) return cmp;
+            if (x.isOpening && !y.isOpening) return -1;
+            if (!x.isOpening && y.isOpening) return 1;
+            return 0;
+        });
+
+        return { withBalance: allRowsWithBalance, periodRows: rawPeriodRows };
+    }, [ledgerState, suppliers, selectedSupplier, dateFrom, dateTo, language]);
 
     // إحصائيات
     const stats = useMemo(() => {
-        const totalDebit = transactions.reduce((sum, t) => sum + t.debit, 0);
-        const totalCredit = transactions.reduce((sum, t) => sum + t.credit, 0);
+        const totalDebit = fromMinor(periodRows.reduce((sum, t) => sum + toMinor(t.debit), 0));
+        const totalCredit = fromMinor(periodRows.reduce((sum, t) => sum + toMinor(t.credit), 0));
         return {
             totalDebit,
             totalCredit,
-            balance: totalDebit - totalCredit,
-            suppliersCount: new Set(transactions.map(t => t.supplierId)).size,
-            totalPayables: suppliers.reduce((sum, s) => sum + (s.balance || 0), 0)
+            balance: fromMinor(toMinor(totalDebit) - toMinor(totalCredit)),
+            suppliersCount: new Set(withBalance.map(t => t.supplierId)).size,
+            totalPayables: fromMinor(suppliers.reduce((sum, s) => sum + toMinor(s.balance || 0), 0))
         };
-    }, [transactions, suppliers]);
+    }, [periodRows, withBalance, suppliers]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
@@ -96,6 +127,45 @@ const SupplierAccountsPage: React.FC = () => {
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         placeholder={language === 'ar' ? 'إلى' : 'To'}
                     />
+
+                    <button
+                        onClick={() => {
+                            const sp = suppliers.find(s => s.id === selectedSupplier);
+                            if (!sp) {
+                                showAlert(language === 'ar' ? 'اختر مورداً محدداً أولاً لطباعة كشف الحساب' : 'Select a specific supplier first to print statement');
+                                return;
+                            }
+                            const openingBal = dateFrom
+                                ? fromMinor(partyStatement(ledgerState.entries, 'supplier', sp.id)
+                                    .filter(r => r.date < dateFrom)
+                                    .reduce((b, r) => b + toMinor(r.debit) - toMinor(r.credit), 0))
+                                : 0;
+                            const spRows = withBalance.filter(r => r.supplierId === sp.id && !r.isOpening);
+                            const closingBal = spRows.length > 0 ? spRows[spRows.length - 1].balance : openingBal;
+                            printAccountStatement({
+                                accountName: sp.name,
+                                accountType: 'supplier',
+                                dateFrom: dateFrom || '-',
+                                dateTo: dateTo || new Date().toISOString().split('T')[0],
+                                openingBalance: openingBal,
+                                transactions: spRows.map(r => ({
+                                    date: r.date,
+                                    description: r.description,
+                                    // AP liability: settlements/payments/returns are Debit, purchases/increases are Credit
+                                    debit: r.credit,
+                                    credit: r.debit,
+                                    balance: r.balance,
+                                })),
+                                closingBalance: closingBal,
+                                currency,
+                                settings,
+                            });
+                        }}
+                        className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm"
+                    >
+                        <Printer size={18} />
+                        {language === 'ar' ? 'طباعة كشف الحساب' : 'Print Statement'}
+                    </button>
                 </div>
             </div>
 
@@ -148,16 +218,16 @@ const SupplierAccountsPage: React.FC = () => {
             </div>
 
             {/* Transactions Table */}
-            <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-cardAccent overflow-x-auto">
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-cardAccent bg-background/50">
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'التاريخ' : 'Date'}</th>
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'المورد' : 'Supplier'}</th>
                             <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البيان' : 'Description'}</th>
-                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'مدين' : 'Debit'}</th>
-                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'دائن' : 'Credit'}</th>
-                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'مدين (سداد / مرتجع)' : 'Debit (Payments)'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'دائن (مشتريات)' : 'Credit (Purchases)'}</th>
+                            <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد المستحق' : 'Payable Balance'}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -170,8 +240,8 @@ const SupplierAccountsPage: React.FC = () => {
                             </tr>
                         ) : (
                             withBalance.map(t => (
-                                <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString('ar-EG')}</span></td>
+                                <tr key={t.id} className={`border-b border-cardAccent/50 hover:bg-background/30 transition-colors ${t.isOpening ? 'bg-background/20' : ''}`}>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</span></td>
                                     <td className="p-3">
                                         <div className="flex items-center gap-2">
                                             <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-black text-sm">
@@ -182,10 +252,10 @@ const SupplierAccountsPage: React.FC = () => {
                                     </td>
                                     <td className="p-3"><span className="font-bold text-textPrimary">{t.description}</span></td>
                                     <td className="p-3">
-                                        {t.debit > 0 && <span className="font-black text-red-500">{t.debit.toLocaleString()}</span>}
+                                        {t.credit > 0 && <span className="font-black text-accentGreen">{t.credit.toLocaleString()}</span>}
                                     </td>
                                     <td className="p-3">
-                                        {t.credit > 0 && <span className="font-black text-accentGreen">{t.credit.toLocaleString()}</span>}
+                                        {t.debit > 0 && <span className="font-black text-red-500">{t.debit.toLocaleString()}</span>}
                                     </td>
                                     <td className="p-3">
                                         <span className={`font-black ${t.balance > 0 ? 'text-red-500' : 'text-accentGreen'}`}>

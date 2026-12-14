@@ -42,7 +42,7 @@ const ManufacturingMovement: React.FC = () => {
         const allMovements: ManufacturingMovement[] = [];
 
         orders.filter((o: any) => o.status === 'completed').forEach((order: any) => {
-            const recipe = recipes.find((r: any) => r.name === order.recipeName);
+            const recipe = recipes.find((r: any) => order.recipeId && r.id === order.recipeId) || recipes.find((r: any) => r.name === order.recipeName);
 
             // استهلاك المواد الخام
             if (recipe) {

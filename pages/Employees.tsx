@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { saveEmployeeCredentials } from '../security/authClient';
 import { isWebRuntime } from '../services/web/runtime';
 
@@ -29,11 +30,11 @@ const EMPLOYEE_ROLES = [
 ];
 
 const Employees: React.FC = () => {
+  const navigate = useNavigate();
   const { employees, addEmployee, updateEmployee, deleteEmployee, settings } = useData();
   const { t, language } = useLanguage();
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-  const [activeTab, setActiveTab] = useState<Tab>('list');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [showAddModal, setShowAddModal] = useState(false);
   const [isEdit, setIsEdit] = useState(false);
@@ -129,15 +130,15 @@ const Employees: React.FC = () => {
 
         <div className="flex gap-2 bg-surface p-1.5 rounded-2xl border border-cardAccent overflow-x-auto max-w-full shadow-sm">
           {[
-            { id: 'list', label: t('employees') },
-            { id: 'attendance', label: 'الحضور' },
-            { id: 'loans', label: 'السلف' },
-            { id: 'payroll', label: 'الرواتب' }
+            { id: 'list', label: t('employees'), route: null },
+            { id: 'attendance', label: language === 'ar' ? 'الحضور' : 'Attendance', route: '/hr/attendance' },
+            { id: 'loans', label: language === 'ar' ? 'السلف' : 'Loans', route: '/hr/loans' },
+            { id: 'payroll', label: language === 'ar' ? 'الرواتب' : 'Payroll', route: '/hr/payroll' }
           ].map(tab => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-6 py-2.5 rounded-xl text-xs font-black whitespace-nowrap transition-all duration-300 ${activeTab === tab.id ? 'bg-primary text-background glow-primary' : 'text-secondary hover:text-textPrimary'}`}
+              onClick={() => { if (tab.route) navigate(tab.route); }}
+              className={`px-6 py-2.5 rounded-xl text-xs font-black whitespace-nowrap transition-all duration-300 ${tab.id === 'list' ? 'bg-primary text-background glow-primary' : 'text-secondary hover:text-textPrimary'}`}
             >
               {tab.label}
             </button>
@@ -172,7 +173,7 @@ const Employees: React.FC = () => {
         </div>
       </div>
 
-        { activeTab === 'list' && employees.length === 0 && (
+        { employees.length === 0 && (
           <div className="bg-surface rounded-3xl border border-cardAccent">
             <EmptyState
               icon={UserPlus}
@@ -184,7 +185,7 @@ const Employees: React.FC = () => {
           </div>
         )}
 
-      {activeTab === 'list' && employees.length > 0 && viewMode === 'grid' && (
+      {employees.length > 0 && viewMode === 'grid' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 animate-in fade-in duration-500">
           {employees.map(emp => {
             const roleInfo = getRoleInfo(emp.role);
@@ -234,7 +235,7 @@ const Employees: React.FC = () => {
         </div>
       )}
 
-        { activeTab === 'list' && employees.length > 0 && viewMode === 'list' && (
+        { employees.length > 0 && viewMode === 'list' && (
           <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden animate-in fade-in duration-500">
             <table className="w-full">
               <thead>

@@ -251,7 +251,7 @@ const Vehicles: React.FC = () => {
 
                             <div className="space-y-3">
                                 <div className="flex items-center gap-3 text-secondary text-sm">
-                                    <User size={14} /> <span className="font-bold">{vehicle.driverName || language === 'ar' ? 'بدون سائق' : 'No Driver'}</span>
+                                    <User size={14} /> <span className="font-bold">{vehicle.driverName || (language === 'ar' ? 'بدون سائق' : 'No Driver')}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(vehicle.status)}`}>

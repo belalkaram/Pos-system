@@ -1,5 +1,4 @@
-
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { saveAdminCredentials } from '../security/authClient';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -8,11 +7,14 @@ import { createBackup, restoreBackup } from '../utils/backup';
 import { Save, Printer, Database, Building2, Download, Upload, ShieldCheck, Lock, UserCog, MapPin, Phone, Hash, Store, Calculator, Loader2 } from 'lucide-react';
 import { confirmDialog } from '../store/dialogStore';
 import { Select } from '../components/ui/fields';
+import { isWebRuntime } from '../services/web/runtime';
+import { INITIAL_SETTINGS } from '../constants';
 
 const Settings: React.FC = () => {
-    const { settings, updateSettings } = useData();
+    const { settings, updateSettings, restoreData, flushNow } = useData();
     const { t } = useLanguage();
     const { addToast } = useToastStore();
+    const web = isWebRuntime();
 
     const [formData, setFormData] = useState(settings);
     const [isBackingUp, setIsBackingUp] = useState(false);
@@ -23,6 +25,14 @@ const Settings: React.FC = () => {
         newPassword: '',
         confirmPassword: ''
     });
+
+    useEffect(() => {
+        setFormData(settings);
+    }, [settings]);
+
+    useEffect(() => {
+        setSecurityForm(prev => ({ ...prev, newUsername: settings.adminUsername || 'admin' }));
+    }, [settings.adminUsername]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
@@ -64,7 +74,11 @@ const Settings: React.FC = () => {
     };
 
     const handleSaveGeneral = () => {
-        updateSettings(formData);
+        const clampedTax = Math.max(0, Math.min(1, Number(formData.taxRate) || 0));
+        const clampedService = Math.max(0, Math.min(1, Number(formData.serviceRate) || 0));
+        const next = { ...settings, ...formData, taxRate: clampedTax, serviceRate: clampedService };
+        updateSettings(next);
+        setFormData(next);
         addToast(t('success'), 'success');
     };
 
@@ -163,11 +177,11 @@ const Settings: React.FC = () => {
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{t('tax')} (%)</label>
-                                <input type="number" step="0.5" min="0" max="100" name="taxRate" value={Math.round((Number(formData.taxRate) || 0) * 10000) / 100} onChange={e => setFormData({ ...formData, taxRate: (Number(e.target.value) || 0) / 100 })} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
+                                <input type="number" step="0.5" min="0" max="100" name="taxRate" value={Math.round((Number(formData.taxRate) || 0) * 10000) / 100} onChange={e => setFormData({ ...formData, taxRate: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 })} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">رسوم الخدمة (%)</label>
-                                <input type="number" step="0.5" min="0" max="100" name="serviceRate" value={Math.round((Number(formData.serviceRate) || 0) * 10000) / 100} onChange={e => setFormData({ ...formData, serviceRate: (Number(e.target.value) || 0) / 100 })} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
+                                <input type="number" step="0.5" min="0" max="100" name="serviceRate" value={Math.round((Number(formData.serviceRate) || 0) * 10000) / 100} onChange={e => setFormData({ ...formData, serviceRate: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 })} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
@@ -184,69 +198,71 @@ const Settings: React.FC = () => {
                 </div>
 
                 {/* Security Settings */}
-                <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-4 shadow-2xl shadow-primary/5 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
-                    <h3 className="text-lg font-black text-primary flex items-center gap-3 relative z-10">
-                        <ShieldCheck /> إعدادات الأمان والدخول
-                    </h3>
-                    <div className="space-y-4 relative z-10">
-                        <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                <Lock size={14} /> كلمة المرور الحالية
-                            </label>
-                            <input
-                                type="password"
-                                name="currentPassword"
-                                autoComplete="current-password"
-                                value={securityForm.currentPassword}
-                                onChange={handleSecurityChange}
-                                className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
-                            />
+                {!web && (
+                    <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-4 shadow-2xl shadow-primary/5 relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
+                        <h3 className="text-lg font-black text-primary flex items-center gap-3 relative z-10">
+                            <ShieldCheck /> إعدادات الأمان والدخول
+                        </h3>
+                        <div className="space-y-4 relative z-10">
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                    <Lock size={14} /> كلمة المرور الحالية
+                                </label>
+                                <input
+                                    type="password"
+                                    name="currentPassword"
+                                    autoComplete="current-password"
+                                    value={securityForm.currentPassword}
+                                    onChange={handleSecurityChange}
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                    <UserCog size={14} /> اسم مستخدم المدير الجديد
+                                </label>
+                                <input
+                                    name="newUsername"
+                                    value={securityForm.newUsername}
+                                    onChange={handleSecurityChange}
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                    <Lock size={14} /> كلمة مرور المدير الجديدة
+                                </label>
+                                <input
+                                    type="password"
+                                    name="newPassword"
+                                    placeholder="اتركه فارغاً للحفاظ على القديمة"
+                                    value={securityForm.newPassword}
+                                    onChange={handleSecurityChange}
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
+                                    تأكيد كلمة المرور
+                                </label>
+                                <input
+                                    type="password"
+                                    name="confirmPassword"
+                                    value={securityForm.confirmPassword}
+                                    onChange={handleSecurityChange}
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                />
+                            </div>
+                            <button
+                                onClick={handleSaveSecurity}
+                                className="w-full py-2.5 bg-primary/10 text-primary border border-primary/30 rounded-2xl font-black text-xs hover:bg-primary hover:text-background transition-all"
+                            >
+                                تحديث بيانات الدخول
+                            </button>
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                <UserCog size={14} /> اسم مستخدم المدير الجديد
-                            </label>
-                            <input
-                                name="newUsername"
-                                value={securityForm.newUsername}
-                                onChange={handleSecurityChange}
-                                className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                <Lock size={14} /> كلمة مرور المدير الجديدة
-                            </label>
-                            <input
-                                type="password"
-                                name="newPassword"
-                                placeholder="اتركه فارغاً للحفاظ على القديمة"
-                                value={securityForm.newPassword}
-                                onChange={handleSecurityChange}
-                                className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                تأكيد كلمة المرور
-                            </label>
-                            <input
-                                type="password"
-                                name="confirmPassword"
-                                value={securityForm.confirmPassword}
-                                onChange={handleSecurityChange}
-                                className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
-                            />
-                        </div>
-                        <button
-                            onClick={handleSaveSecurity}
-                            className="w-full py-2.5 bg-primary/10 text-primary border border-primary/30 rounded-2xl font-black text-xs hover:bg-primary hover:text-background transition-all"
-                        >
-                            تحديث بيانات الدخول
-                        </button>
                     </div>
-                </div>
+                )}
 
                 {/* Backup & Printers */}
                 <div className="space-y-4">
@@ -263,14 +279,16 @@ const Settings: React.FC = () => {
                                 {isBackingUp ? <Loader2 size={16} className="text-primary animate-spin" /> : <Download size={16} className="text-primary" />}
                                 {isBackingUp ? 'جاري التصدير...' : 'تصدير نسخة'}
                             </button>
-                            <button
-                                onClick={handleRestoreBackup}
-                                disabled={isRestoring}
-                                className="flex-1 flex items-center justify-center gap-2 bg-background p-4 rounded-2xl text-xs font-black text-textPrimary border border-cardAccent hover:border-accentBlue/50 transition-all disabled:opacity-50"
-                            >
-                                {isRestoring ? <Loader2 size={16} className="text-accentBlue animate-spin" /> : <Upload size={16} className="text-accentBlue" />}
-                                {isRestoring ? 'جاري الاستعادة...' : 'استعادة نسخة'}
-                            </button>
+                            {!web && (
+                                <button
+                                    onClick={handleRestoreBackup}
+                                    disabled={isRestoring}
+                                    className="flex-1 flex items-center justify-center gap-2 bg-background p-4 rounded-2xl text-xs font-black text-textPrimary border border-cardAccent hover:border-accentBlue/50 transition-all disabled:opacity-50"
+                                >
+                                    {isRestoring ? <Loader2 size={16} className="text-accentBlue animate-spin" /> : <Upload size={16} className="text-accentBlue" />}
+                                    {isRestoring ? 'جاري الاستعادة...' : 'استعادة نسخة'}
+                                </button>
+                            )}
                         </div>
                     </div>
 
@@ -295,19 +313,48 @@ const Settings: React.FC = () => {
                         منطقة الخطر (Factory Reset)
                     </h3>
                     <p className="text-xs text-secondary font-bold max-w-xl leading-relaxed">
-                        هذا الإجراء سيقوم بمسح جميع البيانات المحفوظة (المبيعات، المنتجات، الإعدادات، الموظفين) وإعادة التطبيق لحالته الأصلية. لا يمكن التراجع عن هذا الإجراء!
+                        {web
+                            ? 'إعادة الضبط المصنعي غير متاحة في نسخة الويب السحابية حفاظاً على بيانات الخادم. يرجى التواصل مع إدارة المنصة لإعادة تهيئة المتجر.'
+                            : 'هذا الإجراء سيقوم بمسح جميع البيانات المحفوظة (المبيعات، المنتجات، الإعدادات، الموظفين) وإعادة التطبيق لحالته الأصلية. لا يمكن التراجع عن هذا الإجراء!'}
                     </p>
                 </div>
                 <button
+                    disabled={web}
                     onClick={async () => {
+                        if (web) {
+                            addToast('إعادة الضبط المصنعي غير متاحة في نسخة الويب', 'warning');
+                            return;
+                        }
                         if (await confirmDialog('تحذير هام جداً!\n\nهل أنت متأكد تماماً أنك تريد مسح جميع البيانات؟\nلن تتمكن من استرجاع البيانات بعد هذا الإجراء.')) {
                             if (await confirmDialog('تأكيد نهائي: هل تريد حقاً تصفير النظام بالكامل؟')) {
+                                restoreData({
+                                    categories: [],
+                                    menuItems: [],
+                                    orders: [],
+                                    tables: [],
+                                    nextOrderNumber: 1,
+                                    inventory: [],
+                                    warehouses: [{ id: 'WH-MAIN', name: 'المخزن الرئيسي', location: '' }],
+                                    stockMovements: [],
+                                    customers: [],
+                                    suppliers: [],
+                                    treasury: [],
+                                    employees: [],
+                                    attendance: [],
+                                    loans: [],
+                                    purchases: [],
+                                    settings: INITIAL_SETTINGS,
+                                    notifications: [],
+                                    activeShift: null,
+                                    shiftHistory: [],
+                                });
+                                await flushNow();
                                 localStorage.clear();
                                 window.location.reload();
                             }
                         }
                     }}
-                    className="bg-red-500 hover:bg-red-600 text-white px-5 py-2.5 rounded-2xl font-black text-sm shadow-lg shadow-red-500/20 transition-all active:scale-95 whitespace-nowrap"
+                    className="bg-red-500 hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-2xl font-black text-sm shadow-lg shadow-red-500/20 transition-all active:scale-95 whitespace-nowrap"
                 >
                     مسح كافة البيانات (Reset)
                 </button>
