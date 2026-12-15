@@ -15,6 +15,7 @@ import {
   type BusinessState,
 } from '../../services/business';
 import { buildDefaultChart } from '../../services/accounting/chart';
+import { restoreForSaleReturn, returnPurchase } from '../../services/inventory';
 import { TREASURY_PREFIX } from '../../services/treasuryPrefixes';
 
 const PW = 'Owner-Pass-2026';
@@ -677,5 +678,36 @@ describe('tenant feature visibility on pglite (F4)', () => {
     const txAfter = stateAfterR23.body.collections.treasury.find((r: any) => r.id === purRollback.state.treasury[0].id);
     expect(invAfter.warehouseQuantities['wh-1']).toBe(50);
     expect(txAfter).toBeUndefined();
+  });
+
+  it('R3-1: allows sale return and purchase return stockMovements even when all 3 inventory screens are locked', async () => {
+    const lockAllInv = await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [
+        { key: 'page:invoices.purchases', enabled: null },
+        { key: 'page:inventory.count', enabled: false },
+        { key: 'page:inventory.orders', enabled: false },
+        { key: 'page:inventory.balances', enabled: false },
+      ],
+      acceptCascades: true,
+    });
+    expect(lockAllInv.status, JSON.stringify(lockAllInv.body)).toBe(200);
+
+    const inv = [{ id: 'inv-r2', nameAr: 'سكر', nameEn: 'Sugar', unit: 'kg', minLevel: 0, costPerUnit: 10, warehouseQuantities: { 'wh-1': 50 } }];
+    const saleRet = restoreForSaleReturn(inv, [{ itemId: 'inv-r2', quantity: 2 }], 'wh-1', { refId: 'o2-r31', date: '2026-05-01T10:00:00.000Z' });
+    const purRet = returnPurchase(inv, [{ itemId: 'inv-r2', quantity: 3 }], 'wh-1', { allowNegative: false, refId: 'p2-r31', date: '2026-05-01T10:05:00.000Z' });
+    expect(saleRet.ok && purRet.ok).toBe(true);
+
+    const syncRes = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        stockMovements: {
+          upsert: [
+            { id: saleRet.movements[0].id, seq: 11, data: saleRet.movements[0] },
+            { id: purRet.movements[0].id, seq: 12, data: purRet.movements[0] },
+          ],
+        },
+      },
+    });
+    expect(syncRes.status).toBe(200);
+    expect(syncRes.body.rejected ?? []).toEqual([]);
   });
 });

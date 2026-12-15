@@ -18,6 +18,7 @@ export const STOCK_ADJ_PREFIX = {
   COUNT: 'ADJ-CNT-',
   ORDER: 'ADJ-SO-',
   OPENING: 'OPEN-',
+  RETURN: 'ret-',
   GENERIC: 'ADJ-',
 } as const;
 

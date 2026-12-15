@@ -379,6 +379,7 @@ async function screenCollectionByFeature(
 
   if (name === 'stockMovements' && (disabled.has('stock_counts') || disabled.has('stock_orders') || disabled.has('stock_balances'))) {
     ch.upsert = (ch.upsert ?? []).filter((u) => {
+      if (u.id.startsWith(STOCK_ADJ_PREFIX.RETURN)) return true;
       if (u.id.startsWith(STOCK_ADJ_PREFIX.COUNT)) {
         if (disabled.has('stock_counts')) {
           reject(u.id, 'جرد المخزون غير مفعّل لمتجرك');

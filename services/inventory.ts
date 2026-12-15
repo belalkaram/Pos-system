@@ -1,5 +1,6 @@
 import type { InventoryItem, MenuItem, StockMovement } from '../types';
 import { round2 } from './money';
+import { STOCK_ADJ_PREFIX } from './treasuryPrefixes';
 
 export interface StockLine { itemId: string; quantity: number }
 export interface StockShortage { itemId: string; warehouseId: string; required: number; available: number }
@@ -131,7 +132,7 @@ export const restoreForSaleReturn = (
 ): StockResult => ({
   ok: true, shortages: [],
   inventory: applyDeltas(inventory, lines.map(l => ({ itemId: l.itemId, warehouseId, delta: l.quantity }))),
-  movements: lines.map(l => mv(`ret-${opts.refId}`, l.itemId, warehouseId, 'adjustment', l.quantity, opts.date, `مرتجع/إلغاء بيع ${opts.refId}`)),
+  movements: lines.map(l => mv(`${STOCK_ADJ_PREFIX.RETURN}${opts.refId}`, l.itemId, warehouseId, 'adjustment', l.quantity, opts.date, `مرتجع/إلغاء بيع ${opts.refId}`)),
 });
 
 export const receivePurchase = (
@@ -152,7 +153,7 @@ export const returnPurchase = (
   return {
     ok: true, shortages,
     inventory: applyDeltas(inventory, lines.map(l => ({ itemId: l.itemId, warehouseId, delta: -l.quantity }))),
-    movements: lines.map(l => mv(`ret-${opts.refId}`, l.itemId, warehouseId, 'adjustment', -l.quantity, opts.date, `مرتجع/إلغاء شراء ${opts.refId}`)),
+    movements: lines.map(l => mv(`${STOCK_ADJ_PREFIX.RETURN}${opts.refId}`, l.itemId, warehouseId, 'adjustment', -l.quantity, opts.date, `مرتجع/إلغاء شراء ${opts.refId}`)),
   };
 };
 
