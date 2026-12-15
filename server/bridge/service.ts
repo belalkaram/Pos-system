@@ -154,6 +154,8 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
   )];
   const existingByInv = new Map<string, string>();
   if (upInvoiceNumbers.length) {
+    // Serialize invoice number uniqueness checks across concurrent transactions
+    await q.query("SELECT pg_advisory_xact_lock(hashtext('orders:invoice_number'))");
     const dupRows = await q.query<{ id: string; inv: string }>(
       "SELECT id, data->>'invoiceNumber' AS inv FROM bridge_records WHERE collection = 'orders' AND data->>'invoiceNumber' = ANY($1::text[])",
       [upInvoiceNumbers],

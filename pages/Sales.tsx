@@ -22,6 +22,7 @@ import type { SaleOrder } from '../services/business';
 import { fromMinor, round2, toMinor } from '../services/money';
 import { usePermissions } from '../security/usePermissions';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
+import { DUPLICATE_PRINTED_ORDERS_KEY } from '../services/device';
 
 const PAGE_SIZE = 25;
 
@@ -29,6 +30,32 @@ const Sales: React.FC = () => {
     const { orders, settings, updateOrderStatus, customers } = useData();
     const perms = usePermissions();
     const canVoid = perms.can('sales_invoices', 'void');
+    const [reviewOrders, setReviewOrders] = useState<SaleOrder[]>(() => {
+        try {
+            const raw = localStorage.getItem(DUPLICATE_PRINTED_ORDERS_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch { return []; }
+    });
+
+    React.useEffect(() => {
+        const refresh = () => {
+            try {
+                const raw = localStorage.getItem(DUPLICATE_PRINTED_ORDERS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                setReviewOrders(Array.isArray(parsed) ? parsed : []);
+            } catch { setReviewOrders([]); }
+        };
+        window.addEventListener('bridge-rejected', refresh);
+        return () => window.removeEventListener('bridge-rejected', refresh);
+    }, []);
+
+    const dismissReviewOrder = (id: string) => {
+        const next = reviewOrders.filter((o) => o.id !== id);
+        setReviewOrders(next);
+        try { localStorage.setItem(DUPLICATE_PRINTED_ORDERS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    };
+
     const [page, setPage] = useState(1);
     const { t, language } = useLanguage();
     const ar = language === 'ar';
@@ -283,6 +310,38 @@ const Sales: React.FC = () => {
                         <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">{language === 'ar' ? 'صافي المبيعات (بدون ضريبة)' : 'Filtered Net Sales (Ex-VAT)'}</p>
                         <h3 className="text-xl sm:text-xl font-black text-primary group-hover:scale-105 transition-transform duration-500">{totalNet.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all" />
+                    </div>
+                </div>
+            )}
+
+            {reviewOrders.length > 0 && (
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-3xl p-4 space-y-3 no-print">
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-black text-amber-600 dark:text-amber-400 text-sm">
+                            {ar ? `فواتير تحتاج مراجعة (${reviewOrders.length})` : `Invoices Needing Review (${reviewOrders.length})`}
+                        </h3>
+                        <span className="text-xs font-bold text-secondary">
+                            {ar ? 'مرفوضة من الخادم بسبب تكرار الرقم — لم يُعد ترقيمها' : 'Rejected by server due to duplicate number — not renumbered'}
+                        </span>
+                    </div>
+                    <div className="space-y-2">
+                        {reviewOrders.map((ro) => (
+                            <div key={ro.id} className="flex flex-wrap items-center justify-between gap-2 bg-surface p-3 rounded-2xl border border-cardAccent text-xs">
+                                <div className="flex items-center gap-3">
+                                    <span className="font-black text-amber-600">{(ro as any).invoiceNumber || `#${ro.id}`}</span>
+                                    <span className="font-bold text-textPrimary">{Number(ro.total || 0).toLocaleString()} {currency}</span>
+                                    <span className="text-secondary">{new Date(ro.createdAt).toLocaleString()}</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button type="button" onClick={() => handleViewAction(ro)} className="px-3 py-1.5 rounded-xl bg-background border border-cardAccent font-bold hover:text-primary">
+                                        {ar ? 'معاينة' : 'Preview'}
+                                    </button>
+                                    <button type="button" onClick={() => dismissReviewOrder(ro.id)} className="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 font-black">
+                                        {ar ? 'تمت المراجعة' : 'Dismiss'}
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 </div>
             )}

@@ -354,39 +354,26 @@ export function createWebBridge(): WebBridge {
         if (r.denied.length) console.warn('bridge: changes not permitted for', r.denied.join(', '));
         // the server refused these records (e.g. an invoice whose totals do not match its lines): say so, never hide it
         const dupOrdersToKeepLocal: any[] = [];
-        const dupPrintedIds = new Set<string>();
         const localOrdersList = Array.isArray(data.orders) ? (data.orders as any[]) : [];
-        let counters = loadCounters();
-        let countersDirty = false;
-        const devCode = getActiveDeviceCode();
 
         for (const x of r.rejected ?? []) {
           console.error('bridge: rejected', x.collection, x.id, x.reason);
           if (x.collection === 'orders' && x.code === 'DUPLICATE_NUMBER') {
             const orig = localOrdersList.find((o) => o && o.id === x.id);
-            if (orig && (orig.printed || orig.printedAt)) {
-              dupPrintedIds.add(x.id);
+            if (orig && (orig.invoiceNumber || orig.issuedAt || orig.printed || orig.printedAt)) {
               dupOrdersToKeepLocal.push(orig);
               try {
                 const prevDup = JSON.parse(localStorage.getItem(DUPLICATE_PRINTED_ORDERS_KEY) || '[]');
-                const nextDup = Array.isArray(prevDup) ? [...prevDup.filter((d: any) => d?.id !== orig.id), orig] : [orig];
+                const entry = { ...orig, _rejectedReason: x.reason, _rejectedAt: new Date().toISOString() };
+                const nextDup = Array.isArray(prevDup) ? [...prevDup.filter((d: any) => d?.id !== orig.id), entry] : [entry];
                 localStorage.setItem(DUPLICATE_PRINTED_ORDERS_KEY, JSON.stringify(nextDup));
               } catch { /* ignore */ }
-              useToastStore.getState().addToast(`تنبيه: فاتورة مطبوعة برقم مكرر #${orig.invoiceNumber ?? x.id} — محفوظة محلياً ولا يُعاد ترقيمها`, 'error');
-              continue;
-            }
-            if (orig) {
-              const alloc = allocateNumber(counters, 'sale', devCode);
-              counters = alloc.counters;
-              countersDirty = true;
-              dupOrdersToKeepLocal.push({ ...orig, invoiceNumber: alloc.number });
-              useToastStore.getState().addToast(`تمت إعادة ترقيم الطلب #${x.id} إلى ${alloc.number} وإعادة المزامنة`, 'warning');
+              useToastStore.getState().addToast(`تنبيه: فاتورة برقم مكرر (${orig.invoiceNumber ?? x.id}) — محفوظة في «فواتير تحتاج مراجعة» ولا يُعاد ترقيمها`, 'error');
               continue;
             }
           }
           useToastStore.getState().addToast(`لم يُحفظ ${x.collection === 'orders' ? 'الطلب' : 'السجل'} #${x.id}: ${x.reason}`, 'error');
         }
-        if (countersDirty) saveCounters(counters);
 
         if (r.rejected?.length) {
           try {
@@ -405,11 +392,6 @@ export function createWebBridge(): WebBridge {
                 }
               }
               window.dispatchEvent(new CustomEvent('bridge-rejected', { detail: r.rejected }));
-            }
-            const unprintedRenumbered = dupOrdersToKeepLocal.filter((o) => !dupPrintedIds.has(o.id));
-            if (unprintedRenumbered.length > 0) {
-              const retryPayload = { ...data, orders: mergedOrders };
-              setTimeout(() => { void write(retryPayload); }, 50);
             }
           } catch (rePullErr) {
             console.error('bridge: failed to re-pull state after rejection', rePullErr);

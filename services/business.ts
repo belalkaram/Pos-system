@@ -116,7 +116,7 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
   let st = alloc(st0, 'sale', o.deviceCode);
   const invoiceNumber = st.number;
   const cogs = fromMinor(unitCost(st0.inventory, lines));
-  const saved: SaleOrder = { ...order, invoiceNumber, warehouseId: saleWh, cogs };
+  const saved: SaleOrder = { ...order, invoiceNumber, issuedAt: o.now, warehouseId: saleWh, cogs };
   const saleTreasury: TreasuryTransaction[] = order.paymentMethod === 'credit'
     ? []
     : order.paymentMethod === 'split' && order.splitPayment
