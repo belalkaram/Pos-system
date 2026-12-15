@@ -483,6 +483,32 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
 
 > القدرات دي **مفتوحة افتراضياً** متى ما تبعياتها متحققة، والسوبر أدمن يقفلها لكل متجر. لو التبعية اتقفلت، القدرة تتقفل cascade تلقائياً (بعد التأكيد).
 
+#### مصفوفة حماية المجموعات والقيم في الجسر (`BRIDGE_COLLECTIONS` و`BRIDGE_VALUES`)
+
+الجدول التالي يوثّق **جميع المجموعات الـ 16** في `BRIDGE_COLLECTIONS` و**القيم الـ 3** في `BRIDGE_VALUES` (من [core/bridge/collections.ts](../core/bridge/collections.ts))، وكيفية حمايتها في الخادم ([server/bridge/service.ts](../server/bridge/service.ts))، والآثار الجانبية المسموحة عند قفل الصفحة المالكة، وما لم يُمنع صراحةً مع سببه:
+
+| المجموعة / القيمة | الموارد المالكة (`write` في `collections.ts`) | نوع الحماية في الخادم | الآثار الجانبية المسموحة عند قفل الصفحة المالكة | ما لم يُمنع وسببه |
+|---|---|---|---|---|
+| `categories` | `categories` | قفل على مستوى المجموعة (`accessFor`) | لا توجد | — |
+| `menuItems` | `items`, `bom` | قفل على مستوى المجموعة (`accessFor`) | إذا قُفلت `manufacturing.bom` وبقيت `basic-data.items` مفتوحة (وهي 🔒)، يستمر حفظ الأصناف | `basic-data.items` مقفولة 🔒 لا تُغلق |
+| `orders` | `pos`, `sales_invoices`, `sales_returns`, `kitchen`, `tables`, `mobile_operations` | قفل على مستوى السجل (`screenOrders`: فحص القدرات `pos.credit_sale`, `pos.split_payment`, `pos.table_select`) | يستمر الكاشير في إنشاء الفواتير النقدية والتعديلات المسموحة؛ تتبع `screenOrders` فحص المجاميع والضرائب | `pos.cashier` و`invoices.sales` مقفولتان 🔒 |
+| `tables` | `tables`, `pos` | قفل على مستوى السجل (`screenCollectionByFeature`) | عند قفل `tables`: يُسمح بتحديث الطاولات المفتوحة مسبقاً فقط (`occupied` أو بها `tab` أو `currentOrderId`) لإتمام إغلاق الطلبات القائمة؛ يُمنع الحذف والإضافة وتعديل الطاولات الفارغة | — |
+| `inventory` | `STOCK_WRITERS` (`pos`, `sales_invoices`, `sales_returns`, `purchase_invoices`, `purchase_returns`, `stock_counts`, `stock_orders`, `manufacturing_orders`, `items`, `warehouses`, `vehicle_inventory`, `mobile_operations`) | قفل على مستوى المجموعة (`accessFor`) + فحص إنشاء أصناف مخزون جديدة عند قفل `inventory.balances` (R2-7) | عند قفل شاشات المخزون: يُسمح بتحديث كميات المخزون الناتجة تلقائياً عن المبيعات والمشتريات والتحويلات والتصنيع | تحديث كميات `inventory` من المبيعات/المشتريات/التحويل/التصنيع غير ممنوع لأنه أثر لمحرك المخزون التلقائي (مبدأ 2) |
+| `warehouses` | `warehouses`, `vehicles` | قفل على مستوى السجل (`screenCollectionByFeature`) | عند قفل `mobile-sales.vehicles` (`vehicles`): يُسمح بالمخازن العادية ويُمنع `VEH-*`. عند قفل `inventory.warehouses` (R2-7): يُمنع إنشاء/تعديل/حذف المخازن العادية مع السماح بـ `VEH-*` إذا كانت السيارات مفعّلة | — |
+| `stockMovements` | `STOCK_WRITERS` (نفس موارد `inventory`) | قفل على مستوى المجموعة (`accessFor`) + فحص حركات التسوية `ADJ-` حسب الشاشة المنشئة لها (R2-7) | يُسمح بحركات المخزون التلقائية من المبيعات/المشتريات/التحويل/التصنيع | حركات `stockMovements` من نوع `sale` / `purchase` / `transfer` / `production` غير ممنوعة لأنها أثر تلقائي لمحرك المخزون (مبدأ 2) |
+| `customers` | `customers`, `pos`, `sales_invoices`, `customer_receipts` | قفل على مستوى السجل (`screenCollectionByFeature`) | عند قفل `basic-data.customers` (`customers`): يُسمح بتحديث `balance` (و`updatedAt`) فقط للسجلات القائمة عند البيع أو التحصيل، ويُمنع إنشاء/حذف العملاء أو تعديل بياناتهم الأساسية | — |
+| `suppliers` | `suppliers`, `purchase_invoices`, `supplier_payments` | قفل على مستوى السجل (`screenCollectionByFeature`) | عند قفل `basic-data.suppliers` (`suppliers`): يُسمح بتحديث `balance` (و`updatedAt`) فقط للسجلات القائمة عند الشراء أو السداد، ويُمنع إنشاء/حذف الموردين أو تعديل بياناتهم الأساسية | — |
+| `treasury` | `CASH_WRITERS` (`treasury`, `cash`, `transfers`, `checks`, `installments`, `pos`, `shifts`, `sales_invoices`, `sales_returns`, `purchase_invoices`, `purchase_returns`, `supplier_payments`, `customer_receipts`, `payroll`, `loans`, `settlements`) | قفل على مستوى السجل (`screenCollectionByFeature` + `isDocumentTreasuryTx`) | عند قفل `treasury.cash` (`cash`): يُسمح بحركات الخزينة الناتجة عن المستندات (`TX-S-`, `TX-R-`, `TX-P-`, `TX-PR-`, `SAL-`, `LOAN-`, `ASSET-`, `SET-`, `RECON-`, `COMM-`, `TR-`, `VAR-`، أو حذف `LOAN-`/`ASSET-` عند التراجع) ويُمنع الإدخال اليدوي (`CASH-`) والحذف اليدوي | الحركات التلقائية المربوطة بمستندات سارية غير ممنوعة (مبدأ 2 و§5.9) |
+| `employees` | `employees` (القراءة `read: []` متاحة عبر `projectEmployee`) | قفل على مستوى المجموعة (`accessFor`) | لا توجد | قراءة الأسماء والأدوار تبقى متاحة عبر `projectEmployee` لتشغيل الجلسات والعمليات |
+| `attendance` | `attendance` | قفل على مستوى المجموعة (`accessFor`) | لا توجد | — |
+| `loans` | `loans`, `payroll` | قفل على مستوى السجل (`screenCollectionByFeature`) | عند قفل `hr.loans` (`loans`): يُسمح بتحديث `paidAmount` و`status` و`remainingAmount` و`updatedAt` فقط للسلف القائمة أثناء صرف الرواتب، ويُمنع إنشاء/حذف السلف أو تعديل بياناتها | — |
+| `purchases` | `purchase_invoices`, `purchase_returns` | قفل على مستوى السجل (`screenCollectionByFeature` + فحص `purchases.credit` في `sync`) | عند قفل `invoices.purchases` (`purchase_invoices`): يُسمح بتحديث الفواتير القائمة (مثل المرتجع أو التسوية)، ويُمنع إنشاء فواتير جديدة أو حذفها | — |
+| `notifications` | `[]` (غير مقيدة — كل مستخدم مسجّل) | غير مقيدة | — | غير ممنوعة عمداً لأنها إشعارات نظامية داخلية غير مرتبطة بقسم محدد |
+| `shiftHistory` | `shifts`, `pos` | قفل على مستوى المجموعة/السجل (`accessFor` + `screenCollectionByFeature`) | عند قفل `pos.shifts` (`shifts`): يستمر تسجيل الورديات من الكاشير (`pos` 🔒)، ويُمنع حذف سجلات الورديات | استمرار الإنشاء من الكاشير مقصود لأن `pos.cashier` مقفولة 🔒 |
+| `settings` *(قيمة)* | `system_settings` (`read: []`) | قفل على مستوى القيمة (`accessFor`) | — | `settings.system` مقفولة 🔒 لا تُغلق |
+| `nextOrderNumber` *(قيمة)* | `POS_SALE` (`pos`, `sales_invoices`, `sales_returns`) | قفل على مستوى القيمة (`accessFor`) | — | `pos.cashier` و`invoices.sales` مقفولتان 🔒 |
+| `activeShift` *(قيمة)* | `shifts`, `pos` | قفل على مستوى القيمة (`accessFor`) — مخزّنة لكل مستخدم (`activeShift:<userId>`) | عند قفل `pos.shifts` (`shifts`): يستمر الكاشير في إدارة ورديته عبر `pos` (🔒) | متوافق مع §5.7 (فتح/قفل الوردية من داخل الكاشير) |
+
 ---
 
 ## 11. توسعات اختيارية (مش في النطاق الحالي)

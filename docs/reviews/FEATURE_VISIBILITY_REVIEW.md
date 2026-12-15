@@ -213,6 +213,35 @@
 ### R2-9 · مقترح `journal_entries` غير موجود 📖
 جدول الرد يقول إنه معروض، ولا يوجد نصه في الملف. **اكتبه هنا.** اتجاه Claude المقترح: عند الرفض، السيرفر يحفظ معرّفات المستندات المرفوضة، ويستبعد من دمج `journal_entries` أي قيد `sourceId` له ضمنها، سواء وصل القيد قبل الرفض أو بعده، والمتصفح يعيد تحميل kv.
 
+#### نص مقترح R2-9 — منع بقاء قيود محاسبية يتيمة بعد رفض sync (مقترح غير منفّذ)
+
+> **حالة المقترح:** **مقترح للتصميم فقط — لم يُنفَّذ بعد بانتظار المراجعة.**
+
+- **وصف المشكلة:**
+  القيود المحاسبية (`journal_entries` المخزّنة في `bridge_kv`) تُحفظ عبر طلب HTTP منفصل (`PUT /api/bridge/kv/journal_entries` ← `kvSet`) عن طلب مزامنة المجموعات (`POST /api/bridge/sync` ← `sync`). عند تراجع معاملة `sync()` بسبب `FeatureRollbackError` أو رفض مستند (`orders`, `purchases`, إلخ)، قد يبقى القيد المحاسبي الذي يطابق `sourceId` الخاص بذلك المستند المرفوض يتيماً في `bridge_kv`، سواء وصل طلب حفظ القيد **قبل** رفض `sync` أو **بعده**.
+
+- **الآلية المقترحة على السيرفر والواجهة:**
+  1. **تسجيل المستندات المرفوضة وتنقية الموجود داخل `sync()`:**
+     - عند حدوث `FeatureRollbackError` (أو رفض أي سجل)، يُسجَّل معرّف كل مستند مرفوض (`doc.id` وكذلك الصيغ المشتقة المرتبطة بالقيود مثل `ASSET-${id}` و`LOAN-${id}` عند الاقتضاء) في جدول مخصص بقاعدة بيانات المتجر:
+       ```sql
+       CREATE TABLE bridge_rejected_docs (
+         doc_id      TEXT PRIMARY KEY,
+         collection  TEXT NOT NULL,
+         reason      TEXT,
+         rejected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+       );
+       ```
+     - في الإجراء نفسه بعد التراجع، تُقرأ قيمة `journal_entries` من `bridge_kv` (إن وجدت) وتُزال منها أي قيود يقع `sourceId` الخاص بها ضمن المعرّفات المسجلة (لمعالجة حالة وصول القيد **قبل** رفض `sync`).
+  2. **الاستبعاد أثناء الدمج في `kvSet('journal_entries', ...)`:**
+     - داخل معاملة `FOR UPDATE` في `kvSet` عند دمج `journal_entries` (`mergeKvArrayById`)، يُستعلم من `bridge_rejected_docs` (ضمن نافذة الاحتفاظ، مثلاً 30 يوماً) ويُستبعد أي قيد وارد أو موجود يطابق `sourceId` الخاص به أحد المعرّفات المرفوضة. وبذلك يُعالج **كلا الترتيبين**: وصول القيد قبل رفض `sync` ووصوله بعده.
+  3. **إعادة التحميل في المتصفح (`services/web/webBridge.ts`):**
+     - عند إطلاق حدث `bridge-rejected` بعد رفض `sync`، بالإضافة إلى `readState()` للمجموعات، يعيد المتصفح تحميل `GET /api/bridge/kv` ويحدّث `journal_entries` في `localStorage` ثم يطلق الحدث `ledger-updated` لتتطابق الواجهة المحلية فوراً مع حالة السيرفر.
+
+- **الحالات الحدّية (Edge cases):**
+  - **قيود العكس (`reversalOf`):** إذا وُجد قيد عكس يشير عبر `reversalOf` إلى قيد مُستبعد (مرفوض)، يُستبعد قيد العكس أيضاً حتى لا ينتج رصيد عكسي بلا أصل.
+  - **تنظيف الجدول (TTL cleanup):** حذف السجلات الأقدم من نافذة الاحتفاظ (مثلاً 30 يوماً) دورياً أو أثناء التنظيف حتى لا ينمو `bridge_rejected_docs` بلا حدود.
+  - **إعادة المحاولة (Idempotency on retry):** إذا أعاد العميل المحاولة بمعرّف مستند جديد فلن يتأثر؛ وإذا أُعيدت المحاولة بنفس `doc.id` بعد تصحيحه وقبوله بنجاح في `sync`، يُحذف `doc_id` من `bridge_rejected_docs` عند قبول المستند حتى لا يُحجب قيده الصحيح.
+
 ## 🟡 توثيق
 - **R2-10** أعدنا F4–F6 في الخطة إلى 🟦 حسب قاعدة الجولة 1 رقم 4. تُعلَّم ✅ بعد إغلاق 🔴 و🟠.
 
@@ -223,4 +252,13 @@
 
 | # | الحالة | commit | الاختبار الذي يثبت | ملاحظات |
 |---|---|---|---|---|
-| | | | | |
+| R2-1 | ⏸️ مؤجّل بانتظار المالك | — | — | لم يُنفَّذ بناءً على تعليمات المراجعة حتى موافقة المالك |
+| R2-2 | ✅ تم | `cd3ad93` | `server/platform/features.test.ts` (معرّفات حقيقية من `processSale`/`processPurchase`/`processHrCash`/`revertHrCash`/`processAssetPurchase`/`revertAssetPurchase`/`processShiftVariance` و`SET-`/`RECON-`/`COMM-`) | ملف بادئات مشترك `services/treasuryPrefixes.ts`؛ رفض `CASH-` دائماً ولو مع `referenceId`؛ التحقق من وجود `referenceId`؛ السماح بحذف `LOAN-`/`ASSET-` |
+| R2-3 | ✅ تم | `cd3ad93` | `server/platform/features.test.ts` | المجموعات والقيم المرفوضة بسبب قفل القسم (`roleWrite` مسموح و`access.write` محجوب) تدخل `rejected` بـ `FEATURE_DISABLED` وتُلغي المعاملة ذرياً |
+| R2-4 | ✅ تم | `f0523bd` | `services/web/webBridge.features.test.ts` (اختباران بـ `fetch` وهمي) | عند تغيّر `featuresVersion` ينتظر `syncing` ويعيد تحميل الحالة و`kv` وتحديث `writable` دون إسقاط `pendingRetryData`/`pendingKvOps` ثم يحدّث الجلسة |
+| R2-5 | ✅ تم | `cd3ad93` | `server/platform/features.test.ts` | تطبيع المقارنة (`normVal`) والاحتفاظ بالحقول المخزّنة مع أخذ `balance` (و`updatedAt`) فقط للعملاء والموردين عند قفل الصفحة |
+| R2-6 | ✅ تم | `cd3ad93` | `server/platform/features.test.ts` | إضافة `payroll` إلى `KV_OWNER.employee_loans.owners` مع `exceptionReason`؛ ومراجعة كل استدعاءات `localStorage.setItem` مقابل `KV_OWNER` |
+| R2-7 | ✅ تم | `cd3ad93` و`docs` | `server/platform/features.test.ts` + جدول §10.1 في `docs/FEATURE_VISIBILITY_PLAN.md` | حظر إنشاء/تعديل/حذف المخازن غير `VEH-`، وحركات التسوية `ADJ-CNT-`/`ADJ-SO-`/`OPEN-`، وأصناف `inventory` الجديدة عند قفل `inventory.balances`، مع تسليم الجدول الكامل |
+| R2-8 | ✅ تم | `00d1abd` | `server/platform/tenants.reasons.test.ts` | إضافة `features.reasons` (شاملة `module:*`) إلى `publicTenant` واستهلاكها في `TenantFeaturesPanel.tsx` |
+| R2-9 | 📝 مقترح مكتوب فقط | `docs` | — | كُتب المقترح الكامل داخل هذا الملف (دون تنفيذ كود) |
+| R2-10 | 📝 توثيق | — | — | تبقى F4–F6 بحالة 🟦 حتى إقرار R2-1 وتنفيذ R2-9 بعد المراجعة |

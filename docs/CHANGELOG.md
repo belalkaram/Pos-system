@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-15 — معالجة ملاحظات المراجعة (الجولة 2: R2-2 إلى R2-9)
+**لماذا:** إغلاق الفجوات الحرجة والمهمة في الجولة 2 من `docs/reviews/FEATURE_VISIBILITY_REVIEW.md` (مع إبقاء R2-1 بانتظار موافقة المالك، وR2-9 كمقترح تصميم فقط).
+**ما تغيّر:**
+- **R2-4** (`f0523bd`): تحديث `services/web/webBridge.ts` لإعادة تحميل المجموعات و`kv` وتحديث `writable` عند تغيّر `featuresVersion` مع الحفاظ على `pendingRetryData` و`pendingKvOps` وتحديث الجلسة، مع اختبارات `services/web/webBridge.features.test.ts`.
+- **R2-2, R2-3, R2-5, R2-6, R2-7** (`cd3ad93`): إنشاء `services/treasuryPrefixes.ts` وتوحيد بادئات الخزينة وتسوية المخزون في المولّدات والشاشات و`server/bridge/service.ts`، وتطبيق التراجع الذري عند رفض مجموعة كاملة بسبب قفل القسم، وإضافة `payroll` إلى `KV_OWNER.employee_loans.owners`، وتطبيع تحديث رصيد العملاء/الموردين، وحماية `warehouses`/`stockMovements`/`inventory` عند القفل، مع اختبارات في `server/platform/features.test.ts`.
+- **R2-8** (`00d1abd`): تمرير `features.reasons` (شاملة أسباب الموديولات) في `publicTenant` (`server/platform/tenants.ts`) و`services/web/platformApi.ts` و`pages/platform/TenantFeaturesPanel.tsx`، مع اختبار `server/platform/tenants.reasons.test.ts`.
+- **R2-7 & R2-9 (توثيق)**: إضافة جدول `BRIDGE_COLLECTIONS` و`BRIDGE_VALUES` الكامل في `docs/FEATURE_VISIBILITY_PLAN.md` (§10.1)، وكتابة نص مقترح `R2-9` لمنع القيود اليتيمة في `docs/reviews/FEATURE_VISIBILITY_REVIEW.md` دون تنفيذ.
+
 ## 2026-12-15 — مراجعة الجولة 2 للمسار F (توثيق فقط)
 **لماذا:** التحقق من إصلاحات الجولة 1 بإعادة التجارب على السيرفر.
 - `docs/reviews/FEATURE_VISIBILITY_REVIEW.md`: إضافة الجولة 2 (4 حرجة، 5 مهمة، 1 توثيق). R2-1 ينتظر قرار المالك.
