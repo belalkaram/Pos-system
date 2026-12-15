@@ -126,4 +126,20 @@
 
 | # | الحالة | commit | الاختبار الذي يثبت | ملاحظات |
 |---|---|---|---|---|
-| | | | | |
+| R1-1 | ✅ تم | `3771495` | `server/platform/features.test.ts` (`R1-1 & R1-2`) | فحص على مستوى السجل في `screenCollectionByFeature` (رفض إنشاء/حذف/تعديل غير `balance` في `customers`/`suppliers`، رفض الحركات اليدوية في `treasury`، وحماية `warehouses`/`loans`/`tables`/`purchases`/`shiftHistory`) |
+| R1-2 | ✅ تم | `3771495` | `server/platform/features.test.ts` (`R1-1 & R1-2`) | خريطة `KV_OWNER` الصريحة تغطي كل مفاتيح `MODULE_KV_RESOURCES` و`ACCOUNTING_CONFIG_KEYS` و`HR_KV_KEYS` مع إرجاع `403 FEATURE_DISABLED` |
+| R1-3 | ✅ تم | `1f8966d` | `server/platform/features.test.ts` (`R1-3..R1-6`) | الاحتفاظ بـ `salesRepId` و`salesRepName` و`priceListId` للفاتورة الموجودة، والحذف للجديدة فقط |
+| R1-4 | ✅ تم | `1f8966d` | `server/platform/features.test.ts` (`R1-3..R1-6`) + `services/orderCheck.ts` | السماح بإلغاء/تحديث المشتريات الآجلة القديمة، وإلغاء/استكمال الطلبات الآجلة أو المقسمة القديمة، وإغلاق الطاولات ذات الحساب المفتوح |
+| R1-5 | 🟦 جزئي (1, 2, 4 ✅؛ 3 بانتظار الموافقة) | `1f8966d` | `server/platform/features.test.ts` (`R1-3..R1-6`) | (1) `FeatureRollbackError` يلغي معاملة `sync` كاملةً عند `FEATURE_DISABLED`، (2) `webBridge` يحدّث كل المجموعات، (4) `DataContext` يمنع العملية مسبقاً؛ (3) مقترح `journal_entries` معروض في الرد قبل التنفيذ |
+| R1-6 | ✅ تم | `1f8966d` | `server/platform/features.test.ts` (`R1-3..R1-6`) | `PUT /tenants/:id/modules` يمر على `setTenantFeatures` ويفرض `acceptCascades` (`409 CASCADE_NOT_ACCEPTED`) |
+| R1-7 | ✅ تم | `994ee9f` | `tests/feature-analyzer.test.ts` (`R1-7`) + `server/platform/features.test.ts` | إضافة `reason` لـ `tenant_modules` (`0003_tenant_modules_reason`) وتتبّع BFS لسلسلة الاقتراحات |
+| R1-8 | ✅ تم | `994ee9f` | `server/platform/features.test.ts` (`R1-7, R1-8, R1-9`) | `updateRole` يحتفظ بـ `grants` و`fieldRules` للموارد المخفية من الكتالوج |
+| R1-9 | ✅ تم | `994ee9f` | `server/platform/features.test.ts` + `tests/feature-analyzer.test.ts` | `posPromotions` يرجع `[]` عند قفل `promotions`؛ `pos.table_select` يعتمد على `page:tables.hall` |
+| R1-10 | ✅ تم | `994ee9f` | `tests/feature-analyzer.test.ts` (`R1-9 & R1-10`) | إضافة التحذيرات الـ 5 من §5 (`invoices.purchases`, `manufacturing.bom`, `mobile-sales.settlements`, `treasury.cash`, `treasury.checks`) |
+| R1-11 | ✅ تم | `d93648c` | بناء الواجهة + `tsc` | إخفاء حقل مركز التكلفة في `JournalEntries.tsx`، وتصفير `banks_list` في `Checks`/`Reconciliation`/`Transfers` عند قفل الصفحة، وتصحيح نص الفئات |
+| R1-12 | ✅ تم | `d93648c` | `server/platform/features.test.ts` (`featuresVersion`) | تصفية أزرار `Employees.tsx` بـ `canAccessPath` + إرسال `featuresVersion` وتحديث `/api/me` لحظياً في `webBridge`/`AuthContext` |
+| R1-13 | ✅ تم | `994ee9f` | `npx tsc --noEmit` + `npm test` | حذف `evictTenant` من `setTenantFeatures` و`setTenantModules` |
+| R1-14 | ✅ تم | `d93648c` | `tsc` + `build` | حذف المفتاح من المسودة عند العودة للحالة الأصلية المحفوظة |
+| R1-15 | ✅ تم | `d93648c` | `tsc` + `build` + `noNativeFields.test.ts` | قائمة التغييرات بالاسم، شارات «حسب الخطة»/«مخصص»/«مقفول تلقائياً بسبب X»، والأيقونات |
+| R1-16 | ✅ تم | `d93648c` | توثيق §10.1 | توثيق قيد التسعير (حساب الواجهة وعدم إعادة تسعير السطر في السيرفر) في §10.1 |
+| R1-17 | ✅ تم | `d93648c` | توثيق §10 + التعليقات | تعليم F1–F6 ✅ في §10 وتصحيح التعليق إلى `tests/platform-tenancy-nav.test.ts` |
