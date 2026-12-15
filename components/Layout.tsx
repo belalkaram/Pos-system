@@ -277,35 +277,54 @@ const Layout: React.FC = () => {
           ${isCollapsed ? 'w-20' : 'w-60'}`}
       >
         {/* Header */}
-        <div className={`min-h-20 py-3 flex ${isCollapsed ? 'flex-col items-center justify-center gap-2 px-2' : 'items-center justify-between gap-2 px-4'}`}>
-          <div className={`flex items-center gap-2.5 ${isCollapsed ? 'justify-center' : 'flex-1 min-w-0'}`}>
-            <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white font-black text-xl shadow-lg glow-primary shrink-0">
-              {language === 'ar' ? 'م' : 'S'}
-            </div>
-            {!isCollapsed && (() => {
-              const storeName = (language === 'ar' ? settings.restaurantNameAr : settings.restaurantNameEn) || settings.restaurantNameAr || '';
-              const nameSizeCls = storeName.length > 22 ? 'text-xs' : storeName.length > 14 ? 'text-sm' : 'text-base';
-              return (
-                <h1 className={`font-black ${nameSizeCls} text-textPrimary leading-snug break-words min-w-0`}>
-                  {storeName}
-                </h1>
-              );
-            })()}
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
+        <div className={`min-h-20 py-3 flex ${isCollapsed ? 'items-center justify-center px-2' : 'items-center justify-between gap-2 px-4'}`}>
+          {isCollapsed ? (
             <button
-              onClick={() => setIsCollapsed(!isCollapsed)}
-              aria-label={isCollapsed ? (language === 'ar' ? 'توسيع القائمة الجانبية' : 'Expand sidebar') : (language === 'ar' ? 'طي القائمة الجانبية' : 'Collapse sidebar')}
-              className="hidden md:flex p-1.5 text-secondary bg-background rounded-xl border border-cardAccent hover:text-primary transition-colors"
+              type="button"
+              onClick={() => setIsCollapsed(false)}
+              aria-label={language === 'ar' ? 'توسيع القائمة الجانبية' : 'Expand sidebar'}
+              title={language === 'ar' ? 'فتح القائمة الجانبية' : 'Open sidebar'}
+              className="group relative w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white font-black text-xl shadow-lg glow-primary shrink-0 cursor-pointer transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
             >
-              {isCollapsed ? <PanelLeft size={18} /> : <PanelLeftClose size={18} />}
+              <span className="transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0">
+                {language === 'ar' ? 'م' : 'S'}
+              </span>
+              <PanelLeft
+                size={20}
+                className="absolute inset-0 m-auto opacity-0 scale-90 transition-all duration-200 group-hover:opacity-100 group-hover:scale-100 group-focus-visible:opacity-100 group-focus-visible:scale-100"
+              />
             </button>
-            {!isCollapsed && (
-              <button className="md:hidden p-1 text-secondary hover:text-textPrimary" onClick={() => setIsSidebarOpen(false)}>
-                <X size={22} />
-              </button>
-            )}
-          </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white font-black text-xl shadow-lg glow-primary shrink-0">
+                  {language === 'ar' ? 'م' : 'S'}
+                </div>
+                {(() => {
+                  const storeName = (language === 'ar' ? settings.restaurantNameAr : settings.restaurantNameEn) || settings.restaurantNameAr || '';
+                  const nameSizeCls = storeName.length > 22 ? 'text-xs' : storeName.length > 14 ? 'text-sm' : 'text-base';
+                  return (
+                    <h1 className={`font-black ${nameSizeCls} text-textPrimary leading-snug break-words min-w-0`}>
+                      {storeName}
+                    </h1>
+                  );
+                })()}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsCollapsed(true)}
+                  aria-label={language === 'ar' ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
+                  className="hidden md:flex p-1.5 text-secondary bg-background rounded-xl border border-cardAccent hover:text-primary transition-colors"
+                >
+                  <PanelLeftClose size={18} />
+                </button>
+                <button className="md:hidden p-1 text-secondary hover:text-textPrimary" onClick={() => setIsSidebarOpen(false)}>
+                  <X size={22} />
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Navigation */}
