@@ -48,7 +48,7 @@
 5. **الصفحات بتقرأ بيانات أقسام تانية مباشرة** (مثلاً الكاشير بيطبّق قوائم الأسعار وأسعار العملاء وخصوماتهم من `kv` حتى لو الصفحات دي مقفولة) ← سلوك صامت غير متوقع.
 6. **السايد بار مكرر يدوياً** من السجل ← أي صفحة جديدة لازم تتضاف في مكانين، وده هيكسر التحكم.
 7. **روابط داخل الصفحات** لصفحات ممكن تتقفل (`POS → /pos/shifts`، `Tables → /pos`).
-8. **تحديث الكاش بعد التعديل**: `setTenantStatus` بيعمل `evictTenant` لكن `setTenantModules` لا ← لازم نتأكد إن التغيير يوصل فوراً للجلسات المفتوحة.
+8. ~~تحديث الكاش بعد التعديل~~ — **تصحيح (مراجعة الجولة 1):** لا يوجد كاش لحالة المتجر؛ السيرفر يقرؤها في كل طلب، و`evictTenant` يغلق اتصال قاعدة البيانات فقط فلا يُستخدم هنا. الفجوة الفعلية: المتصفح المفتوح لا يعيد قراءة `/api/me` (R1-12).
 
 ---
 
@@ -350,7 +350,7 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
 | 4 | زرار «آجل» بيظهر حتى لو دليل العملاء مقفول | [POS.tsx:830,1005](../pages/POS.tsx) | ربطه بالقدرة `pos.credit_sale` |
 | 5 | روابط داخلية لصفحات ممكن تتقفل | `POS.tsx → /pos/shifts`, `Tables.tsx → /pos` | مكوّن `<FeatureLink>` يخفي الرابط لو `!canAccessPath` |
 | 6 | السايد بار مكتوب يدوياً | [Layout.tsx:49](../components/Layout.tsx) | توليده من السجل (F1) |
-| 7 | تحديث الصلاحيات بعد تعديل الموديولات | `setTenantModules` مفيهاش `evictTenant` | إضافة الإخلاء + اختبار |
+| 7 | المتصفح المفتوح لا يرى القفل حتى إعادة التحميل | `services/web/webBridge.ts` | بصمة إعدادات في `/api/bridge/changes` ثم إعادة قراءة `/api/me` (بدون `evictTenant`) |
 | 8 | الشيكات الصادرة من مدفوعات الموردين بتُكتب في `checks` حتى لو صفحة الشيكات مقفولة | `SupplierManagement/Payments.tsx` | مقبول (البيانات تتحفظ)، مع تحذير في المحلّل |
 
 ---
@@ -383,7 +383,7 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
 | `GET` | `/api/platform/catalog/features` | الشجرة الكاملة من السجل (مجموعات/موديولات/صفحات/قدرات + `lock` + `dependsOn`) — تُستخدم للشاشة |
 | `GET` | `/api/platform/tenants/:id` | يضاف: `features: { disabledPages[], capabilities[], overrides{} }` |
 | `POST` | `/api/platform/tenants/:id/features/preview` | body: `{ changes: FeatureChange[] }` ← يرجّع `ChangeAnalysis` بدون حفظ |
-| `PUT` | `/api/platform/tenants/:id/features` | body: `{ changes, acceptCascades: true }` ← يعيد التحليل في السيرفر؛ يرفض `422 FEATURE_BLOCKED` لو فيه blocked، و`409 CASCADE_NOT_ACCEPTED` لو فيه cascades ومش مقبولة. يكتب `tenant_modules` + `tenant_features` في transaction واحدة، يسجّل في `hub_audit` و`platform_audit`، ويعمل `evictTenant` |
+| `PUT` | `/api/platform/tenants/:id/features` | body: `{ changes, acceptCascades: true }` ← يعيد التحليل في السيرفر؛ يرفض `422 FEATURE_BLOCKED` لو فيه blocked، و`409 CASCADE_NOT_ACCEPTED` لو فيه cascades ومش مقبولة. يكتب `tenant_modules` + `tenant_features` في transaction واحدة، ويسجّل في `hub_audit` و`platform_audit` |
 | `PUT` | `/api/platform/tenants/:id/modules` | **يفضل للتوافق**، لكن داخلياً يمر على نفس المحلّل |
 | `GET` | `/api/me` | يضاف: `disabledPages[]`, `capabilities[]`؛ و`navigation` بيتحسب بعد القفل |
 
@@ -450,7 +450,7 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
   - التوافق: متجر بدون `featureOverrides` = نفس نتيجة اليوم بالظبط.
 
 ### F4 — السيرفر والـ API ⬜
-- migration `tenant_features`؛ تحميله في `loadTenantState`؛ نقاط الـ API في §7؛ إخلاء الكاش؛ الحماية في `crud`/`bridge`/`admin`/`kv` (§8)؛ `/api/me`.
+- migration `tenant_features`؛ تحميله في `loadTenantState`؛ نقاط الـ API في §7؛ الحماية في `crud`/`bridge`/`admin`/`kv` (§8)؛ `/api/me`.
 - **اختبارات:** `server/platform/management.test.ts` + اختبارات عزل: متجر A يقفل صفحة ← متجر B ما يتأثرش؛ كتابة على resource مقفول ← 403؛ الكاشير يقدر يقرأ العملاء حتى لو دليل العملاء مقفول؛ preview ما يكتبش أي حاجة؛ سجل المنصة فيه الـ cascades.
 
 ### F5 — سلوك تطبيق المتجر (والقدرات الأساسية) ⬜
@@ -501,7 +501,7 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
 | تبعية مش متسجلة في السجل | صفحة تتكسر عند المتجر | جداول §5 من قراءة الكود؛ اختبار snapshot؛ صفحة «القسم غير مفعّل» بدل الكسر؛ أي صفحة جديدة بدون `dependsOn` تفشل في review |
 | قفل يوقف عملية قانونية (ZATCA) | مخالفة | `invoices.sales` و`settings.system` 🔒 مستحيل يتقفلوا (قرار 2) |
 | اختلاف الواجهة عن السيرفر | ثغرة أو صفحة فاضية | نفس الدالة في الاتنين + اختبارات تكافؤ |
-| جلسات مفتوحة ما تشوفش التغيير | مستخدم يكمل على قسم اتقفل | `evictTenant` + السيرفر يرفض الكتابة فوراً حتى لو الواجهة قديمة |
+| جلسات مفتوحة ما تشوفش التغيير | مستخدم يكمل على قسم اتقفل | السيرفر يقرأ الحالة في كل طلب ويرفض الكتابة فوراً + تحديث `/api/me` عند تغيّر البصمة |
 | بيانات قديمة لقسم مقفول بتأثر على الحسابات | أسعار غلط في الكاشير | F5 (§5.14) |
 | السايد بار الجديد يختلف عن القديم | لخبطة للمستخدمين | اختبار التكافؤ في F1 |
 
