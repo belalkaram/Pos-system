@@ -157,6 +157,7 @@ export const MODULES: readonly ModuleManifest[] = [
   {
     id: 'customers', labelAr: 'إدارة العملاء', labelEn: 'Customers', group: 'operations', icon: 'Wallet',
     verticals: ALL_V, legacyGroup: 'customers', requires: ['basic-data'],
+    dependsOn: [{ target: 'page:basic-data.customers', kind: 'hard', impactAr: 'كل شاشات إدارة العملاء تعتمد على دليل العملاء', fallbackAr: 'البيع النقدي في الكاشير يعمل بدون عميل' }],
     resources: [
       r('customer_receipts', 'مقبوضات العملاء', 'Customer Receipts', DOC), r('customer_accounts', 'حسابات العملاء', 'Customer Accounts', READ),
       r('customer_pricing', 'أسعار العملاء', 'Customer Pricing'), r('customer_discounts', 'الخصم المسموح به', 'Allowed Discounts'),
@@ -171,6 +172,7 @@ export const MODULES: readonly ModuleManifest[] = [
   {
     id: 'suppliers', labelAr: 'إدارة الموردين', labelEn: 'Suppliers', group: 'operations', icon: 'Truck',
     verticals: ALL_V, legacyGroup: 'suppliers', requires: ['basic-data'],
+    dependsOn: [{ target: 'page:basic-data.suppliers', kind: 'hard', impactAr: 'مدفوعات وكشوف حساب وخصومات الموردين تعتمد على دليل الموردين' }],
     resources: [
       r('supplier_payments', 'مدفوعات الموردين', 'Supplier Payments', DOC), r('supplier_accounts', 'حسابات الموردين', 'Supplier Accounts', READ),
       r('supplier_discounts', 'الخصم المكتسب', 'Earned Discounts'),
@@ -190,10 +192,19 @@ export const MODULES: readonly ModuleManifest[] = [
       r('invoice_reports', 'تقارير الفواتير', 'Invoice Reports', READ), r('deleted_invoices', 'الفواتير المحذوفة', 'Deleted Invoices', READ),
     ],
     pages: [
-      p('invoices.sales', '/invoices/sales', 'sales_invoices', 'فواتير المبيعات', 'Sales Invoices', { icon: 'BarChart3', lock: 'locked' }),
-      p('invoices.purchases', '/invoices/purchases', 'purchase_invoices', 'فواتير المشتريات', 'Purchase Invoices', { icon: 'ClipboardList' }),
+      p('invoices.sales', '/invoices/sales', 'sales_invoices', 'فواتير المبيعات', 'Sales Invoices', {
+        icon: 'BarChart3', lock: 'locked',
+        dependsOn: [{ target: 'page:invoices.sales-returns', kind: 'soft', impactAr: 'لن تتوفر مرتجعات المبيعات الجزئية', fallbackAr: 'إلغاء الفاتورة كاملة من فواتير المبيعات' }],
+      }),
+      p('invoices.purchases', '/invoices/purchases', 'purchase_invoices', 'فواتير المشتريات', 'Purchase Invoices', {
+        icon: 'ClipboardList',
+        dependsOn: [{ target: 'page:basic-data.suppliers', kind: 'soft', impactAr: 'يتوقف الشراء الآجل للموردين', fallbackAr: 'الشراء النقدي بمورد «غير محدد» يبقى متاحاً' }],
+      }),
       p('invoices.sales-returns', '/invoices/sales-returns', 'sales_returns', 'مرتجعات المبيعات', 'Sales Returns', { icon: 'Trash' }),
-      p('invoices.purchase-returns', '/invoices/purchase-returns', 'purchase_returns', 'مرتجعات المشتريات', 'Purchase Returns', { icon: 'Trash' }),
+      p('invoices.purchase-returns', '/invoices/purchase-returns', 'purchase_returns', 'مرتجعات المشتريات', 'Purchase Returns', {
+        icon: 'Trash',
+        dependsOn: [{ target: 'page:invoices.purchases', kind: 'hard', impactAr: 'مرتجعات المشتريات تعتمد على فواتير المشتريات' }],
+      }),
       p('invoices.reports', '/invoices/reports', 'invoice_reports', 'تقارير الفواتير', 'Invoice Reports', { icon: 'FileText' }),
       p('invoices.deleted', '/invoices/deleted', 'deleted_invoices', 'الفواتير المحذوفة', 'Deleted Invoices', { icon: 'Trash' }),
       p('invoices.sales-alias', '/sales', 'sales_invoices', 'فواتير البيع', 'Sales Invoices', { hidden: true, aliasOf: 'invoices.sales' }),
@@ -230,13 +241,23 @@ export const MODULES: readonly ModuleManifest[] = [
     ],
     pages: [
       p('manufacturing.bom', '/manufacturing/bom', 'bom', 'مكونات التصنيع والوصفات', 'Recipes & Materials', { icon: 'ClipboardList' }),
-      p('manufacturing.orders', '/manufacturing/orders', 'manufacturing_orders', 'أوامر الإنتاج والتصنيع', 'Production Orders', { icon: 'Settings' }),
-      p('manufacturing.movement', '/manufacturing/movement', 'manufacturing_movement', 'حركة خامات التصنيع', 'Production Stock', { icon: 'TrendingUp' }),
+      p('manufacturing.orders', '/manufacturing/orders', 'manufacturing_orders', 'أوامر الإنتاج والتصنيع', 'Production Orders', {
+        icon: 'Settings',
+        dependsOn: [{ target: 'page:manufacturing.bom', kind: 'hard', impactAr: 'أوامر الإنتاج تعتمد على مكونات التصنيع والوصفات' }],
+      }),
+      p('manufacturing.movement', '/manufacturing/movement', 'manufacturing_movement', 'حركة خامات التصنيع', 'Production Stock', {
+        icon: 'TrendingUp',
+        dependsOn: [
+          { target: 'page:manufacturing.bom', kind: 'hard', impactAr: 'حركة خامات التصنيع تعتمد على مكونات التصنيع والوصفات' },
+          { target: 'page:manufacturing.orders', kind: 'soft', impactAr: 'لن يتم إنشاء أوامر إنتاج جديدة؛ العرض للحركات السابقة فقط' },
+        ],
+      }),
     ],
   },
   {
     id: 'sales-team', labelAr: 'فريق المبيعات', labelEn: 'Sales Team', group: 'sales', icon: 'Target',
     verticals: ['supermarket'], legacyGroup: 'salesTeam',
+    dependsOn: [{ target: 'page:basic-data.agents', kind: 'hard', impactAr: 'متابعة وأهداف وعمولات فريق المبيعات تعتمد على قائمة مندوبي المبيعات' }],
     resources: [
       r('sales_team_dashboard', 'لوحة المتابعة', 'Sales Team Dashboard', READ), r('agent_targets', 'أهداف المندوبين', 'Agent Targets'),
       r('commissions', 'العمولات', 'Commissions', [...READ, 'approve']),
@@ -257,10 +278,33 @@ export const MODULES: readonly ModuleManifest[] = [
     ],
     pages: [
       p('mobile-sales.vehicles', '/mobile-sales/vehicles', 'vehicles', 'سيارات التوزيع', 'Delivery Vehicles', { icon: 'Car' }),
-      p('mobile-sales.inventory', '/mobile-sales/inventory', 'vehicle_inventory', 'مخزون السيارات', 'Vehicle Stock', { icon: 'Package' }),
-      p('mobile-sales.operations', '/mobile-sales/operations', 'mobile_operations', 'زيارات المندوبين', 'Field Visits & Sales', { icon: 'ClipboardList' }),
-      p('mobile-sales.routes', '/mobile-sales/routes', 'mobile_routes', 'خطوط السير', 'Sales Routes', { icon: 'Route' }),
-      p('mobile-sales.settlements', '/mobile-sales/settlements', 'settlements', 'تسويات العهدة', 'Settlements & Reports', { icon: 'FileSpreadsheet' }),
+      p('mobile-sales.inventory', '/mobile-sales/inventory', 'vehicle_inventory', 'مخزون السيارات', 'Vehicle Stock', {
+        icon: 'Package',
+        dependsOn: [{ target: 'page:mobile-sales.vehicles', kind: 'hard', impactAr: 'مخزون السيارات يعتمد على تعريف سيارات التوزيع' }],
+      }),
+      p('mobile-sales.operations', '/mobile-sales/operations', 'mobile_operations', 'زيارات المندوبين', 'Field Visits & Sales', {
+        icon: 'ClipboardList',
+        dependsOn: [
+          { target: 'page:mobile-sales.vehicles', kind: 'hard', impactAr: 'زيارات المندوبين تعتمد على سيارات التوزيع' },
+          { target: 'page:basic-data.customers', kind: 'hard', impactAr: 'زيارات المندوبين تعتمد على دليل العملاء' },
+          { target: 'page:mobile-sales.inventory', kind: 'soft', impactAr: 'لن يتم تحميل أو مراقبة مخزون السيارات' },
+          { target: 'page:mobile-sales.routes', kind: 'soft', impactAr: 'لن تتوفر خطوط السير المجدولة للزيارات' },
+          { target: 'page:basic-data.price-lists', kind: 'soft', impactAr: 'لن تُطبّق قوائم الأسعار في الزيارات', fallbackAr: 'يُستخدم السعر الأساسي للصنف' },
+          { target: 'page:customers.pricing', kind: 'soft', impactAr: 'لن تُطبّق أسعار العملاء الخاصة في الزيارات', fallbackAr: 'يُستخدم السعر الأساسي للصنف' },
+          { target: 'page:customers.discounts', kind: 'soft', impactAr: 'لن تُطبّق خصومات العملاء في الزيارات' },
+        ],
+      }),
+      p('mobile-sales.routes', '/mobile-sales/routes', 'mobile_routes', 'خطوط السير', 'Sales Routes', {
+        icon: 'Route',
+        dependsOn: [
+          { target: 'page:mobile-sales.vehicles', kind: 'hard', impactAr: 'خطوط السير تعتمد على سيارات التوزيع' },
+          { target: 'page:basic-data.customers', kind: 'hard', impactAr: 'خطوط السير تعتمد على دليل العملاء' },
+        ],
+      }),
+      p('mobile-sales.settlements', '/mobile-sales/settlements', 'settlements', 'تسويات العهدة', 'Settlements & Reports', {
+        icon: 'FileSpreadsheet',
+        dependsOn: [{ target: 'page:mobile-sales.vehicles', kind: 'hard', impactAr: 'تسويات العهدة تعتمد على سيارات التوزيع' }],
+      }),
     ],
   },
   {
@@ -272,7 +316,20 @@ export const MODULES: readonly ModuleManifest[] = [
       r('pos_reports', 'تقارير الكاشير', 'POS Reports', READ),
     ],
     pages: [
-      p('pos.cashier', '/pos', 'pos', 'شاشة الكاشير', 'Cashier Screen', { icon: 'ShoppingCart', lock: 'locked', sidebarOrder: 10 }),
+      p('pos.cashier', '/pos', 'pos', 'شاشة الكاشير', 'Cashier Screen', {
+        icon: 'ShoppingCart', lock: 'locked', sidebarOrder: 10,
+        dependsOn: [
+          { target: 'page:basic-data.customers', kind: 'soft', impactAr: 'البيع الآجل وأسعار وخصومات العملاء لن تتوفر للعملاء الجدد', fallbackAr: 'البيع النقدي للعميل النقدي يبقى متاحاً' },
+          { target: 'page:basic-data.price-lists', kind: 'soft', impactAr: 'اختيار قائمة الأسعار في الكاشير لن يتوفر', fallbackAr: 'يُستخدم السعر الأساسي للصنف' },
+          { target: 'page:basic-data.agents', kind: 'soft', impactAr: 'تعيين مندوب المبيعات في الكاشير لن يتوفر' },
+          { target: 'page:basic-data.categories', kind: 'soft', impactAr: 'تصنيف الأصناف حسب الفئات في الكاشير لن يتوفر' },
+          { target: 'page:customers.pricing', kind: 'soft', impactAr: 'أسعار العملاء الخاصة لن تُطبّق في الكاشير', fallbackAr: 'يُستخدم السعر الأساسي للصنف' },
+          { target: 'page:customers.discounts', kind: 'soft', impactAr: 'خصومات العملاء التلقائية لن تُطبّق في الكاشير' },
+          { target: 'page:pos.shifts', kind: 'soft', impactAr: 'إدارة سجل الورديات وتقرير Z لن تتوفر من الشاشة المستقلة', fallbackAr: 'فتح وإغلاق الوردية من داخل الكاشير يبقى متاحاً' },
+          { target: 'module:tables', kind: 'soft', impactAr: 'اختيار الطاولة وطلبات الصالة لن يتوفر في الكاشير', fallbackAr: 'الكاشير يعمل بنمط التيك أواي' },
+          { target: 'module:promotions', kind: 'soft', impactAr: 'العروض والخصومات التلقائية لن تُطبّق في الكاشير' },
+        ],
+      }),
       p('pos.shifts', '/pos/shifts', 'shifts', 'الورديات وتقفيل الكاشير', 'Cashier Shifts', { icon: 'History', lock: 'guarded', sidebarOrder: 40 }),
       p('pos.reports', '/pos/reports', 'pos_reports', 'تقارير الكاشير', 'POS Reports', { icon: 'BarChart', sidebarOrder: 50 }),
       p('pos.shifts-alias', '/shifts', 'shifts', 'الورديات وتقفيل الكاشير', 'Cashier Shifts', { hidden: true, aliasOf: 'pos.shifts' }),
@@ -281,6 +338,7 @@ export const MODULES: readonly ModuleManifest[] = [
   {
     id: 'tables', labelAr: 'الطاولات والصالة', labelEn: 'Tables & Hall', group: 'sales', icon: 'LayoutGrid', sidebarParent: 'pos',
     verticals: FOOD, legacyGroup: 'pos', requires: ['pos'],
+    dependsOn: [{ target: 'page:pos.cashier', kind: 'hard', impactAr: 'الطاولات والصالة تعمل مع شاشة الكاشير' }],
     resources: [r('tables', 'الطاولات والصالة', 'Tables & Hall')],
     pages: [
       p('tables.hall', '/pos/tables', 'tables', 'الطاولات والصالة', 'Tables & Hall', { icon: 'LayoutGrid', sidebarOrder: 30 }),
@@ -290,6 +348,7 @@ export const MODULES: readonly ModuleManifest[] = [
   {
     id: 'kitchen', labelAr: 'المطبخ', labelEn: 'Kitchen', group: 'sales', icon: 'ChefHat', sidebarParent: 'pos',
     verticals: FOOD, legacyGroup: 'kitchen', requires: ['pos'],
+    dependsOn: [{ target: 'page:pos.cashier', kind: 'hard', impactAr: 'شاشة طلبات المطبخ تستقبل الطلبات من الكاشير' }],
     resources: [r('kitchen', 'شاشة طلبات المطبخ', 'Kitchen Orders', ['view', 'update'])],
     pages: [
       p('kitchen.orders', '/pos/kitchen', 'kitchen', 'شاشة طلبات المطبخ', 'Kitchen Orders', { icon: 'ChefHat', sidebarOrder: 20 }),
@@ -310,11 +369,28 @@ export const MODULES: readonly ModuleManifest[] = [
       p('treasury.cash', '/treasury/cash', 'cash', 'الخزينة والنقدية', 'Cash Management', { icon: 'Banknote' }),
       p('treasury.daily', '/treasury/daily', 'daily_journal', 'حركة الخزينة اليومية', 'Daily Cashbook', { icon: 'FileText' }),
       p('treasury.monthly-profits', '/treasury/monthly-profits', 'monthly_profits', 'الأرباح الشهرية', 'Monthly Profits', { icon: 'BarChart' }),
-      p('treasury.installments', '/treasury/installments', 'installments', 'الأقساط والتحصيل', 'Installments', { icon: 'CreditCard' }),
-      p('treasury.transfers', '/treasury/transfers', 'transfers', 'تحويلات بين الخزائن', 'Internal Transfers', { icon: 'TrendingUp' }),
+      p('treasury.installments', '/treasury/installments', 'installments', 'الأقساط والتحصيل', 'Installments', {
+        icon: 'CreditCard',
+        dependsOn: [{ target: 'page:basic-data.customers', kind: 'hard', impactAr: 'الأقساط والتحصيل تعتمد على دليل العملاء' }],
+      }),
+      p('treasury.transfers', '/treasury/transfers', 'transfers', 'تحويلات بين الخزائن', 'Internal Transfers', {
+        icon: 'TrendingUp',
+        dependsOn: [{ target: 'page:basic-data.banks', kind: 'soft', impactAr: 'لن تتوفر قائمة الحسابات البنكية في التحويلات', fallbackAr: 'يُستخدم الحساب البنكي الافتراضي' }],
+      }),
       p('treasury.bank-statements', '/treasury/bank-statements', 'bank_statements', 'كشوف حساب البنوك', 'Bank Statements', { icon: 'FileSpreadsheet' }),
-      p('treasury.reconciliation', '/treasury/reconciliation', 'reconciliation', 'مطابقة الحسابات البنكية', 'Bank Reconciliation', { icon: 'Calculator' }),
-      p('treasury.checks', '/treasury/checks', 'checks', 'الشيكات والأوراق المالية', 'Check Management', { icon: 'CreditCard' }),
+      p('treasury.reconciliation', '/treasury/reconciliation', 'reconciliation', 'مطابقة الحسابات البنكية', 'Bank Reconciliation', {
+        icon: 'Calculator',
+        dependsOn: [{ target: 'page:basic-data.banks', kind: 'soft', impactAr: 'لن تتوفر قائمة الحسابات البنكية في المطابقة', fallbackAr: 'يُستخدم الحساب البنكي الافتراضي' }],
+      }),
+      p('treasury.checks', '/treasury/checks', 'checks', 'الشيكات والأوراق المالية', 'Check Management', {
+        icon: 'CreditCard',
+        dependsOn: [
+          { target: 'page:basic-data.customers', kind: 'soft', impactAr: 'ربط الشيكات الواردة بالعملاء لن يتوفر' },
+          { target: 'page:basic-data.suppliers', kind: 'soft', impactAr: 'ربط الشيكات الصادرة بالموردين لن يتوفر' },
+          { target: 'page:basic-data.banks', kind: 'soft', impactAr: 'ربط الشيكات بالبنوك لن يتوفر' },
+          { target: 'page:suppliers.payments', kind: 'soft', impactAr: 'لن تُسجَّل شيكات جديدة من شاشة مدفوعات الموردين' },
+        ],
+      }),
       p('treasury.cash-alias', '/treasury', 'treasury', 'الخزينة', 'Treasury', { hidden: true, aliasOf: 'treasury.cash' }),
     ],
   },
@@ -332,7 +408,13 @@ export const MODULES: readonly ModuleManifest[] = [
     ],
     pages: [
       p('accounting.chart', '/accounting/chart', 'chart_of_accounts', 'دليل الحسابات', 'Chart of Accounts', { icon: 'ClipboardList' }),
-      p('accounting.journal', '/accounting/journal', 'journal_entries', 'القيود المحاسبية', 'Journal Entries', { icon: 'FileText' }),
+      p('accounting.journal', '/accounting/journal', 'journal_entries', 'القيود المحاسبية', 'Journal Entries', {
+        icon: 'FileText',
+        dependsOn: [
+          { target: 'page:accounting.chart', kind: 'hard', impactAr: 'القيود المحاسبية اليدوية تعتمد على دليل الحسابات' },
+          { target: 'page:accounting.cost-centers', kind: 'soft', impactAr: 'يختفي حقل مركز التكلفة من شاشة القيد' },
+        ],
+      }),
       p('accounting.ledger', '/accounting/ledger', 'general_ledger', 'دفتر الأستاذ العام', 'General Ledger', { icon: 'BookOpen' }),
       p('accounting.cost-centers', '/accounting/cost-centers', 'cost_centers', 'مراكز التكلفة', 'Cost Centers', { icon: 'Target' }),
       p('accounting.fixed-assets', '/accounting/fixed-assets', 'fixed_assets', 'الأصول الثابتة', 'Fixed Assets', { icon: 'Building2' }),
@@ -350,9 +432,22 @@ export const MODULES: readonly ModuleManifest[] = [
     ],
     pages: [
       p('hr.employees', '/hr/employees', 'employees', 'شؤون الموظفين', 'Employees', { icon: 'UserCog' }),
-      p('hr.attendance', '/hr/attendance', 'attendance', 'الحضور والانصراف', 'Attendance', { icon: 'Clock' }),
-      p('hr.payroll', '/hr/payroll', 'payroll', 'الرواتب والأجور', 'Payroll', { icon: 'DollarSign' }),
-      p('hr.loans', '/hr/loans', 'loans', 'سلف الموظفين', 'Loans & Advances', { icon: 'CreditCard' }),
+      p('hr.attendance', '/hr/attendance', 'attendance', 'الحضور والانصراف', 'Attendance', {
+        icon: 'Clock',
+        dependsOn: [{ target: 'page:hr.employees', kind: 'hard', impactAr: 'الحضور والانصراف يعتمد على شؤون الموظفين' }],
+      }),
+      p('hr.payroll', '/hr/payroll', 'payroll', 'الرواتب والأجور', 'Payroll', {
+        icon: 'DollarSign',
+        dependsOn: [
+          { target: 'page:hr.employees', kind: 'hard', impactAr: 'الرواتب والأجور تعتمد على شؤون الموظفين' },
+          { target: 'page:hr.attendance', kind: 'soft', impactAr: 'تُحسب الرواتب بدون خصم الغياب' },
+          { target: 'page:hr.loans', kind: 'soft', impactAr: 'لا يمكن إنشاء سلف جديدة؛ السلف القائمة تستمر في الخصم' },
+        ],
+      }),
+      p('hr.loans', '/hr/loans', 'loans', 'سلف الموظفين', 'Loans & Advances', {
+        icon: 'CreditCard',
+        dependsOn: [{ target: 'page:hr.employees', kind: 'hard', impactAr: 'سلف الموظفين تعتمد على شؤون الموظفين' }],
+      }),
       p('hr.employees-alias', '/employees', 'employees', 'شؤون الموظفين', 'Employees', { hidden: true, aliasOf: 'hr.employees' }),
     ],
   },
@@ -389,7 +484,9 @@ export const MODULES: readonly ModuleManifest[] = [
   // ---------- vertical modules (R7) ----------
   {
     id: 'retail-pos', labelAr: 'بيع التجزئة (باركود وميزان)', labelEn: 'Retail POS (barcode & scale)', group: 'sales', verticals: ['supermarket'],
-    requires: ['pos'], resources: [r('held_carts', 'السلال المعلّقة', 'Held Carts', ['view', 'create', 'delete']), r('scale_barcodes', 'باركود الميزان', 'Scale Barcodes')], pages: [],
+    requires: ['pos'],
+    dependsOn: [{ target: 'page:pos.cashier', kind: 'hard', impactAr: 'مزايا بيع التجزئة تعمل داخل شاشة الكاشير' }],
+    resources: [r('held_carts', 'السلال المعلّقة', 'Held Carts', ['view', 'create', 'delete']), r('scale_barcodes', 'باركود الميزان', 'Scale Barcodes')], pages: [],
   },
   {
     id: 'promotions', labelAr: 'العروض والخصومات', labelEn: 'Promotions', group: 'sales', icon: 'TrendingUp', sidebarParent: 'pos',
@@ -430,13 +527,35 @@ export const MODULES: readonly ModuleManifest[] = [
 ];
 
 export const CAPABILITIES: readonly CapabilityDef[] = [
-  { id: 'pos.credit_sale', pageId: 'pos.cashier', labelAr: 'البيع الآجل في الكاشير', labelEn: 'Credit Sale in POS' },
-  { id: 'pos.split_payment', pageId: 'pos.cashier', labelAr: 'الدفع المقسّم في الكاشير', labelEn: 'Split Payment in POS' },
-  { id: 'pos.price_list_select', pageId: 'pos.cashier', labelAr: 'اختيار قائمة الأسعار في الكاشير', labelEn: 'Price List Selection in POS' },
-  { id: 'pos.customer_pricing', pageId: 'pos.cashier', labelAr: 'أسعار وخصومات العملاء التلقائية', labelEn: 'Customer Special Pricing & Discounts' },
-  { id: 'pos.agent_select', pageId: 'pos.cashier', labelAr: 'تعيين مندوب في الكاشير', labelEn: 'Sales Agent Assignment in POS' },
-  { id: 'pos.table_select', pageId: 'pos.cashier', labelAr: 'اختيار الطاولة / الصالة في الكاشير', labelEn: 'Table Selection in POS' },
-  { id: 'purchases.credit', pageId: 'invoices.purchases', labelAr: 'الشراء الآجل في المشتريات', labelEn: 'Credit Purchase' },
+  {
+    id: 'pos.credit_sale', pageId: 'pos.cashier', labelAr: 'البيع الآجل في الكاشير', labelEn: 'Credit Sale in POS',
+    dependsOn: [{ target: 'page:basic-data.customers', kind: 'hard', impactAr: 'البيع الآجل يتطلب دليل العملاء', fallbackAr: 'البيع النقدي يبقى متاحاً' }],
+  },
+  { id: 'pos.split_payment', pageId: 'pos.cashier', labelAr: 'الدفع المقسّم في الكاشير', labelEn: 'Split Payment in POS', dependsOn: [] },
+  {
+    id: 'pos.price_list_select', pageId: 'pos.cashier', labelAr: 'اختيار قائمة الأسعار في الكاشير', labelEn: 'Price List Selection in POS',
+    dependsOn: [{ target: 'page:basic-data.price-lists', kind: 'hard', impactAr: 'اختيار قائمة الأسعار يتطلب صفحة قوائم الأسعار', fallbackAr: 'يُستخدم السعر الأساسي للصنف' }],
+  },
+  {
+    id: 'pos.customer_pricing', pageId: 'pos.cashier', labelAr: 'أسعار وخصومات العملاء التلقائية', labelEn: 'Customer Special Pricing & Discounts',
+    dependsOn: [
+      { target: 'page:basic-data.customers', kind: 'hard', impactAr: 'أسعار وخصومات العملاء تتطلب دليل العملاء' },
+      { target: 'page:customers.pricing', kind: 'soft', impactAr: 'أسعار العملاء الخاصة تتطلب صفحة أسعار العملاء' },
+      { target: 'page:customers.discounts', kind: 'soft', impactAr: 'خصومات العملاء تتطلب صفحة خصومات العملاء' },
+    ],
+  },
+  {
+    id: 'pos.agent_select', pageId: 'pos.cashier', labelAr: 'تعيين مندوب في الكاشير', labelEn: 'Sales Agent Assignment in POS',
+    dependsOn: [{ target: 'page:basic-data.agents', kind: 'hard', impactAr: 'تعيين مندوب في الكاشير يتطلب صفحة مندوبي المبيعات' }],
+  },
+  {
+    id: 'pos.table_select', pageId: 'pos.cashier', labelAr: 'اختيار الطاولة / الصالة في الكاشير', labelEn: 'Table Selection in POS',
+    dependsOn: [{ target: 'module:tables', kind: 'hard', impactAr: 'اختيار الطاولة في الكاشير يتطلب موديول الطاولات والصالة', fallbackAr: 'الكاشير يعمل بنمط التيك أواي' }],
+  },
+  {
+    id: 'purchases.credit', pageId: 'invoices.purchases', labelAr: 'الشراء الآجل في المشتريات', labelEn: 'Credit Purchase',
+    dependsOn: [{ target: 'page:basic-data.suppliers', kind: 'hard', impactAr: 'الشراء الآجل يتطلب دليل الموردين', fallbackAr: 'الشراء النقدي بمورد «غير محدد» يبقى متاحاً' }],
+  },
 ];
 
 export const MODULE_BY_ID: ReadonlyMap<string, ModuleManifest> = new Map(MODULES.map((m) => [m.id, m]));
