@@ -185,7 +185,7 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
   }
 
   // web: the server's permissions + enabled modules decide (same engine the API enforces with);
-  // desktop: legacy roles (proved equivalent by tests/platform-legacy.test.ts)
+  // desktop: legacy roles (proved equivalent by tests/platform-tenancy-nav.test.ts)
   if (access) {
     if (allowedRoles && !perms.canAccessPath(pathname)) {
       if (perms.isPageDisabledForTenant(pathname)) {

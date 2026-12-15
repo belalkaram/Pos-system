@@ -1,6 +1,7 @@
 // Web bridge service (ADR-0008): the legacy screens' collections, stored in the tenant's own database.
 // Enforcement: collection/value level permissions (core/bridge/collections.ts), secrets stripped both ways,
 // employee records projected for non-HR users, size limits on every record.
+import { createHash } from 'node:crypto';
 import {
   BRIDGE_COLLECTIONS, BRIDGE_VALUES, KV_KEY, bridgeAccess, projectEmployee, stripSecrets, type BridgeAccess,
 } from '../../core/bridge/collections';
@@ -453,6 +454,15 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
   return { ok: true, denied, rejected, rev: await currentRev(p.db) };
 }
 
+export function featuresVersionFor(p: TenantPrincipal): string {
+  const payload = JSON.stringify({
+    m: [...p.tenant.modules].sort(),
+    d: [...p.tenant.features.disabledPages].sort(),
+    c: [...p.tenant.features.capabilities].sort(),
+  });
+  return createHash('sha256').update(payload).digest('hex').slice(0, 16);
+}
+
 /** Changes made by OTHER clients since `since` (poll for multi-device screens: POS ↔ kitchen). */
 export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: string | null) {
   const since = Number(sinceRaw);
@@ -488,7 +498,7 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
   for (const r of kvRows.rows) {
     if (canReadKv(p, r.key)) kv[r.key] = r.value;
   }
-  return { rev, collections, values, kv };
+  return { rev, collections, values, kv, featuresVersion: featuresVersionFor(p) };
 }
 
 // ---------------- kv (localStorage-backed modules: accounting ledger, counters, page settings ...) ----------------

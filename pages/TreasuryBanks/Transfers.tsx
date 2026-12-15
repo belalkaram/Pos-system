@@ -6,6 +6,7 @@ import { fromMinor, toMinor } from '../../services/money';
 import { ArrowLeftRight, Plus, XCircle } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { Select } from '../../components/ui/fields';
+import { usePermissions } from '../../security/usePermissions';
 
 interface Transfer { id: string; date: string; fromAccount: string; toAccount: string; amount: number; notes?: string; }
 interface BankOption { id: string; name: string; isActive?: boolean; }
@@ -29,14 +30,16 @@ const Transfers: React.FC = () => {
     const [showModal, setShowModal] = useState(false);
     const [formData, setFormData] = useState({ fromAccount: '', toAccount: '', amount: 0, notes: '' });
 
+    const hasBanks = usePermissions().hasPage('basic-data.banks');
     const banks = useMemo<BankOption[]>(() => {
+        if (!hasBanks) return [];
         try {
             const raw = localStorage.getItem('banks_list');
             return raw ? JSON.parse(raw) : [];
         } catch {
             return [];
         }
-    }, [showModal]);
+    }, [showModal, hasBanks]);
 
     // the ledger has two liquid accounts: cash on hand (1110) and bank/card settlements (1120)
     const accounts = useMemo(() => {

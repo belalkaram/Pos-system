@@ -381,5 +381,18 @@ describe('tenant feature visibility on pglite (F4)', () => {
       acceptCascades: true,
     });
     expect((await ownerB.request('GET', '/api/pos/promotions')).body.data).toEqual([]);
+
+    // R1-12: featuresVersion in /api/bridge/changes changes when a feature is toggled
+    const ch1 = await ownerB.request('GET', '/api/bridge/changes?since=0');
+    expect(ch1.status).toBe(200);
+    const v1 = ch1.body.featuresVersion;
+    expect(typeof v1).toBe('string');
+
+    await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [{ key: 'page:promotions.list', enabled: null }],
+      acceptCascades: true,
+    });
+    const ch2 = await ownerB.request('GET', '/api/bridge/changes?since=0');
+    expect(ch2.body.featuresVersion).not.toBe(v1);
   });
 });

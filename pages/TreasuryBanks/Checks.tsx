@@ -6,6 +6,7 @@ import { useToastStore } from '../../store/toastStore';
 import { fromMinor, toMinor } from '../../services/money';
 import { Plus, XCircle, CheckCircle } from 'lucide-react';
 import { Select, DateInput } from '../../components/ui/fields';
+import { usePermissions } from '../../security/usePermissions';
 
 interface Check {
     id: string;
@@ -55,14 +56,16 @@ const CheckManagement: React.FC = () => {
         partyId: '',
     });
 
+    const hasBanks = usePermissions().hasPage('basic-data.banks');
     const banks = useMemo<BankOption[]>(() => {
+        if (!hasBanks) return [];
         try {
             const raw = localStorage.getItem('banks_list');
             return raw ? JSON.parse(raw) : [];
         } catch {
             return [];
         }
-    }, [showModal]);
+    }, [showModal, hasBanks]);
 
     const save = (data: Check[]) => {
         localStorage.setItem('checks', JSON.stringify(data));

@@ -322,7 +322,7 @@ export const MODULES: readonly ModuleManifest[] = [
           { target: 'page:basic-data.customers', kind: 'soft', impactAr: 'البيع الآجل وأسعار وخصومات العملاء لن تتوفر للعملاء الجدد', fallbackAr: 'البيع النقدي للعميل النقدي يبقى متاحاً' },
           { target: 'page:basic-data.price-lists', kind: 'soft', impactAr: 'اختيار قائمة الأسعار في الكاشير لن يتوفر', fallbackAr: 'يُستخدم السعر الأساسي للصنف' },
           { target: 'page:basic-data.agents', kind: 'soft', impactAr: 'تعيين مندوب المبيعات في الكاشير لن يتوفر' },
-          { target: 'page:basic-data.categories', kind: 'soft', impactAr: 'تصنيف الأصناف حسب الفئات في الكاشير لن يتوفر' },
+          { target: 'page:basic-data.categories', kind: 'soft', impactAr: 'تصنيف الأصناف الجديدة لن يتوفر؛ الفئات الحالية تبقى في الكاشير' },
           { target: 'page:customers.pricing', kind: 'soft', impactAr: 'أسعار العملاء الخاصة لن تُطبّق في الكاشير', fallbackAr: 'يُستخدم السعر الأساسي للصنف' },
           { target: 'page:customers.discounts', kind: 'soft', impactAr: 'خصومات العملاء التلقائية لن تُطبّق في الكاشير' },
           { target: 'page:pos.shifts', kind: 'soft', impactAr: 'إدارة سجل الورديات وتقرير Z لن تتوفر من الشاشة المستقلة', fallbackAr: 'فتح وإغلاق الوردية من داخل الكاشير يبقى متاحاً' },

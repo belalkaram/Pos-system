@@ -58,6 +58,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => { cancelled = true; };
   }, [backend]);
 
+  useEffect(() => {
+    const onSessionUpdated = (e: Event) => {
+      const next = (e as CustomEvent<AuthSession>).detail;
+      if (next) setSession(next);
+    };
+    window.addEventListener('auth-session-updated', onSessionUpdated);
+    return () => window.removeEventListener('auth-session-updated', onSessionUpdated);
+  }, []);
+
   const apply = (r: AuthResult) => {
     if (r.ok && r.session) { setSession(r.session); setNeedsSetup(false); }
     return r;

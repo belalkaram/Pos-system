@@ -15,6 +15,7 @@ export interface WebMe {
   modules: string[];
   disabledPages?: string[];
   capabilities?: string[];
+  featuresVersion?: string;
   permissions: PermissionSet;
 }
 
@@ -228,11 +229,14 @@ export function createWebBridge(): WebBridge {
     } catch { /* ignore */ }
   };
 
+  let lastFeaturesVersion: string | null = null;
+
   async function me() {
     try {
       // /api/me tells which session the browser holds: from now on every request must still be that session
       const m = await api<WebMe>('GET', '/api/me', undefined, { expectSession: false });
       setExpectedSession(`${m.tenant.id}:${m.user.id}`);
+      lastFeaturesVersion = m.featuresVersion ?? null;
       lastLogin = { tenant: m.tenant.slug, username: m.user.username }; // lets a password change sign in again after a reload
       return m;
     } catch (e) {
@@ -360,7 +364,16 @@ export function createWebBridge(): WebBridge {
   /** Changes made on other devices since the last poll; records we already hold are filtered out. */
   async function pollChanges() {
     await syncing; // never read changes in the middle of a write
-    const c = await api<{ rev: number; collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string> }>('GET', `/api/bridge/changes?since=${rev}`);
+    const c = await api<{ rev: number; collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string>; featuresVersion?: string }>('GET', `/api/bridge/changes?since=${rev}`);
+    if (c.featuresVersion) {
+      if (lastFeaturesVersion && c.featuresVersion !== lastFeaturesVersion) {
+        const freshMe = await me();
+        if (freshMe && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('auth-session-updated', { detail: sessionFromMe(freshMe) }));
+        }
+      }
+      lastFeaturesVersion = c.featuresVersion;
+    }
     rev = Math.max(rev, c.rev);
     const out: { collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string> } = { collections: {}, values: {} };
     for (const [name, ch] of Object.entries(c.collections)) {

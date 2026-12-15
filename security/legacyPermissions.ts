@@ -1,5 +1,5 @@
 // TEMPORARY bridge (until R2 stores roles in SQLite): maps the 5 hard-coded roles onto the new
-// permission engine so the app keeps exactly today's access rules (proved by tests/platform-legacy.test.ts).
+// permission engine so the app keeps exactly today's access rules (proved by tests/platform-tenancy-nav.test.ts).
 import { compilePermissions, type PermissionSet, type RoleDefinition } from '../core/permissions/engine';
 import { CAPABILITIES, MODULES } from '../core/modules/registry';
 import { effectiveModules, type TenantConfig } from '../core/tenancy/tenancy';

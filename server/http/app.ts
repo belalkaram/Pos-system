@@ -21,7 +21,7 @@ import {
 import {
   findTenantVertical, listTenants, loadPlans, loadTenantExtraDetails, loadTenantState, previewTenantFeatures, publicTenant, setTenantFeatures, setTenantModules, setTenantPlan, setTenantStatus,
 } from '../platform/tenants';
-import { changes as bridgeChanges, clientIdOf, getState as bridgeState, kvAll, kvRemove, kvSet, sync as bridgeSync } from '../bridge/service';
+import { changes as bridgeChanges, clientIdOf, featuresVersionFor, getState as bridgeState, kvAll, kvRemove, kvSet, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
 import { posPromotions } from '../pos/promotions';
 import type { RateLimitStore } from './rateLimitStore';
@@ -106,6 +106,7 @@ export function createApp(deps: AppDeps) {
       modules: [...p.tenant.modules].sort(),
       disabledPages,
       capabilities,
+      featuresVersion: featuresVersionFor(p),
       permissions: p.permissions,
       navigation: buildNavigation({
         permissions: p.permissions,

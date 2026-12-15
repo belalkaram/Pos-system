@@ -10,6 +10,7 @@ import { Calculator, CheckCircle, XCircle, AlertCircle, Send } from 'lucide-reac
 import { EmptyState } from '../../components/ui/Atoms';
 import { Select } from '../../components/ui/fields';
 import { showAlert } from '../../store/toastStore';
+import { usePermissions } from '../../security/usePermissions';
 
 interface AdjustmentItem {
     id: string;
@@ -73,14 +74,16 @@ const BankReconciliation: React.FC = () => {
         try { localStorage.setItem(LAST_BANK_KEY, nextBankId); } catch { /* ignore */ }
     };
 
+    const hasBanks = usePermissions().hasPage('basic-data.banks');
     const banks = useMemo<BankOption[]>(() => {
+        if (!hasBanks) return [];
         try {
             const raw = localStorage.getItem('banks_list');
             return raw ? JSON.parse(raw) : [];
         } catch {
             return [];
         }
-    }, []);
+    }, [hasBanks]);
 
     useEffect(() => {
         try {

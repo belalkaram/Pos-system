@@ -418,7 +418,7 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
 ### F0 — الخطة والقرارات ✅
 - هذه الوثيقة + D-14 + قرارات المالك في §13 (2026-12-15).
 
-### F1 — السجل كمصدر وحيد للسايد بار والصفحات والقدرات ⬜
+### F1 — السجل كمصدر وحيد للسايد بار والصفحات والقدرات ✅
 - إضافة `id` ثابت و`icon` و`lock` و`aliasOf` لكل صفحة في `registry.ts`، وتعريف `CAPABILITIES` (دفعة §10.1).
 - **فصل `financial_statements`** إلى `trial_balance` و`balance_sheet` و`income_statement` (قرار 6) في:
   - `core/modules/registry.ts` (الـ resources والصفحات التلاتة).
@@ -430,11 +430,11 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
 - **اختبارات:** كل صفحة لها `id` فريد؛ كل alias يشاور على صفحة موجودة؛ **كل صفحة غير alias ليها resource مش مشترك مع صفحة تانية** (قرار 6)؛ ترحيل `role_grants` (دور عنده `financial_statements:view` ← عنده التلاتة)؛ **اختبار تكافؤ**: السايد بار الجديد = القديم لكل دور من الأدوار الخمسة (نفس المسارات بنفس الترتيب).
 - **بوابة الخروج:** مفيش أي فرق مرئي للمستخدم ولا فقدان صلاحية؛ الاختبارات خضراء.
 
-### F2 — تعريف التبعيات ⬜
+### F2 — تعريف التبعيات ✅
 - إضافة `dependsOn` لكل صفحة/موديول/قدرة حسب جداول §5 و§10.1 (المصدر الوحيد — الجداول في الوثيقة دي تتولّد منها لاحقاً لو حبيت).
 - **اختبارات:** كل `target` موجود؛ **مفيش دوائر** في التبعيات الصلبة؛ كل صفحة `locked` ما عندهاش تبعية hard على صفحة مش locked (وإلا مستحيل تتحقق)؛ اختبار snapshot لعدد التبعيات علشان أي تعديل يبقى مقصود.
 
-### F3 — الحساب والمحلّل (core) ⬜
+### F3 — الحساب والمحلّل (core) ✅
 - `effectiveFeatures()` و`analyzeFeatureChange()` في `core/tenancy/` + تحديث `canAccessPath`/`buildNavigation`/`AccessContext`/`usePermissions`.
 - **اختبارات وحدة (إلزامي — منطق أمني):**
   - قفل `basic-data.agents` ← `sales-team` cascade.
@@ -449,16 +449,16 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
   - المستخدم صاحب صلاحية كاملة (`superuser`) ما يقدرش يدخل صفحة مقفولة للمتجر ولا يستخدم قدرة مقفولة.
   - التوافق: متجر بدون `featureOverrides` = نفس نتيجة اليوم بالظبط.
 
-### F4 — السيرفر والـ API ⬜
+### F4 — السيرفر والـ API ✅
 - migration `tenant_features`؛ تحميله في `loadTenantState`؛ نقاط الـ API في §7؛ الحماية في `crud`/`bridge`/`admin`/`kv` (§8)؛ `/api/me`.
 - **اختبارات:** `server/platform/management.test.ts` + اختبارات عزل: متجر A يقفل صفحة ← متجر B ما يتأثرش؛ كتابة على resource مقفول ← 403؛ الكاشير يقدر يقرأ العملاء حتى لو دليل العملاء مقفول؛ preview ما يكتبش أي حاجة؛ سجل المنصة فيه الـ cascades.
 
-### F5 — سلوك تطبيق المتجر (والقدرات الأساسية) ⬜
+### F5 — سلوك تطبيق المتجر (والقدرات الأساسية) ✅
 - صفحة «القسم غير مفعّل لمتجرك» عامة (بدون ذكر باقة — قرار 4)؛ `<FeatureLink>`؛ معالجة المخاطر الصامتة في §5.14 (الكاشير، الزيارات، الروابط).
 - تطبيق دفعة القدرات §10.1 في الشاشات: إخفاء الزرار/الحقل تماماً لو القدرة مقفولة، **والسيرفر يرفض** العملية نفسها (مثلاً طلب بيع بـ `paymentMethod: 'credit'` و`pos.credit_sale` مقفولة ← `403 FEATURE_DISABLED`) — قرار 1.
 - **اختبارات:** `pricing.test.ts` — الأسعار الخاصة/قوائم الأسعار ما تتطبقش لو مقفولة؛ `orderCheck.test.ts` — رفض البيع الآجل/المقسّم لو القدرة مقفولة؛ اختبار واجهة للسايد بار مع صفحات مقفولة.
 
-### F6 — شاشة السوبر أدمن ⬜
+### F6 — شاشة السوبر أدمن ✅
 - الشجرة، المسودة، لوحة الأثر، الـ diff، معاينة السايد بار (§6). ممنوع `<select>`/`<input type=date>` (القاعدة 11).
 - **التحقق:** تشغيل `npm run dev:local` وتجربة سيناريوهات §5.13 فعلياً من المتصفح ولقطات شاشة.
 
@@ -475,8 +475,8 @@ export function analyzeFeatureChange(tenant: TenantConfig, changes: FeatureChang
 |---|---|---|---|---|
 | `pos.credit_sale` البيع الآجل | الكاشير | زرار «آجل» العادي وفي الدفع المقسّم ([POS.tsx:830,1005](../pages/POS.tsx)) | بيع بـ `paymentMethod: 'credit'` | `page:basic-data.customers` |
 | `pos.split_payment` الدفع المقسّم | الكاشير | خيار الدفع المقسّم | بيع بـ `paymentMethod: 'split'` | — |
-| `pos.price_list_select` اختيار قائمة الأسعار | الكاشير | قائمة اختيار قائمة الأسعار ([POS.tsx:749](../pages/POS.tsx)) | `priceListId` في الطلب يتجاهل | `page:basic-data.price-lists` |
-| `pos.customer_pricing` أسعار وخصومات العملاء | الكاشير + الزيارات | — (التطبيق التلقائي يتوقف) | — (التسعير بيتحسب في الواجهة؛ فحص السيرفر يعيد الحساب بدونها) | `page:customers.pricing` أو `page:customers.discounts` |
+| `pos.price_list_select` اختيار قائمة الأسعار | الكاشير | قائمة اختيار قائمة الأسعار ([POS.tsx:749](../pages/POS.tsx)) | `priceListId` في الطلب يتجاهل *(قيد معروف: السيرفر لا يعيد حساب سعر السطر مقابل قائمة الأسعار، فالمنع على مستوى إخفاء الواجهة وحذف `priceListId`)* | `page:basic-data.price-lists` |
+| `pos.customer_pricing` أسعار وخصومات العملاء | الكاشير + الزيارات | — (التطبيق التلقائي يتوقف) | — *(قيد معروف: التسعير بيتحسب في الواجهة؛ السيرفر لا يعيد حساب أسعار الأصناف مقابل جداول الأسعار الخاصة)* | `page:customers.pricing` أو `page:customers.discounts` |
 | `pos.agent_select` تعيين مندوب | الكاشير | اختيار المندوب ([POS.tsx:138](../pages/POS.tsx)) | `agentId` في الطلب يتجاهل | `page:basic-data.agents` |
 | `pos.table_select` اختيار الطاولة | الكاشير | اختيار الطاولة / dine-in | طلب فيه `tableId` | `module:tables` |
 | `purchases.credit` الشراء الآجل | فواتير المشتريات | خيار «آجل» ([Purchases.tsx:118](../pages/Purchases.tsx)) | شراء بـ `paymentMethod: 'credit'` | `page:basic-data.suppliers` |

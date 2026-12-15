@@ -2,11 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronLeft, Eye, Lock, RotateCcw, Search, Shield, Sparkles } from 'lucide-react';
 import {
   CAPABILITIES,
+  CAPABILITY_BY_ID,
+  MODULE_BY_ID,
   MODULES,
   NAV_GROUPS,
+  PAGE_BY_ID,
   type ModuleManifest,
   type NavGroupId,
 } from '../../core/modules/registry';
+import { SIDEBAR_ICONS } from '../../components/Layout';
 import { buildNavigation } from '../../core/modules/navigation';
 import { compilePermissions } from '../../core/permissions/engine';
 import { ROLE_TEMPLATES } from '../../core/roles/templates';
@@ -110,7 +114,27 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
 
   const setDraftChange = (key: string, enabled: boolean | null) => {
     setAcceptCascades(false);
-    setDraft((prev) => ({ ...prev, [key]: enabled }));
+    setDraft((prev) => {
+      const next = { ...prev };
+      // R1-14: If the user toggles back to the original persisted state, remove from draft instead of forcing an override.
+      let isSameAsPersisted = false;
+      if (key.startsWith('module:')) {
+        const id = key.slice(7);
+        const origOver = tenant.moduleOverrides?.enable?.includes(id) ? true : tenant.moduleOverrides?.disable?.includes(id) ? false : null;
+        if (enabled === null && origOver === null) isSameAsPersisted = true;
+        if (origOver === null && enabled === baseEff.modules.has(id)) isSameAsPersisted = true;
+        if (origOver !== null && enabled === origOver) isSameAsPersisted = true;
+      } else {
+        const origOver = tenant.features?.overrides?.[key]?.enabled ?? null;
+        const origEff = key.startsWith('page:') ? !baseEff.disabledPages.has(key.slice(5)) : baseEff.capabilities.has(key.slice(4));
+        if (enabled === null && origOver === null) isSameAsPersisted = true;
+        if (origOver === null && enabled === origEff) isSameAsPersisted = true;
+        if (origOver !== null && enabled === origOver) isSameAsPersisted = true;
+      }
+      if (isSameAsPersisted) delete next[key];
+      else next[key] = enabled;
+      return next;
+    });
   };
 
   const eligibleModules = useMemo(
@@ -203,6 +227,23 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
 
   const cascadeMap = useMemo(() => new Map(analysis.cascades.map((c) => [c.key, c])), [analysis.cascades]);
 
+  const labelFor = (key: string) => {
+    if (key.startsWith('module:')) return MODULE_BY_ID.get(key.slice(7))?.labelAr ?? key;
+    if (key.startsWith('page:')) return PAGE_BY_ID.get(key.slice(5))?.labelAr ?? key;
+    if (key.startsWith('cap:')) return CAPABILITY_BY_ID.get(key.slice(4))?.labelAr ?? key;
+    return key;
+  };
+
+  const renderReasonBadge = (reason?: string | null) => {
+    if (!reason || !reason.startsWith('cascade:')) return null;
+    const src = reason.slice(8);
+    return (
+      <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">
+        مقفول تلقائياً بسبب {labelFor(src)}
+      </span>
+    );
+  };
+
   return (
     <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -284,9 +325,11 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                       const modKey = `module:${m.id}`;
                       const modOn = nextEff.modules.has(m.id);
                       const modLocked = !!m.core || m.status === 'planned';
-                      const modOverridden = m.id in (tenant.moduleOverrides?.enable ?? []).reduce((a, x) => ({ ...a, [x]: 1 }), {}) ||
-                        m.id in (tenant.moduleOverrides?.disable ?? []).reduce((a, x) => ({ ...a, [x]: 1 }), {}) ||
+                      const modOverridden = (tenant.moduleOverrides?.enable ?? []).includes(m.id) ||
+                        (tenant.moduleOverrides?.disable ?? []).includes(m.id) ||
                         modKey in draft;
+                      const modReason = tenantConfig.featureReasons?.[modKey];
+                      const ModIcon = m.icon ? SIDEBAR_ICONS[m.icon] : null;
                       const visiblePages = m.pages.filter((p) => !p.hidden);
                       const activePages = visiblePages.filter((p) => !nextEff.disabledPages.has(p.id)).length;
                       const modCascade = cascadeMap.get(modKey);
@@ -295,8 +338,16 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                         <div key={m.id} className={`rounded-xl border p-3 space-y-2 ${modOn ? 'border-primary/30 bg-primary/5' : 'border-cardAccent bg-background/30'}`}>
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              {ModIcon && <ModIcon size={15} className="text-primary shrink-0" />}
                               <span className="font-black text-sm">{m.labelAr}</span>
                               {m.core && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-blue-500/10 text-blue-400">أساسي</span>}
+                              {!m.core && m.status !== 'planned' && !modOverridden && (
+                                <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-cardAccent text-secondary">حسب الخطة</span>
+                              )}
+                              {!m.core && m.status !== 'planned' && modOverridden && !modReason?.startsWith('cascade:') && (
+                                <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-primary/15 text-primary">مخصص</span>
+                              )}
+                              {renderReasonBadge(modReason)}
                               {m.status === 'planned' && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-gray-500/10 text-secondary">قريباً</span>}
                               {modCascade && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-orange-500/10 text-orange-400">تأثير متسلسل</span>}
                               {visiblePages.length > 0 && (
@@ -331,11 +382,14 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                 const pgLocked = pg.lock === 'locked' || !modOn;
                                 const pgCaps = CAPABILITIES.filter((c) => c.pageId === pg.id);
                                 const pgCascade = cascadeMap.get(pgKey);
+                                const pgReason = tenant.features?.overrides?.[pgKey]?.reason;
+                                const PgIcon = pg.icon ? SIDEBAR_ICONS[pg.icon] : null;
                                 const hasOverride = pgKey in (tenant.features?.overrides ?? {}) || pgKey in draft;
                                 return (
                                   <div key={pg.id} className="space-y-1">
                                     <div className="flex items-center justify-between gap-2 py-1 px-2 rounded-lg hover:bg-background/70">
                                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                        {PgIcon && <PgIcon size={13} className="text-secondary shrink-0" />}
                                         <span className={`text-xs font-bold ${pgOn ? 'text-textPrimary' : 'text-secondary line-through'}`}>{pg.labelAr}</span>
                                         {pg.lock === 'locked' && (
                                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500/10 text-amber-500">
@@ -347,6 +401,10 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                             <Shield size={10} /> محمي
                                           </span>
                                         )}
+                                        {hasOverride && !pgReason?.startsWith('cascade:') && (
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-primary/15 text-primary">مخصص</span>
+                                        )}
+                                        {renderReasonBadge(pgReason)}
                                         {pgCascade && (
                                           <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">تأثير متسلسل</span>
                                         )}
@@ -442,6 +500,17 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                   <span className="px-2 py-1 rounded-lg bg-green-500/10 text-green-500">سيُفتح: {diffCounts.enabled}</span>
                   <span className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-500">تحذيرات: {analysis.warnings.length}</span>
                 </div>
+
+                <ul className="space-y-1 text-xs font-bold border-t border-cardAccent pt-2">
+                  {changes.map((c) => (
+                    <li key={c.key} className="flex items-center justify-between gap-2">
+                      <span className="text-textPrimary">{labelFor(c.key)}</span>
+                      <span className={c.enabled === false ? 'text-red-400' : c.enabled === true ? 'text-green-500' : 'text-secondary'}>
+                        {c.enabled === false ? 'قفل' : c.enabled === true ? 'فتح' : 'افتراضي'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
 
                 {analysis.blocked.length > 0 && (
                   <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 space-y-1.5">

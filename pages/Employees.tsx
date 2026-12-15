@@ -17,6 +17,7 @@ import {
 import { Employee, Loan, AttendanceRecord, UserRole } from '../types';
 import { EmptyState } from '../components/ui/Atoms';
 import { showAlert } from '../store/toastStore';
+import { usePermissions } from '../security/usePermissions';
 
 type Tab = 'list' | 'attendance' | 'loans' | 'payroll';
 
@@ -33,6 +34,7 @@ const Employees: React.FC = () => {
   const navigate = useNavigate();
   const { employees, addEmployee, updateEmployee, deleteEmployee, settings } = useData();
   const { t, language } = useLanguage();
+  const perms = usePermissions();
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -134,7 +136,7 @@ const Employees: React.FC = () => {
             { id: 'attendance', label: language === 'ar' ? 'الحضور' : 'Attendance', route: '/hr/attendance' },
             { id: 'loans', label: language === 'ar' ? 'السلف' : 'Loans', route: '/hr/loans' },
             { id: 'payroll', label: language === 'ar' ? 'الرواتب' : 'Payroll', route: '/hr/payroll' }
-          ].map(tab => (
+          ].filter(tab => !tab.route || perms.canAccessPath(tab.route)).map(tab => (
             <button
               key={tab.id}
               onClick={() => { if (tab.route) navigate(tab.route); }}

@@ -18,6 +18,7 @@ import {
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select, DateInput } from '../../components/ui/fields';
+import { usePermissions } from '../../security/usePermissions';
 
 interface CostCenterOption {
     id: string;
@@ -40,6 +41,8 @@ const PAGE_SIZE = 30;
 const JournalEntries: React.FC = () => {
     const { language } = useLanguage();
     const { settings } = useData();
+    const perms = usePermissions();
+    const showCostCenters = perms.hasPage('accounting.cost-centers');
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
     const ledger = useLedger();
     const entries = ledger.entries;
@@ -63,13 +66,14 @@ const JournalEntries: React.FC = () => {
     });
 
     const costCenters = useMemo<CostCenterOption[]>(() => {
+        if (!showCostCenters) return [];
         try {
             const raw = localStorage.getItem('cost_centers');
             return raw ? JSON.parse(raw) : [];
         } catch {
             return [];
         }
-    }, [showModal, selectedEntry]);
+    }, [showModal, selectedEntry, showCostCenters]);
 
     const filteredEntries = useMemo(() => {
         const q = searchQuery.toLowerCase();
@@ -750,7 +754,7 @@ const JournalEntries: React.FC = () => {
                                         <thead>
                                             <tr className="border-b border-cardAccent">
                                                 <th className="text-right p-3 text-xs font-black text-secondary">{language === 'ar' ? 'الحساب' : 'Account'}</th>
-                                                <th className="text-right p-3 text-xs font-black text-secondary">{language === 'ar' ? 'مركز التكلفة' : 'Cost Center'}</th>
+                                                {showCostCenters && <th className="text-right p-3 text-xs font-black text-secondary">{language === 'ar' ? 'مركز التكلفة' : 'Cost Center'}</th>}
                                                 <th className="text-center p-3 text-xs font-black text-secondary">{language === 'ar' ? 'مدين' : 'Debit'}</th>
                                                 <th className="text-center p-3 text-xs font-black text-secondary">{language === 'ar' ? 'دائن' : 'Credit'}</th>
                                                 <th className="w-12"></th>
@@ -783,6 +787,7 @@ const JournalEntries: React.FC = () => {
                                                             ))}
                                                         </Select>
                                                     </td>
+                                                    {showCostCenters && (
                                                     <td className="p-2">
                                                         <Select
                                                             className="w-full p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-sm"
@@ -796,6 +801,7 @@ const JournalEntries: React.FC = () => {
                                                             ))}
                                                         </Select>
                                                     </td>
+                                                    )}
                                                     <td className="p-2">
                                                         <input
                                                             type="number"
