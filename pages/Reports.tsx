@@ -12,6 +12,7 @@ import {
 import { Order, Purchase, TreasuryTransaction, InventoryItem } from '../types';
 import { printTable, printFinancialReport } from '../utils/printService';
 import { DateInput } from '../components/ui/fields';
+import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 
 type OrderWithRefund = Order & {
   refunded?: { total?: number };
@@ -49,7 +50,7 @@ const Reports: React.FC = () => {
   const [isViewOpen, setIsViewOpen] = useState(false);
 
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
-  const dateLocale = language === 'ar' ? 'ar-SA' : 'en-US';
+  const dateLocale = language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US';
   const ar = language === 'ar';
 
   const pnl = useMemo(
@@ -505,12 +506,12 @@ const AgingTable = ({ title, report, isPrint, currency, locale }: { title: strin
       <table className="w-full text-sm text-right">
         <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-cardAccent'}>
           <tr>
-            <th className="px-4 py-3">{locale === 'ar-SA' ? 'الطرف' : 'Party'}</th>
+            <th className="px-4 py-3">{locale === AR_GREGORIAN_LOCALE ? 'الطرف' : 'Party'}</th>
             <th className="px-4 py-3 text-center">0-30</th>
             <th className="px-4 py-3 text-center">31-60</th>
             <th className="px-4 py-3 text-center">61-90</th>
             <th className="px-4 py-3 text-center">90+</th>
-            <th className="px-4 py-3 text-left">{locale === 'ar-SA' ? 'الإجمالي' : 'Total'}</th>
+            <th className="px-4 py-3 text-left">{locale === AR_GREGORIAN_LOCALE ? 'الإجمالي' : 'Total'}</th>
           </tr>
         </thead>
         <tbody className={isPrint ? '' : 'divide-y divide-cardAccent'}>
@@ -525,7 +526,7 @@ const AgingTable = ({ title, report, isPrint, currency, locale }: { title: strin
             </tr>
           ))}
           <tr className="font-black">
-            <td className="px-4 py-3">{locale === 'ar-SA' ? 'الإجمالي' : 'Total'}</td>
+            <td className="px-4 py-3">{locale === AR_GREGORIAN_LOCALE ? 'الإجمالي' : 'Total'}</td>
             <td className="px-4 py-3 text-center">{report.totals.current.toLocaleString(locale)}</td>
             <td className="px-4 py-3 text-center">{report.totals.days31_60.toLocaleString(locale)}</td>
             <td className="px-4 py-3 text-center">{report.totals.days61_90.toLocaleString(locale)}</td>
@@ -539,7 +540,7 @@ const AgingTable = ({ title, report, isPrint, currency, locale }: { title: strin
 );
 
 const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extra, filterByDate, currency, language, isPrint = false }: any) => {
-  const locale = language === 'ar' ? 'ar-SA' : 'en-US';
+  const locale = language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US';
   const ar = language === 'ar';
   if (type === 'vat_return' && extra) {
     const v = extra.vat;

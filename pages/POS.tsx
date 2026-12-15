@@ -43,6 +43,7 @@ import {
     sendToTable, tabLines, takeLines, transferTab, freeTable,
 } from '../services/pos/tableTabs';
 import { ArrowLeftRight, Combine, Send, SplitSquareHorizontal } from 'lucide-react';
+import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -969,7 +970,7 @@ const POS: React.FC = () => {
                                     <div key={o.id} className="bg-background p-3 rounded-2xl border border-cardAccent flex justify-between items-center group">
                                         <div>
                                             <p className="font-black text-sm">{ar ? 'طلب' : 'Order'} #{o.id.slice(-4)}</p>
-                                            <p className="text-xs text-secondary font-bold">{new Date(o.timestamp).toLocaleTimeString(language === 'ar' ? 'ar-SA' : 'en-US')}</p>
+                                            <p className="text-xs text-secondary font-bold">{new Date(o.timestamp).toLocaleTimeString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</p>
                                         </div>
                                         <button onClick={() => { resumeOrder(o.id); setShowHeldModal(false); }} className="bg-primary/10 text-primary p-2 rounded-xl hover:bg-primary hover:text-background transition-all">
                                             <PlayCircle size={18} />

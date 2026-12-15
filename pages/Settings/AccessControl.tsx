@@ -20,6 +20,7 @@ import {
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
 import { useLanguage } from '../../context/LanguageContext';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 type Tab = 'users' | 'roles' | 'branches';
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
@@ -27,7 +28,7 @@ const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs fon
 const errText = (e: unknown, ar: boolean) => (e instanceof ApiError || e instanceof Error ? e.message : (ar ? 'حدث خطأ غير متوقع' : 'Unexpected error'));
 const fieldsOf = (e: unknown) => (e instanceof ApiError && e.fields ? e.fields : undefined);
 
-const fmtDate = (iso: string | null, ar: boolean) => (iso ? new Date(iso).toLocaleString(ar ? 'ar-SA' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const fmtDate = (iso: string | null, ar: boolean) => (iso ? new Date(iso).toLocaleString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
 // ====================================================================== page
 const AccessControl: React.FC = () => {

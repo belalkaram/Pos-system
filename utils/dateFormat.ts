@@ -13,10 +13,14 @@ function toValidDate(value: Date | string | number): Date | null {
  * Formats a date using Gregorian calendar for both Arabic (`ar-SA-u-ca-gregory`)
  * and English (`en-US`), avoiding Hijri calendar output in `ar-SA`.
  */
-export function formatDate(value: Date | string | number, language: string): string {
+export function formatDate(
+  value: Date | string | number,
+  language: string,
+  opts?: Intl.DateTimeFormatOptions,
+): string {
   const d = toValidDate(value);
   if (!d) return '';
-  return d.toLocaleDateString(resolveLocale(language), { numberingSystem: 'latn' });
+  return d.toLocaleDateString(resolveLocale(language), { numberingSystem: 'latn', ...opts });
 }
 
 /**
@@ -37,8 +41,12 @@ export function formatTime(
  * Formats both date and time using Gregorian Arabic (`ar-SA-u-ca-gregory`)
  * when `language !== 'en'`, or `en-US` otherwise.
  */
-export function formatDateTime(value: Date | string | number, language: string): string {
+export function formatDateTime(
+  value: Date | string | number,
+  language: string,
+  opts?: Intl.DateTimeFormatOptions,
+): string {
   const d = toValidDate(value);
   if (!d) return '';
-  return d.toLocaleString(resolveLocale(language), { numberingSystem: 'latn' });
+  return d.toLocaleString(resolveLocale(language), { numberingSystem: 'latn', ...opts });
 }

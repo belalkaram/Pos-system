@@ -19,11 +19,12 @@ import { TenantFeaturesPanel } from './TenantFeaturesPanel';
 import { KeyRound, Smartphone } from 'lucide-react';
 import { promptDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
 const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
 const errText = (e: unknown, ar: boolean) => (e instanceof Error ? e.message : (ar ? 'حدث خطأ غير متوقع' : 'Unexpected error'));
-const fmt = (iso: string | null, ar: boolean) => (iso ? new Date(iso).toLocaleDateString(ar ? 'ar-SA' : 'en-US', { dateStyle: 'medium' }) : '—');
+const fmt = (iso: string | null, ar: boolean) => (iso ? new Date(iso).toLocaleDateString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { dateStyle: 'medium' }) : '—');
 const VLABEL: Record<Vertical, { nameAr: string; nameEn: string }> = {
   supermarket: { nameAr: 'سوبر ماركت', nameEn: 'Supermarket' },
   restaurant: { nameAr: 'مطعم', nameEn: 'Restaurant' },
@@ -572,7 +573,7 @@ const TenantPage: React.FC = () => {
               <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
                 <dt className="text-[11px] font-black text-secondary">{ar ? 'آخر دخول للمالك' : 'Owner Last Login'}</dt>
                 <dd className="font-bold text-textPrimary mt-0.5">
-                  {d.ownerAccount?.lastLoginAt ? new Date(d.ownerAccount.lastLoginAt).toLocaleString(ar ? 'ar-SA' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : (ar ? 'لم يسجّل الدخول بعد' : 'Never signed in')}
+                  {d.ownerAccount?.lastLoginAt ? new Date(d.ownerAccount.lastLoginAt).toLocaleString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : (ar ? 'لم يسجّل الدخول بعد' : 'Never signed in')}
                 </dd>
               </div>
             </dl>
@@ -624,7 +625,7 @@ const PlatformAudit: React.FC = () => {
   const ar = language === 'ar';
   const a = useAsync(() => platformApi.audit(), []);
   const columns: Column<PlatformAuditRow>[] = [
-    { key: 'at', label: ar ? 'الوقت' : 'Time', render: (r) => new Date(r.at).toLocaleString(ar ? 'ar-SA' : 'en-US', { dateStyle: 'short', timeStyle: 'medium' }) },
+    { key: 'at', label: ar ? 'الوقت' : 'Time', render: (r) => new Date(r.at).toLocaleString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { dateStyle: 'short', timeStyle: 'medium' }) },
     { key: 'admin', label: ar ? 'المشرف' : 'Admin', render: (r) => r.admin_name ?? '—' },
     { key: 'action', label: ar ? 'العملية' : 'Action', render: (r) => <span className="font-black">{AUDIT_ACTIONS[r.action] ? (ar ? AUDIT_ACTIONS[r.action].labelAr : AUDIT_ACTIONS[r.action].labelEn) : r.action}</span> },
     { key: 'entity', label: ar ? 'الكيان' : 'Entity', render: (r) => <span className="text-xs" dir="ltr">{r.entity ?? '—'} {r.entity_id ? String(r.entity_id).slice(0, 8) : ''}</span> },

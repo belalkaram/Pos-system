@@ -12,6 +12,7 @@ import { Supplier, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
 import { Select, DateInput } from '../../components/ui/fields';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const SupplierPayments: React.FC = () => {
     const { suppliers, addTransaction, treasury, settings } = useData();
@@ -139,7 +140,7 @@ const SupplierPayments: React.FC = () => {
         printVoucher({
             type: 'payment',
             voucherNumber: transaction.id.slice(-8).toUpperCase(),
-            date: new Date(transaction.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US'),
+            date: new Date(transaction.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US'),
             partyName: getSupplierName(transaction),
             amount: transaction.amount,
             description: transaction.description,
@@ -267,7 +268,7 @@ const SupplierPayments: React.FC = () => {
                                         <div className="flex items-center gap-3">
                                             <Calendar size={16} className="text-secondary" />
                                             <span className="text-secondary font-bold">
-                                                {new Date(p.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}
+                                                {new Date(p.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}
                                             </span>
                                         </div>
                                     </td>

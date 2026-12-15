@@ -12,6 +12,7 @@ import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select, DateInput, MonthInput } from '../../components/ui/fields';
 import { fromMinor, toMinor } from '../../services/money';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 interface FixedAsset {
     id: string;
@@ -337,7 +338,7 @@ const FixedAssets: React.FC = () => {
                                                 {asset.category}
                                             </span>
                                         </td>
-                                        <td className="p-3"><span className="text-secondary font-bold">{new Date(asset.purchaseDate).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</span></td>
+                                        <td className="p-3"><span className="text-secondary font-bold">{new Date(asset.purchaseDate).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</span></td>
                                         <td className="p-3"><span className="font-bold text-textPrimary">{asset.purchaseValue.toLocaleString()}</span></td>
                                         <td className="p-3"><span className="font-bold text-red-500">-{depreciation.toLocaleString()}</span></td>
                                         <td className="p-3"><span className="font-black text-accentGreen">{currentValue.toLocaleString()} {currency}</span></td>

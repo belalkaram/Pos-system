@@ -6,6 +6,7 @@ import { useLedger } from '../../services/useLedger';
 import { ACC } from '../../services/accounting/chart';
 import { toMinor, fromMinor } from '../../services/money';
 import { FileText } from 'lucide-react';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const BankStatements: React.FC = () => {
     const { language } = useLanguage();
@@ -51,7 +52,7 @@ const BankStatements: React.FC = () => {
                         {rows.length === 0 ? <tr><td colSpan={6} className="p-4 sm:p-6 text-center text-secondary"><FileText size={40} className="mx-auto text-secondary/30 mb-3" />{language === 'ar' ? 'لا توجد حركات بنكية بعد' : 'No bank movements yet'}</td></tr> :
                             [...rows].reverse().map(r => (
                                 <tr key={r.id} className="border-b border-cardAccent/50 hover:bg-background/30">
-                                    <td className="p-3 text-secondary">{new Date(r.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</td>
+                                    <td className="p-3 text-secondary">{new Date(r.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</td>
                                     <td className="p-3 text-secondary font-bold">{r.entryNumber}</td>
                                     <td className="p-3 text-textPrimary">{r.description}</td>
                                     <td className="p-3">{r.debit > 0 && <span className="text-accentGreen font-black">+{r.debit.toLocaleString()}</span>}</td>

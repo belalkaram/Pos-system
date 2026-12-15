@@ -21,6 +21,7 @@ import { DateInput } from '../components/ui/fields';
 import type { SaleOrder } from '../services/business';
 import { fromMinor, round2, toMinor } from '../services/money';
 import { usePermissions } from '../security/usePermissions';
+import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 
 const PAGE_SIZE = 25;
 
@@ -118,7 +119,7 @@ const Sales: React.FC = () => {
 
     // Excel Export Function
     const handleExportExcel = () => {
-        const loc = language === 'ar' ? 'ar-SA' : 'en-US';
+        const loc = language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US';
         const exportData = filteredOrders.map(order => ({
             [ar ? 'رقم الطلب' : 'Order #']: order.id,
             [ar ? 'التاريخ' : 'Date']: new Date(order.createdAt).toLocaleDateString(loc),

@@ -174,6 +174,8 @@ describe('Bilingual Arabic-primary tax invoices & receipts', () => {
       expect(html).toContain('Chicken Burger');
       expect(html).toContain('VAT');
       expect(html).toContain('2026');
+      expect(html).toContain('داخل المطعم / Dine-in');
+      expect(html).toContain('نقداً / Cash');
     });
 
     it('renders Arabic primary without redundant English duplicates when language is ar', () => {

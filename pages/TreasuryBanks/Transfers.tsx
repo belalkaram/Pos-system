@@ -7,6 +7,7 @@ import { ArrowLeftRight, Plus, XCircle } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { Select } from '../../components/ui/fields';
 import { usePermissions } from '../../security/usePermissions';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 interface Transfer { id: string; date: string; fromAccount: string; toAccount: string; amount: number; notes?: string; }
 interface BankOption { id: string; name: string; isActive?: boolean; }
@@ -15,7 +16,7 @@ const Transfers: React.FC = () => {
     const { language } = useLanguage();
     const { settings, postCashTransfer } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
-    const dateLocale = language === 'ar' ? 'ar-SA' : 'en-US';
+    const dateLocale = language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US';
     const cashLabel = language === 'ar' ? 'الصندوق' : 'Cash Drawer';
     const defaultBankLabel = language === 'ar' ? 'البنك' : 'Bank';
 

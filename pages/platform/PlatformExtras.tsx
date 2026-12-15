@@ -11,12 +11,13 @@ import { platformApi, type PlatformAdmin, type TenantDetail } from '../../servic
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
 import { useLanguage } from '../../context/LanguageContext';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 export const inputCls = 'w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold';
 export const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border border-cardAccent text-secondary hover:text-textPrimary disabled:opacity-50';
 const errText = (e: unknown, ar: boolean) => (e instanceof Error ? e.message : (ar ? 'حدث خطأ غير متوقع' : 'Unexpected error'));
 const fieldErrors = (e: unknown, ar: boolean): Record<string, string> => (e instanceof ApiError && e.fields ? e.fields : { _: errText(e, ar) });
-const fmtDT = (iso: string | null, ar: boolean) => (iso ? new Date(iso).toLocaleString(ar ? 'ar-SA' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const fmtDT = (iso: string | null, ar: boolean) => (iso ? new Date(iso).toLocaleString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
 export const AUDIT_ACTIONS: Record<string, { labelAr: string; labelEn: string }> = {
   'auth.login': { labelAr: 'دخول مشرف', labelEn: 'Admin Login' },
@@ -252,12 +253,12 @@ const ExtendTrialDialog: React.FC<{ d: TenantDetail; onClose: () => void; onSave
     setBusy(true);
     try {
       const r = await platformApi.extendTrial(d.id, Number(days));
-      addToast(ar ? `تنتهي التجربة الآن في ${new Date(r.trialEndsAt).toLocaleDateString(ar ? 'ar-SA' : 'en-US')}` : `Trial now ends on ${new Date(r.trialEndsAt).toLocaleDateString(ar ? 'ar-SA' : 'en-US')}`, 'success'); onSaved();
+      addToast(ar ? `تنتهي التجربة الآن في ${new Date(r.trialEndsAt).toLocaleDateString(ar ? AR_GREGORIAN_LOCALE : 'en-US')}` : `Trial now ends on ${new Date(r.trialEndsAt).toLocaleDateString(ar ? AR_GREGORIAN_LOCALE : 'en-US')}`, 'success'); onSaved();
     } catch (err) { setE(fieldErrors(err, ar)); } finally { setBusy(false); }
   };
   return (
     <Modal isOpen onClose={onClose}>
-      <Modal.Header title={ar ? 'تمديد فترة التجربة' : 'Extend Trial Period'} subtitle={ar ? `تنتهي حالياً: ${d.trialEndsAt ? new Date(d.trialEndsAt).toLocaleDateString(ar ? 'ar-SA' : 'en-US') : '—'}` : `Currently ends: ${d.trialEndsAt ? new Date(d.trialEndsAt).toLocaleDateString(ar ? 'ar-SA' : 'en-US') : '—'}`} />
+      <Modal.Header title={ar ? 'تمديد فترة التجربة' : 'Extend Trial Period'} subtitle={ar ? `تنتهي حالياً: ${d.trialEndsAt ? new Date(d.trialEndsAt).toLocaleDateString(ar ? AR_GREGORIAN_LOCALE : 'en-US') : '—'}` : `Currently ends: ${d.trialEndsAt ? new Date(d.trialEndsAt).toLocaleDateString(ar ? AR_GREGORIAN_LOCALE : 'en-US') : '—'}`} />
       <Modal.Body>
         <form id="trial-ext" onSubmit={submit} noValidate className="space-y-2">
           <FormError e={e} />

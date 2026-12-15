@@ -29,6 +29,21 @@ function formatBilingualName(arName: string | undefined, enName: string | undefi
   return arVal || enVal;
 }
 
+function formatOrderType(type: string, bilingual: boolean): string {
+  if (type === 'dine-in') return bi('داخل المطعم', 'Dine-in', bilingual);
+  if (type === 'takeaway') return bi('تيك أواي', 'Takeaway', bilingual);
+  if (type === 'delivery') return bi('توصيل', 'Delivery', bilingual);
+  return type;
+}
+
+function formatPaymentMethod(method: string, bilingual: boolean): string {
+  if (method === 'cash') return bi('نقداً', 'Cash', bilingual);
+  if (method === 'card') return bi('بطاقة', 'Card', bilingual);
+  if (method === 'credit') return bi('آجل', 'Credit', bilingual);
+  if (method === 'split') return bi('نقدي + بطاقة', 'Cash + Card', bilingual);
+  return method;
+}
+
 export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, settings, currency, language, t }) => {
     const ctxLang = useLanguageCode();
     const effectiveLang = language || ctxLang || 'ar';
@@ -75,8 +90,8 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                     <span className="font-bold !text-black">{order.performedBy?.name || bi('مدير النظام', 'System Admin', bilingual)}</span>
                 </div>
                 <div className="flex justify-between"><span className="!text-gray-600">{bi('تاريخ العملية', 'Date', bilingual)}:</span><span className="!text-black font-bold">{formatDate(order.createdAt, 'ar')} {formatTime(order.createdAt, 'ar')}</span></div>
-                <div className="flex justify-between"><span className="!text-gray-600">{bi('نوع الخدمة', 'Order Type', bilingual)}:</span><span className="font-bold !text-black">{t(order.type)}</span></div>
-                <div className="flex justify-between"><span className="!text-gray-600">{bi('طريقة السداد', 'Payment Method', bilingual)}:</span><span className="font-bold !text-black">{t(order.paymentMethod as any)}</span></div>
+                <div className="flex justify-between"><span className="!text-gray-600">{bi('نوع الخدمة', 'Order Type', bilingual)}:</span><span className="font-bold !text-black">{formatOrderType(order.type, bilingual)}</span></div>
+                <div className="flex justify-between"><span className="!text-gray-600">{bi('طريقة السداد', 'Payment Method', bilingual)}:</span><span className="font-bold !text-black">{formatPaymentMethod(String(order.paymentMethod), bilingual)}</span></div>
             </div>
 
             {/* Items Table */}

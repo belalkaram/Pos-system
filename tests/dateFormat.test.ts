@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 import { AR_GREGORIAN_LOCALE, formatDate, formatTime, formatDateTime } from '../utils/dateFormat';
+
+function collectTsFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...collectTsFiles(full));
+    else if ((entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) && !entry.name.endsWith('.test.ts')) out.push(full);
+  }
+  return out;
+}
 
 describe('dateFormat', () => {
   it('uses ar-SA-u-ca-gregory for AR_GREGORIAN_LOCALE', () => {
@@ -36,5 +48,24 @@ describe('dateFormat', () => {
     expect(formatDate('not-a-date', 'ar')).toBe('');
     expect(formatTime('not-a-date', 'en')).toBe('');
     expect(formatDateTime('not-a-date', 'ar')).toBe('');
+  });
+
+  it('R4-5 guard: no page, component, or util passes raw ar-SA to date formatting', () => {
+    const root = path.resolve(__dirname, '..');
+    const files = [
+      ...collectTsFiles(path.join(root, 'pages')),
+      ...collectTsFiles(path.join(root, 'components')),
+      ...collectTsFiles(path.join(root, 'utils')),
+    ];
+    const offenders: string[] = [];
+    for (const file of files) {
+      if (file.endsWith(path.join('utils', 'dateFormat.ts'))) continue;
+      const content = fs.readFileSync(file, 'utf8');
+      if (file.endsWith(path.join('components', 'dynamic', 'EntityPage.tsx'))) continue; // money formatting only
+      if (content.includes("'ar-SA'")) {
+        offenders.push(path.relative(root, file));
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import {
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 interface EarnedDiscount {
     id: string;
@@ -200,7 +201,7 @@ const SupplierDiscounts: React.FC = () => {
                         ) : (
                             filteredDiscounts.map(d => (
                                 <tr key={d.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(d.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(d.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</span></td>
                                     <td className="p-3">
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center font-black text-primary">

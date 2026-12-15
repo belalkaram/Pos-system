@@ -12,6 +12,7 @@ import { useToastStore } from '../store/toastStore';
 import type { SaleOrder } from '../services/business';
 import { fromMinor, round2, toMinor } from '../services/money';
 import { printShiftZReport } from '../utils/printService';
+import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 
 const Shifts: React.FC = () => {
   const { activeShift, shiftHistory, openShift, closeShift, orders, treasury, settings } = useData();
@@ -116,7 +117,7 @@ const Shifts: React.FC = () => {
                   <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-accentGreen/15 text-accentGreen">{ar ? 'مفتوحة' : 'Open'}</span>
                 </div>
                 <p className="text-xs text-secondary font-bold">
-                  {ar ? 'المستخدم:' : 'User:'} {activeShift.userName} · {ar ? 'بدأ في' : 'Started'} {new Date(activeShift.startTime).toLocaleString(language === 'ar' ? 'ar-SA' : 'en-US')}
+                  {ar ? 'المستخدم:' : 'User:'} {activeShift.userName} · {ar ? 'بدأ في' : 'Started'} {new Date(activeShift.startTime).toLocaleString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}
                 </p>
               </div>
             </div>
@@ -211,8 +212,8 @@ const Shifts: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 text-center">
                         <div className="flex flex-col gap-1">
-                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">{ar ? 'فتح:' : 'Open:'} {new Date(shift.startTime).toLocaleTimeString(language === 'ar' ? 'ar-SA' : 'en-US', { hour: '2-digit', minute: '2-digit' })}</span>
-                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">{ar ? 'قفل:' : 'Close:'} {shift.endTime ? new Date(shift.endTime).toLocaleTimeString(language === 'ar' ? 'ar-SA' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : '--:--'}</span>
+                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">{ar ? 'فتح:' : 'Open:'} {new Date(shift.startTime).toLocaleTimeString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">{ar ? 'قفل:' : 'Close:'} {shift.endTime ? new Date(shift.endTime).toLocaleTimeString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US', { hour: '2-digit', minute: '2-digit' }) : '--:--'}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-center font-bold text-textPrimary">{shift.startBalance.toLocaleString()}</td>

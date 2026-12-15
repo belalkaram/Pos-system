@@ -7,6 +7,7 @@ import { fromMinor, toMinor } from '../../services/money';
 import { Plus, XCircle, CheckCircle } from 'lucide-react';
 import { Select, DateInput } from '../../components/ui/fields';
 import { usePermissions } from '../../security/usePermissions';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 interface Check {
     id: string;
@@ -32,7 +33,7 @@ const CheckManagement: React.FC = () => {
     const { settings, customers, suppliers, setCheckStatus } = useData();
     const { addToast } = useToastStore();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
-    const dateLocale = language === 'ar' ? 'ar-SA' : 'en-US';
+    const dateLocale = language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US';
     const defaultBank = language === 'ar' ? 'البنك الرئيسي (1120)' : 'Main Bank (1120)';
 
     const [checks, setChecks] = useState<Check[]>(() => {

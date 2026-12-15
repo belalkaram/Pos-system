@@ -14,6 +14,7 @@ import {
 import { Select, DateInput } from '../../components/ui/fields';
 import { printAccountStatement } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const CustomerAccounts: React.FC = () => {
     const { customers, settings } = useData();
@@ -308,7 +309,7 @@ const CustomerAccounts: React.FC = () => {
                             <tbody>
                                 {dateFrom && (
                                     <tr className="border-b border-cardAccent/50 bg-background/20">
-                                        <td className="p-3"><span className="text-secondary font-bold">{new Date(dateFrom).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</span></td>
+                                        <td className="p-3"><span className="text-secondary font-bold">{new Date(dateFrom).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</span></td>
                                         <td className="p-3"><span className="font-black text-textPrimary">{language === 'ar' ? 'رصيد افتتاحي (ما قبل الفترة)' : 'Opening Balance (prior)'}</span></td>
                                         <td className="p-3"><span className="text-secondary/30">-</span></td>
                                         <td className="p-3"><span className="text-secondary/30">-</span></td>
@@ -329,7 +330,7 @@ const CustomerAccounts: React.FC = () => {
                                         <tr key={t.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
                                             <td className="p-3">
                                                 <span className="text-secondary font-bold">
-                                                    {new Date(t.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}
+                                                    {new Date(t.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}
                                                 </span>
                                             </td>
                                             <td className="p-3">

@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { Trash2, Search, AlertCircle } from 'lucide-react';
 import type { CancelledDoc } from '../../services/business';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const DeletedInvoices: React.FC = () => {
     const { language } = useLanguage();
@@ -41,9 +42,9 @@ const DeletedInvoices: React.FC = () => {
                                 <tr key={d.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 font-black text-primary">{d.number}</td>
                                     <td className="p-3"><span className={`px-3 py-1 rounded-lg text-xs font-black ${d.type === 'sale' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{d.type === 'sale' ? (ar ? 'مبيعات' : 'Sale') : (ar ? 'مشتريات' : 'Purchase')}</span></td>
-                                    <td className="p-3 text-secondary">{new Date(d.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</td>
+                                    <td className="p-3 text-secondary">{new Date(d.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</td>
                                     <td className="p-3 font-bold text-textPrimary">{d.total.toLocaleString()} {currency}</td>
-                                    <td className="p-3 text-secondary text-sm">{new Date(d.deletedAt).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</td>
+                                    <td className="p-3 text-secondary text-sm">{new Date(d.deletedAt).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</td>
                                     <td className="p-3 text-secondary text-sm">{d.deletedBy || '-'}</td>
                                     <td className="p-3 text-textPrimary text-sm">{d.reason}</td>
                                 </tr>

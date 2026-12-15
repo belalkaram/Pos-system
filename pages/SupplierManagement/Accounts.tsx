@@ -14,6 +14,7 @@ import {
 import { Select, DateInput } from '../../components/ui/fields';
 import { printAccountStatement } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const SupplierAccountsPage: React.FC = () => {
     const { suppliers, settings } = useData();
@@ -241,7 +242,7 @@ const SupplierAccountsPage: React.FC = () => {
                         ) : (
                             withBalance.map(t => (
                                 <tr key={t.id} className={`border-b border-cardAccent/50 hover:bg-background/30 transition-colors ${t.isOpening ? 'bg-background/20' : ''}`}>
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(t.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</span></td>
                                     <td className="p-3">
                                         <div className="flex items-center gap-2">
                                             <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-black text-sm">

@@ -12,6 +12,7 @@ import { EmptyState } from '../../components/ui/Atoms';
 import { Select } from '../../components/ui/fields';
 import { showAlert } from '../../store/toastStore';
 import { usePermissions } from '../../security/usePermissions';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 interface AdjustmentItem {
     id: string;
@@ -294,7 +295,7 @@ const BankReconciliation: React.FC = () => {
                                             <td className="p-2.5 text-center">
                                                 <input type="checkbox" checked={cleared} onChange={() => toggleCleared(line.id)} className="w-4 h-4 accent-primary cursor-pointer" />
                                             </td>
-                                            <td className="p-2.5 text-secondary font-bold whitespace-nowrap">{new Date(line.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</td>
+                                            <td className="p-2.5 text-secondary font-bold whitespace-nowrap">{new Date(line.date).toLocaleDateString(language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US')}</td>
                                             <td className="p-2.5 font-mono text-textPrimary">{line.entryNumber}</td>
                                             <td className="p-2.5 font-bold text-textPrimary">{line.description}</td>
                                             <td className="p-2.5 font-black text-accentGreen">{line.debit > 0 ? line.debit.toLocaleString() : '-'}</td>

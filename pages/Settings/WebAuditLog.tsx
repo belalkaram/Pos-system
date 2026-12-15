@@ -4,6 +4,7 @@ import { DataTable, type Column } from '../../components/dynamic/DataTable';
 import { useAsync } from '../../components/dynamic/useAsync';
 import { adminApi, type AuditEntry } from '../../services/web/adminApi';
 import { useLanguage } from '../../context/LanguageContext';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const ACTIONS: Record<string, { labelAr: string; labelEn: string }> = {
   create: { labelAr: 'إضافة', labelEn: 'Create' },
@@ -45,7 +46,7 @@ const WebAuditLog: React.FC = () => {
   };
 
   const columns: Column<AuditEntry>[] = [
-    { key: 'at', label: ar ? 'الوقت' : 'Time', render: (r) => new Date(r.at).toLocaleString(ar ? 'ar-SA' : 'en-US', { dateStyle: 'short', timeStyle: 'medium' }) },
+    { key: 'at', label: ar ? 'الوقت' : 'Time', render: (r) => new Date(r.at).toLocaleString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { dateStyle: 'short', timeStyle: 'medium' }) },
     { key: 'user', label: ar ? 'المستخدم' : 'User', render: (r) => r.display_name ?? '—' },
     { key: 'action', label: ar ? 'العملية' : 'Action', render: (r) => <span className="font-black">{ACTIONS[r.action] ? (ar ? ACTIONS[r.action].labelAr : ACTIONS[r.action].labelEn) : r.action}</span> },
     { key: 'resource', label: ar ? 'المورد' : 'Resource', render: (r) => r.resource ?? '—' },

@@ -19,6 +19,7 @@ import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select, DateInput } from '../../components/ui/fields';
 import { usePermissions } from '../../security/usePermissions';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 interface CostCenterOption {
     id: string;
@@ -317,7 +318,7 @@ const JournalEntries: React.FC = () => {
         };
     }, [formData.lines]);
 
-    const dateLocale = language === 'ar' ? 'ar-SA' : 'en-US';
+    const dateLocale = language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US';
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
