@@ -39,3 +39,20 @@ export const newJournalEntryId = (): string => {
   }
   return `je-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 };
+
+/** Globally unique order id (safe across simultaneous offline/online devices). */
+export const newOrderId = (): string => {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+    return `ord-${globalThis.crypto.randomUUID()}`;
+  }
+  return `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
+/** Short human-readable order number for kitchen & customer display, scoped by device code. */
+export const formatOrderDisplayNumber = (seq: number, deviceCode?: string): string => {
+  const shortSeq = String(Math.max(1, seq)).padStart(4, '0');
+  return deviceCode ? `${deviceCode}-${shortSeq}` : String(Math.max(1, seq));
+};
+
+export const orderDisplayLabel = (order: { id: string; orderNumber?: string }): string =>
+  order.orderNumber ? `#${order.orderNumber}` : `#${order.id.slice(-4)}`;

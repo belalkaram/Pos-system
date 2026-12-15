@@ -66,6 +66,10 @@ export interface CartItem extends MenuItem {
 
 export interface Order {
   id: string;
+  orderNumber?: string;
+  issuedAt?: string;
+  printed?: boolean;
+  printedAt?: string;
   items: CartItem[];
   subtotal: number;
   discount: number;

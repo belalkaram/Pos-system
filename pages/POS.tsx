@@ -28,6 +28,8 @@ import {
 import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
 import { repriceCart, effectiveBasePrice, customerDiscountAmount, PricingContext } from '../services/pricing';
+import { formatOrderDisplayNumber, newOrderId } from '../services/numbering';
+import { getActiveDeviceCode } from '../services/device';
 import { lineTotal } from '../services/totals';
 import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
 import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
@@ -462,7 +464,8 @@ const POS: React.FC = () => {
         const share = splitShareDiscount(picked.value.taken);
         const t = billTotals(picked.value.taken, settings, true, share.discount);
         const order: Order = {
-            id: nextOrderNumber.toString(), items: picked.value.taken, subtotal: t.subtotal, discount: share.discount,
+            id: newOrderId(),
+            orderNumber: formatOrderDisplayNumber(nextOrderNumber, getActiveDeviceCode()), items: picked.value.taken, subtotal: t.subtotal, discount: share.discount,
             promotions: share.promotions.length ? share.promotions : undefined,
             customerId: customerId || undefined,
             serviceCharge: t.serviceCharge,
@@ -555,7 +558,8 @@ const POS: React.FC = () => {
         }
 
         const order: Order = {
-            id: nextOrderNumber.toString(),
+            id: newOrderId(),
+            orderNumber: formatOrderDisplayNumber(nextOrderNumber, getActiveDeviceCode()),
             items: orderItems,
             subtotal,
             discount: orderDiscount,
@@ -733,7 +737,7 @@ const POS: React.FC = () => {
                 <button onClick={() => setMobileView('items')} className="pos-pill pos-only-narrow">{ar ? '→ الرجوع للأصناف' : '← Back to Items'}</button>
 
                 <div className="pos-between">
-                    <h2 className="font-black text-base">{ar ? 'فاتورة' : 'Invoice'} <span className="text-primary">#{nextOrderNumber}</span></h2>
+                    <h2 className="font-black text-base">{ar ? 'فاتورة' : 'Invoice'} <span className="text-primary">#{formatOrderDisplayNumber(nextOrderNumber, getActiveDeviceCode())}</span></h2>
                     <button className="pos-pill" style={{ height: 34 }} disabled={cart.length === 0} onClick={handleHold}><PauseCircle size={15} /> {ar ? 'تعليق F4' : 'Hold F4'}</button>
                 </div>
 

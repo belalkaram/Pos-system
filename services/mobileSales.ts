@@ -14,7 +14,7 @@ export interface VehicleOpLine { itemId: string; qty: number }
  * Prices follow the customer's special prices / price list; totals use the same VAT-inclusive rules as the POS.
  */
 export const buildVehicleOrder = (a: {
-  id: string; lines: VehicleOpLine[]; menuItems: MenuItem[]; settings: Pick<AppSettings, 'taxRate' | 'serviceRate'>;
+  id: string; orderNumber?: string; lines: VehicleOpLine[]; menuItems: MenuItem[]; settings: Pick<AppSettings, 'taxRate' | 'serviceRate'>;
   customerId?: string; method: 'cash' | 'credit'; pricing?: PricingContext; now: string; by?: { name: string; role: string };
 }): { ok: true; order: Order } | { ok: false; message: string } => {
   if (a.lines.length === 0) return { ok: false, message: 'لا توجد أصناف' };
@@ -32,7 +32,7 @@ export const buildVehicleOrder = (a: {
   return {
     ok: true,
     order: {
-      id: a.id, items, subtotal: t.subtotal, discount: 0, serviceCharge: t.serviceCharge, tax: t.tax, total: t.total,
+      id: a.id, ...(a.orderNumber ? { orderNumber: a.orderNumber } : {}), items, subtotal: t.subtotal, discount: 0, serviceCharge: t.serviceCharge, tax: t.tax, total: t.total,
       paymentMethod: a.method, amountReceived: a.method === 'cash' ? t.total : 0, changeAmount: 0,
       customerId: a.customerId, type: 'delivery', status: 'completed', createdAt: a.now, performedBy: a.by,
     },

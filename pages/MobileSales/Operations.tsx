@@ -7,6 +7,8 @@ import { usePermissions } from '../../security/usePermissions';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
 import { buildVehicleOrder, vehicleWarehouseId } from '../../services/mobileSales';
+import { formatOrderDisplayNumber, newOrderId } from '../../services/numbering';
+import { getActiveDeviceCode } from '../../services/device';
 import {
     ShoppingCart, Search, Car, User,
     CheckCircle, Clock, XCircle, DollarSign, Plus
@@ -132,7 +134,8 @@ const Operations: React.FC = () => {
         if (status === 'delivered') {
             // delivery = a real sale from the van's own stock (inventory, VAT, revenue, COGS, customer balance)
             const b = buildVehicleOrder({
-                id: nextOrderNumber.toString(),
+                id: newOrderId(),
+                orderNumber: formatOrderDisplayNumber(nextOrderNumber, getActiveDeviceCode()),
                 lines: op.lines || [],
                 menuItems,
                 settings,

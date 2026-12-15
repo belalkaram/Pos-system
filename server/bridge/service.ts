@@ -179,6 +179,16 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
     }
     const prevData = prevMap.get(u.id);
     const isExisting = !!prevData;
+    const prevInvNo = isExisting && typeof prevData.invoiceNumber === 'string' ? prevData.invoiceNumber.trim() : '';
+    if (isExisting && prevInvNo && invNo !== prevInvNo) {
+      rejected.push({
+        collection: 'orders',
+        id: u.id,
+        code: 'IMMUTABLE_NUMBER',
+        reason: `لا يمكن تغيير رقم الفاتورة المسجّلة مسبقاً (${prevInvNo})`,
+      });
+      return false;
+    }
     if (isExisting) {
       const preserved: Record<string, unknown> = { ...u.data };
       if (!caps.has('pos.price_list_select') && 'priceListId' in prevData) preserved.priceListId = prevData.priceListId;
