@@ -6,6 +6,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
 import { commissionRows, AgentLite, PaidCommission } from '../../services/salesTeam';
 import { useData } from '../../context/DataContext';
+import { TREASURY_PREFIX } from '../../services/treasuryPrefixes';
 import {
     DollarSign, Search, Calculator, User, Calendar,
     TrendingUp, Percent, FileText
@@ -50,9 +51,9 @@ const Commissions: React.FC = () => {
     const markAsPaid = (id: string) => {
         const c = commissions.find(x => x.id === id);
         if (!c || c.status === 'paid') return;
-        if (c.commissionAmount <= 0) { addToast('لا توجد عمولة مستحقة', 'error'); return; }
+        if (c.commissionAmount <= 0) { addToast(language === 'ar' ? 'لا توجد عمولة مستحقة' : 'No commission due', 'error'); return; }
         const day = new Date().toISOString();
-        const res = addTransaction({ id: c.id, type: 'expense', category: 'salaries', amount: c.commissionAmount, date: day, description: `عمولة ${c.agentName} - ${c.month}` });
+        const res = addTransaction({ id: `${TREASURY_PREFIX.COMMISSION}${c.id}`, type: 'expense', category: 'salaries', amount: c.commissionAmount, date: day, description: language === 'ar' ? `عمولة ${c.agentName} - ${c.month}` : `Commission ${c.agentName} - ${c.month}` });
         if (!res.ok) { addToast(res.message || (language === 'ar' ? 'تعذر صرف العمولة' : 'Could not pay commission'), 'error'); return; }
         const next = [...paidRecords, { id: c.id, paidDate: day.slice(0, 10), amount: c.commissionAmount }];
         localStorage.setItem('sales_commissions_paid', JSON.stringify(next));

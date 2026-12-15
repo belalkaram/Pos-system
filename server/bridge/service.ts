@@ -12,6 +12,9 @@ import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
+import {
+  isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
+} from '../../services/treasuryPrefixes';
 
 export const MAX_RECORD_BYTES = 256 * 1024;
 export const MAX_KV_BYTES = 2 * 1024 * 1024;
@@ -232,10 +235,65 @@ function parseSync(body: unknown): SyncBody {
   return out;
 }
 
-const isDocumentTreasuryTx = (d: Record<string, unknown>): boolean =>
-  Boolean(d.referenceId) || /^(TX-S-|TX-R-|TX-P-|TX-PR-|SAL-|LOAN-|AST-|SETTLE-|COMM-|TR-)/.test(String(d.id ?? ''));
+const normVal = (v: unknown): unknown => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'string') return v.trim();
+  return v;
+};
 
-async function screenCollectionByFeature(q: Queryable, p: TenantPrincipal, name: string, ch: CollectionChange): Promise<RejectedRecord[]> {
+async function resolveValidTreasuryRefs(
+  q: Queryable,
+  p: TenantPrincipal,
+  parsed: SyncBody,
+  candidateIds: string[],
+): Promise<Set<string>> {
+  const valid = new Set<string>();
+  if (!candidateIds.length) return valid;
+
+  for (const col of ['orders', 'purchases', 'customers', 'suppliers', 'shiftHistory'] as const) {
+    for (const u of parsed.collections?.[col]?.upsert ?? []) {
+      valid.add(u.id);
+    }
+  }
+  const pendingShift = parsed.values?.activeShift;
+  if (pendingShift && typeof pendingShift === 'object' && 'id' in pendingShift && (pendingShift as any).id) {
+    valid.add(String((pendingShift as any).id));
+  }
+
+  const missing = candidateIds.filter((id) => !valid.has(id));
+  if (!missing.length) return valid;
+
+  const [br, cust, supp, activeShiftRow] = await Promise.all([
+    q.query<{ id: string }>(
+      "SELECT id FROM bridge_records WHERE collection IN ('orders', 'purchases', 'shiftHistory') AND id = ANY($1::text[])",
+      [missing],
+    ),
+    q.query<{ id: string }>(
+      'SELECT COALESCE(bridge_id, id::text) AS id FROM customers WHERE COALESCE(bridge_id, id::text) = ANY($1::text[])',
+      [missing],
+    ),
+    q.query<{ id: string }>(
+      'SELECT COALESCE(bridge_id, id::text) AS id FROM suppliers WHERE COALESCE(bridge_id, id::text) = ANY($1::text[])',
+      [missing],
+    ),
+    q.query<{ id: string | null }>(
+      "SELECT value->>'id' AS id FROM bridge_values WHERE key = $1",
+      [storedKey(p, 'activeShift')],
+    ),
+  ]);
+  for (const r of [...br.rows, ...cust.rows, ...supp.rows]) valid.add(r.id);
+  const storedShiftId = activeShiftRow.rows[0]?.id;
+  if (storedShiftId) valid.add(storedShiftId);
+  return valid;
+}
+
+async function screenCollectionByFeature(
+  q: Queryable,
+  p: TenantPrincipal,
+  name: string,
+  ch: CollectionChange,
+  parsed: SyncBody,
+): Promise<RejectedRecord[]> {
   const disabled = p.tenant.features.disabledResources;
   const rejected: RejectedRecord[] = [];
   const reject = (id: string, reason: string) => {
@@ -255,37 +313,129 @@ async function screenCollectionByFeature(q: Queryable, p: TenantPrincipal, name:
       const keys = new Set([...Object.keys(old), ...Object.keys(u.data)]);
       for (const k of keys) {
         if (k === 'balance' || k === 'updatedAt') continue;
-        if (!(k in u.data) && (old[k] === null || old[k] === undefined || old[k] === '' || old[k] === 0)) continue;
-        if (JSON.stringify(old[k] ?? null) !== JSON.stringify(u.data[k] ?? null)) {
+        if (!(k in u.data) && old[k] === 0) continue;
+        if (JSON.stringify(normVal(old[k])) !== JSON.stringify(normVal(u.data[k]))) {
           reject(u.id, 'تعديل البيانات الأساسية غير مفعّل لمتجرك');
           return false;
         }
       }
+      u.data = {
+        ...old,
+        balance: u.data.balance,
+        ...(u.data.updatedAt !== undefined ? { updatedAt: u.data.updatedAt } : {}),
+      };
       return true;
     });
     return rejected;
   }
 
   if (name === 'treasury' && disabled.has('cash')) {
-    for (const delId of ch.delete ?? []) reject(delId, 'حذف حركات الخزينة غير مفعّل لمتجرك');
-    ch.delete = [];
+    ch.delete = (ch.delete ?? []).filter((delId) => {
+      if (isRevertibleTreasuryTxId(delId)) return true;
+      reject(delId, 'حذف حركات الخزينة غير مفعّل لمتجرك');
+      return false;
+    });
+    const refCandidates = (ch.upsert ?? [])
+      .filter((u) => !isManualCashTxId(u.id) && !isDocumentPrefixTxId(u.id) && u.data.referenceId !== undefined && u.data.referenceId !== null && u.data.referenceId !== '')
+      .map((u) => String(u.data.referenceId));
+    const validRefs = await resolveValidTreasuryRefs(q, p, parsed, refCandidates);
     ch.upsert = (ch.upsert ?? []).filter((u) => {
-      if (isDocumentTreasuryTx(u.data)) return true;
+      if (isManualCashTxId(u.id)) {
+        reject(u.id, 'تسجيل حركات الخزينة اليدوية غير مفعّل لمتجرك');
+        return false;
+      }
+      if (isDocumentPrefixTxId(u.id)) return true;
+      const refId = u.data.referenceId;
+      if (refId !== undefined && refId !== null && refId !== '' && validRefs.has(String(refId))) return true;
       reject(u.id, 'تسجيل حركات الخزينة اليدوية غير مفعّل لمتجرك');
       return false;
     });
     return rejected;
   }
 
-  if (name === 'warehouses' && disabled.has('vehicles')) {
+  if (name === 'warehouses' && (disabled.has('vehicles') || disabled.has('warehouses'))) {
     ch.delete = (ch.delete ?? []).filter((id) => {
-      if (!id.startsWith('VEH-')) return true;
-      reject(id, 'سيارات التوزيع غير مفعّلة لمتجرك');
+      if (id.startsWith('VEH-')) {
+        if (!disabled.has('vehicles')) return true;
+        reject(id, 'سيارات التوزيع غير مفعّلة لمتجرك');
+        return false;
+      }
+      if (!disabled.has('warehouses')) return true;
+      reject(id, 'إدارة المخازن غير مفعّلة لمتجرك');
       return false;
     });
     ch.upsert = (ch.upsert ?? []).filter((u) => {
-      if (!u.id.startsWith('VEH-')) return true;
-      reject(u.id, 'سيارات التوزيع غير مفعّلة لمتجرك');
+      if (u.id.startsWith('VEH-')) {
+        if (!disabled.has('vehicles')) return true;
+        reject(u.id, 'سيارات التوزيع غير مفعّلة لمتجرك');
+        return false;
+      }
+      if (!disabled.has('warehouses')) return true;
+      reject(u.id, 'إدارة المخازن غير مفعّلة لمتجرك');
+      return false;
+    });
+    return rejected;
+  }
+
+  if (name === 'stockMovements' && (disabled.has('stock_counts') || disabled.has('stock_orders') || disabled.has('stock_balances'))) {
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      if (u.id.startsWith(STOCK_ADJ_PREFIX.COUNT)) {
+        if (disabled.has('stock_counts')) {
+          reject(u.id, 'جرد المخزون غير مفعّل لمتجرك');
+          return false;
+        }
+        return true;
+      }
+      if (u.id.startsWith(STOCK_ADJ_PREFIX.ORDER) || (u.id.startsWith(STOCK_ADJ_PREFIX.GENERIC) && !u.id.startsWith(STOCK_ADJ_PREFIX.COUNT))) {
+        if (disabled.has('stock_orders')) {
+          reject(u.id, 'أذونات المخزون غير مفعّلة لمتجرك');
+          return false;
+        }
+        return true;
+      }
+      if (u.id.startsWith(STOCK_ADJ_PREFIX.OPENING)) {
+        if (disabled.has('stock_balances')) {
+          reject(u.id, 'أرصدة المخزون غير مفعّلة لمتجرك');
+          return false;
+        }
+        return true;
+      }
+      if (u.data.type === 'adjustment' && disabled.has('stock_counts') && disabled.has('stock_orders') && disabled.has('stock_balances')) {
+        reject(u.id, 'تسويات المخزون غير مفعّلة لمتجرك');
+        return false;
+      }
+      return true;
+    });
+    return rejected;
+  }
+
+  if (name === 'inventory' && disabled.has('stock_balances')) {
+    for (const delId of ch.delete ?? []) reject(delId, 'حذف أصناف المخزون غير مفعّل لمتجرك');
+    ch.delete = [];
+    const upIds = (ch.upsert ?? []).map((u) => u.id);
+    const existingInv = upIds.length
+      ? new Set((await q.query<{ id: string }>("SELECT id FROM bridge_records WHERE collection = 'inventory' AND id = ANY($1::text[])", [upIds])).rows.map((r) => r.id))
+      : new Set<string>();
+    const retailCandidates = !disabled.has('items')
+      ? upIds.filter((id) => !existingInv.has(id) && !id.startsWith('FG-'))
+      : [];
+    const validMenuItems = new Set<string>();
+    if (retailCandidates.length) {
+      for (const u of parsed.collections?.menuItems?.upsert ?? []) validMenuItems.add(u.id);
+      const missingMenu = retailCandidates.filter((id) => !validMenuItems.has(id));
+      if (missingMenu.length) {
+        const { rows } = await q.query<{ id: string }>(
+          'SELECT COALESCE(bridge_id, id::text) AS id FROM items WHERE COALESCE(bridge_id, id::text) = ANY($1::text[])',
+          [missingMenu],
+        );
+        for (const r of rows) validMenuItems.add(r.id);
+      }
+    }
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      if (existingInv.has(u.id)) return true;
+      if (u.id.startsWith('FG-') && !disabled.has('manufacturing_orders')) return true;
+      if (!disabled.has('items') && validMenuItems.has(u.id)) return true;
+      reject(u.id, 'إضافة أصناف مخزون جديدة غير مفعّلة لمتجرك');
       return false;
     });
     return rejected;
@@ -365,6 +515,7 @@ class FeatureRollbackError extends Error {
 export async function sync(p: TenantPrincipal, body: unknown, clientId: string | null, ip?: string) {
   const parsed = parseSync(body);
   const access = accessFor(p);
+  const roleWrite = bridgeAccess(p.permissions, () => true).write;
   const denied: string[] = [];
   const rejected: RejectedRecord[] = [];
   const summary: Record<string, { upserted: number; deleted: number }> = {};
@@ -374,7 +525,18 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
       await q.query("SELECT set_config('app.bridge_client', $1, true)", [clientId ?? '']);
       const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => syncOrder(a) - syncOrder(b));
       for (const [name, ch] of ordered) {
-        if (!access.write.has(name)) { denied.push(name); continue; }
+        if (!access.write.has(name)) {
+          denied.push(name);
+          if (roleWrite.has(name) && (ch.upsert?.length || ch.delete?.length)) {
+            rejected.push({
+              collection: name,
+              id: ch.upsert?.[0]?.id ?? ch.delete?.[0] ?? '*',
+              code: 'FEATURE_DISABLED',
+              reason: 'هذا القسم غير مفعّل لمتجرك',
+            });
+          }
+          continue;
+        }
         stampBranch(p, name, ch);
         if (name === 'orders') {
           const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
@@ -395,7 +557,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
             return true;
           });
         }
-        rejected.push(...await screenCollectionByFeature(q, p, name, ch));
+        rejected.push(...await screenCollectionByFeature(q, p, name, ch, parsed));
         if (isTyped(name)) {
           await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
           if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };
@@ -422,7 +584,18 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         if (up.length || del.length) summary[name] = { upserted: up.length, deleted: del.length };
       }
       for (const [k, v] of Object.entries(parsed.values ?? {})) {
-        if (!access.write.has(k)) { denied.push(k); continue; }
+        if (!access.write.has(k)) {
+          denied.push(k);
+          if (roleWrite.has(k)) {
+            rejected.push({
+              collection: k,
+              id: '*',
+              code: 'FEATURE_DISABLED',
+              reason: 'هذا القسم غير مفعّل لمتجرك',
+            });
+          }
+          continue;
+        }
         await q.query(
           `INSERT INTO bridge_values (key, value, client_id, updated_by) VALUES ($1, $2::jsonb, $3, $4)
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id,
@@ -590,7 +763,7 @@ export const KV_OWNER: Record<string, { owners: readonly string[]; exceptionReas
   cost_centers: { owners: ['cost_centers'] },
   fixed_assets: { owners: ['fixed_assets'] },
   payroll_records: { owners: ['payroll'] },
-  employee_loans: { owners: ['loans'] },
+  employee_loans: { owners: ['loans', 'payroll'], exceptionReason: 'Payroll.tsx:102 يخصم أقساط السلف القائمة من employee_loans عند صرف الرواتب حتى مع قفل hr.loans' },
   attendance_records: { owners: ['attendance'] },
 };
 

@@ -6,6 +6,7 @@ import { useLedger } from '../../services/useLedger';
 import { accountBalance } from '../../services/accounting/reports';
 import { ACC } from '../../services/accounting/chart';
 import { fromMinor, toMinor } from '../../services/money';
+import { TREASURY_PREFIX } from '../../services/treasuryPrefixes';
 import { Calculator, CheckCircle, XCircle, AlertCircle, Send } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
 import { Select } from '../../components/ui/fields';
@@ -157,7 +158,7 @@ const BankReconciliation: React.FC = () => {
         const description = [item.desc.trim() || defaultDesc, bankLabel].filter(Boolean).join(' - ');
 
         const res = addTransaction({
-            id: `RECON-${item.id}`,
+            id: `${TREASURY_PREFIX.RECONCILIATION}${item.id}`,
             type: isCredit ? 'income' : 'expense',
             category: isCredit ? 'other' : 'general',
             paymentMethod: 'bank',

@@ -88,7 +88,7 @@ const StockOrders: React.FC = () => {
         }
 
         const newOrder: StockOrder = {
-            id: Date.now().toString(),
+            id: `SO-${Date.now()}`,
             date: new Date().toISOString().split('T')[0],
             type: formData.type,
             items: allLines.map(l => {

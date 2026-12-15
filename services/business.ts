@@ -10,6 +10,7 @@ import { LedgerState, partyBalance, postEntry, reverseEntry } from './accounting
 import { saleLines, saleReturnLines, purchaseLines, purchaseReturnLines, treasuryLines, salaryLines, shiftVarianceLines, SaleAmounts } from './accounting/postings';
 import { ACC } from './accounting/chart';
 import { JournalEntry } from './accounting/journal';
+import { STOCK_ADJ_PREFIX, TREASURY_PREFIX } from './treasuryPrefixes';
 
 export interface Refunded { subtotal: number; serviceCharge: number; tax: number; total: number; cogs: number }
 
@@ -120,18 +121,18 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
     : order.paymentMethod === 'split' && order.splitPayment
       ? [
           {
-            id: `TX-S-${order.id}-C`, type: 'income', category: 'sales', amount: order.splitPayment.cash,
+            id: `${TREASURY_PREFIX.SALE}${order.id}-C`, type: 'income', category: 'sales', amount: order.splitPayment.cash,
             paymentMethod: 'cash', date: o.now, shiftId: order.shiftId,
             description: `${invoiceNumber} (split-cash)`, referenceId: order.id, performedBy: order.performedBy ?? o.by,
           },
           {
-            id: `TX-S-${order.id}-B`, type: 'income', category: 'sales', amount: order.splitPayment.card,
+            id: `${TREASURY_PREFIX.SALE}${order.id}-B`, type: 'income', category: 'sales', amount: order.splitPayment.card,
             paymentMethod: 'bank', date: o.now,
             description: `${invoiceNumber} (split-card)`, referenceId: order.id, performedBy: order.performedBy ?? o.by,
           },
         ]
       : [{
-          id: `TX-S-${order.id}`, type: 'income', category: 'sales', amount: order.total,
+          id: `${TREASURY_PREFIX.SALE}${order.id}`, type: 'income', category: 'sales', amount: order.total,
           paymentMethod: order.paymentMethod === 'card' ? 'bank' : 'cash', date: o.now,
           ...(order.paymentMethod === 'cash' ? { shiftId: order.shiftId } : {}),
           description: `${invoiceNumber} (${order.paymentMethod})`, referenceId: order.id, performedBy: order.performedBy ?? o.by,
@@ -225,7 +226,7 @@ const reverseSaleParts = (
     const totalMinor = toMinor(amounts.total);
     const orderTotalMinor = toMinor(order.total);
     const priorCashRefM = st0.treasury
-      .filter(t => t.referenceId === order.id && t.id.startsWith('TX-R-') && t.id.endsWith('-C'))
+      .filter(t => t.referenceId === order.id && t.id.startsWith(TREASURY_PREFIX.SALE_RETURN) && t.id.endsWith('-C'))
       .reduce((sum, t) => sum + toMinor(t.amount), 0);
     const isFinal = totalMinor >= Math.max(0, orderTotalMinor - toMinor(order.refunded?.total ?? 0));
     const cashMinor = isFinal
@@ -235,21 +236,21 @@ const reverseSaleParts = (
     splitRefund = { cash: fromMinor(cashMinor), card: fromMinor(cardMinor) };
     if (cashMinor > 0) {
       refundTreasury.push({
-        id: `TX-R-${refundId}-C`, type: 'expense', category: 'sales', amount: splitRefund.cash,
+        id: `${TREASURY_PREFIX.SALE_RETURN}${refundId}-C`, type: 'expense', category: 'sales', amount: splitRefund.cash,
         paymentMethod: 'cash', date: o.now, shiftId: order.shiftId,
         description: `${desc} (${n.number}) [cash]`, referenceId: order.id, performedBy: o.by,
       });
     }
     if (cardMinor > 0) {
       refundTreasury.push({
-        id: `TX-R-${refundId}-B`, type: 'expense', category: 'sales', amount: splitRefund.card,
+        id: `${TREASURY_PREFIX.SALE_RETURN}${refundId}-B`, type: 'expense', category: 'sales', amount: splitRefund.card,
         paymentMethod: 'bank', date: o.now,
         description: `${desc} (${n.number}) [card]`, referenceId: order.id, performedBy: o.by,
       });
     }
   } else if (order.paymentMethod !== 'credit') {
     refundTreasury = [{
-      id: `TX-R-${refundId}`, type: 'expense', category: 'sales', amount: amounts.total,
+      id: `${TREASURY_PREFIX.SALE_RETURN}${refundId}`, type: 'expense', category: 'sales', amount: amounts.total,
       paymentMethod: order.paymentMethod === 'card' ? 'bank' : 'cash', date: o.now,
       ...(order.paymentMethod === 'cash' ? { shiftId: order.shiftId } : {}),
       description: `${desc} (${n.number})`, referenceId: order.id, performedBy: o.by,
@@ -337,7 +338,7 @@ export const processPurchase = (st0: BusinessState, p: Purchase & { vat?: number
     stockMovements: [...rec.movements, ...a.state.stockMovements],
     suppliers: p.paymentMethod === 'credit' ? addBalance(a.state.suppliers, p.supplierId, p.totalAmount) : a.state.suppliers,
     treasury: p.paymentMethod === 'cash' ? [{
-      id: `TX-P-${p.id}`, type: 'expense', category: 'purchases', amount: p.totalAmount, date: o.now,
+      id: `${TREASURY_PREFIX.PURCHASE}${p.id}`, type: 'expense', category: 'purchases', amount: p.totalAmount, date: o.now,
       description: `Purchase Inv #${p.invoiceNumber}`, referenceId: p.id, performedBy: p.performedBy ?? o.by,
     }, ...a.state.treasury] : a.state.treasury,
   };
@@ -410,7 +411,7 @@ const reversePurchaseParts = (
     purchases: st0.purchases.map(x => (x.id === p.id ? { ...x, refundedVat: fromMinor(toMinor(x.refundedVat ?? 0) + vatShare) } : x)),
     suppliers: p.paymentMethod === 'credit' ? addBalance(st0.suppliers, p.supplierId, -amount) : st0.suppliers,
     treasury: p.paymentMethod === 'cash' ? [{
-      id: `TX-PR-${refundId}`, type: 'income', category: 'purchases', amount, date: o.now,
+      id: `${TREASURY_PREFIX.PURCHASE_RETURN}${refundId}`, type: 'income', category: 'purchases', amount, date: o.now,
       description: `${desc} (${n.number})`, referenceId: p.id, performedBy: o.by,
     }, ...st0.treasury] : st0.treasury,
   };
@@ -471,7 +472,7 @@ export const returnPurchaseItems = (
 export const processTransfer = (
   st0: BusinessState, itemId: string, from: string, to: string, quantity: number, notes: string | undefined, o: BusinessOptions,
 ): Result => {
-  const t = stock.transfer(st0.inventory, itemId, from, to, quantity, { allowNegative: o.allowNegativeStock, refId: `TR-${o.now}`, date: o.now, notes });
+  const t = stock.transfer(st0.inventory, itemId, from, to, quantity, { allowNegative: o.allowNegativeStock, refId: `${TREASURY_PREFIX.TRANSFER}${o.now}`, date: o.now, notes });
   if (!t.ok) return fail(t.shortages.length ? 'insufficient_stock' : 'invalid_transfer', 'Transfer rejected');
   return { ok: true, state: { ...st0, inventory: t.inventory, stockMovements: [...t.movements, ...st0.stockMovements] } };
 };
@@ -544,7 +545,7 @@ export const processOpeningStock = (st0: BusinessState, item: InventoryItem, o: 
     inventory: [...st0.inventory, item],
     stockMovements: [
       ...entries.map(([warehouseId, quantity]): StockMovement => ({
-        id: `OPEN-${item.id}-${warehouseId}`, itemId: item.id, warehouseId, type: 'adjustment', quantity, date: o.now, notes: 'رصيد افتتاحي',
+        id: `${STOCK_ADJ_PREFIX.OPENING}${item.id}-${warehouseId}`, itemId: item.id, warehouseId, type: 'adjustment', quantity, date: o.now, notes: 'رصيد افتتاحي',
       })),
       ...st0.stockMovements,
     ],
@@ -610,7 +611,7 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
       s = {
         ...s,
         treasury: [{
-          id: `SAL-${i.id}`, type: 'expense', category: 'salaries', amount: cash, paymentMethod: pm,
+          id: `${TREASURY_PREFIX.SALARY}${i.id}`, type: 'expense', category: 'salaries', amount: cash, paymentMethod: pm,
           date, description: `راتب ${i.employeeName}`, performedBy: o.by,
         }, ...s.treasury],
       };
@@ -626,7 +627,7 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
   let s: BusinessState = {
     ...st0,
     treasury: [{
-      id: `LOAN-${i.id}`, type: issue ? 'expense' : 'income', category: 'other', amount: i.amount, date,
+      id: `${TREASURY_PREFIX.LOAN}${i.id}`, type: issue ? 'expense' : 'income', category: 'other', amount: i.amount, date,
       description: issue ? `سلفة للموظف ${i.employeeName}` : `سداد سلفة من ${i.employeeName}`, performedBy: o.by,
     }, ...st0.treasury],
   };
@@ -658,7 +659,7 @@ export const revertHrCash = (
   const entry = st0.ledger.entries.find(
     e => e.sourceType === kind && e.sourceId === id && !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id),
   );
-  let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== `LOAN-${id}`) };
+  let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== `${TREASURY_PREFIX.LOAN}${id}`) };
   if (entry) {
     const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
     s = { ...s, ledger: r.ledger, counters: r.counters };
@@ -682,7 +683,7 @@ export const processShiftVariance = (
   let s: BusinessState = {
     ...st0,
     treasury: [{
-      id: `VAR-${shift.id}`,
+      id: `${TREASURY_PREFIX.SHIFT_VARIANCE}${shift.id}`,
       type: shortage ? 'expense' : 'income',
       category: 'general',
       amount: abs,
@@ -714,7 +715,7 @@ export const processAssetPurchase = (
   const date = a.date || o.now;
   let s: BusinessState = {
     ...st0,
-    treasury: [{ id: `ASSET-${a.id}`, type: 'expense', category: 'other', amount: a.value, date, description: `شراء أصل ثابت: ${a.name}`, performedBy: o.by }, ...st0.treasury],
+    treasury: [{ id: `${TREASURY_PREFIX.ASSET}${a.id}`, type: 'expense', category: 'other', amount: a.value, date, description: `شراء أصل ثابت: ${a.name}`, performedBy: o.by }, ...st0.treasury],
   };
   s = post(s, {
     date: dayOf(date), description: `شراء أصل ثابت - ${a.name}`, sourceType: 'asset_purchase', sourceId: a.id, now: o.now,
@@ -737,7 +738,7 @@ export const revertAssetPurchase = (
   const entry = st0.ledger.entries.find(
     e => e.sourceType === 'asset_purchase' && e.sourceId === assetId && !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id),
   );
-  let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== `ASSET-${assetId}`) };
+  let s: BusinessState = { ...st0, treasury: st0.treasury.filter(t => t.id !== `${TREASURY_PREFIX.ASSET}${assetId}`) };
   if (entry) {
     const r = reverseEntry(s.ledger, s.counters, entry.id, dayOf(o.now), `عكس: ${entry.description}`, o.now);
     s = { ...s, ledger: r.ledger, counters: r.counters };
@@ -822,7 +823,7 @@ export const processStockAdjustment = (st0: BusinessState, a: StockAdjustmentInp
   let s: BusinessState = {
     ...st0,
     inventory: stock.applyDeltas(st0.inventory, [{ itemId: a.itemId, warehouseId: wh, delta: a.delta }]),
-    stockMovements: [{ id: `ADJ-${a.id}-${a.itemId}-${wh}`, itemId: a.itemId, warehouseId: wh, type: 'adjustment', quantity: a.delta, date: o.now, notes: a.reason }, ...st0.stockMovements],
+    stockMovements: [{ id: `${STOCK_ADJ_PREFIX.GENERIC}${a.id}-${a.itemId}-${wh}`, itemId: a.itemId, warehouseId: wh, type: 'adjustment', quantity: a.delta, date: o.now, notes: a.reason }, ...st0.stockMovements],
   };
   if (value > 0) {
     const v = fromMinor(value);

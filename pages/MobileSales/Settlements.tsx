@@ -7,6 +7,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
 import { vehicleDayTotals } from '../../services/mobileSales';
 import { round2 } from '../../services/money';
+import { TREASURY_PREFIX } from '../../services/treasuryPrefixes';
 import {
     Calculator, Search, Car, DollarSign,
     CheckCircle, Clock, FileText, Plus, XCircle
@@ -129,7 +130,7 @@ const Settlements: React.FC = () => {
         // expenses paid by the driver out of the day's cash; expected net cash = expectedCash - expenses
         if (st.expenses > 0) {
             const resExp = addTransaction({
-                id: `SET-${st.id}-EXP`,
+                id: `${TREASURY_PREFIX.SETTLEMENT}${st.id}-EXP`,
                 type: 'expense',
                 category: 'general',
                 amount: st.expenses,
@@ -145,7 +146,7 @@ const Settlements: React.FC = () => {
         const diff = round2((st.expectedCash ?? 0) - st.expenses - st.cashCollected);
         if (st.expectedCash !== undefined && diff !== 0) {
             const resDiff = addTransaction({
-                id: `SET-${st.id}-DIFF`,
+                id: `${TREASURY_PREFIX.SETTLEMENT}${st.id}-DIFF`,
                 type: diff > 0 ? 'expense' : 'income',
                 category: 'other',
                 amount: Math.abs(diff),

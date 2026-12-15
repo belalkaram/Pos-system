@@ -8,6 +8,7 @@ import { useLedger } from '../../services/useLedger';
 import { accountBalance } from '../../services/accounting/reports';
 import { ACC } from '../../services/accounting/chart';
 import { fromMinor, toMinor } from '../../services/money';
+import { TREASURY_PREFIX } from '../../services/treasuryPrefixes';
 import { TreasuryTransaction } from '../../types';
 import {
     Banknote, Search, Plus, XCircle, Wallet,
@@ -87,7 +88,7 @@ const CashManagement: React.FC = () => {
         }
 
         const res = addTransaction({
-            id: `CASH-${Date.now()}`,
+            id: `${TREASURY_PREFIX.MANUAL_CASH}${Date.now()}`,
             type: formData.type === 'in' ? 'income' : 'expense',
             category: formData.category,
             paymentMethod: 'cash',
