@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-15 — الجولة 3 والمرحلة H2 (السايد بار الموحد والتبويبات)
+**لماذا:** معالجة ملاحظات الجولة 3 (`R3-1` إلى `R3-5`) وتنفيذ واجهة المداخل والتبويبات `H2` والتحقق منها حياً.
+**ما تغيّر:**
+- **R3-1** (`ed76220`): إضافة `STOCK_ADJ_PREFIX.RETURN` (`ret-`) في `services/treasuryPrefixes.ts` و`services/inventory.ts` والسماح بحركات المرتجعات في `server/bridge/service.ts` حتى مع قفل شاشات المخزون الثلاث، مع اختبار فشل-قبل-الإصلاح في `server/platform/features.test.ts`.
+- **R3-2 & R3-5** (`3df6fd6`): إنشاء `utils/dateFormat.ts` بـ `ar-SA-u-ca-gregory` واختباره في `tests/dateFormat.test.ts`؛ وإبقاء العربية أساسية في `buildTaxInvoiceA4Html` و`buildThermalReceiptHtml` و`ReceiptTemplate` (مع `restaurantNameAr` مطابقاً لـ QR) وإضافة الإنجليزية بجانبها عند اختيار الإنجليزية، مع اختبارات `tests/invoice-print-bilingual.test.ts`.
+- **R3-3 & R3-5** (`1f426d3`): نقل `webOnly` إلى `core/modules/registry.ts`، وربط `/warehouses` و`/reports` للتمييز فقط في `core/modules/hubs.ts`، وإضافة اختبارات `disabledPages` في `tests/feature-hubs.test.ts`، وحذف `DEFAULT_CATEGORY` غير المستخدم من `pages/Accounting/FixedAssets.tsx`.
+- **H2** (`30c1cd8`): كشف `accessContext` في `security/usePermissions.ts`، وإنشاء `components/HubTabs.tsx`، وتحديث `components/Layout.tsx` إلى المداخل بضغطة واحدة مع تبويبات أفقية وبحث `المدخل ← التبويب`، وتحديث معاينة السوبر أدمن وعبارة «يظهر داخل» في `pages/platform/TenantFeaturesPanel.tsx`، وتحديث اختبار التكافؤ في `tests/feature-registry.test.ts` و`tests/platform-tenancy-nav.test.ts`.
+- **R3-4 (توثيق فقط)**: كتابة مقترح إرسال `journalEntries` داخل معاملة `POST /api/bridge/sync` في `docs/reviews/FEATURE_VISIBILITY_REVIEW.md` دون تنفيذ.
+**التحقق (فعلياً):** `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2425 وحدة) · `npx vitest run --maxWorkers=2` (64 ملفاً، 620 ناجح، 1 متخطى) · تجربة حية على `http://localhost:3000` (مالك، كاشير، محاسب، قفل تبويب وقفل التبويب الأول من السوبر أدمن، عربي/إنجليزي، وموبايل `375px`).
+
 ## 2026-12-15 — مراجعة الجولة 3 (توثيق فقط)
 **لماذا:** مراجعة H-6 وG0 وH1 وإصلاحات الجولة 2 قبل بدء H2.
 - `docs/reviews/FEATURE_VISIBILITY_REVIEW.md`: H1 وG0 مقبولتان؛ ملاحظتان قبل H2 (مرتجع البيع مع قفل شاشات المخزون، والعربية على الفاتورة الضريبية).
