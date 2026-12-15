@@ -7,7 +7,7 @@ import type { Promotion } from '../../services/pos/promotions';
 
 export async function posPromotions(p: TenantPrincipal): Promise<Promotion[]> {
   if (!can(p.permissions, 'pos', 'create') && !can(p.permissions, 'promotions', 'view')) throw forbidden();
-  if (!p.tenant.modules.has('promotions')) return [];
+  if (!p.tenant.modules.has('promotions') || p.tenant.features.disabledResources.has('promotions')) return [];
   const { rows } = await p.db.query<Record<string, any>>(`
     SELECT pr.id, pr.name, pr.kind, pr.value, pr.buy_qty, pr.get_qty, pr.starts_on, pr.ends_on, pr.is_active,
            (SELECT coalesce(i.bridge_id, i.id::text) FROM items i WHERE i.id = pr.item_id) AS item_ref,

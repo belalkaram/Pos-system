@@ -446,21 +446,76 @@ export function analyzeFeatureChange(
     }
   }
 
-  // Re-enable suggestions from stored cascade reasons.
+  if (next.disabledPages.has('invoices.purchases') && !base.disabledPages.has('invoices.purchases')) {
+    pushWarning({
+      key: 'page:invoices.purchases',
+      labelAr: 'فواتير المشتريات',
+      severity: 'warning',
+      causeKey: 'page:invoices.purchases',
+      impactAr: 'المخزون يدخل من أذونات الإضافة فقط، ومتوسط تكلفة الأصناف لن يتحدّث',
+      fallbackAr: 'أذونات الصرف والإضافة (inventory.orders)',
+    });
+  }
+
+  if (next.disabledPages.has('manufacturing.bom') && !base.disabledPages.has('manufacturing.bom')) {
+    pushWarning({
+      key: 'page:manufacturing.bom',
+      labelAr: 'مكونات التصنيع والوصفات',
+      severity: 'warning',
+      causeKey: 'page:manufacturing.bom',
+      impactAr: 'الوصفات القديمة تستمر في الخصم عند البيع، لكن لا يمكن تعديلها أو إضافة وصفات جديدة',
+    });
+  }
+
+  if (next.disabledPages.has('mobile-sales.settlements') && !base.disabledPages.has('mobile-sales.settlements')) {
+    pushWarning({
+      key: 'page:mobile-sales.settlements',
+      labelAr: 'تسويات العهدة',
+      severity: 'warning',
+      causeKey: 'page:mobile-sales.settlements',
+      impactAr: 'لن تتوفر شاشة تسوية العهدة مع المناديب',
+    });
+  }
+
+  if (next.disabledPages.has('treasury.cash') && !base.disabledPages.has('treasury.cash')) {
+    pushWarning({
+      key: 'page:treasury.cash',
+      labelAr: 'الخزينة والنقدية',
+      severity: 'warning',
+      causeKey: 'page:treasury.cash',
+      impactAr: 'لا توجد شاشة لتسجيل المصروفات التشغيلية اليدوية في الخزينة',
+      fallbackAr: 'قيد يدوي من المحاسبة إن كانت مفعّلة',
+    });
+  }
+
+  if (next.disabledPages.has('treasury.checks') && !base.disabledPages.has('treasury.checks') && !next.disabledPages.has('suppliers.payments')) {
+    pushWarning({
+      key: 'page:treasury.checks',
+      labelAr: 'الشيكات والأوراق المالية',
+      severity: 'warning',
+      causeKey: 'page:treasury.checks',
+      impactAr: 'الشيكات الصادرة من مدفوعات الموردين لن تُتابع (تحصيل/ارتداد)',
+    });
+  }
+
+  // Re-enable suggestions: BFS over stored cascade:<sourceKey> chains so transitive cascades are also suggested.
   const reasons = tenant.featureReasons ?? {};
-  for (const c of changes) {
-    if (c.enabled === true || c.enabled === null) {
-      const expectedReason = `cascade:${c.key}`;
-      for (const [k, reason] of Object.entries(reasons)) {
-        if (reason === expectedReason && !explicitKeys.has(k)) {
-          reenableSuggestions.push({
-            key: k,
-            labelAr: labelForKey(k),
-            severity: 'info',
-            causeKey: c.key,
-            impactAr: `تم قفل «${labelForKey(k)}» سابقاً بسبب قفل «${labelForKey(c.key)}» — يمكنك إعادة تفعيله الآن`,
-          });
-        }
+  const seenSuggestions = new Set<string>();
+  const suggestQueue = changes.filter((c) => c.enabled === true || c.enabled === null).map((c) => c.key);
+  while (suggestQueue.length > 0) {
+    const srcKey = suggestQueue.shift()!;
+    const expectedReason = `cascade:${srcKey}`;
+    for (const [k, reason] of Object.entries(reasons)) {
+      if (reason === expectedReason && !explicitKeys.has(k) && !seenSuggestions.has(k)) {
+        seenSuggestions.add(k);
+        reenableSuggestions.push({
+          key: k,
+          labelAr: labelForKey(k),
+          severity: 'info',
+          causeKey: srcKey,
+          impactAr: `تم قفل «${labelForKey(k)}» سابقاً بسبب قفل «${labelForKey(srcKey)}» — يمكنك إعادة تفعيله الآن`,
+        });
+        suggestQueue.push(k);
       }
     }
   }

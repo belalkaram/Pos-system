@@ -5,7 +5,7 @@ import {
   ACTIONS, can, compilePermissions, fieldAccess, scopeOf,
   type Action, type FieldAccess, type FieldRule, type Grant, type PermissionSet, type RoleDefinition, type Scope,
 } from '../../core/permissions/engine';
-import { MODULES, getResource, NAV_GROUPS } from '../../core/modules/registry';
+import { MODULES, RESOURCE_MODULE, getResource, NAV_GROUPS } from '../../core/modules/registry';
 import { ENTITIES } from '../../core/forms/entities';
 import { planById, withinLimit, type LimitKey } from '../../core/tenancy/tenancy';
 import { sanitizeText } from '../../core/forms/schema';
@@ -204,14 +204,28 @@ export async function updateRole(p: TenantPrincipal, id: string, input: unknown,
   if (current.superuser) throw new AppError(403, 'ROLE_LOCKED', 'دور المالك لا يُعدَّل');
   const v = parseRoleInput(input, 'update');
   if (v.slug && v.slug !== current.slug) throw invalid({ slug: 'لا يمكن تغيير معرّف الدور' });
-  const next = { grants: v.grants ?? current.grants, fieldRules: v.fieldRules ?? current.fieldRules };
-  const check = canGrantRole(p.permissions, next);
+  const isHiddenResource = (res: string) => {
+    const mod = RESOURCE_MODULE.get(res) ?? '';
+    return !p.tenant.modules.has(mod) || p.tenant.features.disabledResources.has(res);
+  };
+  const hiddenGrants = current.grants.filter((g) => isHiddenResource(g.resource));
+  const hiddenFields = current.fieldRules.filter((f) => isHiddenResource(f.resource));
+
+  const visibleIncomingGrants = v.grants ? v.grants.filter((g) => !isHiddenResource(g.resource)) : undefined;
+  const visibleIncomingFields = v.fieldRules ? v.fieldRules.filter((f) => !isHiddenResource(f.resource)) : undefined;
+
+  const check = canGrantRole(p.permissions, {
+    grants: visibleIncomingGrants ?? current.grants.filter((g) => !isHiddenResource(g.resource)),
+    fieldRules: visibleIncomingFields ?? current.fieldRules.filter((f) => !isHiddenResource(f.resource)),
+  });
   if (!check.ok) throw new AppError(403, 'ESCALATION', check.reason!);
   // you cannot edit a role you hold yourself (prevents self-escalation/lock-out via your own role)
   if (!p.permissions.superuser && p.roles.includes(current.slug)) throw new AppError(403, 'OWN_ROLE', 'لا يمكنك تعديل دور مُسند إليك');
+  const nextGrants = visibleIncomingGrants ? [...visibleIncomingGrants, ...hiddenGrants] : undefined;
+  const nextFields = visibleIncomingFields ? [...visibleIncomingFields, ...hiddenFields] : undefined;
   await p.db.tx(async (q) => {
     await q.query('UPDATE roles SET name_ar = COALESCE($2, name_ar), name_en = COALESCE($3, name_en), updated_at = now() WHERE id = $1', [id, v.nameAr ?? null, v.nameEn ?? null]);
-    await writeRoleChildren(q, id, v.grants, v.fieldRules);
+    await writeRoleChildren(q, id, nextGrants, nextFields);
   });
   await audit(p, 'update', 'roles', id, { nameAr: v.nameAr, grants: v.grants?.length, fieldRules: v.fieldRules?.length }, ip);
   return (await loadRoleDefs(p.db, 'WHERE r.id = $1', [id]))[0];

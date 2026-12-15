@@ -550,7 +550,7 @@ export const CAPABILITIES: readonly CapabilityDef[] = [
   },
   {
     id: 'pos.table_select', pageId: 'pos.cashier', labelAr: 'اختيار الطاولة / الصالة في الكاشير', labelEn: 'Table Selection in POS',
-    dependsOn: [{ target: 'module:tables', kind: 'hard', impactAr: 'اختيار الطاولة في الكاشير يتطلب موديول الطاولات والصالة', fallbackAr: 'الكاشير يعمل بنمط التيك أواي' }],
+    dependsOn: [{ target: 'page:tables.hall', kind: 'hard', impactAr: 'اختيار الطاولة في الكاشير يتطلب صفحة الطاولات والصالة', fallbackAr: 'الكاشير يعمل بنمط التيك أواي' }],
   },
   {
     id: 'purchases.credit', pageId: 'invoices.purchases', labelAr: 'الشراء الآجل في المشتريات', labelEn: 'Credit Purchase',

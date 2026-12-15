@@ -49,7 +49,10 @@ export async function loadTenantState(hub: Db, vertical: Vertical, tenantId: str
   const t = await hub.query<TenantRow>('SELECT * FROM tenants WHERE id = $1 AND deleted_at IS NULL', [tenantId]);
   const row = t.rows[0];
   if (!row) return null;
-  const mods = await hub.query<{ module_id: string; enabled: boolean }>('SELECT module_id, enabled FROM tenant_modules WHERE tenant_id = $1', [tenantId]);
+  const mods = await hub.query<{ module_id: string; enabled: boolean; reason: string | null }>(
+    'SELECT module_id, enabled, reason FROM tenant_modules WHERE tenant_id = $1',
+    [tenantId],
+  );
   const feats = await hub.query<{ feature_key: string; enabled: boolean; reason: string | null }>(
     'SELECT feature_key, enabled, reason FROM tenant_features WHERE tenant_id = $1',
     [tenantId],
@@ -57,6 +60,9 @@ export async function loadTenantState(hub: Db, vertical: Vertical, tenantId: str
   const featureOverridesMap: Record<string, boolean> = {};
   const featureReasonsMap: Record<string, string> = {};
   const featureOverridesMeta: Record<string, { enabled: boolean; reason: string | null }> = {};
+  for (const m of mods.rows) {
+    if (m.reason) featureReasonsMap[`module:${m.module_id}`] = m.reason;
+  }
   for (const f of feats.rows) {
     featureOverridesMap[f.feature_key] = f.enabled;
     if (f.reason) featureReasonsMap[f.feature_key] = f.reason;
@@ -299,14 +305,14 @@ export async function setTenantFeatures(
       Object.fromEntries(analysis.cascades.map((c) => [c.key, c.impactAr])));
   }
 
-  const upsertModule = async (q: Queryable, moduleId: string, enabled: boolean | null) => {
+  const upsertModule = async (q: Queryable, moduleId: string, enabled: boolean | null, reason: string) => {
     if (enabled === null) {
       await q.query('DELETE FROM tenant_modules WHERE tenant_id = $1 AND module_id = $2', [tenantId, moduleId]);
     } else {
       await q.query(
-        `INSERT INTO tenant_modules (tenant_id, module_id, enabled, updated_by) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-        [tenantId, moduleId, enabled, adminId],
+        `INSERT INTO tenant_modules (tenant_id, module_id, enabled, reason, updated_by) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = EXCLUDED.enabled, reason = EXCLUDED.reason, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+        [tenantId, moduleId, enabled, reason, adminId],
       );
     }
   };
@@ -326,7 +332,7 @@ export async function setTenantFeatures(
   await hub.tx(async (q) => {
     for (const c of changes) {
       if (c.key.startsWith('module:')) {
-        await upsertModule(q, c.key.slice(7), c.enabled);
+        await upsertModule(q, c.key.slice(7), c.enabled, 'manual');
       } else {
         await upsertFeature(q, c.key, c.enabled, 'manual');
       }
@@ -337,7 +343,7 @@ export async function setTenantFeatures(
         (cas.key.startsWith('page:') && !analysis.next.disabledPages.has(cas.key.slice(5))) ||
         (cas.key.startsWith('cap:') && analysis.next.capabilities.has(cas.key.slice(4)));
       if (cas.key.startsWith('module:')) {
-        await upsertModule(q, cas.key.slice(7), isActiveInNext);
+        await upsertModule(q, cas.key.slice(7), isActiveInNext ? null : false, `cascade:${cas.causeKey}`);
       } else {
         await upsertFeature(q, cas.key, isActiveInNext ? null : false, `cascade:${cas.causeKey}`);
       }
@@ -345,7 +351,6 @@ export async function setTenantFeatures(
   });
 
   await audit(topo, hub, adminId, auditAction, tenantId, { changes, cascades: analysis.cascades }, ip);
-  await topo.evictTenant(tenantId, v);
   const updated = await loadTenantState(hub, v, tenantId);
   return updated ? publicTenant(updated, v) : null;
 }

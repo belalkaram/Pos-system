@@ -321,4 +321,65 @@ describe('tenant feature visibility on pglite (F4)', () => {
     expect(modNoAccept.status).toBe(409);
     expect(modNoAccept.body.error.code).toBe('CASCADE_NOT_ACCEPTED');
   });
+
+  it('R1-7, R1-8, R1-9: module cascade re-enable suggestion, role grant preservation, and promotions.list hiding', async () => {
+    // R1-7: lock basic-data.agents -> sales-team disabled with cascade reason -> preview re-enable suggests module:sales-team
+    const lockAgents = await root.request('PUT', `/api/platform/tenants/${tenantA}/features`, {
+      changes: [{ key: 'page:basic-data.agents', enabled: false }],
+      acceptCascades: true,
+    });
+    expect(lockAgents.status).toBe(200);
+    expect(lockAgents.body.data.modules).not.toContain('sales-team');
+
+    const prevReenable = await root.request('POST', `/api/platform/tenants/${tenantA}/features/preview`, {
+      changes: [{ key: 'page:basic-data.agents', enabled: null }],
+    });
+    expect(prevReenable.status).toBe(200);
+    expect(prevReenable.body.data.reenableSuggestions.map((s: any) => s.key)).toContain('module:sales-team');
+
+    // R1-8: create a role with suppliers + items grants, disable suppliers, update the role without suppliers, then re-enable suppliers -> suppliers grant is preserved!
+    const createdRole = await ownerB.request('POST', '/api/admin/roles', {
+      slug: 'buyer_r18', nameAr: 'مشتري', nameEn: 'Buyer',
+      grants: [
+        { resource: 'suppliers', action: 'view', scope: 'all' },
+        { resource: 'items', action: 'view', scope: 'all' },
+      ],
+      fieldRules: [],
+    });
+    expect(createdRole.status).toBe(201);
+    const roleId = createdRole.body.data.id;
+
+    await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [{ key: 'page:basic-data.suppliers', enabled: false }],
+      acceptCascades: true,
+    });
+    // Store owner edits the role while suppliers is hidden from catalog
+    const updRole = await ownerB.request('PUT', `/api/admin/roles/${roleId}`, {
+      nameAr: 'مشتري معدل',
+      grants: [{ resource: 'items', action: 'view', scope: 'all' }],
+    });
+    expect(updRole.status).toBe(200);
+
+    // Re-enable suppliers and verify the hidden grant survived
+    await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [{ key: 'page:basic-data.suppliers', enabled: null }, { key: 'module:suppliers', enabled: null }],
+      acceptCascades: true,
+    });
+    const rolesAfter = await ownerB.request('GET', '/api/admin/roles');
+    const roleAfter = rolesAfter.body.data.find((r: any) => r.id === roleId);
+    expect(roleAfter.grants.some((g: any) => g.resource === 'suppliers' && g.action === 'view')).toBe(true);
+
+    // R1-9: promotions.list disabled -> GET /api/pos/promotions returns []
+    const promo = await ownerB.request('POST', '/api/data/promotions', {
+      name: 'عرض 10%', kind: 'percent', value: 10, isActive: true,
+    });
+    expect(promo.status).toBe(201);
+    expect((await ownerB.request('GET', '/api/pos/promotions')).body.data.length).toBe(1);
+
+    await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [{ key: 'page:promotions.list', enabled: false }],
+      acceptCascades: true,
+    });
+    expect((await ownerB.request('GET', '/api/pos/promotions')).body.data).toEqual([]);
+  });
 });

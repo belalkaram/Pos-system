@@ -5,7 +5,7 @@ import {
   effectiveModules,
   type TenantConfig,
 } from '../core/tenancy/tenancy';
-import { ALL_PAGES } from '../core/modules/registry';
+import { ALL_PAGES, VERTICAL_IDS } from '../core/modules/registry';
 import { buildNavigation, canAccessPath, hasCapability } from '../core/modules/navigation';
 import { compilePermissions } from '../core/permissions/engine';
 import { ROLE_TEMPLATES } from '../core/roles/templates';
@@ -151,5 +151,73 @@ describe('effectiveFeatures & analyzeFeatureChange (F3)', () => {
     expect(paths).not.toContain('/hr/employees');
     expect(paths).not.toContain('/hr/payroll'); // cascaded from hr.employees
     expect(nav.some((g) => g.id === 'hr')).toBe(false); // empty group dropped
+  });
+
+  it('R1-7: transitive reenableSuggestions restore exact original features across all 3 verticals', () => {
+    for (const vertical of VERTICAL_IDS) {
+      const baseCfg = tenant({ vertical, planId: 'enterprise' });
+      const baseEff = effectiveFeatures(baseCfg);
+      for (const pg of ALL_PAGES) {
+        if (pg.aliasOf || pg.lock === 'locked' || pg.moduleId === 'platform') continue;
+        if (baseEff.disabledPages.has(pg.id)) continue;
+
+        const off = analyzeFeatureChange(baseCfg, [{ key: `page:${pg.id}`, enabled: false }]);
+        if (!off.ok) continue;
+
+        const nextModEnable = new Set(baseCfg.moduleOverrides?.enable ?? []);
+        const nextModDisable = new Set(baseCfg.moduleOverrides?.disable ?? []);
+        const nextFeatOverrides: Record<string, boolean> = { ...(baseCfg.featureOverrides ?? {}) };
+        const nextReasons: Record<string, string> = { ...(baseCfg.featureReasons ?? {}) };
+
+        nextFeatOverrides[`page:${pg.id}`] = false;
+        nextReasons[`page:${pg.id}`] = 'manual';
+        for (const c of off.cascades) {
+          if (c.key.startsWith('module:')) {
+            nextModDisable.add(c.key.slice(7));
+          } else {
+            nextFeatOverrides[c.key] = false;
+          }
+          nextReasons[c.key] = `cascade:${c.causeKey}`;
+        }
+
+        const disabledCfg: TenantConfig = {
+          ...baseCfg,
+          moduleOverrides: { enable: [...nextModEnable], disable: [...nextModDisable] },
+          featureOverrides: nextFeatOverrides,
+          featureReasons: nextReasons,
+        };
+
+        const previewBack = analyzeFeatureChange(disabledCfg, [{ key: `page:${pg.id}`, enabled: null }]);
+        const restoreChanges = [
+          { key: `page:${pg.id}`, enabled: null },
+          ...previewBack.reenableSuggestions.map((s) => ({ key: s.key, enabled: null as boolean | null })),
+        ];
+        const restored = analyzeFeatureChange(disabledCfg, restoreChanges);
+        expect(restored.next.modules, `${vertical} ${pg.id} modules`).toEqual(baseEff.modules);
+        expect(restored.next.disabledPages, `${vertical} ${pg.id} pages`).toEqual(baseEff.disabledPages);
+        expect(restored.next.capabilities, `${vertical} ${pg.id} caps`).toEqual(baseEff.capabilities);
+      }
+    }
+  });
+
+  it('R1-9 & R1-10: disabling tables.hall cascades to pos.table_select, and §5 warnings fire for purchases/bom/settlements/cash/checks', () => {
+    const rest = tenant({ vertical: 'restaurant' });
+    const t = analyzeFeatureChange(rest, [{ key: 'page:tables.hall', enabled: false }]);
+    expect(t.cascades.map((c) => c.key)).toContain('cap:pos.table_select');
+
+    const wPurchases = analyzeFeatureChange(tenant(), [{ key: 'page:invoices.purchases', enabled: false }]);
+    expect(wPurchases.warnings.some((w) => w.key === 'page:invoices.purchases')).toBe(true);
+
+    const wBom = analyzeFeatureChange(rest, [{ key: 'page:manufacturing.bom', enabled: false }]);
+    expect(wBom.warnings.some((w) => w.key === 'page:manufacturing.bom')).toBe(true);
+
+    const wSettle = analyzeFeatureChange(tenant(), [{ key: 'page:mobile-sales.settlements', enabled: false }]);
+    expect(wSettle.warnings.some((w) => w.key === 'page:mobile-sales.settlements')).toBe(true);
+
+    const wCash = analyzeFeatureChange(tenant(), [{ key: 'page:treasury.cash', enabled: false }]);
+    expect(wCash.warnings.some((w) => w.key === 'page:treasury.cash')).toBe(true);
+
+    const wChecks = analyzeFeatureChange(tenant(), [{ key: 'page:treasury.checks', enabled: false }]);
+    expect(wChecks.warnings.some((w) => w.key === 'page:treasury.checks')).toBe(true);
   });
 });

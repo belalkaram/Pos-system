@@ -163,6 +163,10 @@ CREATE TABLE tenant_features (
 );
 `,
   },
+  {
+    id: '0003_tenant_modules_reason',
+    sql: `ALTER TABLE tenant_modules ADD COLUMN reason TEXT;`,
+  },
 ];
 
 export const TENANT_MIGRATIONS: readonly Migration[] = [
