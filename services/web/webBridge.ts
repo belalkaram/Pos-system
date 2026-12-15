@@ -198,13 +198,16 @@ export function createWebBridge(): WebBridge {
     window.addEventListener('online', onlineListener);
   };
 
-  const resetData = () => {
-    snaps = {}; values = {}; kvCache = {}; writable = new Set(); rev = 0;
-    pendingRetryData = null;
-    pendingKvOps.clear();
-    if (onlineListener && typeof window !== 'undefined') {
-      window.removeEventListener('online', onlineListener);
-      onlineListener = null;
+  const resetData = (preservePending = false) => {
+    snaps = {}; values = {}; writable = new Set(); rev = 0;
+    if (!preservePending) {
+      kvCache = {};
+      pendingRetryData = null;
+      pendingKvOps.clear();
+      if (onlineListener && typeof window !== 'undefined') {
+        window.removeEventListener('online', onlineListener);
+        onlineListener = null;
+      }
     }
   };
   /** Drop everything of the previous session: kv mirroring first, so clearing storage stays local. */
@@ -258,9 +261,9 @@ export function createWebBridge(): WebBridge {
     return m ? { ok: true, session: sessionFromMe(m) } : { ok: false, code: 'NETWORK', reason: NETWORK_ERROR };
   }
 
-  async function readState() {
+  async function readState(opts?: { preservePending?: boolean }) {
     const s = await api<{ rev: number; collections: Record<string, { id: string; seq: number; data: any }[]>; values: Record<string, unknown>; access: { read: string[]; write: string[] } }>('GET', '/api/bridge/state');
-    resetData();
+    resetData(opts?.preservePending);
     rev = s.rev;
     writable = new Set(s.access.write);
     const out: Record<string, unknown> = {};
@@ -361,12 +364,63 @@ export function createWebBridge(): WebBridge {
     return run;
   }
 
+  const applyRemoteKv = (entries: Record<string, string>, opts?: { skipPending?: boolean }) => {
+    const updatedKv: Record<string, string> = {};
+    let ledgerChanged = false;
+    for (const [k, remoteVal] of Object.entries(entries)) {
+      if (typeof remoteVal !== 'string') continue;
+      if (opts?.skipPending && pendingKvOps.has(k)) continue;
+      const localVal = getLocalKv(k);
+      let nextVal: string | null = null;
+      if (k === 'journal_entries' || k === 'deleted_invoices') {
+        const merged = mergeKvArrayById(localVal, remoteVal);
+        if (merged !== null && merged !== localVal) nextVal = merged;
+      } else if (k === 'invoice_counters') {
+        const merged = mergeKvCounters(localVal, remoteVal);
+        if (merged !== null && merged !== localVal) nextVal = merged;
+      } else if (remoteVal !== localVal) {
+        nextVal = remoteVal;
+      }
+      if (nextVal !== null) {
+        setLocalKvOnly(k, nextVal);
+        kvCache[k] = nextVal;
+        updatedKv[k] = nextVal;
+        if (k === 'journal_entries' || k === 'chart_of_accounts' || k === 'accounting_lock') {
+          ledgerChanged = true;
+        }
+      } else if (localVal !== null) {
+        kvCache[k] = localVal;
+      }
+    }
+    if (ledgerChanged && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('ledger-updated'));
+    }
+    return updatedKv;
+  };
+
   /** Changes made on other devices since the last poll; records we already hold are filtered out. */
   async function pollChanges() {
     await syncing; // never read changes in the middle of a write
     const c = await api<{ rev: number; collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string>; featuresVersion?: string }>('GET', `/api/bridge/changes?since=${rev}`);
     if (c.featuresVersion) {
       if (lastFeaturesVersion && c.featuresVersion !== lastFeaturesVersion) {
+        await syncing;
+        const fresh = await readState({ preservePending: true });
+        if (typeof window !== 'undefined' && typeof StorageEvent !== 'undefined') {
+          for (const col of Object.keys(BRIDGE_COLLECTIONS)) {
+            const serverRows = Array.isArray(fresh[col]) ? fresh[col] : [];
+            window.dispatchEvent(new StorageEvent('storage', { key: col, newValue: JSON.stringify(serverRows) }));
+          }
+          for (const k of VALUE_KEYS) {
+            if (k in fresh && fresh[k] !== undefined) {
+              window.dispatchEvent(new StorageEvent('storage', { key: k, newValue: JSON.stringify(fresh[k]) }));
+            }
+          }
+        }
+        const kvRes = await api<{ data: Record<string, string> }>('GET', '/api/bridge/kv');
+        if (kvRes?.data && typeof kvRes.data === 'object') {
+          applyRemoteKv(kvRes.data, { skipPending: true });
+        }
         const freshMe = await me();
         if (freshMe && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('auth-session-updated', { detail: sessionFromMe(freshMe) }));
@@ -388,34 +442,8 @@ export function createWebBridge(): WebBridge {
       if (values[k] !== json) { values[k] = json; out.values[k] = v; }
     }
     if (c.kv && typeof c.kv === 'object' && Object.keys(c.kv).length > 0) {
-      const updatedKv: Record<string, string> = {};
-      let ledgerChanged = false;
-      for (const [k, remoteVal] of Object.entries(c.kv)) {
-        if (typeof remoteVal !== 'string') continue;
-        const localVal = getLocalKv(k);
-        let nextVal: string | null = null;
-        if (k === 'journal_entries' || k === 'deleted_invoices') {
-          const merged = mergeKvArrayById(localVal, remoteVal);
-          if (merged !== null && merged !== localVal) nextVal = merged;
-        } else if (k === 'invoice_counters') {
-          const merged = mergeKvCounters(localVal, remoteVal);
-          if (merged !== null && merged !== localVal) nextVal = merged;
-        } else if (remoteVal !== localVal) {
-          nextVal = remoteVal;
-        }
-        if (nextVal !== null) {
-          setLocalKvOnly(k, nextVal);
-          kvCache[k] = nextVal;
-          updatedKv[k] = nextVal;
-          if (k === 'journal_entries' || k === 'chart_of_accounts' || k === 'accounting_lock') {
-            ledgerChanged = true;
-          }
-        }
-      }
+      const updatedKv = applyRemoteKv(c.kv);
       if (Object.keys(updatedKv).length) out.kv = updatedKv;
-      if (ledgerChanged && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('ledger-updated'));
-      }
     }
     return out;
   }
