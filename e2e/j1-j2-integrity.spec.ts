@@ -118,7 +118,7 @@ async function fetchServerSnapshot(page: Page) {
     const activeShift = state.values?.activeShift ?? null;
     let journalEntries: any[] = [];
     try {
-      journalEntries = JSON.parse(kv.journal_entries || '[]');
+      journalEntries = JSON.parse((kv.data ?? kv).journal_entries || '[]');
     } catch {
       journalEntries = [];
     }
@@ -185,11 +185,22 @@ test.describe('J1 + J2 + Round 5 E2E Integrity (Edge + Postgres)', () => {
       const totalNewAmount = newConcurrentOrders.reduce((s: number, o: any) => s + Number(o.total || 0), 0);
       const shiftTotalBefore = Number(before.activeShift?.totalSales || 0);
       const shiftTotalAfter = Number(afterConcurrent.activeShift?.totalSales || 0);
+      const sumStock = (inv: any[]) =>
+        inv.reduce(
+          (acc, item) =>
+            acc + Object.values(item.warehouseQuantities || {}).reduce((s: number, q: any) => s + Number(q || 0), 0),
+          0,
+        );
+      const stockTotalBefore = sumStock(before.inventory);
+      const stockTotalAfter = sumStock(afterConcurrent.inventory);
       console.log('[E2E METRICS] Concurrent 10 sales:', {
         shiftTotalBefore,
         shiftTotalAfter,
         expectedShiftDelta: totalNewAmount,
         actualShiftDelta: Number((shiftTotalAfter - shiftTotalBefore).toFixed(2)),
+        stockTotalBefore,
+        stockTotalAfter,
+        actualStockDelta: Number((stockTotalAfter - stockTotalBefore).toFixed(4)),
       });
 
       // 2. 20 offline sales on Device B + reload offline + close context & reopen + reconnect
@@ -201,11 +212,19 @@ test.describe('J1 + J2 + Round 5 E2E Integrity (Edge + Postgres)', () => {
         offlineSales.push(await completeCashSale(pageB));
       }
 
-      // Reload page while offline (browser serves cached Vite assets or page state; API remains disconnected)
+      // Reload page while offline (API remains disconnected via route abort; verify outbox & counters survive reload)
       await ctxB.setOffline(false);
-      // Keep API blocked during reload so reload happens without any server communication
       await pageB.reload({ waitUntil: 'domcontentloaded' });
-      await pageB.locator('.pos-tile').first().waitFor({ state: 'visible', timeout: 20_000 });
+      await pageB.waitForTimeout(1000);
+      const outboxAfterReload = await pageB.evaluate(() => {
+        const raw = localStorage.getItem('pos_pending_outbox');
+        return raw ? JSON.parse(raw) : {};
+      });
+      const pendingBatchesCount = Object.values(outboxAfterReload).reduce(
+        (acc: number, arr: any) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0,
+      );
+      expect(pendingBatchesCount).toBeGreaterThanOrEqual(20);
       await ctxB.setOffline(true);
 
       // Save storageState, close ctxB, reopen ctxB2 with same storageState
