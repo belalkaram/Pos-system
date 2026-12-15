@@ -8,6 +8,20 @@ import { AppSettings, Order, Shift } from '../types';
 import { escapeHtml as esc } from '../security/escapeHtml';
 import { presentDocument } from './documentViewer';
 import { lineTotal } from '../services/totals';
+import { formatDate, formatTime, formatDateTime } from './dateFormat';
+
+function bi(arText: string, enText: string, bilingual: boolean): string {
+  return bilingual ? `${arText} / ${enText}` : arText;
+}
+
+function formatBilingualName(arName: string | undefined, enName: string | undefined, bilingual: boolean): string {
+  const arVal = (arName || '').trim();
+  const enVal = (enName || '').trim();
+  if (bilingual && enVal && enVal !== arVal) {
+    return arVal ? `${arVal} / ${enVal}` : enVal;
+  }
+  return arVal || enVal;
+}
 
 function renderQrSvg(qrValue: string, size: number): string {
   if (!qrValue || !qrValue.trim()) return '';
@@ -489,7 +503,7 @@ export function printDocument(options: PrintOptions) {
   const { title, subtitle, settings, content, showSignature = false, footerNote, language = 'ar' } = options;
   const ar = language !== 'en';
   const dir = ar ? 'rtl' : 'ltr';
-  const locale = ar ? 'ar-SA' : 'en-US';
+  const now = new Date();
   const dirCss = `body { direction: ${dir}; text-align: ${ar ? 'right' : 'left'}; } .print-table th { text-align: ${ar ? 'right' : 'left'}; }`;
 
   const html = `
@@ -512,7 +526,7 @@ export function printDocument(options: PrintOptions) {
         
         <div class="print-info">
           <span><strong>${esc(title)}</strong>${subtitle ? ` - ${esc(subtitle)}` : ''}</span>
-          <span>${ar ? 'تاريخ الطباعة:' : 'Printed:'} ${new Date().toLocaleDateString(locale)} ${new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
+          <span>${ar ? 'تاريخ الطباعة:' : 'Printed:'} ${formatDate(now, language)} ${formatTime(now, language, { hour: '2-digit', minute: '2-digit' })}</span>
         </div>
         
         ${content}
@@ -728,30 +742,44 @@ export function printTable(options: {
 
 // ===================== طباعة الفاتورة الضريبية =====================
 
-// طباعة فاتورة ضريبية A4
-export function printTaxInvoiceA4(options: {
+export interface TaxInvoiceA4Options {
   order: Order;
   settings: AppSettings;
   currency: string;
   language: string;
   qrValue: string;
   customer?: { name?: string; vatNumber?: string; address?: string };
-}) {
+}
+
+export function buildTaxInvoiceA4Html(options: TaxInvoiceA4Options): string {
   const { order, settings, currency, language = 'ar', qrValue, customer } = options;
-  const ar = language !== 'en';
-  const dir = ar ? 'rtl' : 'ltr';
+  const bilingual = language === 'en';
   const invoiceNo = (order as any).invoiceNumber || order.id;
   const isTaxInvoice = Boolean(customer?.vatNumber?.trim());
-  const invoiceTitle = isTaxInvoice ? (ar ? 'فاتورة ضريبية' : 'Tax Invoice') : (ar ? 'فاتورة ضريبية مبسطة' : 'Simplified Tax Invoice');
-  const locale = ar ? 'ar-SA' : 'en-US';
+  const invoiceTitle = isTaxInvoice
+    ? bi('فاتورة ضريبية', 'Tax Invoice', bilingual)
+    : bi('فاتورة ضريبية مبسطة', 'Simplified Tax Invoice', bilingual);
   const created = new Date(order.createdAt);
   const qrSvg = renderQrSvg(qrValue, 110);
-  const footerText = settings.receiptFooter || (ar ? settings.restaurantNameAr : (settings.restaurantNameEn || settings.restaurantNameAr));
-  const dirCss = `body { direction: ${dir}; text-align: ${ar ? 'right' : 'left'}; } .invoice-table th { text-align: ${ar ? 'right' : 'left'}; } ${!ar ? '.invoice-totals { margin-right: 0; margin-left: auto; }' : ''}`;
+  const showEnSeller =
+    bilingual &&
+    Boolean(settings.restaurantNameEn?.trim()) &&
+    settings.restaurantNameEn.trim() !== settings.restaurantNameAr.trim();
+  const footerText =
+    settings.receiptFooter ||
+    formatBilingualName(settings.restaurantNameAr, settings.restaurantNameEn, bilingual);
+  const dirCss = `body { direction: rtl; text-align: right; } .invoice-table th { text-align: right; }`;
+  const orderTypeAr =
+    order.type === 'dine-in' ? 'داخل المطعم' : order.type === 'takeaway' ? 'تيك أواي' : 'توصيل';
+  const orderTypeEn =
+    order.type === 'dine-in' ? 'Dine-in' : order.type === 'takeaway' ? 'Takeaway' : 'Delivery';
+  const paymentText = bilingual
+    ? `${paymentMethodLabel(order, true)} / ${paymentMethodLabel(order, false)}`
+    : paymentMethodLabel(order, true);
 
-  const html = `
+  return `
     <!DOCTYPE html>
-    <html lang="${ar ? 'ar' : 'en'}" dir="${dir}">
+    <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
       <title>${esc(invoiceTitle)} #${esc(invoiceNo)}</title>
@@ -760,35 +788,36 @@ export function printTaxInvoiceA4(options: {
     <body>
       <div class="invoice-header">
         <div class="invoice-logo">
-          <h1>${ar ? `${esc(settings.restaurantNameAr)}` : `${esc(settings.restaurantNameEn || settings.restaurantNameAr)}`}</h1>
+          <h1>${esc(settings.restaurantNameAr)}</h1>
+          ${showEnSeller ? `<p style="font-weight: bold;">${esc(settings.restaurantNameEn)}</p>` : ''}
           <p>${esc(settings.branchNameAr)}</p>
-          <p>${ar ? 'الرقم الضريبي:' : 'VAT ID:'} ${esc(settings.taxId)}</p>
+          <p>${bi('الرقم الضريبي', 'VAT ID', bilingual)}: ${esc(settings.taxId)}</p>
           <p>${esc(settings.addressAr)}</p>
-          <p>${ar ? 'هاتف:' : 'Phone:'} ${esc(settings.phone)}</p>
+          <p>${bi('هاتف', 'Phone', bilingual)}: ${esc(settings.phone)}</p>
         </div>
         <div class="invoice-title">${esc(invoiceTitle)}</div>
       </div>
       
       <div class="invoice-info">
         <div class="invoice-info-group">
-          <h4>${ar ? 'معلومات الفاتورة' : 'Invoice Details'}</h4>
-          <p>${ar ? 'رقم الفاتورة:' : 'Invoice #:'} #${esc(invoiceNo)}</p>
-          ${invoiceNo !== order.id ? `<p>${ar ? 'رقم الطلب:' : 'Order #:'} #${esc(order.id)}</p>` : ''}
-          <p>${ar ? 'التاريخ:' : 'Date:'} ${created.toLocaleDateString(locale)}</p>
-          <p>${ar ? 'الوقت:' : 'Time:'} ${created.toLocaleTimeString(locale)}</p>
+          <h4>${bi('معلومات الفاتورة', 'Invoice Details', bilingual)}</h4>
+          <p>${bi('رقم الفاتورة', 'Invoice #', bilingual)}: #${esc(invoiceNo)}</p>
+          ${invoiceNo !== order.id ? `<p>${bi('رقم الطلب', 'Order #', bilingual)}: #${esc(order.id)}</p>` : ''}
+          <p>${bi('التاريخ', 'Date', bilingual)}: ${formatDate(created, 'ar')}</p>
+          <p>${bi('الوقت', 'Time', bilingual)}: ${formatTime(created, 'ar')}</p>
         </div>
         <div class="invoice-info-group">
-          <h4>${ar ? 'معلومات إضافية' : 'Additional Info'}</h4>
-          <p>${ar ? 'نوع الخدمة:' : 'Order Type:'} ${order.type === 'dine-in' ? (ar ? 'داخل المطعم' : 'Dine-in') : order.type === 'takeaway' ? (ar ? 'تيك أواي' : 'Takeaway') : (ar ? 'توصيل' : 'Delivery')}</p>
-          <p>${ar ? 'طريقة الدفع:' : 'Payment:'} ${paymentMethodLabel(order, ar)}</p>
-          <p>${ar ? 'الموظف:' : 'Cashier:'} ${esc(order.performedBy?.name || (ar ? 'غير محدد' : 'Unspecified'))}</p>
+          <h4>${bi('معلومات إضافية', 'Additional Info', bilingual)}</h4>
+          <p>${bi('نوع الخدمة', 'Order Type', bilingual)}: ${bi(orderTypeAr, orderTypeEn, bilingual)}</p>
+          <p>${bi('طريقة الدفع', 'Payment', bilingual)}: ${paymentText}</p>
+          <p>${bi('الموظف', 'Cashier', bilingual)}: ${esc(order.performedBy?.name || bi('غير محدد', 'Unspecified', bilingual))}</p>
         </div>
         ${(isTaxInvoice || customer?.name) ? `
           <div class="invoice-info-group" style="grid-column: 1 / -1; border-top: 1px solid #e5e5e5; padding-top: 10px;">
-            <h4>${ar ? 'بيانات المشتري' : 'Buyer Details'}</h4>
-            ${customer?.name ? `<p>${ar ? 'الاسم:' : 'Name:'} ${esc(customer.name)}</p>` : ''}
-            ${customer?.vatNumber ? `<p>${ar ? 'الرقم الضريبي للمشتري:' : 'Buyer VAT ID:'} ${esc(customer.vatNumber)}</p>` : ''}
-            ${customer?.address ? `<p>${ar ? 'العنوان:' : 'Address:'} ${esc(customer.address)}</p>` : ''}
+            <h4>${bi('بيانات المشتري', 'Buyer Details', bilingual)}</h4>
+            ${customer?.name ? `<p>${bi('الاسم', 'Name', bilingual)}: ${esc(customer.name)}</p>` : ''}
+            ${customer?.vatNumber ? `<p>${bi('الرقم الضريبي للمشتري', 'Buyer VAT ID', bilingual)}: ${esc(customer.vatNumber)}</p>` : ''}
+            ${customer?.address ? `<p>${bi('العنوان', 'Address', bilingual)}: ${esc(customer.address)}</p>` : ''}
           </div>
         ` : ''}
       </div>
@@ -797,17 +826,17 @@ export function printTaxInvoiceA4(options: {
         <thead>
           <tr>
             <th>#</th>
-            <th>${ar ? 'الصنف' : 'Item'}</th>
-            <th>${ar ? 'الكمية' : 'Qty'}</th>
-            <th>${ar ? 'السعر' : 'Price'}</th>
-            <th>${ar ? 'الإجمالي' : 'Total'}</th>
+            <th>${bi('الصنف', 'Item', bilingual)}</th>
+            <th>${bi('الكمية', 'Qty', bilingual)}</th>
+            <th>${bi('السعر', 'Price', bilingual)}</th>
+            <th>${bi('الإجمالي', 'Total', bilingual)}</th>
           </tr>
         </thead>
         <tbody>
           ${order.items.map((item: any, i: number) => `
             <tr>
               <td>${i + 1}</td>
-              <td>${esc(ar ? item.nameAr : (item.nameEn || item.nameAr))}${item.selectedVariant ? ` (${esc(ar ? item.selectedVariant.nameAr : (item.selectedVariant.nameEn || item.selectedVariant.nameAr))})` : ''}</td>
+              <td>${esc(formatBilingualName(item.nameAr, item.nameEn, bilingual))}${item.selectedVariant ? ` (${esc(formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual))})` : ''}</td>
               <td>${item.quantity}</td>
               <td>${item.totalItemPrice.toFixed(2)}</td>
               <td>${lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</td>
@@ -818,98 +847,123 @@ export function printTaxInvoiceA4(options: {
       
       <div class="invoice-totals">
         <div class="invoice-total-row">
-          <span>${ar ? 'المجموع الفرعي:' : 'Subtotal:'}</span>
+          <span>${bi('المجموع الفرعي', 'Subtotal', bilingual)}:</span>
           <span>${order.subtotal.toFixed(2)} ${esc(currency)}</span>
         </div>
         ${order.serviceCharge > 0 ? `
           <div class="invoice-total-row">
-            <span>${ar ? 'رسوم الخدمة:' : 'Service Charge:'}</span>
+            <span>${bi('رسوم الخدمة', 'Service Charge', bilingual)}:</span>
             <span>${order.serviceCharge.toFixed(2)} ${esc(currency)}</span>
           </div>
         ` : ''}
         <div class="invoice-total-row">
-          <span>${ar ? 'ضريبة القيمة المضافة' : 'VAT'} (${Number((settings.taxRate * 100).toFixed(2))}%):</span>
+          <span>${bi('ضريبة القيمة المضافة', 'VAT', bilingual)} (${Number((settings.taxRate * 100).toFixed(2))}%):</span>
           <span>${order.tax.toFixed(2)} ${esc(currency)}</span>
         </div>
         ${order.discount > 0 ? `
           <div class="invoice-total-row">
-            <span>${ar ? 'الخصم:' : 'Discount:'}</span>
+            <span>${bi('الخصم', 'Discount', bilingual)}:</span>
             <span>-${order.discount.toFixed(2)} ${esc(currency)}</span>
           </div>
         ` : ''}
         <div class="invoice-total-row invoice-grand-total">
-          <span>${ar ? 'الإجمالي النهائي:' : 'Grand Total:'}</span>
+          <span>${bi('الإجمالي النهائي', 'Grand Total', bilingual)}:</span>
           <span>${order.total.toFixed(2)} ${esc(currency)}</span>
         </div>
       </div>
       
       <div class="invoice-footer">
         ${qrSvg ? `<div class="invoice-qr">${qrSvg}</div>` : ''}
-        <div class="invoice-thanks">${ar ? 'شكراً لزيارتكم ✨' : 'Thank you for visiting ✨'}</div>
+        <div class="invoice-thanks">${bi('شكراً لزيارتكم ✨', 'Thank you for visiting ✨', bilingual)}</div>
         <div class="invoice-powered">${esc(footerText)} © ${new Date().getFullYear()}</div>
       </div>
       
     </body>
     </html>
   `;
+}
 
+// طباعة فاتورة ضريبية A4
+export function printTaxInvoiceA4(options: TaxInvoiceA4Options) {
+  const bilingual = (options.language || 'ar') === 'en';
+  const invoiceNo = (options.order as any).invoiceNumber || options.order.id;
+  const isTaxInvoice = Boolean(options.customer?.vatNumber?.trim());
+  const invoiceTitle = isTaxInvoice
+    ? bi('فاتورة ضريبية', 'Tax Invoice', bilingual)
+    : bi('فاتورة ضريبية مبسطة', 'Simplified Tax Invoice', bilingual);
+  const html = buildTaxInvoiceA4Html(options);
   presentDocument(html, `${invoiceTitle} #${esc(invoiceNo)}`, 'a4');
 }
 
-// طباعة فاتورة حرارية (80mm)
-export function printThermalReceipt(options: {
+export interface ThermalReceiptOptions {
   order: Order;
   settings: AppSettings;
   currency: string;
   language: string;
   qrValue: string;
-}) {
-  const { order, settings, currency, language = 'ar', qrValue } = options;
-  const ar = language !== 'en';
-  const dir = ar ? 'rtl' : 'ltr';
+  customer?: { name?: string; vatNumber?: string; address?: string };
+}
+
+export function buildThermalReceiptHtml(options: ThermalReceiptOptions): string {
+  const { order, settings, currency, language = 'ar', qrValue, customer } = options;
+  const bilingual = language === 'en';
   const invoiceNo = (order as any).invoiceNumber || order.id;
-  const locale = ar ? 'ar-SA' : 'en-US';
+  const isTaxInvoice = Boolean(customer?.vatNumber?.trim());
+  const invoiceTitle = isTaxInvoice
+    ? bi('فاتورة ضريبية', 'Tax Invoice', bilingual)
+    : bi('فاتورة ضريبية مبسطة', 'Simplified Tax Invoice', bilingual);
   const created = new Date(order.createdAt);
   const qrSvg = renderQrSvg(qrValue, 110);
-  const footerText = settings.receiptFooter || (ar ? settings.restaurantNameAr : (settings.restaurantNameEn || settings.restaurantNameAr));
-  const dirCss = `body { direction: ${dir}; text-align: ${ar ? 'right' : 'left'}; }`;
+  const showEnSeller =
+    bilingual &&
+    Boolean(settings.restaurantNameEn?.trim()) &&
+    settings.restaurantNameEn.trim() !== settings.restaurantNameAr.trim();
+  const footerText =
+    settings.receiptFooter ||
+    formatBilingualName(settings.restaurantNameAr, settings.restaurantNameEn, bilingual);
+  const dirCss = `body { direction: rtl; text-align: right; }`;
+  const paymentText = bilingual
+    ? `${paymentMethodLabel(order, true)} / ${paymentMethodLabel(order, false)}`
+    : paymentMethodLabel(order, true);
 
-  const html = `
+  return `
     <!DOCTYPE html>
-    <html lang="${ar ? 'ar' : 'en'}" dir="${dir}">
+    <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
-      <title>${ar ? 'إيصال' : 'Receipt'} #${esc(invoiceNo)}</title>
+      <title>${esc(invoiceTitle)} #${esc(invoiceNo)}</title>
       <style>${thermalReceiptStyles} ${dirCss} .receipt-qr svg { display: inline-block; }</style>
     </head>
     <body>
       <div class="receipt">
         <div class="receipt-header">
-          <h1>${ar ? `${esc(settings.restaurantNameAr)}` : `${esc(settings.restaurantNameEn || settings.restaurantNameAr)}`}</h1>
+          <h1>${esc(settings.restaurantNameAr)}</h1>
+          ${showEnSeller ? `<p style="font-weight: bold;">${esc(settings.restaurantNameEn)}</p>` : ''}
           <p>${esc(settings.branchNameAr)}</p>
-          <p>${ar ? 'ض.ر:' : 'VAT:'} ${esc(settings.taxId)}</p>
+          <p style="font-weight: bold; margin-top: 2px;">${esc(invoiceTitle)}</p>
+          <p>${bi('الرقم الضريبي', 'VAT ID', bilingual)}: ${esc(settings.taxId)}</p>
           <p>${esc(settings.phone)}</p>
         </div>
         
         <div class="receipt-info">
           <div class="receipt-info-row">
-            <span>${ar ? 'رقم الفاتورة:' : 'Invoice #:'}</span>
+            <span>${bi('رقم الفاتورة', 'Invoice #', bilingual)}:</span>
             <span style="font-weight: bold; font-size: 12px;">#${esc(invoiceNo)}</span>
           </div>
           <div class="receipt-info-row">
-            <span>${ar ? 'التاريخ:' : 'Date:'}</span>
-            <span>${created.toLocaleDateString(locale)}</span>
+            <span>${bi('التاريخ', 'Date', bilingual)}:</span>
+            <span>${formatDate(created, 'ar')}</span>
           </div>
           <div class="receipt-info-row">
-            <span>${ar ? 'الوقت:' : 'Time:'}</span>
-            <span>${created.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
+            <span>${bi('الوقت', 'Time', bilingual)}:</span>
+            <span>${formatTime(created, 'ar', { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
           <div class="receipt-info-row">
-            <span>${ar ? 'طريقة الدفع:' : 'Payment:'}</span>
-            <span>${paymentMethodLabel(order, ar)}</span>
+            <span>${bi('طريقة الدفع', 'Payment', bilingual)}:</span>
+            <span>${paymentText}</span>
           </div>
           <div class="receipt-info-row">
-            <span>${ar ? 'الكاشير:' : 'Cashier:'}</span>
+            <span>${bi('الكاشير', 'Cashier', bilingual)}:</span>
             <span>${esc(order.performedBy?.name || '-')}</span>
           </div>
         </div>
@@ -917,7 +971,7 @@ export function printThermalReceipt(options: {
         <div class="receipt-items">
           ${order.items.map((item: any) => `
             <div class="receipt-item">
-              <span>${esc(ar ? item.nameAr : (item.nameEn || item.nameAr))} x${item.quantity}</span>
+              <span>${esc(formatBilingualName(item.nameAr, item.nameEn, bilingual))}${item.selectedVariant ? ` (${esc(formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual))})` : ''} x${item.quantity}</span>
               <span>${lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</span>
             </div>
           `).join('')}
@@ -926,34 +980,34 @@ export function printThermalReceipt(options: {
         <div class="receipt-totals">
           ${order.discount > 0 ? `
             <div class="receipt-total-row">
-              <span>${ar ? 'الخصم' : 'Discount'}${order.promotions?.length ? ` (${order.promotions.map((p) => esc(p.name)).join(ar ? '، ' : ', ')})` : ''}:</span>
+              <span>${bi('الخصم', 'Discount', bilingual)}${order.promotions?.length ? ` (${order.promotions.map((p) => esc(p.name)).join('، ')})` : ''}:</span>
               <span>-${order.discount.toFixed(2)}</span>
             </div>
           ` : ''}
           <div class="receipt-total-row">
-            <span>${ar ? 'المجموع:' : 'Subtotal:'}</span>
+            <span>${bi('المجموع الفرعي', 'Subtotal', bilingual)}:</span>
             <span>${order.subtotal.toFixed(2)}</span>
           </div>
           ${order.serviceCharge > 0 ? `
             <div class="receipt-total-row">
-              <span>${ar ? 'الخدمة:' : 'Service:'}</span>
+              <span>${bi('رسوم الخدمة', 'Service', bilingual)}:</span>
               <span>${order.serviceCharge.toFixed(2)}</span>
             </div>
           ` : ''}
           <div class="receipt-total-row">
-            <span>${ar ? 'الضريبة:' : 'VAT:'}</span>
+            <span>${bi('ضريبة القيمة المضافة', 'VAT', bilingual)}:</span>
             <span>${order.tax.toFixed(2)}</span>
           </div>
         </div>
         
         <div class="receipt-grand-total">
-          ${order.total.toFixed(2)} ${esc(currency)}
+          ${bi('الإجمالي النهائي', 'Grand Total', bilingual)}: ${order.total.toFixed(2)} ${esc(currency)}
         </div>
 
         ${qrSvg ? `<div class="receipt-qr">${qrSvg}</div>` : ''}
         
         <div class="receipt-footer">
-          <p>${ar ? 'شكراً لزيارتكم' : 'Thank you for visiting'}</p>
+          <p>${bi('شكراً لزيارتكم', 'Thank you for visiting', bilingual)}</p>
           <p>${esc(footerText)}</p>
         </div>
       </div>
@@ -961,8 +1015,18 @@ export function printThermalReceipt(options: {
     </body>
     </html>
   `;
+}
 
-  presentDocument(html, `${ar ? 'إيصال' : 'Receipt'} #${esc(invoiceNo)}`, 'thermal');
+// طباعة فاتورة حرارية (80mm)
+export function printThermalReceipt(options: ThermalReceiptOptions) {
+  const bilingual = (options.language || 'ar') === 'en';
+  const invoiceNo = (options.order as any).invoiceNumber || options.order.id;
+  const isTaxInvoice = Boolean(options.customer?.vatNumber?.trim());
+  const invoiceTitle = isTaxInvoice
+    ? bi('فاتورة ضريبية', 'Tax Invoice', bilingual)
+    : bi('فاتورة ضريبية مبسطة', 'Simplified Tax Invoice', bilingual);
+  const html = buildThermalReceiptHtml(options);
+  presentDocument(html, `${invoiceTitle} #${esc(invoiceNo)}`, 'thermal');
 }
 
 // طباعة تقرير إغلاق الوردية (80mm Z-Report)
@@ -975,7 +1039,6 @@ export function printShiftZReport(options: {
   const { shift, settings, currency, language = 'ar' } = options;
   const ar = language !== 'en';
   const dir = ar ? 'rtl' : 'ltr';
-  const locale = ar ? 'ar-SA' : 'en-US';
   const expectedCash = shift.expectedBalance ?? (
     (shift.startBalance ?? 0) +
     (shift.cashSales ?? 0) +
@@ -1015,11 +1078,11 @@ export function printShiftZReport(options: {
           </div>
           <div class="receipt-info-row">
             <span>${ar ? 'وقت الفتح:' : 'Opened:'}</span>
-            <span>${new Date(shift.startTime).toLocaleString(locale)}</span>
+            <span>${formatDateTime(shift.startTime, language)}</span>
           </div>
           <div class="receipt-info-row">
             <span>${ar ? 'وقت الإغلاق:' : 'Closed:'}</span>
-            <span>${shift.endTime ? new Date(shift.endTime).toLocaleString(locale) : (ar ? 'مفتوحة' : 'Open')}</span>
+            <span>${shift.endTime ? formatDateTime(shift.endTime, language) : (ar ? 'مفتوحة' : 'Open')}</span>
           </div>
         </div>
 
@@ -1094,11 +1157,10 @@ export function printInventoryReport(options: {
 }) {
   const { items, totalValue, currency, settings, language = 'ar' } = options;
   const ar = language !== 'en';
-  const locale = ar ? 'ar-SA' : 'en-US';
 
   printTable({
     title: ar ? 'تقرير جرد المخزون' : 'Inventory Valuation Report',
-    subtitle: new Date().toLocaleDateString(locale),
+    subtitle: formatDate(new Date(), language),
     settings,
     headers: ['#', ar ? 'الصنف' : 'Item', ar ? 'الكمية' : 'Qty', ar ? 'الوحدة' : 'Unit', ar ? 'القيمة' : 'Value'],
     rows: items.map((item, i) => [
