@@ -252,7 +252,7 @@ export async function setTenantModules(
   ip?: string,
   acceptCascades = false,
 ) {
-  const bad = Object.keys(changes).filter((id) => { const m = MODULE_BY_ID.get(id); return !m || m.platform || m.core; });
+  const bad = Object.keys(changes).filter((id) => { const m = MODULE_BY_ID.get(id); return !m || m.platform || m.core || m.status === 'planned'; });
   if (bad.length) throw new AppError(422, 'VALIDATION_FAILED', 'موديولات غير قابلة للتعديل', Object.fromEntries(bad.map((b) => [b, 'غير مسموح'])));
   const featureChanges: FeatureChange[] = Object.entries(changes).map(([id, enabled]) => ({ key: `module:${id}`, enabled }));
   return setTenantFeatures(topo, adminId, tenantId, featureChanges, acceptCascades, ip, 'tenant.modules');

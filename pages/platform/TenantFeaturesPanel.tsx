@@ -65,6 +65,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
   const [search, setSearch] = useState('');
   const [disabledOnly, setDisabledOnly] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [showPlanned, setShowPlanned] = useState(false);
   const [saving, setSaving] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
@@ -141,7 +142,12 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
   };
 
   const eligibleModules = useMemo(
-    () => MODULES.filter((m) => !m.platform && m.verticals.includes(tenant.vertical)),
+    () => MODULES.filter((m) => !m.platform && m.status !== 'planned' && m.verticals.includes(tenant.vertical)),
+    [tenant.vertical],
+  );
+
+  const plannedModules = useMemo(
+    () => MODULES.filter((m) => !m.platform && m.status === 'planned' && m.verticals.includes(tenant.vertical)),
     [tenant.vertical],
   );
 
@@ -247,7 +253,15 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
   };
 
   const renderReasonBadge = (reason?: string | null) => {
-    if (!reason || !reason.startsWith('cascade:')) return null;
+    if (!reason) return null;
+    if (reason === 'rollout') {
+      return (
+        <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-sky-500/10 text-sky-400">
+          {ar ? 'جديد — لم يُفعَّل بعد' : 'New — not enabled yet'}
+        </span>
+      );
+    }
+    if (!reason.startsWith('cascade:')) return null;
     const src = reason.slice(8);
     return (
       <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">
@@ -490,6 +504,32 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
               </div>
             );
           })}
+          {plannedModules.length > 0 && (
+            <div className="border border-cardAccent rounded-2xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowPlanned((v) => !v)}
+                className="w-full flex items-center justify-between gap-2 px-4 py-2.5 bg-background/60 text-sm font-black text-secondary hover:text-textPrimary"
+              >
+                <span className="flex items-center gap-2">
+                  {showPlanned ? <ChevronDown size={16} /> : <ChevronLeft size={16} />}
+                  <span>{ar ? `أقسام قادمة (${plannedModules.length})` : `Upcoming Modules (${plannedModules.length})`}</span>
+                </span>
+              </button>
+              {showPlanned && (
+                <div className="p-3 flex flex-wrap gap-1.5 border-t border-cardAccent bg-background/30">
+                  {plannedModules.map((m) => (
+                    <span
+                      key={m.id}
+                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-background border border-cardAccent text-secondary"
+                    >
+                      {ar ? m.labelAr : m.labelEn}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {(changes.length > 0 || showPreview) && (
