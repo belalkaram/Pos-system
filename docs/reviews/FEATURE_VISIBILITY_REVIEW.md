@@ -427,9 +427,9 @@
 
 | البند | الحالة | commit | الاختبار | ملاحظات |
 |---|---|---|---|---|
-| R5-1 | ⬜ | | | |
-| R5-2 (مع J2) | ⬜ | | | |
-| R5-3 | ⬜ | | | |
-| R5-4 | ⬜ | | | |
-| R5-5 | ⬜ | | | |
-| R5-6 | ⬜ | | | |
+| R5-1 | ✅ | `f2eab75` | `server/bridge/r5-integrity.test.ts` (مع `npx playwright test`: فشل قبل الإصلاح `Expected 21, Received 16` في `1212738` ونجح بعده `c7c335c`) | معرّف UUID للطلب (`newOrderId`) وحقل `orderNumber` قصير للعرض + رفض السيرفر لتغيير `invoiceNumber` برمز `IMMUTABLE_NUMBER`. |
+| R5-2 (مع J2) | ✅ | `9aa9b6b` | `server/bridge/j2-journal-table.test.ts` (2/2) + `services/web/outbox.test.ts` (2/2) + `npx playwright test` (`c7c335c`: 20 أوفلاين نجت من التحديث وإعادة فتح السياق) | جدول `journal_entries` (migration `0009`)، مزامنة ذرية مع المستند في `POST /api/bridge/sync`، وطابور دائم `pos_pending_outbox` مع شارة وتنبيه خروج. |
+| R5-3 | ✅ | `824bf8a` | `tests/r5-device-counters.test.ts` (3/3) + `npx playwright test` (`c7c335c`) | عدّاد الجهاز في `pos_device_counters` خارج مسح الجلسة، يأخذ الأعلى من (المحلي، السيرفر، المستندات) ويعيد تسجيل الجهاز عند كل `me()` أونلاين. |
+| R5-4 | ✅ | `7c3f7e8` | `tests/invoice-print-bilingual.test.ts` + `npx playwright test` (`c7c335c`: المطبوع = المحفوظ لكل فاتورة) | `addOrder`/`addVehicleSale` يعيدان الطلب المحفوظ، والإيصال وA4 وشاشة POS وقائمة المبيعات تعرض `invoiceNumber` المحفوظ. |
+| R5-5 | ✅ | `230c0d2` | `server/bridge/r5-integrity.test.ts` (2/2) | ضبط `issuedAt` عند إصدار الفاتورة، عدم إعادة ترقيم أي فاتورة صادرة مع قسم «فواتير تحتاج مراجعة» في `Sales.tsx`، وقفل `pg_advisory_xact_lock` على السيرفر. |
+| R5-6 | ✅ | `f79d5e1` | `tests/h3-inventory-shortage.test.ts` (4/4) + `tests/h3-legacy-routes.test.ts` (3/3) | توحيد حساب النواقص في `Dashboard.tsx` عبر `computeStockShortage`، وإظهار تبويب «المخازن» على `/warehouses` لأمين المخزن عبر `resolveHubTabsForPath`. |
