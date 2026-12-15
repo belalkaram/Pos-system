@@ -123,8 +123,18 @@ export const HUBS: readonly HubDef[] = [
       { pageId: 'customers.accounts', labelAr: 'كشف الحساب', labelEn: 'Statements' },
       { pageId: 'customers.receipts', labelAr: 'التحصيل', labelEn: 'Collections' },
       { pageId: 'treasury.installments', labelAr: 'الأقساط', labelEn: 'Installments' },
-      { pageId: 'customers.pricing', labelAr: 'الأسعار الخاصة', labelEn: 'Pricing' },
-      { pageId: 'customers.discounts', labelAr: 'الخصومات', labelEn: 'Discounts' },
+      {
+        pageId: 'customers.pricing',
+        labelAr: 'الأسعار الخاصة',
+        labelEn: 'Pricing',
+        mergedWith: {
+          pageId: 'customers.discounts',
+          combinedLabelAr: 'أسعار وخصومات',
+          combinedLabelEn: 'Pricing & Discounts',
+          soloLabelAr: 'الخصومات',
+          soloLabelEn: 'Discounts',
+        },
+      },
     ],
   },
   {

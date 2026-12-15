@@ -11,6 +11,7 @@ import {
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
+import PricingAndDiscounts from './PricingAndDiscounts';
 
 interface CustomerPrice {
     id: string;
@@ -22,7 +23,7 @@ interface CustomerPrice {
     customPrice: number;
 }
 
-const CustomerPricing: React.FC = () => {
+export const CustomerPricingSection: React.FC = () => {
     const { customers, menuItems: inventory, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -316,5 +317,7 @@ const CustomerPricing: React.FC = () => {
         </div>
     );
 };
+
+const CustomerPricing: React.FC = () => <PricingAndDiscounts focusSection="pricing" />;
 
 export default CustomerPricing;
