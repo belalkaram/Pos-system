@@ -42,7 +42,7 @@ export const HubTabs: React.FC<HubTabsProps> = ({ hub, icons }) => {
       <nav
         ref={navRef}
         aria-label={ar ? hub.labelAr : hub.labelEn}
-        className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-surface border border-cardAccent shadow-sm overflow-x-auto no-scrollbar w-fit max-w-full"
+        className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-surface border border-cardAccent shadow-sm overflow-x-auto no-scrollbar w-fit max-w-full mx-auto"
       >
         {hub.tabs.map((tab, index) => {
           const Icon = tab.page.icon && icons ? icons[tab.page.icon] : undefined;
