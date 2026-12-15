@@ -141,12 +141,15 @@ describe('H1 hubs engine', () => {
     expect(sales.defaultPath).toBe('/invoices/sales');
   });
 
-  it('respects webOnlyPaths when isWeb is false', () => {
+  it('hides webOnly pages (promotions.list and expiry.dates) when isWeb is false', () => {
     const ctx = makeCtx('owner', 'supermarket', 'enterprise');
-    const hubs = buildHubs(ctx, { isWeb: false, webOnlyPaths: new Set(['/invoices/deleted']) });
-    const sales = hubs.find((h) => h.id === 'sales')!;
-    expect(sales.tabs.some((t) => t.pageId === 'invoices.deleted')).toBe(false);
-    expect(sales.tabs).toHaveLength(2);
+    const webHubs = buildHubs(ctx, { isWeb: true });
+    expect(webHubs.find((h) => h.id === 'items')!.tabs.some((t) => t.pageId === 'promotions.list')).toBe(true);
+    expect(webHubs.find((h) => h.id === 'inventory')!.tabs.some((t) => t.pageId === 'expiry.dates')).toBe(true);
+
+    const desktopHubs = buildHubs(ctx, { isWeb: false });
+    expect(desktopHubs.find((h) => h.id === 'items')!.tabs.some((t) => t.pageId === 'promotions.list')).toBe(false);
+    expect(desktopHubs.find((h) => h.id === 'inventory')!.tabs.some((t) => t.pageId === 'expiry.dates')).toBe(false);
   });
 
   it('findHubForPath resolves aliases and exact paths without startsWith bugs', () => {
@@ -164,6 +167,8 @@ describe('H1 hubs engine', () => {
       ['/shifts', 'shifts'],
       ['/tables', 'tables'],
       ['/kitchen', 'kitchen'],
+      ['/warehouses', 'inventory'],
+      ['/reports', 'reports'],
     ];
 
     for (const [aliasPath, expectedHubId] of aliasExpectations) {
@@ -197,5 +202,46 @@ describe('H1 hubs engine', () => {
       const hubs = buildHubs(makeCtx(role, vertical, plan));
       expect(hubs.length, `${plan} ${role} (${vertical})`).toBe(expectedCount);
     }
+  });
+
+  describe('disabledPages', () => {
+    it('hides only the locked tab when one tab is disabled (invoices.deleted)', () => {
+      const base = makeCtx('owner', 'supermarket', 'enterprise');
+      const hubs = buildHubs({ ...base, disabledPages: new Set(['invoices.deleted']) });
+      const sales = hubs.find((h) => h.id === 'sales')!;
+      expect(sales).toBeDefined();
+      expect(sales.tabs.map((t) => t.pageId)).toEqual(['invoices.sales', 'invoices.sales-returns']);
+    });
+
+    it('shifts defaultPath to the next tab when the first tab is disabled (invoices.purchases)', () => {
+      const base = makeCtx('owner', 'supermarket', 'enterprise');
+      const hubs = buildHubs({ ...base, disabledPages: new Set(['invoices.purchases']) });
+      const purchases = hubs.find((h) => h.id === 'purchases')!;
+      expect(purchases).toBeDefined();
+      expect(purchases.tabs.map((t) => t.pageId)).toEqual(['invoices.purchase-returns']);
+      expect(purchases.defaultPath).toBe('/invoices/purchase-returns');
+    });
+
+    it('removes the hub completely when all its tabs are disabled (manufacturing.*)', () => {
+      const base = makeCtx('owner', 'supermarket', 'enterprise');
+      const hubs = buildHubs({
+        ...base,
+        disabledPages: new Set(['manufacturing.bom', 'manufacturing.orders', 'manufacturing.movement']),
+      });
+      expect(hubs.find((h) => h.id === 'manufacturing')).toBeUndefined();
+    });
+
+    it('keeps basic-data.agents as a solo hub when all hr pages are disabled', () => {
+      const base = makeCtx('owner', 'restaurant', 'enterprise');
+      const hubs = buildHubs({
+        ...base,
+        disabledPages: new Set(['hr.employees', 'hr.attendance', 'hr.payroll', 'hr.loans']),
+      });
+      expect(hubs.find((h) => h.id === 'hr')).toBeUndefined();
+      const salesTeam = hubs.find((h) => h.id === 'sales-team');
+      expect(salesTeam).toBeDefined();
+      expect(salesTeam!.showTabs).toBe(false);
+      expect(salesTeam!.tabs.map((t) => t.pageId)).toEqual(['basic-data.agents']);
+    });
   });
 });

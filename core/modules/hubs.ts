@@ -345,7 +345,7 @@ function finalizeHub(def: HubDef, tabs: BuiltHubTab[]): BuiltHub {
 /** Build the visible hubs and their accessible tabs for the current user/tenant context. */
 export function buildHubs(
   ctx: AccessContext,
-  opts?: { isWeb?: boolean; webOnlyPaths?: ReadonlySet<string> },
+  opts?: { isWeb?: boolean },
 ): BuiltHub[] {
   const tabsByHubId = new Map<string, BuiltHubTab[]>();
   for (const hub of HUBS) {
@@ -353,7 +353,7 @@ export function buildHubs(
     for (const tab of hub.tabs) {
       const pg = PAGE_BY_ID.get(tab.pageId);
       if (!pg) continue;
-      if (opts?.isWeb === false && opts.webOnlyPaths?.has(pg.path)) continue;
+      if (opts?.isWeb === false && pg.webOnly) continue;
       if (!canAccessPath(ctx, pg.path)) continue;
       visibleTabs.push(toBuiltTab(tab, pg));
     }
@@ -382,15 +382,23 @@ export function buildHubs(
   );
 }
 
+/** Maps hidden legacy/overview pages to their owning hub for sidebar highlighting ONLY (no aliasOf). */
+export const HIDDEN_PAGE_HUB_MAP: ReadonlyMap<string, string> = new Map([
+  ['inventory.warehouses', 'inventory'],
+  ['reports.main', 'reports'],
+]);
+
 /** Resolve the owning hub for a route path (following aliases; never uses startsWith). */
 export function findHubForPath(pathname: string, hubs?: readonly BuiltHub[]): BuiltHub | undefined {
   const pg = findPage(pathname);
   if (!pg) return undefined;
   const targetId = pg.aliasOf ?? pg.id;
+  const mappedHiddenHubId = HIDDEN_PAGE_HUB_MAP.get(targetId);
   if (hubs) {
+    if (mappedHiddenHubId) return hubs.find((h) => h.id === mappedHiddenHubId);
     return hubs.find((h) => h.tabs.some((t) => t.pageId === targetId));
   }
-  const def = HUB_BY_PAGE_ID.get(targetId);
+  const def = mappedHiddenHubId ? HUB_BY_ID.get(mappedHiddenHubId) : HUB_BY_PAGE_ID.get(targetId);
   if (!def) return undefined;
   const tabs = def.tabs
     .map((t) => {

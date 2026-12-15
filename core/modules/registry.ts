@@ -67,6 +67,8 @@ export interface PageDef {
   dependsOn?: readonly DependencyDef[];
   /** Explicit order when merged into a parent sidebar menu */
   sidebarOrder?: number;
+  /** Available only on web builds (hidden on desktop/electron when isWeb === false) */
+  webOnly?: boolean;
 }
 
 export interface ModuleManifest {
@@ -111,6 +113,7 @@ interface PageOpts {
   lock?: LockLevel;
   dependsOn?: readonly DependencyDef[];
   sidebarOrder?: number;
+  webOnly?: boolean;
 }
 
 const p = (id: string, path: string, resource: string | null, labelAr: string, labelEn: string, opts: PageOpts = {}): PageDef => ({
@@ -492,13 +495,13 @@ export const MODULES: readonly ModuleManifest[] = [
     id: 'promotions', labelAr: 'العروض والخصومات', labelEn: 'Promotions', group: 'sales', icon: 'TrendingUp', sidebarParent: 'pos',
     verticals: ALL_V, legacyGroup: 'pos',
     resources: [r('promotions', 'العروض', 'Promotions', [...CRUD, 'approve'])],
-    pages: [p('promotions.list', '/pos/promotions', 'promotions', 'العروض والخصومات', 'Promotions', { icon: 'TrendingUp', sidebarOrder: 60 })],
+    pages: [p('promotions.list', '/pos/promotions', 'promotions', 'العروض والخصومات', 'Promotions', { icon: 'TrendingUp', sidebarOrder: 60, webOnly: true })],
   },
   {
     id: 'expiry', labelAr: 'تواريخ الصلاحية والدفعات', labelEn: 'Expiry & Batches', group: 'inventory', icon: 'Bell', sidebarParent: 'inventory',
     verticals: ['supermarket'], legacyGroup: 'inventory', requires: ['inventory'],
     resources: [r('batches', 'الدفعات', 'Batches')],
-    pages: [p('expiry.dates', '/inventory/expiry', 'batches', 'تواريخ الصلاحية', 'Expiry Dates', { icon: 'Bell', sidebarOrder: 80 })],
+    pages: [p('expiry.dates', '/inventory/expiry', 'batches', 'تواريخ الصلاحية', 'Expiry Dates', { icon: 'Bell', sidebarOrder: 80, webOnly: true })],
   },
   {
     id: 'online-orders', labelAr: 'الطلبات الإلكترونية والمتجر', labelEn: 'Online Orders & Store', group: 'sales', verticals: ALL_V, status: 'planned',

@@ -29,7 +29,6 @@ interface FixedAsset {
     depreciatedPeriods?: string[];
 }
 
-const DEFAULT_CATEGORY = 'buildings';
 const FixedAssets: React.FC = () => {
     const { language } = useLanguage();
     const { settings, postAssetPurchase, revertAssetPurchase, postDepreciation } = useData();
