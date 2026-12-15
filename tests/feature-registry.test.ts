@@ -7,12 +7,13 @@ import {
   PAGE_BY_ID,
   RESOURCE_MODULE,
 } from '../core/modules/registry';
-import { buildNavigation } from '../core/modules/navigation';
+import { canAccessPath } from '../core/modules/navigation';
+import { buildHubs } from '../core/modules/hubs';
 import { can } from '../core/permissions/engine';
 import { ROLE_TEMPLATES } from '../core/roles/templates';
 import { legacyAccessContext } from '../security/legacyPermissions';
 import type { Role } from '../security/routeGuard';
-import { buildSidebarGroups, SIDEBAR_ICONS } from '../components/Layout';
+import { SIDEBAR_ICONS } from '../components/Layout';
 
 const LEGACY_FULL_PATHS: readonly string[] = [
   '/', '/presentation',
@@ -50,10 +51,6 @@ function legacyExpectedFor(role: Role, isWeb: boolean): string[] {
     return can(ctx.permissions, pg.resource, 'view');
   };
   return LEGACY_FULL_PATHS.filter(allow);
-}
-
-function flattenSidebar(groups: ReturnType<typeof buildSidebarGroups>): string[] {
-  return groups.flatMap((g) => g.items.flatMap((m) => (m.subItems ? m.subItems.map((s) => s.path) : m.path ? [m.path] : [])));
 }
 
 describe('feature registry invariants (F1)', () => {
@@ -127,9 +124,12 @@ describe('feature registry invariants (F1)', () => {
   const roles: Role[] = ['admin', 'manager', 'accountant', 'cashier', 'chef'];
   for (const role of roles) {
     for (const isWeb of [false, true]) {
-      it(`sidebar equivalence for ${role} (${isWeb ? 'web' : 'desktop'}): identical paths in exact order`, () => {
-        const groups = buildSidebarGroups(buildNavigation(legacyAccessContext(role)), { isWeb });
-        expect(flattenSidebar(groups)).toEqual(legacyExpectedFor(role, isWeb));
+      it(`sidebar equivalence for ${role} (${isWeb ? 'web' : 'desktop'}): identical path set`, () => {
+        const ctx = legacyAccessContext(role);
+        const hubs = buildHubs(ctx, { isWeb });
+        const actualPaths = hubs.flatMap((h) => h.tabs.map((t) => t.path));
+        if (canAccessPath(ctx, '/presentation')) actualPaths.push('/presentation');
+        expect(new Set(actualPaths)).toEqual(new Set(legacyExpectedFor(role, isWeb)));
       });
     }
   }

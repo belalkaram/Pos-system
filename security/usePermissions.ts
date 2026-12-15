@@ -15,6 +15,7 @@ export interface UsePermissions {
   fieldAccess: (resource: string, field: string) => FieldAccess;
   canAccessPath: (path: string) => boolean;
   navigation: NavGroup[];
+  accessContext: AccessContext;
   hasModule: (moduleId: string) => boolean;
   hasPage: (pageId: string) => boolean;
   hasCapability: (capId: string) => boolean;
@@ -50,6 +51,7 @@ export function usePermissions(): UsePermissions {
       fieldAccess: (resource, field) => fieldAccess(ctx.permissions, resource, field),
       canAccessPath: (path) => canAccessPath(ctx, path),
       navigation: buildNavigation(ctx),
+      accessContext: ctx,
       hasModule: (id) => ctx.modules.has(id),
       hasPage: (pageId) => {
         const pg = PAGE_BY_ID.get(pageId);

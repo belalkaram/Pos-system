@@ -6,7 +6,7 @@ import {
   LogOut, Menu as MenuIcon, FileText, BarChart3, UtensilsCrossed,
   Truck, Landmark, Wallet, Warehouse, Bell, X, Trash, Grid, Info as InfoIcon,
   PanelLeftClose, PanelLeft, ShieldCheck, ChefHat, LayoutGrid, Search, Command,
-  ChevronLeft, ChevronDown, History, Sun, Moon, BookOpen, Factory,
+  ChevronLeft, History, Sun, Moon, BookOpen, Factory,
   UserCheck, Receipt, Building2, Calculator, Car, CreditCard, Package,
   ClipboardList, Target, TrendingUp, Banknote, FileSpreadsheet, UserCog,
   Clock, DollarSign, Route, BarChart, Database, Shield, HardDrive
@@ -18,10 +18,11 @@ import { useTheme } from '../context/ThemeContext';
 import { UserRole } from '../types';
 import { ErrorBoundary } from './ErrorBoundary';
 import { DocumentViewer } from './DocumentViewer';
+import { HubTabs } from './HubTabs';
 import { usePermissions } from '../security/usePermissions';
 import { isWebRuntime } from '../services/web/runtime';
-import { MODULE_BY_ID, findPage, type NavGroupId } from '../core/modules/registry';
-import type { NavGroup } from '../core/modules/navigation';
+import { PAGE_BY_ID, findPage } from '../core/modules/registry';
+import { HUB_SECTIONS, buildHubs, findHubForPath, type BuiltHub, type HubSectionId } from '../core/modules/hubs';
 
 export const SIDEBAR_ICONS: Record<string, any> = {
   LayoutDashboard, ShoppingCart, Archive, Users, Settings,
@@ -33,129 +34,6 @@ export const SIDEBAR_ICONS: Record<string, any> = {
   BarChart, Database, Shield, HardDrive, Trash,
 };
 
-export interface SubMenuItem {
-  path: string;
-  labelAr: string;
-  labelEn: string;
-  icon: any;
-  order?: number;
-}
-
-export interface MenuItem {
-  id: string;
-  labelAr: string;
-  labelEn: string;
-  icon: any;
-  path?: string;
-  subItems?: SubMenuItem[];
-}
-
-export interface MenuGroup {
-  id: string;
-  labelAr?: string;
-  labelEn?: string;
-  items: MenuItem[];
-}
-
-const WEB_ONLY_PATHS = new Set(['/inventory/expiry', '/pos/promotions']);
-
-const GROUP_DISPLAY_LABELS: Partial<Record<NavGroupId, { id: string; labelAr: string; labelEn: string }>> = {
-  basicData: { id: 'basic', labelAr: 'التأسيس والإعداد', labelEn: 'Setup & Master Data' },
-  inventory: { id: 'inventory-manufacturing', labelAr: 'المخزون والتصنيع', labelEn: 'Inventory & Manufacturing' },
-  hr: { id: 'hr-group', labelAr: 'شؤون العاملين', labelEn: 'Staff & HR' },
-  system: { id: 'settings-group', labelAr: 'النظام', labelEn: 'System' },
-};
-
-function iconFor(name?: string, fallback: any = FileText) {
-  return (name && SIDEBAR_ICONS[name]) || fallback;
-}
-
-/** Build the sidebar tree from registry-generated NavGroup[], preserving visual grouping and web-only filters. */
-export function buildSidebarGroups(navigation: NavGroup[], opts: { isWeb?: boolean } = {}): MenuGroup[] {
-  const isWeb = opts.isWeb ?? isWebRuntime();
-  const out: MenuGroup[] = [];
-
-  for (const g of navigation) {
-    if (g.id === 'overview') {
-      const items: MenuItem[] = [];
-      for (const m of g.modules) {
-        const mod = MODULE_BY_ID.get(m.id);
-        for (const pg of m.pages) {
-          if (!isWeb && WEB_ONLY_PATHS.has(pg.path)) continue;
-          items.push({
-            id: pg.path === '/' ? 'dashboard' : pg.id.split('.').pop() || pg.id,
-            labelAr: pg.labelAr,
-            labelEn: pg.labelEn,
-            icon: iconFor(pg.icon, iconFor(mod?.icon, LayoutDashboard)),
-            path: pg.path,
-          });
-        }
-      }
-      if (items.length) out.push({ id: 'main', items });
-      continue;
-    }
-
-    const itemsById = new Map<string, MenuItem>();
-    const itemOrder: string[] = [];
-    const ensureParent = (modId: string): MenuItem | null => {
-      const existing = itemsById.get(modId);
-      if (existing) return existing;
-      const mod = MODULE_BY_ID.get(modId);
-      if (!mod) return null;
-      const item: MenuItem = {
-        id: mod.id,
-        labelAr: mod.labelAr,
-        labelEn: mod.labelEn,
-        icon: iconFor(mod.icon, Archive),
-        subItems: [],
-      };
-      itemsById.set(modId, item);
-      itemOrder.push(modId);
-      return item;
-    };
-
-    for (const m of g.modules) {
-      const mod = MODULE_BY_ID.get(m.id);
-      const targetId = mod?.sidebarParent ?? m.id;
-      const parent = ensureParent(targetId);
-      if (!parent) continue;
-      for (const pg of m.pages) {
-        if (!isWeb && WEB_ONLY_PATHS.has(pg.path)) continue;
-        parent.subItems!.push({
-          path: pg.path,
-          labelAr: pg.labelAr,
-          labelEn: pg.labelEn,
-          icon: iconFor(pg.icon, FileText),
-          order: pg.sidebarOrder,
-        });
-      }
-    }
-
-    const items: MenuItem[] = [];
-    for (const id of itemOrder) {
-      const item = itemsById.get(id)!;
-      if (!item.subItems?.length) continue;
-      if (item.subItems.some((s) => s.order !== undefined)) {
-        item.subItems.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
-      }
-      item.subItems = item.subItems.map(({ order: _o, ...rest }) => rest);
-      items.push(item);
-    }
-
-    if (items.length) {
-      const display = GROUP_DISPLAY_LABELS[g.id];
-      out.push({
-        id: display?.id ?? g.id,
-        labelAr: display?.labelAr ?? g.labelAr,
-        labelEn: display?.labelEn ?? g.labelEn,
-        items,
-      });
-    }
-  }
-
-  return out;
-}
-
 const normalizeArabic = (s: string): string =>
   s
     .toLowerCase()
@@ -165,8 +43,17 @@ const normalizeArabic = (s: string): string =>
     .replace(/[\u064B-\u065F\u0670]/g, '')
     .trim();
 
+interface CommandRoute {
+  path: string;
+  displayAr: string;
+  displayEn: string;
+  searchAr: string;
+  searchEn: string;
+  icon: any;
+}
+
 // Command Menu Component
-const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) => {
+const CommandMenu = ({ isOpen, onClose, hubs }: { isOpen: boolean; onClose: () => void; hubs: BuiltHub[] }) => {
   const { language } = useLanguage();
   const ar = language === 'ar';
   const navigate = useNavigate();
@@ -174,38 +61,46 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { navigation } = usePermissions();
+  const { canAccessPath } = usePermissions();
 
-  // جمع كل المسارات المسموح بها من السجل
+  // جمع كل التبويبات المسموح بها من المداخل
   const allRoutes = useMemo(() => {
-    const routes: { label: string; en: string; path: string; icon: any }[] = [];
-    buildSidebarGroups(navigation).flatMap(g => g.items).forEach(menu => {
-      if (menu.subItems) {
-        menu.subItems.forEach(sub => {
-          routes.push({
-            label: sub.labelAr,
-            en: sub.labelEn,
-            path: sub.path,
-            icon: sub.icon
-          });
-        });
-      } else if (menu.path) {
+    const routes: CommandRoute[] = [];
+    for (const hub of hubs) {
+      const hubIcon = SIDEBAR_ICONS[hub.icon] || FileText;
+      for (const tab of hub.tabs) {
+        const icon = (tab.page.icon && SIDEBAR_ICONS[tab.page.icon]) || hubIcon;
         routes.push({
-          label: menu.labelAr,
-          en: menu.labelEn,
-          path: menu.path,
-          icon: menu.icon
+          path: tab.path,
+          displayAr: hub.showTabs ? `${hub.labelAr} ← ${tab.labelAr}` : tab.page.labelAr,
+          displayEn: hub.showTabs ? `${hub.labelEn} → ${tab.labelEn}` : tab.page.labelEn,
+          searchAr: `${hub.labelAr} ${tab.labelAr} ${tab.page.labelAr}`,
+          searchEn: `${hub.labelEn} ${tab.labelEn} ${tab.page.labelEn}`,
+          icon,
         });
       }
-    });
+    }
+    if (canAccessPath('/presentation')) {
+      const pres = PAGE_BY_ID.get('dashboard.presentation');
+      const labelAr = pres?.labelAr ?? 'عن النظام';
+      const labelEn = pres?.labelEn ?? 'About System';
+      routes.push({
+        path: '/presentation',
+        displayAr: labelAr,
+        displayEn: labelEn,
+        searchAr: `${labelAr} عن النظام`,
+        searchEn: `${labelEn} About System`,
+        icon: (pres?.icon && SIDEBAR_ICONS[pres.icon]) || InfoIcon,
+      });
+    }
     return routes;
-  }, [navigation]);
+  }, [hubs, canAccessPath]);
 
   const filtered = useMemo(() => {
     const q = normalizeArabic(search);
     if (!q) return allRoutes;
     return allRoutes.filter(r =>
-      normalizeArabic(r.label).includes(q) || normalizeArabic(r.en).includes(q)
+      normalizeArabic(r.searchAr).includes(q) || normalizeArabic(r.searchEn).includes(q)
     );
   }, [allRoutes, search]);
 
@@ -301,7 +196,7 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
                     }`}>
                       <r.icon size={20} />
                     </div>
-                    <span className="font-black text-textPrimary">{ar ? r.label : r.en}</span>
+                    <span className="font-black text-textPrimary">{ar ? r.displayAr : r.displayEn}</span>
                   </div>
                   <ChevronLeft size={16} className={`text-secondary transition-all rtl:rotate-0 rotate-180 ${isSelected ? 'opacity-100 text-primary' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'}`} />
                 </button>
@@ -314,122 +209,38 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
   );
 }
 
-// مكون القائمة الفرعية المنسدلة
-const CollapsibleMenuItem = ({
-  menu,
-  isCollapsed,
-  language,
-  onNavigate,
-  expandedMenus,
-  toggleMenu,
-  onExpandSidebarAndOpen
-}: {
-  menu: MenuItem;
-  isCollapsed: boolean;
-  language: string;
-  onNavigate: () => void;
-  expandedMenus: string[];
-  toggleMenu: (id: string) => void;
-  onExpandSidebarAndOpen: (id: string) => void;
-}) => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const isExpanded = expandedMenus.includes(menu.id);
-
-  // تحقق من أن المسار الحالي ينتمي لهذا القسم
-  const isActive = menu.subItems?.some(sub => location.pathname.startsWith(sub.path)) ||
-    (menu.path && location.pathname === menu.path);
-
-  const handleClick = () => {
-    if (menu.subItems && menu.subItems.length > 0) {
-      if (!isCollapsed) {
-        toggleMenu(menu.id);
-      } else {
-        onExpandSidebarAndOpen(menu.id);
-      }
-    } else if (menu.path) {
-      navigate(menu.path);
-      onNavigate();
-    }
-  };
-
-  return (
-    <div className="mx-3 mb-1">
-      <button
-        onClick={handleClick}
-        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-300 group relative
-          ${isActive ? 'bg-primary/10 text-primary glow-primary' : 'text-secondary hover:text-textPrimary hover:bg-cardAccent'}
-          ${isCollapsed ? 'justify-center px-0' : ''}`}
-        title={isCollapsed ? (language === 'ar' ? menu.labelAr : menu.labelEn) : ''}
-      >
-        <menu.icon size={20} className="transition-transform group-hover:scale-110 shrink-0" />
-        {!isCollapsed && (
-          <>
-            <span className="font-bold text-sm whitespace-nowrap flex-1 text-start">
-              {language === 'ar' ? menu.labelAr : menu.labelEn}
-            </span>
-            {menu.subItems && (
-              <ChevronDown
-                size={16}
-                className={`transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}
-              />
-            )}
-          </>
-        )}
-        {isActive && !isCollapsed && (
-          <div className="absolute start-0 top-1/2 -translate-y-1/2 w-1.5 h-8 bg-primary rounded-e-full sidebar-active-indicator" />
-        )}
-      </button>
-
-      {/* القائمة الفرعية */}
-      {!isCollapsed && menu.subItems && isExpanded && (
-        <div className="mt-1 ms-4 ps-4 border-s-2 border-cardAccent space-y-1">
-          {menu.subItems.map((sub) => {
-            const isSubActive = location.pathname === sub.path;
-            return (
-              <NavLink
-                key={sub.path}
-                to={sub.path}
-                onClick={onNavigate}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all text-sm
-                  ${isSubActive
-                    ? 'bg-primary/10 text-primary font-bold'
-                    : 'text-secondary hover:text-textPrimary hover:bg-cardAccent/50'}`}
-              >
-                <sub.icon size={16} className="shrink-0" />
-                <span className="whitespace-nowrap">{language === 'ar' ? sub.labelAr : sub.labelEn}</span>
-              </NavLink>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-};
-
 const Layout: React.FC = () => {
-  const { t, language, setLanguage, isRTL } = useLanguage();
+  const { language, setLanguage, isRTL } = useLanguage();
   const { settings } = useData();
   const { logout, user, userRole } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
-  const navigate = useNavigate();
-  const { navigation } = usePermissions();
-  const visibleGroups = useMemo(() => buildSidebarGroups(navigation), [navigation]);
-  const visibleItems = useMemo(() => visibleGroups.flatMap(g => g.items), [visibleGroups]);
+  const { accessContext, canAccessPath } = usePermissions();
+  const hubs = useMemo(() => buildHubs(accessContext, { isWeb: isWebRuntime() }), [accessContext]);
+  const activeHub = useMemo(() => findHubForPath(location.pathname, hubs), [location.pathname, hubs]);
+
+  const hubSections = useMemo(() => {
+    const bySection = new Map<HubSectionId, BuiltHub[]>();
+    for (const hub of hubs) {
+      const list = bySection.get(hub.section);
+      if (list) list.push(hub);
+      else bySection.set(hub.section, [hub]);
+    }
+    return (Object.keys(HUB_SECTIONS) as HubSectionId[])
+      .sort((a, b) => HUB_SECTIONS[a].order - HUB_SECTIONS[b].order)
+      .map((sectionId) => ({
+        id: sectionId,
+        ...HUB_SECTIONS[sectionId],
+        hubs: bySection.get(sectionId) ?? [],
+      }))
+      .filter((s) => s.hubs.length > 0);
+  }, [hubs]);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(() => {
     const saved = localStorage.getItem('sidebarCollapsed');
     return saved === 'true';
-  });
-  const [expandedMenus, setExpandedMenus] = useState<string[]>(() => {
-    // فتح القائمة الحالية تلقائياً
-    const currentMenu = visibleItems.find(menu =>
-      menu.subItems?.some(sub => location.pathname.startsWith(sub.path))
-    );
-    return currentMenu ? [currentMenu.id] : [];
   });
 
   useEffect(() => {
@@ -447,38 +258,16 @@ const Layout: React.FC = () => {
     localStorage.setItem('sidebarCollapsed', isCollapsed.toString());
   }, [isCollapsed]);
 
-  // فتح القائمة عند تغيير المسار
-  useEffect(() => {
-    const currentMenu = visibleItems.find(menu =>
-      menu.subItems?.some(sub => location.pathname.startsWith(sub.path))
-    );
-    if (currentMenu && !expandedMenus.includes(currentMenu.id)) {
-      setExpandedMenus(prev => [...prev, currentMenu.id]);
-    }
-  }, [location.pathname, visibleItems]);
-
-  const toggleMenu = (menuId: string) => {
-    setExpandedMenus(prev =>
-      prev.includes(menuId)
-        ? prev.filter(id => id !== menuId)
-        : [...prev, menuId]
-    );
-  };
-
-  const expandSidebarAndOpen = (menuId: string) => {
-    setIsCollapsed(false);
-    setExpandedMenus(prev => (prev.includes(menuId) ? prev : [...prev, menuId]));
-  };
-
   const getPageTitle = () => {
     const pg = findPage(location.pathname);
     if (pg) return language === 'ar' ? pg.labelAr : pg.labelEn;
+    if (activeHub) return language === 'ar' ? activeHub.labelAr : activeHub.labelEn;
     return language === 'ar' ? 'لوحة التحكم' : 'Dashboard';
   };
 
   return (
     <div className="flex h-dvh bg-background text-textPrimary font-cairo overflow-hidden relative">
-      <CommandMenu isOpen={isCommandOpen} onClose={() => setIsCommandOpen(false)} />
+      <CommandMenu isOpen={isCommandOpen} onClose={() => setIsCommandOpen(false)} hubs={hubs} />
 
       {isSidebarOpen && <div className="fixed inset-0 bg-black/50 z-40 md:hidden no-print backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />}
 
@@ -508,33 +297,47 @@ const Layout: React.FC = () => {
 
         {/* Navigation */}
         <nav className="flex-1 min-h-0 py-2.5 overflow-y-auto overscroll-contain custom-scrollbar">
-          {visibleGroups.map((group, groupIndex) => (
-            <div key={group.id}>
-              {/* عنوان المجموعة */}
-              {!isCollapsed && group.labelAr && (
+          {hubSections.map((section, sectionIndex) => (
+            <div key={section.id}>
+              {/* عنوان القسم */}
+              {!isCollapsed && section.id !== 'none' && (
                 <div className="px-6 py-2 mt-4 mb-2">
                   <h3 className="text-xs font-black uppercase tracking-widest text-secondary/60">
-                    {language === 'ar' ? group.labelAr : group.labelEn}
+                    {language === 'ar' ? section.labelAr : section.labelEn}
                   </h3>
                 </div>
               )}
 
-              {/* عناصر المجموعة */}
-              {group.items.map((menu) => (
-                <CollapsibleMenuItem
-                  key={menu.id}
-                  menu={menu}
-                  isCollapsed={isCollapsed}
-                  language={language}
-                  onNavigate={() => setIsSidebarOpen(false)}
-                  expandedMenus={expandedMenus}
-                  toggleMenu={toggleMenu}
-                  onExpandSidebarAndOpen={expandSidebarAndOpen}
-                />
-              ))}
+              {/* مداخل القسم */}
+              {section.hubs.map((hub) => {
+                const Icon = SIDEBAR_ICONS[hub.icon] || FileText;
+                const isActive = activeHub?.id === hub.id;
+                return (
+                  <div key={hub.id} className="mx-3 mb-1">
+                    <NavLink
+                      to={hub.defaultPath}
+                      onClick={() => setIsSidebarOpen(false)}
+                      title={isCollapsed ? (language === 'ar' ? hub.labelAr : hub.labelEn) : ''}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-300 group relative
+                        ${isActive ? 'bg-primary/10 text-primary glow-primary' : 'text-secondary hover:text-textPrimary hover:bg-cardAccent'}
+                        ${isCollapsed ? 'justify-center px-0' : ''}`}
+                    >
+                      <Icon size={20} className="transition-transform group-hover:scale-110 shrink-0" />
+                      {!isCollapsed && (
+                        <span className="font-bold text-sm whitespace-nowrap flex-1 text-start">
+                          {language === 'ar' ? hub.labelAr : hub.labelEn}
+                        </span>
+                      )}
+                      {isActive && !isCollapsed && (
+                        <div className="absolute start-0 top-1/2 -translate-y-1/2 w-1.5 h-8 bg-primary rounded-e-full sidebar-active-indicator" />
+                      )}
+                    </NavLink>
+                  </div>
+                );
+              })}
 
-              {/* فاصل بين المجموعات */}
-              {groupIndex < visibleGroups.length - 1 && (
+              {/* فاصل بين الأقسام */}
+              {sectionIndex < hubSections.length - 1 && (
                 <div className="mx-4 my-2">
                   <div className="h-px bg-gradient-to-r from-transparent via-cardAccent to-transparent" />
                 </div>
@@ -543,8 +346,25 @@ const Layout: React.FC = () => {
           ))}
         </nav>
 
-        {/* Logout Button */}
-        <div className={`p-4 bg-background/30 mt-auto ${isCollapsed ? 'flex justify-center' : ''}`}>
+        {/* Footer */}
+        <div className={`p-4 bg-background/30 mt-auto space-y-2 ${isCollapsed ? 'flex flex-col items-center' : ''}`}>
+          {canAccessPath('/presentation') && (
+            <NavLink
+              to="/presentation"
+              onClick={() => setIsSidebarOpen(false)}
+              title={isCollapsed ? (language === 'ar' ? 'عن النظام' : 'About System') : ''}
+              className={({ isActive }) =>
+                `flex items-center justify-center gap-2.5 px-3 py-2 w-full rounded-xl transition-all text-xs font-bold border border-cardAccent ${
+                  isActive
+                    ? 'bg-primary/10 text-primary border-primary/30'
+                    : 'bg-surface text-secondary hover:text-textPrimary hover:bg-cardAccent/50'
+                } ${isCollapsed ? 'px-0 w-12 h-10' : ''}`
+              }
+            >
+              <InfoIcon size={16} className="shrink-0" />
+              {!isCollapsed && <span>{language === 'ar' ? 'عن النظام' : 'About System'}</span>}
+            </NavLink>
+          )}
           <button
             onClick={logout}
             className={`flex items-center justify-center gap-3 px-4 py-2.5 w-full bg-surface text-red-500 hover:bg-red-500/10 rounded-2xl transition-all text-sm font-black border border-cardAccent ${isCollapsed ? 'px-0 w-12 h-12' : ''}`}
@@ -619,6 +439,7 @@ const Layout: React.FC = () => {
             </div>
           </div>
         </header>
+        <HubTabs hub={activeHub} />
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-5 custom-scrollbar relative">
           <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
           <DocumentViewer />

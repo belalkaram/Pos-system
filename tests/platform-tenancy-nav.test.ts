@@ -3,10 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import { effectiveModules, tenantAccess, withinLimit, planById, type TenantConfig } from '../core/tenancy/tenancy';
 import { buildNavigation, canAccessPath, firstAccessiblePath } from '../core/modules/navigation';
+import { buildHubs } from '../core/modules/hubs';
 import { compilePermissions } from '../core/permissions/engine';
 import { ROLE_TEMPLATES } from '../core/roles/templates';
 import { ALL_PAGES, findPage } from '../core/modules/registry';
-import { buildSidebarGroups } from '../components/Layout';
 import { canAccessPath as legacyCanAccessPath, PATH_GROUPS, type Role } from '../security/routeGuard';
 import { legacyAccessContext, LEGACY_TENANT } from '../security/legacyPermissions';
 
@@ -132,8 +132,8 @@ describe('legacy equivalence (new engine == security/routeGuard for the 5 built-
   it('sidebar is generated from registry (no hardcoded MENU_GROUPS) and every entry is registered', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'components', 'Layout.tsx'), 'utf8');
     expect(src).not.toContain('MENU_GROUPS');
-    const groups = buildSidebarGroups(buildNavigation(legacyAccessContext('admin')), { isWeb: true });
-    const menu = groups.flatMap((g) => g.items.flatMap((m) => (m.subItems ? m.subItems.map((s) => s.path) : m.path ? [m.path] : [])));
+    const hubs = buildHubs(legacyAccessContext('admin'), { isWeb: true });
+    const menu = hubs.flatMap((h) => h.tabs.map((t) => t.path));
     expect(menu.length).toBeGreaterThan(50);
     for (const p of menu) expect(findPage(p), p).toBeTruthy();
     // admin keeps every sidebar entry it has today

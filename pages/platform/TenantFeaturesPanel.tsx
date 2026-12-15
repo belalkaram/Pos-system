@@ -11,7 +11,7 @@ import {
   type NavGroupId,
 } from '../../core/modules/registry';
 import { SIDEBAR_ICONS } from '../../components/Layout';
-import { buildNavigation } from '../../core/modules/navigation';
+import { HUB_BY_PAGE_ID, HUB_SECTIONS, buildHubs, type BuiltHub, type HubSectionId } from '../../core/modules/hubs';
 import { compilePermissions } from '../../core/permissions/engine';
 import { ROLE_TEMPLATES } from '../../core/roles/templates';
 import {
@@ -206,12 +206,29 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
   const ownerPreviewNav = useMemo(() => {
     if (!showPreview) return [];
     const owner = compilePermissions([ROLE_TEMPLATES.owner]);
-    return buildNavigation({
-      permissions: owner,
-      modules: nextEff.modules,
-      disabledPages: nextEff.disabledPages,
-      capabilities: nextEff.capabilities,
-    });
+    const hubs = buildHubs(
+      {
+        permissions: owner,
+        modules: nextEff.modules,
+        disabledPages: nextEff.disabledPages,
+        capabilities: nextEff.capabilities,
+      },
+      { isWeb: true },
+    );
+    const bySection = new Map<HubSectionId, BuiltHub[]>();
+    for (const h of hubs) {
+      const list = bySection.get(h.section) ?? [];
+      list.push(h);
+      bySection.set(h.section, list);
+    }
+    return [...bySection.entries()]
+      .sort(([a], [b]) => HUB_SECTIONS[a].order - HUB_SECTIONS[b].order)
+      .map(([sectionId, sectionHubs]) => ({
+        id: sectionId,
+        labelAr: HUB_SECTIONS[sectionId].labelAr,
+        labelEn: HUB_SECTIONS[sectionId].labelEn,
+        hubs: sectionHubs,
+      }));
   }, [showPreview, nextEff]);
 
   const handleSave = async () => {
@@ -411,28 +428,38 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                 const pgReason = tenant.features?.overrides?.[pgKey]?.reason;
                                 const PgIcon = pg.icon ? SIDEBAR_ICONS[pg.icon] : null;
                                 const hasOverride = pgKey in (tenant.features?.overrides ?? {}) || pgKey in draft;
+                                const pgHub = pg.id === 'dashboard.presentation' ? undefined : HUB_BY_PAGE_ID.get(pg.aliasOf ?? pg.id);
                                 return (
                                   <div key={pg.id} className="space-y-1">
                                     <div className="flex items-center justify-between gap-2 py-1 px-2 rounded-lg hover:bg-background/70">
-                                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                        {PgIcon && <PgIcon size={13} className="text-secondary shrink-0" />}
-                                        <span className={`text-xs font-bold ${pgOn ? 'text-textPrimary' : 'text-secondary line-through'}`}>{ar ? pg.labelAr : pg.labelEn}</span>
-                                        {pg.lock === 'locked' && (
-                                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500/10 text-amber-500">
-                                            <Lock size={10} /> {ar ? 'مقفل' : 'Locked'}
-                                          </span>
-                                        )}
-                                        {pg.lock === 'guarded' && (
-                                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-500/10 text-purple-400">
-                                            <Shield size={10} /> {ar ? 'محمي' : 'Guarded'}
-                                          </span>
-                                        )}
-                                        {hasOverride && !pgReason?.startsWith('cascade:') && (
-                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-primary/15 text-primary">{ar ? 'مخصص' : 'Custom'}</span>
-                                        )}
-                                        {renderReasonBadge(pgReason)}
-                                        {pgCascade && (
-                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">{ar ? 'تأثير متسلسل' : 'Cascade'}</span>
+                                      <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                          {PgIcon && <PgIcon size={13} className="text-secondary shrink-0" />}
+                                          <span className={`text-xs font-bold ${pgOn ? 'text-textPrimary' : 'text-secondary line-through'}`}>{ar ? pg.labelAr : pg.labelEn}</span>
+                                          {pg.lock === 'locked' && (
+                                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500/10 text-amber-500">
+                                              <Lock size={10} /> {ar ? 'مقفل' : 'Locked'}
+                                            </span>
+                                          )}
+                                          {pg.lock === 'guarded' && (
+                                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-500/10 text-purple-400">
+                                              <Shield size={10} /> {ar ? 'محمي' : 'Guarded'}
+                                            </span>
+                                          )}
+                                          {hasOverride && !pgReason?.startsWith('cascade:') && (
+                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-primary/15 text-primary">{ar ? 'مخصص' : 'Custom'}</span>
+                                          )}
+                                          {renderReasonBadge(pgReason)}
+                                          {pgCascade && (
+                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">{ar ? 'تأثير متسلسل' : 'Cascade'}</span>
+                                          )}
+                                        </div>
+                                        {(pg.id === 'dashboard.presentation' || pgHub) && (
+                                          <p className="text-[10px] font-bold text-secondary/80 mt-0.5">
+                                            {pg.id === 'dashboard.presentation'
+                                              ? (ar ? 'رابط أسفل القائمة' : 'Footer link')
+                                              : (ar ? `يظهر داخل: ${pgHub!.labelAr}` : `Appears in: ${pgHub!.labelEn}`)}
+                                          </p>
                                         )}
                                       </div>
                                       <div className="flex items-center gap-2">
@@ -640,17 +667,39 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
               <div className="border border-cardAccent rounded-2xl p-4 bg-background/60 space-y-2">
                 <h3 className="font-black text-sm">{ar ? 'معاينة السايد بار (المالك)' : 'Sidebar Preview (Owner)'}</h3>
                 <div className="space-y-2 max-h-96 overflow-y-auto custom-scrollbar">
-                  {ownerPreviewNav.map((g) => (
-                    <div key={g.id} className="space-y-1">
-                      <p className="text-[11px] font-black text-secondary uppercase">{ar ? g.labelAr : g.labelEn}</p>
-                      {g.modules.map((m) => (
-                        <div key={m.id} className="ps-2 space-y-0.5">
-                          <p className="text-xs font-black text-primary">{ar ? m.labelAr : m.labelEn}</p>
-                          {m.pages.map((pg) => (
-                            <p key={pg.id} className="ps-3 text-[11px] font-bold text-textPrimary">• {ar ? pg.labelAr : pg.labelEn}</p>
-                          ))}
-                        </div>
-                      ))}
+                  {ownerPreviewNav.map((sec) => (
+                    <div key={sec.id} className="space-y-1">
+                      <p className="text-[11px] font-black text-secondary uppercase">{ar ? sec.labelAr : sec.labelEn}</p>
+                      {sec.hubs.map((hub) => {
+                        const HubIcon = SIDEBAR_ICONS[hub.icon];
+                        return (
+                          <div key={hub.id} className="ps-2 space-y-0.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-black text-primary">
+                                {HubIcon && <HubIcon size={12} className="shrink-0" />}
+                                {ar ? hub.labelAr : hub.labelEn}
+                              </span>
+                              {hub.showTabs && (
+                                <span className="text-[10px] font-bold text-secondary">
+                                  ({hub.tabs.length} {ar ? 'تبويبات' : 'tabs'})
+                                </span>
+                              )}
+                            </div>
+                            {hub.showTabs && (
+                              <div className="ps-3 flex flex-wrap gap-1">
+                                {hub.tabs.map((tab) => (
+                                  <span
+                                    key={tab.pageId}
+                                    className="px-1.5 py-0.5 rounded bg-background border border-cardAccent text-[10px] font-bold text-textPrimary"
+                                  >
+                                    {ar ? tab.labelAr : tab.labelEn}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   ))}
                 </div>
