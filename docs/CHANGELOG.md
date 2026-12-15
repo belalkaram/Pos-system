@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 — المرحلة H3: إزالة التكرار الحقيقي (دمج النواقص، المقارنة الشهرية، أسعار وخصومات، وتحويل المسارات القديمة)
+**لماذا:** تقليل التكرار الفعلي في الواجهة مع الإبقاء على المعرّفات والصلاحيات والأقفال القديمة دون ترحيل أدوار.
+- **H3-أ (`aa33d5c`):** دمج `inventory.shortage` كفلتر/عرض داخل `pages/Inventory.tsx` بقاعدة حد تنبيه موحّدة (`10` عند غياب `minLevel`) في `services/inventoryShortage.ts`، مع وضع قراءة فقط بدون تكلفة أو أزرار تعديل لمن يملك `stock_shortage` فقط، ودعم `mergedWith` في `core/modules/hubs.ts` و`HubTabs.tsx` و`Layout.tsx`.
+- **H3-ب (`89be288`):** دمج `treasury.monthly-profits` كعرض «مقارنة شهرية» داخل `pages/Accounting/IncomeStatement.tsx` مع `services/accounting/monthlyProfits.ts` وحفظ استقلال صلاحية وقفل كل عرض.
+- **H3-ج (`11ca475`):** دمج `customers.pricing` و`customers.discounts` في تبويب «أسعار وخصومات» عبر `pages/CustomerManagement/PricingAndDiscounts.tsx` مع خضوع كل قسم لصلاحيته وقفله.
+- **H3-د (`2bc22fc`):** نقل قيد منع حذف المخزن الافتراضي `w.id !== '1'` إلى `BranchesWarehouses.tsx`، وتحويل `/warehouses` إلى `BranchesWarehouses` و`/treasury` إلى `CashManagement` (أو `/pos/shifts` للكاشير) و`/settings` إلى `SystemSettings` (دون نقل زر `localStorage.clear()`)، وحذف `Warehouses.tsx` و`Treasury.tsx` و`Settings.tsx`.
+
 ## 2026-12-15 — الجولة 4 (R4-1..R4-5) والمرحلة J1 (ترقيم الأجهزة ومنع التكرار)
 **لماذا:** معالجة ملاحظات مراجعة الجولة 4 على الدمج والطباعة الثنائية والتواريخ، وتنفيذ المرحلة J1 لمنع تصادم أرقام الفواتير ومعرّفات القيود بين الأجهزة مع رفض السيرفر للأرقام المكررة.
 - **R4-1 (`5a757f4`):** تخصيص تسمية بديلة لـ `soloFallback` في تبويب الوكلاء (`core/modules/hubs.ts`) ومنع تكرار أسماء التبويبات في اختبار `tests/feature-hubs.test.ts`.

@@ -193,7 +193,7 @@
 `Layout` و`HubTabs` والبحث ومعاينة السوبر أدمن. **ابدأ بـ R3-1 وR3-2 ثم R3-3** من [الجولة 3](reviews/FEATURE_VISIBILITY_REVIEW.md). اختبار «sidebar equivalence» الحالي يقارن الترتيب القديم: **استبدل مقارنة الترتيب بمقارنة المجموعة** ولا تحذف تغطية الأدوار.
 **بوابة الخروج (تجربة حية):** مالك وكاشير ومحاسب؛ قفل تبويب من السوبر أدمن يخفيه؛ قفل التبويب الأول يجعل المدخل يفتح التالي؛ رابط مباشر وتحديث ورجوع؛ عربي وإنجليزي؛ موبايل 375px.
 
-### H3 — إزالة التكرار الحقيقي ⬜
+### H3 — إزالة التكرار الحقيقي 🟦
 | التكرار | الإجراء |
 |---|---|
 | `inventory.shortage` يعيد حساب أرصدة `Inventory` بفلتر حد التنبيه | فلتر «النواقص» داخل الأرصدة. من معه `stock_shortage` فقط يرى وضع النواقص للقراءة |
@@ -242,3 +242,14 @@
 | 2 (G0) | ✅ | `92cce73` | `server/platform/g0-rollout.test.ts` (2/2) | لم تُجرَّب في المتصفح بعد | رفض `planned` في `/features` و`/modules`، قسم «أقسام قادمة» المطوي، شارة `rollout`، ومساعدات `rollout.ts` |
 | 3 (H1) | ✅ | `9425d0e` | `tests/feature-hubs.test.ts` (9/9) | لا ينطبق (محرك نقي بلا واجهة) | مكافئ لـ `buildNavigation` لكل الأدوار والفئات؛ خطة Basic تعطي 13/15 مدخلاً (مقابل 12/14 في H-1) لأن `hr` غير متاح في Basic فيبقى `basic-data.agents` مستقلاً حسب `soloFallback` |
 | 4 (H2) | ✅ | `30c1cd8` | `tests/feature-registry.test.ts` (17/17، مقارنة مجموعات لكل الأدوار الخمسة)، `tests/platform-tenancy-nav.test.ts` (19/19) | تم على `http://localhost:3000`: مالك، كاشير (`cashier1`)، محاسب (`accountant1`)، قفل تبويب وقفل التبويب الأول من السوبر أدمن (`خزينة ← اليومية`)، رابط مباشر وتحديث ورجوع، عربي/إنجليزي، وموبايل `375px` | اللقطات محفوظة خارج git في `C:/Users/workstation/.gemini/antigravity/brain/24795425-0de1-4dda-bf53-f6b0339dee01/h2_screenshots/` |
+| 5 (H3) | 🟦 | `aa33d5c` (H3-أ)، `89be288` (H3-ب)، `11ca475` (H3-ج)، `2bc22fc` (H3-د) | `tests/h3-inventory-shortage.test.ts` (3/3)، `tests/h3-income-monthly.test.ts` (2/2، تطابق أرقام قبل/بعد الدمج)، `tests/h3-customer-pricing-discounts.test.ts` (1/1)، `tests/h3-legacy-routes.test.ts` (2/2)، مع الكاملة `70/70` ملف (`642 passed \| 1 skipped`) | تم على `http://localhost:3000`: المالك والمحاسب (`accountant1`)، عربي وإنجليزي، موبايل `375px`، المسارات المباشرة `/inventory/shortage` و`/treasury/monthly-profits` و`/customers/discounts` و`/warehouses` و`/treasury` و`/settings` والبحث السريع `Ctrl+K`. تعذّر إنشاء مستخدم `inventory_manager` حياً لبلوغ حد الخطة (3 مستخدمين) | اللقطات في `C:/Users/workstation/.gemini/antigravity/brain/24795425-0de1-4dda-bf53-f6b0339dee01/h3_screenshots/` |
+
+#### جدول مقارنة وظائف المسارات القديمة المحوّلة (H3-د)
+| المسار القديم | الوظيفة في الشاشة القديمة | البديل الحديث | الإجراء المنفّذ |
+|---|---|---|---|
+| `/warehouses` (`pages/Warehouses.tsx`) | عرض/إضافة/تعديل/حذف المخازن | `BranchesWarehouses.tsx` (`/basic-data/branches`) | نفس الوظائف موجودة؛ نُقل قيد منع حذف المخزن الافتراضي `w.id !== '1'` في عرض الشبكة والجدول، وحُوّل `/warehouses` إليه مع تمييز تبويب «المخازن» وحذف `Warehouses.tsx` |
+| `/treasury` (`pages/Treasury.tsx`) | لغير الكاشير: عرض الرصيد والمدفوعات والمقبوضات وتسجيل سند قبض/صرف | `CashManagement.tsx` (`/treasury/cash`) | مغطاة بالكامل مع رصيد GL 1110 وبحث وفلترة؛ حُوّل `/treasury` لغير الكاشير إليه وحُذفت `Treasury.tsx` |
+| `/treasury` (`pages/Treasury.tsx`) | للكاشير: مراجعة المتوقع وإغلاق الوردية (`closeShift`) | `Shifts.tsx` (`/pos/shifts`) | مغطاة بالكامل مع معاينة الفرق وZ-Report؛ `LegacyTreasuryRoute` يحوّل الكاشير تلقائياً إلى `/pos/shifts` |
+| `/settings` (`pages/Settings.tsx`) | هوية المنشأة، الضريبة، الخدمة، العملة، الطباعة، بيانات دخول المدير في المكتبي | `SystemSettings.tsx` (`/settings/system`) | مغطاة بالكامل؛ حُوّل `/settings` إلى `SystemSettings` وحُذفت `Settings.tsx` |
+| `/settings` (`pages/Settings.tsx`) | تصدير/استعادة النسخة الاحتياطية | `Backup.tsx` (`/settings/backup`) | مغطاة بشكل أوسع وأكثر أماناً في تبويب «النسخ الاحتياطي» المجاور |
+| `/settings` (`pages/Settings.tsx`) | زر مسح كافة البيانات (`localStorage.clear()`) | — | **لم يُنقل** بناءً على قرار المالك (ممنوع نقله) |
