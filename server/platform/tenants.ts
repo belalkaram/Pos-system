@@ -1,6 +1,16 @@
 // Tenant state as stored in a vertical hub + super-admin operations on it.
 import { MODULE_BY_ID, VERTICAL_IDS, type Vertical } from '../../core/modules/registry';
-import { effectiveModules, UNLIMITED, type PlanDef, type TenantConfig, type TenantStatus } from '../../core/tenancy/tenancy';
+import {
+  analyzeFeatureChange,
+  effectiveFeatures,
+  UNLIMITED,
+  type ChangeAnalysis,
+  type EffectiveFeatures,
+  type FeatureChange,
+  type PlanDef,
+  type TenantConfig,
+  type TenantStatus,
+} from '../../core/tenancy/tenancy';
 import type { Db, Queryable } from '../db/driver';
 import type { Topology } from '../db/topology';
 import { AppError, notFound } from '../http/errors';
@@ -31,6 +41,8 @@ export interface TenantState {
   config: TenantConfig;
   plans: PlanDef[];
   modules: Set<string>;
+  features: EffectiveFeatures;
+  featureOverrides: Record<string, { enabled: boolean; reason: string | null }>;
 }
 
 export async function loadTenantState(hub: Db, vertical: Vertical, tenantId: string): Promise<TenantState | null> {
@@ -38,6 +50,18 @@ export async function loadTenantState(hub: Db, vertical: Vertical, tenantId: str
   const row = t.rows[0];
   if (!row) return null;
   const mods = await hub.query<{ module_id: string; enabled: boolean }>('SELECT module_id, enabled FROM tenant_modules WHERE tenant_id = $1', [tenantId]);
+  const feats = await hub.query<{ feature_key: string; enabled: boolean; reason: string | null }>(
+    'SELECT feature_key, enabled, reason FROM tenant_features WHERE tenant_id = $1',
+    [tenantId],
+  );
+  const featureOverridesMap: Record<string, boolean> = {};
+  const featureReasonsMap: Record<string, string> = {};
+  const featureOverridesMeta: Record<string, { enabled: boolean; reason: string | null }> = {};
+  for (const f of feats.rows) {
+    featureOverridesMap[f.feature_key] = f.enabled;
+    if (f.reason) featureReasonsMap[f.feature_key] = f.reason;
+    featureOverridesMeta[f.feature_key] = { enabled: f.enabled, reason: f.reason };
+  }
   const config: TenantConfig = {
     id: row.id, vertical, planId: row.plan_id,
     status: (row.status === 'provisioning' || row.status === 'failed' ? 'suspended' : row.status) as TenantStatus,
@@ -46,9 +70,12 @@ export async function loadTenantState(hub: Db, vertical: Vertical, tenantId: str
       enable: mods.rows.filter((m) => m.enabled).map((m) => m.module_id),
       disable: mods.rows.filter((m) => !m.enabled).map((m) => m.module_id),
     },
+    featureOverrides: featureOverridesMap,
+    featureReasons: featureReasonsMap,
   };
   const plans = await loadPlans(hub);
-  return { row, config, plans, modules: effectiveModules(config, plans) };
+  const features = effectiveFeatures(config, plans);
+  return { row, config, plans, modules: features.modules, features, featureOverrides: featureOverridesMeta };
 }
 
 export interface TenantOwnerAccount {
@@ -148,6 +175,11 @@ export function publicTenant(s: TenantState, vertical: Vertical, extra?: TenantE
     suspendedReason: s.row.suspended_reason, createdAt: iso(s.row.created_at),
     modules: [...s.modules].sort(),
     moduleOverrides: s.config.moduleOverrides,
+    features: {
+      disabledPages: [...s.features.disabledPages].sort(),
+      capabilities: [...s.features.capabilities].sort(),
+      overrides: s.featureOverrides,
+    },
     ...(extra ? {
       ownerUsername: extra.ownerUsername,
       ownerAccount: extra.ownerAccount,
@@ -210,6 +242,14 @@ export async function setTenantModules(topo: Topology, adminId: string, tenantId
   const hub = await topo.hub(v);
   const bad = Object.keys(changes).filter((id) => { const m = MODULE_BY_ID.get(id); return !m || m.platform || m.core; });
   if (bad.length) throw new AppError(422, 'VALIDATION_FAILED', 'موديولات غير قابلة للتعديل', Object.fromEntries(bad.map((b) => [b, 'غير مسموح'])));
+  const current = await loadTenantState(hub, v, tenantId);
+  if (!current) throw notFound();
+  const featureChanges: FeatureChange[] = Object.entries(changes).map(([id, enabled]) => ({ key: `module:${id}`, enabled }));
+  const analysis = analyzeFeatureChange(current.config, featureChanges, current.plans);
+  if (!analysis.ok) {
+    throw new AppError(422, 'FEATURE_BLOCKED', analysis.blocked[0]?.impactAr ?? 'تغيير غير مسموح',
+      Object.fromEntries(analysis.blocked.map((b) => [b.key, b.impactAr])));
+  }
   await hub.tx(async (q) => {
     for (const [moduleId, enabled] of Object.entries(changes)) {
       if (enabled === null) await q.query('DELETE FROM tenant_modules WHERE tenant_id = $1 AND module_id = $2', [tenantId, moduleId]);
@@ -219,9 +259,108 @@ export async function setTenantModules(topo: Topology, adminId: string, tenantId
         [tenantId, moduleId, enabled, adminId]);
     }
   });
-  await audit(topo, hub, adminId, 'tenant.modules', tenantId, { changes }, ip);
+  await audit(topo, hub, adminId, 'tenant.modules', tenantId, { changes, cascades: analysis.cascades }, ip);
+  await topo.evictTenant(tenantId, v);
   const s = await loadTenantState(hub, v, tenantId);
   return s ? publicTenant(s, v) : null;
+}
+
+function serializeAnalysis(a: ChangeAnalysis) {
+  return {
+    ok: a.ok,
+    blocked: a.blocked,
+    cascades: a.cascades,
+    warnings: a.warnings,
+    reenableSuggestions: a.reenableSuggestions,
+    next: {
+      modules: [...a.next.modules].sort(),
+      disabledPages: [...a.next.disabledPages].sort(),
+      capabilities: [...a.next.capabilities].sort(),
+      disabledResources: [...a.next.disabledResources].sort(),
+    },
+  };
+}
+
+export async function previewTenantFeatures(topo: Topology, tenantId: string, changes: readonly FeatureChange[]) {
+  const v = await findTenantVertical(topo, tenantId);
+  const hub = await topo.hub(v);
+  const s = await loadTenantState(hub, v, tenantId);
+  if (!s) throw notFound();
+  return serializeAnalysis(analyzeFeatureChange(s.config, changes, s.plans));
+}
+
+export async function setTenantFeatures(
+  topo: Topology,
+  adminId: string,
+  tenantId: string,
+  changes: readonly FeatureChange[],
+  acceptCascades: boolean,
+  ip?: string,
+) {
+  const v = await findTenantVertical(topo, tenantId);
+  const hub = await topo.hub(v);
+  const s = await loadTenantState(hub, v, tenantId);
+  if (!s) throw notFound();
+
+  const analysis = analyzeFeatureChange(s.config, changes, s.plans);
+  if (!analysis.ok) {
+    throw new AppError(422, 'FEATURE_BLOCKED', analysis.blocked[0]?.impactAr ?? 'التغيير مرفوض',
+      Object.fromEntries(analysis.blocked.map((b) => [b.key, b.impactAr])));
+  }
+  if (analysis.cascades.length > 0 && !acceptCascades) {
+    throw new AppError(409, 'CASCADE_NOT_ACCEPTED', 'يتطلب هذا التغيير موافقة صريحة على الأقسام المعتمدة',
+      Object.fromEntries(analysis.cascades.map((c) => [c.key, c.impactAr])));
+  }
+
+  const upsertModule = async (q: Queryable, moduleId: string, enabled: boolean | null) => {
+    if (enabled === null) {
+      await q.query('DELETE FROM tenant_modules WHERE tenant_id = $1 AND module_id = $2', [tenantId, moduleId]);
+    } else {
+      await q.query(
+        `INSERT INTO tenant_modules (tenant_id, module_id, enabled, updated_by) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+        [tenantId, moduleId, enabled, adminId],
+      );
+    }
+  };
+
+  const upsertFeature = async (q: Queryable, key: string, enabled: boolean | null, reason: string) => {
+    if (enabled === null) {
+      await q.query('DELETE FROM tenant_features WHERE tenant_id = $1 AND feature_key = $2', [tenantId, key]);
+    } else {
+      await q.query(
+        `INSERT INTO tenant_features (tenant_id, feature_key, enabled, reason, updated_by) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (tenant_id, feature_key) DO UPDATE SET enabled = EXCLUDED.enabled, reason = EXCLUDED.reason, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+        [tenantId, key, enabled, reason, adminId],
+      );
+    }
+  };
+
+  await hub.tx(async (q) => {
+    for (const c of changes) {
+      if (c.key.startsWith('module:')) {
+        await upsertModule(q, c.key.slice(7), c.enabled);
+      } else {
+        await upsertFeature(q, c.key, c.enabled, 'manual');
+      }
+    }
+    for (const cas of analysis.cascades) {
+      const isActiveInNext =
+        (cas.key.startsWith('module:') && analysis.next.modules.has(cas.key.slice(7))) ||
+        (cas.key.startsWith('page:') && !analysis.next.disabledPages.has(cas.key.slice(5))) ||
+        (cas.key.startsWith('cap:') && analysis.next.capabilities.has(cas.key.slice(4)));
+      if (cas.key.startsWith('module:')) {
+        await upsertModule(q, cas.key.slice(7), isActiveInNext);
+      } else {
+        await upsertFeature(q, cas.key, isActiveInNext ? null : false, `cascade:${cas.causeKey}`);
+      }
+    }
+  });
+
+  await audit(topo, hub, adminId, 'tenant.features', tenantId, { changes, cascades: analysis.cascades }, ip);
+  await topo.evictTenant(tenantId, v);
+  const updated = await loadTenantState(hub, v, tenantId);
+  return updated ? publicTenant(updated, v) : null;
 }
 
 export async function setTenantPlan(topo: Topology, adminId: string, tenantId: string, planId: string, trialEndsAt: string | null | undefined, ip?: string) {

@@ -149,6 +149,20 @@ CREATE TABLE hub_audit (
 CREATE INDEX hub_audit_tenant_idx ON hub_audit (tenant_id, at DESC);
 `,
   },
+  {
+    id: '0002_tenant_features',
+    sql: `
+CREATE TABLE tenant_features (
+  tenant_id   UUID NOT NULL REFERENCES tenants(id),
+  feature_key TEXT NOT NULL,
+  enabled     BOOLEAN NOT NULL,
+  reason      TEXT,
+  updated_by  UUID,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, feature_key)
+);
+`,
+  },
 ];
 
 export const TENANT_MIGRATIONS: readonly Migration[] = [

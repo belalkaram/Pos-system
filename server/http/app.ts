@@ -3,7 +3,7 @@ import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { buildNavigation } from '../../core/modules/navigation';
-import { VERTICAL_IDS, type Vertical } from '../../core/modules/registry';
+import { CAPABILITIES, MODULES, NAV_GROUPS, VERTICAL_IDS, type Vertical } from '../../core/modules/registry';
 import { VERTICALS } from '../../core/tenancy/tenancy';
 import type { Topology } from '../db/topology';
 import { SESSION_TTL_SECONDS, type TokenService } from '../auth/tokens';
@@ -18,7 +18,9 @@ import {
   createBranch, createRole, createUser, deleteRole, listAudit, listBranches, listRoles, listUsers, permissionCatalog, resetUserPassword,
   updateBranch, updateRole, updateUser,
 } from '../tenant/admin';
-import { findTenantVertical, listTenants, loadPlans, loadTenantExtraDetails, loadTenantState, publicTenant, setTenantModules, setTenantPlan, setTenantStatus } from '../platform/tenants';
+import {
+  findTenantVertical, listTenants, loadPlans, loadTenantExtraDetails, loadTenantState, previewTenantFeatures, publicTenant, setTenantFeatures, setTenantModules, setTenantPlan, setTenantStatus,
+} from '../platform/tenants';
 import { changes as bridgeChanges, clientIdOf, getState as bridgeState, kvAll, kvRemove, kvSet, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
 import { posPromotions } from '../pos/promotions';
@@ -96,12 +98,21 @@ export function createApp(deps: AppDeps) {
   tenantApi.get('/me', (_req, res) => {
     const p = res.locals.principal!;
     const vertical = VERTICALS[p.vertical];
+    const disabledPages = [...p.tenant.features.disabledPages].sort();
+    const capabilities = [...p.tenant.features.capabilities].sort();
     res.json({
       user: { id: p.userId, username: p.username, displayName: p.displayName, isOwner: p.isOwner, mustChangePassword: p.mustChangePassword, roles: p.roles },
       tenant: { id: p.tenantId, name: p.tenant.row.name, slug: p.tenant.row.slug, vertical: p.vertical, posMode: vertical.posMode, status: p.tenant.row.status },
       modules: [...p.tenant.modules].sort(),
+      disabledPages,
+      capabilities,
       permissions: p.permissions,
-      navigation: buildNavigation({ permissions: p.permissions, modules: p.tenant.modules }),
+      navigation: buildNavigation({
+        permissions: p.permissions,
+        modules: p.tenant.modules,
+        disabledPages: p.tenant.features.disabledPages,
+        capabilities: p.tenant.features.capabilities,
+      }),
     });
   });
   tenantApi.post('/me/password', passwordLimiter, ah(async (req, res) => {
@@ -209,6 +220,30 @@ export function createApp(deps: AppDeps) {
     if (!['active', 'suspended', 'cancelled'].includes(status)) throw new AppError(422, 'VALIDATION_FAILED', 'حالة غير صالحة', { status: 'حالة غير صالحة' });
     await setTenantStatus(topo, res.locals.admin!.adminId, String(req.params.id), status, str(req.body?.reason)?.slice(0, 500) ?? null, ip(req));
     res.json({ ok: true });
+  }));
+  platform.get('/catalog/features', (_req, res) => {
+    res.json({
+      data: {
+        groups: NAV_GROUPS,
+        modules: MODULES.filter((m) => !m.platform),
+        capabilities: CAPABILITIES,
+      },
+    });
+  });
+  platform.post('/tenants/:id/features/preview', ah(async (req, res) => {
+    const changes = req.body?.changes;
+    if (!Array.isArray(changes) || changes.some((c) => !c || typeof c.key !== 'string' || (c.enabled !== true && c.enabled !== false && c.enabled !== null))) {
+      throw new AppError(422, 'VALIDATION_FAILED', 'صيغة التغييرات غير صالحة');
+    }
+    res.json({ data: await previewTenantFeatures(topo, String(req.params.id), changes) });
+  }));
+  platform.put('/tenants/:id/features', ah(async (req, res) => {
+    const changes = req.body?.changes;
+    if (!Array.isArray(changes) || changes.some((c) => !c || typeof c.key !== 'string' || (c.enabled !== true && c.enabled !== false && c.enabled !== null))) {
+      throw new AppError(422, 'VALIDATION_FAILED', 'صيغة التغييرات غير صالحة');
+    }
+    const acceptCascades = req.body?.acceptCascades === true;
+    res.json({ data: await setTenantFeatures(topo, res.locals.admin!.adminId, String(req.params.id), changes, acceptCascades, ip(req)) });
   }));
   platform.put('/tenants/:id/modules', ah(async (req, res) => {
     const changes = req.body?.modules;

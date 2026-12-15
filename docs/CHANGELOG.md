@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-15 — F4: تخزين tenant_features ونقاط الـ API والحماية في السيرفر
+**لماذا:** فرض قرارات قفل الصفحات والقدرات لكل متجر على مستوى قاعدة البيانات والـ API، مع إخلاء الكاش الفوري ومنع الكتابة على الموارد المعطّلة مع بقاء القراءة للأقسام المعتمدة.
+**ما تغيّر:**
+- `server/db/migrations/index.ts`: إضافة `0002_tenant_features` إلى `HUB_MIGRATIONS` لإنشاء جدول `tenant_features`.
+- `server/platform/tenants.ts`: تحميل `tenant_features` في `loadTenantState`، وإضافة `previewTenantFeatures` و`setTenantFeatures` (تحقق 422 `FEATURE_BLOCKED` و409 `CASCADE_NOT_ACCEPTED`، حفظ ذري، تدقيق `tenant.features`، و`evictTenant`)، وتمرير `setTenantModules` عبر المحلّل مع إخلاء الكاش.
+- `server/http/app.ts`: إضافة `GET /api/platform/catalog/features` و`POST /api/platform/tenants/:id/features/preview` و`PUT /api/platform/tenants/:id/features`، وتحديث `/api/me` ليرجع `disabledPages` و`capabilities`.
+- الحماية في `server/entities/crud.ts` (منع الكتابة بـ `403 FEATURE_DISABLED`)، و`server/bridge/service.ts` (منع كتابة المجموعات و`kv` للموارد المقفولة مع بقاء القراءة)، و`server/tenant/admin.ts` (إخفاء الموارد المقفولة من `permissionCatalog`).
+- `server/platform/features.test.ts`: اختبارات تكامل على PGlite للعزل بين المتاجر، المعاينة، الحفظ، التدقيق، ومنع الكتابة.
+**التحقق (فعلياً):** `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2418 وحدة) · `npm test` (55 ملفاً، 567 ناجح، 1 متخطى).
+
 ## 2026-12-15 — F3: حساب التفعيلات ومحلّل التغيير في النواة (core/tenancy)
 **لماذا:** توفير دوال نقية مشتركة بين الواجهة والسيرفر لحساب الصفحات والقدرات والموارد المعطلة، وتحليل أثر أي تغيير قبل تطبيقه.
 **ما تغيّر:**

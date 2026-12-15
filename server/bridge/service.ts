@@ -22,10 +22,15 @@ const LATE_COMMIT_WINDOW_SECONDS = 15;
 const bad = (msg: string) => new AppError(422, 'BRIDGE_INVALID', msg);
 
 export function accessFor(p: TenantPrincipal): BridgeAccess {
-  return bridgeAccess(p.permissions, (resource) => {
+  const full = bridgeAccess(p.permissions, (resource) => {
     const m = RESOURCE_MODULE.get(resource);
     return !!m && p.tenant.modules.has(m);
   });
+  const writeOnly = bridgeAccess(p.permissions, (resource) => {
+    const m = RESOURCE_MODULE.get(resource);
+    return !!m && p.tenant.modules.has(m) && !p.tenant.features.disabledResources.has(resource);
+  });
+  return { read: full.read, write: writeOnly.write };
 }
 
 export function clientIdOf(v: unknown): string | null {
@@ -353,7 +358,25 @@ function hasGrant(p: TenantPrincipal, resources: readonly string[], actions: rea
   return resources.some((res) => actions.some((act) => can(p.permissions, res, act)));
 }
 
+const KV_WRITE_RESOURCE_MAP: Record<string, readonly string[]> = {
+  chart_of_accounts: ['chart_of_accounts'],
+  chart_of_accounts_legacy: ['chart_of_accounts'],
+  cost_centers: ['cost_centers'],
+  fixed_assets: ['fixed_assets'],
+  payroll_records: ['payroll'],
+  employee_loans: ['loans'],
+  attendance_records: ['attendance'],
+};
+
+function isKvWriteDisabledByTenant(p: TenantPrincipal, key: string): boolean {
+  const mapped = KV_WRITE_RESOURCE_MAP[key] ?? MODULE_KV_RESOURCES[key];
+  if (!mapped) return false;
+  const known = mapped.filter((r) => RESOURCE_MODULE.has(r));
+  return known.length > 0 && known.every((r) => p.tenant.features.disabledResources.has(r));
+}
+
 function checkKvAccess(p: TenantPrincipal, key: string, mode: 'read' | 'write'): boolean {
+  if (mode === 'write' && isKvWriteDisabledByTenant(p, key)) return false;
   if (p.permissions.superuser) return true;
   if (!Object.keys(p.permissions.grants).length) return false;
   if (key === 'app_language') return true;

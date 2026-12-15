@@ -75,13 +75,19 @@ export function canGrantRole(actor: PermissionSet, role: Pick<RoleDefinition, 'g
 /** What can be granted in this tenant: enabled modules → resources → actions (+ fields with entity defs). */
 export function permissionCatalog(p: TenantPrincipal) {
   need(p, 'roles', 'view');
-  return MODULES.filter((m) => !m.platform && m.status !== 'planned' && p.tenant.modules.has(m.id)).map((m) => ({
-    id: m.id, labelAr: m.labelAr, labelEn: m.labelEn, group: m.group, groupLabelAr: NAV_GROUPS[m.group]?.labelAr,
-    resources: m.resources.map((r) => ({
-      id: r.id, labelAr: r.labelAr, labelEn: r.labelEn, actions: r.actions,
-      fields: (ENTITIES[r.id]?.fields ?? []).map((f) => ({ name: f.name, labelAr: f.labelAr, labelEn: f.labelEn })),
-    })),
-  }));
+  const disabled = p.tenant.features.disabledResources;
+  return MODULES
+    .filter((m) => !m.platform && m.status !== 'planned' && p.tenant.modules.has(m.id))
+    .map((m) => ({
+      id: m.id, labelAr: m.labelAr, labelEn: m.labelEn, group: m.group, groupLabelAr: NAV_GROUPS[m.group]?.labelAr,
+      resources: m.resources
+        .filter((r) => !disabled.has(r.id))
+        .map((r) => ({
+          id: r.id, labelAr: r.labelAr, labelEn: r.labelEn, actions: r.actions,
+          fields: (ENTITIES[r.id]?.fields ?? []).map((f) => ({ name: f.name, labelAr: f.labelAr, labelEn: f.labelEn })),
+        })),
+    }))
+    .filter((m) => m.resources.length > 0);
 }
 
 // ---------------------------------------------------------------- roles

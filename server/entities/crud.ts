@@ -49,11 +49,14 @@ const SYSTEM_KEYS = new Set(['id', 'version', 'createdAt', 'updatedAt', 'deleted
 const PROTECTED = ['id', 'tenantId', 'version', 'createdAt', 'updatedAt', 'deletedAt', 'createdBy', 'branchId', 'balance', 'stock'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function resolve(p: TenantPrincipal, resource: string): TableDef {
+function resolve(p: TenantPrincipal, resource: string, mode: 'read' | 'write' = 'read'): TableDef {
   const def = TABLES[resource];
   if (!def) throw notFound();
   const moduleId = RESOURCE_MODULE.get(resource);
   if (!moduleId || !p.tenant.modules.has(moduleId)) throw new AppError(403, 'MODULE_DISABLED', 'هذا القسم غير مفعّل لمتجرك');
+  if (mode === 'write' && p.tenant.features.disabledResources.has(resource)) {
+    throw new AppError(403, 'FEATURE_DISABLED', 'هذا القسم غير مفعّل لمتجرك');
+  }
   return def;
 }
 
@@ -151,7 +154,7 @@ async function audit(p: TenantPrincipal, action: string, resource: string, id: s
 }
 
 export async function createRecord(p: TenantPrincipal, resource: string, input: unknown, ip?: string) {
-  const def = resolve(p, resource);
+  const def = resolve(p, resource, 'write');
   requireAction(p, resource, 'create');
   const value = checkInput(p, def, 'create', input);
   if (resource === 'items') {
@@ -168,7 +171,7 @@ export async function createRecord(p: TenantPrincipal, resource: string, input: 
 }
 
 export async function updateRecord(p: TenantPrincipal, resource: string, id: string, input: unknown, ip?: string) {
-  const def = resolve(p, resource);
+  const def = resolve(p, resource, 'write');
   requireAction(p, resource, 'update');
   const row = await loadRow(p, def, id);
   const ctx = ctxOf(p, row);
@@ -192,7 +195,7 @@ export async function updateRecord(p: TenantPrincipal, resource: string, id: str
 }
 
 export async function deleteRecord(p: TenantPrincipal, resource: string, id: string, ip?: string) {
-  const def = resolve(p, resource);
+  const def = resolve(p, resource, 'write');
   requireAction(p, resource, 'delete');
   const row = await loadRow(p, def, id);
   const ctx = ctxOf(p, row);
