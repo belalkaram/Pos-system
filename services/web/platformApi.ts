@@ -1,6 +1,7 @@
 // Typed client for the Super Admin API (/api/platform/*). Separate cookie (erp_platform) from tenant sessions.
 import { api } from './apiClient';
 import type { Vertical } from '../../core/modules/registry';
+import type { FeatureChange } from '../../core/tenancy/tenancy';
 
 export type TenantStatus = 'provisioning' | 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
 export interface PlatformPlan { id: string; nameAr: string; nameEn: string; modules: string[] | 'all'; limits: { maxUsers: number; maxBranches: number; maxDevices: number; maxItems: number } }
@@ -19,6 +20,7 @@ export interface TenantDetail {
   id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; planId: string; trialEndsAt: string | null; ownerName: string | null;
   ownerEmail: string | null; ownerUsername?: string | null; ownerAccount?: TenantOwnerAccount | null; database?: TenantDatabaseInfo | null;
   phone: string | null; suspendedReason: string | null; createdAt: string | null; modules: string[]; moduleOverrides: { enable?: string[]; disable?: string[] };
+  features?: { disabledPages: string[]; capabilities: string[]; overrides: Record<string, { enabled: boolean; reason: string | null }> };
 }
 export interface PlatformAdmin { id: string; email: string; name: string; isActive: boolean; locked: boolean; lastLoginAt: string | null; createdAt: string | null; twoFactor?: boolean }
 export interface TenantUsage { users: number; branches: number; lastActivityAt: string | null; databaseBytes: number | null; records: Record<'orders' | 'menuItems' | 'customers' | 'suppliers' | 'inventory' | 'purchases', number> }
@@ -44,6 +46,11 @@ export const platformApi = {
   createTenant: (body: CreateTenantInput) => data<TenantDetail>(api('POST', '/api/platform/tenants', body)),
   setStatus: (id: string, status: 'active' | 'suspended' | 'cancelled', reason?: string) => api('POST', `/api/platform/tenants/${encodeURIComponent(id)}/status`, { status, reason }),
   setModules: (id: string, modules: Record<string, boolean | null>) => data<unknown>(api('PUT', `/api/platform/tenants/${encodeURIComponent(id)}/modules`, { modules })),
+  featureCatalog: () => data<{ groups: unknown; modules: unknown[]; capabilities: unknown[] }>(api('GET', '/api/platform/catalog/features')),
+  previewFeatures: (id: string, changes: FeatureChange[]) =>
+    data<unknown>(api('POST', `/api/platform/tenants/${encodeURIComponent(id)}/features/preview`, { changes })),
+  saveFeatures: (id: string, changes: FeatureChange[], acceptCascades: boolean) =>
+    data<TenantDetail>(api('PUT', `/api/platform/tenants/${encodeURIComponent(id)}/features`, { changes, acceptCascades })),
   setPlan: (id: string, planId: string) => api('PUT', `/api/platform/tenants/${encodeURIComponent(id)}/plan`, { planId }),
   retryProvisioning: (id: string) => api('POST', `/api/platform/tenants/${encodeURIComponent(id)}/retry-provisioning`),
   audit: () => data<PlatformAuditRow[]>(api('GET', '/api/platform/audit?limit=200')),

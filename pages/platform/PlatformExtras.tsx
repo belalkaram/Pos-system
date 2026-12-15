@@ -19,7 +19,7 @@ const fmtDT = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-SA
 
 export const AUDIT_ACTIONS: Record<string, string> = {
   'auth.login': 'دخول مشرف', 'tenant.create': 'إنشاء متجر', 'tenant.active': 'تفعيل متجر', 'tenant.suspended': 'إيقاف متجر', 'tenant.cancelled': 'إلغاء متجر',
-  'tenant.modules': 'تعديل الموديولات', 'tenant.plan': 'تغيير الخطة', 'tenant.profile': 'تعديل بيانات متجر', 'tenant.owner_password': 'كلمة مرور مؤقتة للمالك',
+  'tenant.modules': 'تعديل الموديولات', 'tenant.features': 'تعديل الأقسام والصفحات', 'tenant.plan': 'تغيير الخطة', 'tenant.profile': 'تعديل بيانات متجر', 'tenant.owner_password': 'كلمة مرور مؤقتة للمالك',
   'tenant.backup': 'نسخة احتياطية لمتجر', 'admin.create': 'إضافة مشرف', 'admin.disable': 'إيقاف مشرف', 'admin.activate': 'تفعيل مشرف', 'admin.password': 'تغيير كلمة مرور مشرف',
   'admin.2fa_enabled': 'تفعيل التحقق بخطوتين', 'admin.2fa_disabled': 'إلغاء التحقق بخطوتين', 'admin.2fa_reset': 'إعادة ضبط التحقق بخطوتين لمشرف',
 };

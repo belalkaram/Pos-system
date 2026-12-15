@@ -15,6 +15,7 @@ import {
 } from '../../services/web/platformApi';
 import { MODULES, type Vertical } from '../../core/modules/registry';
 import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, TwoFactorDialog, PlatformAdminsPage, TenantAdminActions, TenantBackupsCard, TenantUsageCard } from './PlatformExtras';
+import { TenantFeaturesPanel } from './TenantFeaturesPanel';
 import { KeyRound, Smartphone } from 'lucide-react';
 import { promptDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
@@ -411,8 +412,6 @@ const TenantPage: React.FC = () => {
   const d: TenantDetail = t.data;
   const plans = verticals.data?.find((v) => v.id === d.vertical)?.plans ?? [];
   const currentPlan = plans.find((p) => p.id === d.planId);
-  const modules = MODULES.filter((m) => !m.platform && m.verticals.includes(d.vertical));
-  const enabled = new Set(d.modules);
   const ownerUsername = d.ownerUsername ?? d.ownerAccount?.username ?? null;
   const ownerDisplayName = d.ownerName ?? d.ownerAccount?.displayName ?? null;
   const ownerEmail = d.ownerEmail ?? d.ownerAccount?.email ?? null;
@@ -597,32 +596,7 @@ const TenantPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
-        <h2 className="font-black">الموديولات</h2>
-        <p className="text-xs text-secondary font-bold">تشغيل أو إيقاف أي موديول لهذا المتجر يطبَّق فوراً على صلاحيات كل مستخدميه. «افتراضي» يعيده لإعداد الخطة.</p>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {modules.map((m) => {
-            const on = enabled.has(m.id);
-            const override = d.moduleOverrides?.enable?.includes(m.id) ? true : d.moduleOverrides?.disable?.includes(m.id) ? false : undefined;
-            const locked = !!m.core || m.status === 'planned';
-            return (
-              <div key={m.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border ${on ? 'border-primary/40 bg-primary/5' : 'border-cardAccent'}`}>
-                <div className="min-w-0">
-                  <p className="font-black text-sm truncate">{m.labelAr}</p>
-                  <p className="text-[11px] text-secondary font-bold">{m.core ? 'أساسي دائماً' : m.status === 'planned' ? 'قريباً' : override === undefined ? 'حسب الخطة' : 'مخصص'}</p>
-                </div>
-                <div className="flex items-center gap-1">
-                  {override !== undefined && !locked && (
-                    <button className="text-[11px] font-black text-secondary underline" disabled={!!busy} onClick={() => run('mod', () => platformApi.setModules(d.id, { [m.id]: null }), 'أُعيد للإعداد الافتراضي')}>افتراضي</button>
-                  )}
-                  <input type="checkbox" role="switch" aria-label={m.labelAr} className="w-5 h-5 accent-primary" checked={on} disabled={locked || !!busy}
-                    onChange={(e) => run('mod', () => platformApi.setModules(d.id, { [m.id]: e.target.checked }), e.target.checked ? `تم تشغيل ${m.labelAr}` : `تم إيقاف ${m.labelAr}`)} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <TenantFeaturesPanel tenant={d} plans={plans} onSaved={t.reload} />
     </div>
   );
 };
