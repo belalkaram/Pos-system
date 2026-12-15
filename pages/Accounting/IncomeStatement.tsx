@@ -1,57 +1,182 @@
-// المحاسبة - قائمة الدخل
-import React, { useState, useMemo } from 'react';
+// المحاسبة - قائمة الدخل والمقارنة الشهرية
+import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { TrendingUp, TrendingDown, Calendar } from 'lucide-react';
+import { usePermissions } from '../../security/usePermissions';
+import { TrendingUp, TrendingDown, Calendar, BarChart } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
 import { useLedger } from '../../services/useLedger';
-import { incomeStatement } from '../../services/accounting/reports';
-import { ACC } from '../../services/accounting/chart';
-import { fromMinor, toMinor } from '../../services/money';
-import { DateInput } from '../../components/ui/fields';
+import { computeIncomeStatementView, computeMonthlyProfits } from '../../services/accounting/monthlyProfits';
+import { DateInput, Select } from '../../components/ui/fields';
 
-const IncomeStatement: React.FC = () => {
+export interface IncomeStatementProps {
+    initialView?: 'statement' | 'monthly';
+}
+
+const IncomeStatement: React.FC<IncomeStatementProps> = ({ initialView = 'statement' }) => {
     const { settings } = useData();
     const { language } = useLanguage();
+    const navigate = useNavigate();
+    const perms = usePermissions();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+
+    const canViewStatement = perms.canAccessPath('/accounting/income-statement');
+    const canViewMonthly = perms.canAccessPath('/treasury/monthly-profits');
+
+    const resolvedInitialMode: 'statement' | 'monthly' =
+        !canViewStatement && canViewMonthly
+            ? 'monthly'
+            : canViewStatement && !canViewMonthly
+                ? 'statement'
+                : initialView;
+
+    const [viewMode, setViewMode] = useState<'statement' | 'monthly'>(resolvedInitialMode);
+
+    useEffect(() => {
+        if (!canViewStatement && canViewMonthly) {
+            setViewMode('monthly');
+        } else if (canViewStatement && !canViewMonthly) {
+            setViewMode('statement');
+        } else {
+            setViewMode(initialView);
+        }
+    }, [initialView, canViewStatement, canViewMonthly]);
 
     const [dateRange, setDateRange] = useState({
         from: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
         to: new Date().toISOString().split('T')[0]
     });
 
+    const currentYear = new Date().getFullYear();
+    const [selectedYear, setSelectedYear] = useState(currentYear);
+    const years = useMemo(
+        () => [currentYear - 2, currentYear - 1, currentYear, currentYear + 1],
+        [currentYear]
+    );
+    const months = useMemo(
+        () => language === 'ar'
+            ? ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+            : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+        [language]
+    );
+
     // قائمة الدخل من القيود المرحّلة فقط
     const ledger = useLedger();
-    const incomeData = useMemo(() => {
-        const r = incomeStatement(ledger.accounts, ledger.entries, dateRange);
-        const salesRevenue = r.totalRevenue;
-        const costOfSales = fromMinor(r.expenses.filter(l => l.code === ACC.COGS).reduce((s, l) => s + toMinor(l.amount), 0));
-        const grossProfit = r.grossProfit;
-        const operatingExpenses = fromMinor(toMinor(r.totalExpenses) - toMinor(costOfSales));
-        const netProfit = r.netIncome;
-        return {
-            revenueLines: r.revenue,
-            salesRevenue, costOfSales, grossProfit, grossMargin: salesRevenue > 0 ? (grossProfit / salesRevenue) * 100 : 0,
-            expenseLines: r.expenses.filter(l => l.code !== ACC.COGS), operatingExpenses, netProfit, netMargin: salesRevenue > 0 ? (netProfit / salesRevenue) * 100 : 0,
-        };
-    }, [ledger, dateRange]);
+    const incomeData = useMemo(
+        () => computeIncomeStatementView(ledger.accounts, ledger.entries, dateRange),
+        [ledger.accounts, ledger.entries, dateRange],
+    );
+    const monthlySummary = useMemo(
+        () => computeMonthlyProfits(ledger.accounts, ledger.entries, selectedYear, months),
+        [ledger.accounts, ledger.entries, selectedYear, months],
+    );
+
+    const handleSwitchMode = (next: 'statement' | 'monthly') => {
+        if (next === viewMode) return;
+        setViewMode(next);
+        navigate(next === 'monthly' ? '/treasury/monthly-profits' : '/accounting/income-statement');
+    };
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
             <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'الإيرادات والمصروفات' : 'Revenue and expenses'}</p>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
+                        {viewMode === 'monthly'
+                            ? (language === 'ar' ? 'الأرباح الشهرية' : 'Monthly Profits')
+                            : (language === 'ar' ? 'قائمة الدخل' : 'Income Statement')}
+                    </h2>
+                    <p className="text-secondary text-xs mt-1 font-bold">
+                        {viewMode === 'monthly'
+                            ? (language === 'ar' ? 'تقرير الأرباح الفعلي من قائمة الدخل (بدون ضريبة القيمة المضافة)' : 'Actual profit report from ledger income statements (ex-VAT)')
+                            : (language === 'ar' ? 'الإيرادات والمصروفات' : 'Revenue and expenses')}
+                    </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                    <Calendar size={18} className="text-secondary" />
-                    <DateInput value={dateRange.from} onChange={e => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
-                    <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
-                    <DateInput value={dateRange.to} onChange={e => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                    {canViewStatement && canViewMonthly && (
+                        <div className="flex items-center gap-1 bg-surface p-1 rounded-2xl border border-cardAccent">
+                            <button
+                                type="button"
+                                onClick={() => handleSwitchMode('statement')}
+                                className={`px-4 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap ${viewMode === 'statement' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
+                            >
+                                {language === 'ar' ? 'قائمة الدخل' : 'Income Statement'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleSwitchMode('monthly')}
+                                className={`px-4 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5 ${viewMode === 'monthly' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
+                            >
+                                <BarChart size={14} />
+                                {language === 'ar' ? 'مقارنة شهرية' : 'Monthly Comparison'}
+                            </button>
+                        </div>
+                    )}
+                    {viewMode === 'monthly' ? (
+                        <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                            {years.map(y => <option key={y} value={y}>{y}</option>)}
+                        </Select>
+                    ) : (
+                        <>
+                            <Calendar size={18} className="text-secondary" />
+                            <DateInput value={dateRange.from} onChange={e => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                            <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
+                            <DateInput value={dateRange.to} onChange={e => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                        </>
+                    )}
                 </div>
             </div>
 
-            {ledger.entries.length === 0 ? (
+            {viewMode === 'monthly' ? (
+                <>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الإيرادات (بدون ضريبة)' : 'Total Revenue (ex-VAT)'}</p>
+                            <p className="text-xl font-black text-primary">{monthlySummary.totalRevenue.toLocaleString()} {currency}</p>
+                        </div>
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'تكلفة المبيعات (COGS)' : 'COGS'}</p>
+                            <p className="text-xl font-black text-red-500">{monthlySummary.totalCogs.toLocaleString()} {currency}</p>
+                        </div>
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'المصاريف التشغيلية' : 'Operating Expenses'}</p>
+                            <p className="text-xl font-black text-red-400">{monthlySummary.totalOperatingExpenses.toLocaleString()} {currency}</p>
+                        </div>
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'صافي الربح' : 'Net Profit'}</p>
+                            <p className={`text-xl font-black ${monthlySummary.totalProfit >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>{monthlySummary.totalProfit.toLocaleString()} {currency}</p>
+                        </div>
+                    </div>
+
+                    <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="border-b border-cardAccent bg-background/50">
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الشهر' : 'Month'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'تكلفة المبيعات' : 'COGS'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'المصاريف التشغيلية' : 'Operating Expenses'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase">{language === 'ar' ? 'صافي الربح' : 'Net Profit'}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {monthlySummary.monthlyData.map((m, i) => (
+                                        <tr key={i} className="border-b border-cardAccent/50 hover:bg-background/30">
+                                            <td className="p-3 font-black text-textPrimary">{m.month}</td>
+                                            <td className="p-3 text-primary font-bold">{m.revenue.toLocaleString()}</td>
+                                            <td className="p-3 text-red-500 font-bold">{m.cogs.toLocaleString()}</td>
+                                            <td className="p-3 text-red-400 font-bold">{m.operatingExpenses.toLocaleString()}</td>
+                                            <td className={`p-3 font-black ${m.profit >= 0 ? 'text-accentGreen' : 'text-red-500'}`}>{m.profit.toLocaleString()}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </>
+            ) : ledger.entries.length === 0 ? (
                 <div className="bg-surface rounded-3xl border border-cardAccent">
                     <EmptyState
                         icon={TrendingUp}

@@ -267,8 +267,16 @@ export const HUBS: readonly HubDef[] = [
       { pageId: 'pos.reports', labelAr: 'عام', labelEn: 'General' },
       { pageId: 'invoices.reports', labelAr: 'الفواتير', labelEn: 'Invoices' },
       { pageId: 'inventory.profits', labelAr: 'أرباح الأصناف', labelEn: 'Item Profits' },
-      { pageId: 'treasury.monthly-profits', labelAr: 'الأرباح الشهرية', labelEn: 'Monthly Profits' },
-      { pageId: 'accounting.income-statement', labelAr: 'قائمة الدخل', labelEn: 'Income Statement' },
+      {
+        pageId: 'accounting.income-statement',
+        labelAr: 'قائمة الدخل',
+        labelEn: 'Income Statement',
+        mergedWith: {
+          pageId: 'treasury.monthly-profits',
+          soloLabelAr: 'الأرباح الشهرية',
+          soloLabelEn: 'Monthly Profits',
+        },
+      },
       { pageId: 'accounting.balance-sheet', labelAr: 'الميزانية', labelEn: 'Balance Sheet' },
       { pageId: 'accounting.trial-balance', labelAr: 'ميزان المراجعة', labelEn: 'Trial Balance' },
     ],
