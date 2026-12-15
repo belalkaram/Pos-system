@@ -439,7 +439,7 @@ const Layout: React.FC = () => {
             </div>
           </div>
         </header>
-        <HubTabs hub={activeHub} />
+        <HubTabs hub={activeHub} icons={SIDEBAR_ICONS} />
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-5 custom-scrollbar relative">
           <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
           <DocumentViewer />

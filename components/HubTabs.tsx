@@ -5,9 +5,10 @@ import type { BuiltHub } from '../core/modules/hubs';
 
 export interface HubTabsProps {
   hub: BuiltHub | undefined;
+  icons?: Record<string, React.ComponentType<{ size?: number; className?: string }>>;
 }
 
-export const HubTabs: React.FC<HubTabsProps> = ({ hub }) => {
+export const HubTabs: React.FC<HubTabsProps> = ({ hub, icons }) => {
   const { language, isRTL } = useLanguage();
   const ar = language === 'ar';
   const location = useLocation();
@@ -37,30 +38,36 @@ export const HubTabs: React.FC<HubTabsProps> = ({ hub }) => {
   };
 
   return (
-    <nav
-      ref={navRef}
-      aria-label={ar ? hub.labelAr : hub.labelEn}
-      className="flex items-center gap-1 overflow-x-auto no-scrollbar px-4 md:px-5 py-2 bg-surface border-b border-cardAccent shrink-0 no-print"
-    >
-      {hub.tabs.map((tab, index) => (
-        <NavLink
-          key={tab.pageId}
-          to={tab.path}
-          end
-          data-hub-tab=""
-          onKeyDown={(e) => handleKeyDown(e, index)}
-          className={({ isActive }) =>
-            `px-3.5 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all shrink-0 ${
-              isActive
-                ? 'bg-primary/10 text-primary'
-                : 'text-secondary hover:text-textPrimary hover:bg-cardAccent/50'
-            }`
-          }
-        >
-          {ar ? tab.labelAr : tab.labelEn}
-        </NavLink>
-      ))}
-    </nav>
+    <div className="px-4 md:px-5 py-2.5 bg-background/80 backdrop-blur-sm border-b border-cardAccent/80 shrink-0 no-print">
+      <nav
+        ref={navRef}
+        aria-label={ar ? hub.labelAr : hub.labelEn}
+        className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-surface border border-cardAccent shadow-sm overflow-x-auto no-scrollbar w-fit max-w-full"
+      >
+        {hub.tabs.map((tab, index) => {
+          const Icon = tab.page.icon && icons ? icons[tab.page.icon] : undefined;
+          return (
+            <NavLink
+              key={tab.pageId}
+              to={tab.path}
+              end
+              data-hub-tab=""
+              onKeyDown={(e) => handleKeyDown(e, index)}
+              className={({ isActive }) =>
+                `flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition-all duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                  isActive
+                    ? 'bg-primary text-white shadow-md shadow-primary/25 font-black'
+                    : 'text-secondary hover:text-textPrimary hover:bg-background font-bold'
+                }`
+              }
+            >
+              {Icon && <Icon size={15} className="shrink-0" />}
+              <span>{ar ? tab.labelAr : tab.labelEn}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+    </div>
   );
 };
 
