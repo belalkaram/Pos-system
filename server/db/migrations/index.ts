@@ -581,4 +581,19 @@ ON CONFLICT (role_id, resource, action) DO NOTHING;
 DELETE FROM role_grants WHERE resource = 'financial_statements';
 `,
   },
+  {
+    // J1: assign a short persistent numeric code (01, 02, ...) per browser device for collision-free document numbering.
+    id: '0008_pos_devices',
+    sql: `
+CREATE TABLE pos_devices (
+  seq SERIAL PRIMARY KEY,
+  device_id TEXT NOT NULL UNIQUE,
+  code TEXT NOT NULL UNIQUE,
+  label TEXT,
+  registered_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
 ];

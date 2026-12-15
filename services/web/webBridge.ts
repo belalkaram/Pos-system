@@ -8,6 +8,18 @@ import type { UserRole } from '../../types';
 import { initKvBridge, type BridgeHandle } from '../../utils/kvBridge';
 import { useCartStore } from '../../store/cartStore';
 import { useToastStore } from '../../store/toastStore';
+import { allocateNumber } from '../numbering';
+import { loadCounters, saveCounters } from '../store';
+import {
+  DEVICE_CODES_KEY,
+  DEVICE_ID_KEY,
+  DUPLICATE_PRINTED_ORDERS_KEY,
+  getActiveDeviceCode,
+  getDeviceCodeForTenant,
+  getOrCreateDeviceId,
+  setActiveDeviceTenant,
+  setDeviceCodeForTenant,
+} from '../device';
 
 export interface WebMe {
   user: { id: string; username: string; displayName: string; isOwner: boolean; mustChangePassword: boolean; roles: string[] };
@@ -48,7 +60,10 @@ export function sessionFromMe(me: WebMe) {
 }
 
 /** localStorage keys that are per-device UI preferences, never business data. */
-const DEVICE_KEYS = new Set(['app-theme', 'sidebarCollapsed', 'language', 'app_language', 'web_last_store', 'design-mode', 'pos_encryption_key']);
+const DEVICE_KEYS = new Set([
+  'app-theme', 'sidebarCollapsed', 'language', 'app_language', 'web_last_store', 'design-mode', 'pos_encryption_key',
+  DEVICE_ID_KEY, DEVICE_CODES_KEY, DUPLICATE_PRINTED_ORDERS_KEY,
+]);
 
 /** Business data must not survive between sessions / tenants on a shared browser: the server is the source. */
 export function clearBusinessStorage(storage: Storage = localStorage) {
@@ -211,7 +226,7 @@ export function createWebBridge(): WebBridge {
     }
   };
   /** Drop everything of the previous session: kv mirroring first, so clearing storage stays local. */
-  const resetSession = () => { kv?.uninstall(); kv = null; kvStarting = null; clearBusinessStorage(); resetData(); };
+  const resetSession = () => { kv?.uninstall(); kv = null; kvStarting = null; setActiveDeviceTenant(null); clearBusinessStorage(); resetData(); };
 
   const getLocalKv = (k: string): string | null => {
     try {
@@ -239,11 +254,22 @@ export function createWebBridge(): WebBridge {
       // /api/me tells which session the browser holds: from now on every request must still be that session
       const m = await api<WebMe>('GET', '/api/me', undefined, { expectSession: false });
       setExpectedSession(`${m.tenant.id}:${m.user.id}`);
+      setActiveDeviceTenant(m.tenant.id);
+      if (!getDeviceCodeForTenant(m.tenant.id)) {
+        try {
+          const reg = await api<{ data: { code: string; deviceId: string } }>('POST', '/api/bridge/device', {
+            deviceId: getOrCreateDeviceId(),
+          });
+          if (reg?.data?.code) setDeviceCodeForTenant(m.tenant.id, reg.data.code);
+        } catch (regErr) {
+          console.warn('bridge: device registration skipped', regErr);
+        }
+      }
       lastFeaturesVersion = m.featuresVersion ?? null;
       lastLogin = { tenant: m.tenant.slug, username: m.user.username }; // lets a password change sign in again after a reload
       return m;
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { setExpectedSession(null); return null; }
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { setExpectedSession(null); setActiveDeviceTenant(null); return null; }
       throw e;
     }
   }
@@ -295,7 +321,7 @@ export function createWebBridge(): WebBridge {
       }
       if (!Object.keys(collections).length && !Object.keys(vals).length) return true;
       try {
-        const r = await api<{ denied: string[]; rejected?: { collection: string; id: string; reason: string }[]; rev: number }>('POST', '/api/bridge/sync', { collections, values: vals });
+        const r = await api<{ denied: string[]; rejected?: { collection: string; id: string; code?: string; reason: string }[]; rev: number }>('POST', '/api/bridge/sync', { collections, values: vals });
         const rejectedByCol = new Map<string, Set<string>>();
         for (const x of r.rejected ?? []) {
           let set = rejectedByCol.get(x.collection);
@@ -327,13 +353,49 @@ export function createWebBridge(): WebBridge {
         for (const [k, v] of Object.entries(vals)) if (!r.denied.includes(k)) values[k] = JSON.stringify(v ?? null);
         if (r.denied.length) console.warn('bridge: changes not permitted for', r.denied.join(', '));
         // the server refused these records (e.g. an invoice whose totals do not match its lines): say so, never hide it
+        const dupOrdersToKeepLocal: any[] = [];
+        const dupPrintedIds = new Set<string>();
+        const localOrdersList = Array.isArray(data.orders) ? (data.orders as any[]) : [];
+        let counters = loadCounters();
+        let countersDirty = false;
+        const devCode = getActiveDeviceCode();
+
         for (const x of r.rejected ?? []) {
           console.error('bridge: rejected', x.collection, x.id, x.reason);
+          if (x.collection === 'orders' && x.code === 'DUPLICATE_NUMBER') {
+            const orig = localOrdersList.find((o) => o && o.id === x.id);
+            if (orig && (orig.printed || orig.printedAt)) {
+              dupPrintedIds.add(x.id);
+              dupOrdersToKeepLocal.push(orig);
+              try {
+                const prevDup = JSON.parse(localStorage.getItem(DUPLICATE_PRINTED_ORDERS_KEY) || '[]');
+                const nextDup = Array.isArray(prevDup) ? [...prevDup.filter((d: any) => d?.id !== orig.id), orig] : [orig];
+                localStorage.setItem(DUPLICATE_PRINTED_ORDERS_KEY, JSON.stringify(nextDup));
+              } catch { /* ignore */ }
+              useToastStore.getState().addToast(`تنبيه: فاتورة مطبوعة برقم مكرر #${orig.invoiceNumber ?? x.id} — محفوظة محلياً ولا يُعاد ترقيمها`, 'error');
+              continue;
+            }
+            if (orig) {
+              const alloc = allocateNumber(counters, 'sale', devCode);
+              counters = alloc.counters;
+              countersDirty = true;
+              dupOrdersToKeepLocal.push({ ...orig, invoiceNumber: alloc.number });
+              useToastStore.getState().addToast(`تمت إعادة ترقيم الطلب #${x.id} إلى ${alloc.number} وإعادة المزامنة`, 'warning');
+              continue;
+            }
+          }
           useToastStore.getState().addToast(`لم يُحفظ ${x.collection === 'orders' ? 'الطلب' : 'السجل'} #${x.id}: ${x.reason}`, 'error');
         }
+        if (countersDirty) saveCounters(counters);
+
         if (r.rejected?.length) {
           try {
             const fresh = await readState();
+            const serverOrders = Array.isArray(fresh.orders) ? (fresh.orders as any[]) : [];
+            const mergedOrders = dupOrdersToKeepLocal.length
+              ? [...dupOrdersToKeepLocal, ...serverOrders.filter((o) => !dupOrdersToKeepLocal.some((d) => d.id === o?.id))]
+              : serverOrders;
+            fresh.orders = mergedOrders;
             if (typeof window !== 'undefined') {
               // Reload all collections so side effects (inventory, customers, suppliers, treasury) also revert.
               for (const col of Object.keys(BRIDGE_COLLECTIONS)) {
@@ -343,6 +405,11 @@ export function createWebBridge(): WebBridge {
                 }
               }
               window.dispatchEvent(new CustomEvent('bridge-rejected', { detail: r.rejected }));
+            }
+            const unprintedRenumbered = dupOrdersToKeepLocal.filter((o) => !dupPrintedIds.has(o.id));
+            if (unprintedRenumbered.length > 0) {
+              const retryPayload = { ...data, orders: mergedOrders };
+              setTimeout(() => { void write(retryPayload); }, 50);
             }
           } catch (rePullErr) {
             console.error('bridge: failed to re-pull state after rejection', rePullErr);

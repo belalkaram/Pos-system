@@ -6,7 +6,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { useLedger } from '../../services/useLedger';
 import { loadLedger, saveLedger, loadCounters, saveCounters } from '../../services/store';
-import { allocateNumber } from '../../services/numbering';
+import { allocateNumber, newJournalEntryId } from '../../services/numbering';
+import { getActiveDeviceCode } from '../../services/device';
 import { assertDateOpen, buildClosingEntry } from '../../services/accounting/periods';
 import { buildLines, dateOnly, isBalanced, JournalEntry, JournalLine } from '../../services/accounting/journal';
 import { postEntry as postLedgerEntry, reverseEntry } from '../../services/accounting/ledger';
@@ -143,9 +144,9 @@ const JournalEntries: React.FC = () => {
 
             const validLines = localizeLines(buildLines(lineInputs, lg.accounts), lg.accounts);
             assertDateOpen(lg.lock, formData.date);
-            const alloc = allocateNumber(counters, 'journal');
+            const alloc = allocateNumber(counters, 'journal', getActiveDeviceCode());
             const newEntry: JournalEntry = {
-                id: `je-${alloc.seq}`,
+                id: newJournalEntryId(),
                 entryNumber: alloc.number,
                 date: formData.date,
                 description: formData.description,
@@ -223,8 +224,8 @@ const JournalEntries: React.FC = () => {
         if (!(await confirmDialog((language === 'ar' ? 'سيتم إقفال كل القيود حتى ' : 'All entries will be locked through ') + through))) return;
 
         const freshLg = loadLedger();
-        const alloc = allocateNumber(loadCounters(), 'journal');
-        const closing = buildClosingEntry(freshLg.accounts, freshLg.entries, through, { id: `je-${alloc.seq}`, entryNumber: alloc.number });
+        const alloc = allocateNumber(loadCounters(), 'journal', getActiveDeviceCode());
+        const closing = buildClosingEntry(freshLg.accounts, freshLg.entries, through, { id: newJournalEntryId(), entryNumber: alloc.number });
         const nextEntries = closing ? [...freshLg.entries, closing] : freshLg.entries;
         if (closing) saveCounters(alloc.counters);
         saveLedger({ ...freshLg, entries: nextEntries, lock: { closedThrough: through } });
@@ -248,7 +249,7 @@ const JournalEntries: React.FC = () => {
             : `Reversal of ${entry.entryNumber}: ${entry.description}`;
 
         try {
-            const res = reverseEntry(lg, counters, entry.id, reversalDate, reversalDesc);
+            const res = reverseEntry(lg, counters, entry.id, reversalDate, reversalDesc, undefined, getActiveDeviceCode());
             const localizedEntry: JournalEntry = {
                 ...res.entry,
                 lines: localizeLines(res.entry.lines, lg.accounts),

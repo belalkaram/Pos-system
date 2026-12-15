@@ -1,7 +1,7 @@
-// Sequential, gap-free document numbering per document type.
+// Sequential, gap-free document numbering per document type (and per device in J1+).
 export type DocType = 'sale' | 'purchase' | 'sale_return' | 'purchase_return' | 'credit_note' | 'debit_note' | 'journal';
 
-export type Counters = Partial<Record<DocType, number>>;
+export type Counters = Record<string, number>;
 
 export const DOC_PREFIX: Record<DocType, string> = {
   sale: 'INV',
@@ -13,11 +13,29 @@ export const DOC_PREFIX: Record<DocType, string> = {
   journal: 'JE',
 };
 
-export const formatDocNumber = (type: DocType, seq: number): string =>
-  `${DOC_PREFIX[type]}-${String(seq).padStart(6, '0')}`;
+export const formatDocNumber = (type: DocType, seq: number, deviceCode?: string): string => {
+  const paddedSeq = String(seq).padStart(6, '0');
+  return deviceCode ? `${DOC_PREFIX[type]}-${deviceCode}-${paddedSeq}` : `${DOC_PREFIX[type]}-${paddedSeq}`;
+};
+
+export const counterKeyFor = (type: DocType, deviceCode?: string): string =>
+  deviceCode ? `${deviceCode}:${type}` : type;
 
 /** Returns the number to use and the new counters. Never mutates the input. */
-export const allocateNumber = (counters: Counters, type: DocType): { number: string; seq: number; counters: Counters } => {
-  const seq = (counters[type] ?? 0) + 1;
-  return { number: formatDocNumber(type, seq), seq, counters: { ...counters, [type]: seq } };
+export const allocateNumber = (
+  counters: Counters,
+  type: DocType,
+  deviceCode?: string,
+): { number: string; seq: number; counters: Counters } => {
+  const key = counterKeyFor(type, deviceCode);
+  const seq = (counters[key] ?? 0) + 1;
+  return { number: formatDocNumber(type, seq, deviceCode), seq, counters: { ...counters, [key]: seq } };
+};
+
+/** Globally unique journal entry id (not derived from sequence number, safe across devices). */
+export const newJournalEntryId = (): string => {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+    return `je-${globalThis.crypto.randomUUID()}`;
+  }
+  return `je-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 };

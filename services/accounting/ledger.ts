@@ -1,4 +1,4 @@
-import { allocateNumber, Counters } from '../numbering';
+import { allocateNumber, Counters, newJournalEntryId } from '../numbering';
 import { Account } from './chart';
 import { buildLines, JournalEntry, JournalError, LineInput, reverseLines } from './journal';
 import { assertDateOpen, PeriodLock } from './periods';
@@ -18,6 +18,7 @@ export interface PostParams {
   partyType?: 'customer' | 'supplier';
   partyId?: string;
   now?: string;
+  deviceCode?: string;
 }
 
 export type PartyEntry = JournalEntry & { partyType?: 'customer' | 'supplier'; partyId?: string };
@@ -31,9 +32,9 @@ export const postEntry = (
   }
   assertDateOpen(ledger.lock, p.date);
   const lines = buildLines(p.lines, ledger.accounts);
-  const alloc = allocateNumber(counters, 'journal');
+  const alloc = allocateNumber(counters, 'journal', p.deviceCode);
   const entry: PartyEntry = {
-    id: `je-${alloc.seq}`, entryNumber: alloc.number, date: p.date, description: p.description, lines,
+    id: newJournalEntryId(), entryNumber: alloc.number, date: p.date, description: p.description, lines,
     status: 'posted', createdAt: p.now ?? new Date().toISOString(), sourceType: p.sourceType, sourceId: p.sourceId,
     partyType: p.partyType, partyId: p.partyId,
   };
@@ -42,15 +43,15 @@ export const postEntry = (
 
 /** Reverse a posted entry (new entry with swapped sides, dated `date`). */
 export const reverseEntry = (
-  ledger: LedgerState, counters: Counters, entryId: string, date: string, description: string, now?: string,
+  ledger: LedgerState, counters: Counters, entryId: string, date: string, description: string, now?: string, deviceCode?: string,
 ): { ledger: LedgerState; counters: Counters; entry: JournalEntry } => {
   const orig = ledger.entries.find(e => e.id === entryId);
   if (!orig) throw new JournalError(`Entry ${entryId} not found`);
   if (ledger.entries.some(e => e.reversalOf === entryId)) throw new JournalError(`Entry ${entryId} already reversed`);
   assertDateOpen(ledger.lock, date);
-  const alloc = allocateNumber(counters, 'journal');
+  const alloc = allocateNumber(counters, 'journal', deviceCode);
   const entry: PartyEntry = {
-    ...(orig as PartyEntry), id: `je-${alloc.seq}`, entryNumber: alloc.number, date, description,
+    ...(orig as PartyEntry), id: newJournalEntryId(), entryNumber: alloc.number, date, description,
     lines: reverseLines(orig.lines), createdAt: now ?? new Date().toISOString(),
     sourceType: `${orig.sourceType ?? 'entry'}_reversal`, sourceId: orig.id, reversalOf: orig.id,
   };

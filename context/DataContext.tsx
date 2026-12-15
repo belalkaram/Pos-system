@@ -1,6 +1,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useMemo } from 'react';
 import { isVehicleWarehouse } from '../services/mobileSales';
+import { getActiveDeviceCode } from '../services/device';
+import { isWebRuntime } from '../services/web/runtime';
 import { MenuItem, Order, InventoryItem, Employee, AppSettings, AttendanceRecord, Loan, Purchase, Warehouse, Customer, Supplier, TreasuryTransaction, StockMovement, Notification, Category, Table, CartItem, Shift } from '../types';
 import {
   INITIAL_MENU, INITIAL_INVENTORY, INITIAL_EMPLOYEES, INITIAL_SETTINGS,
@@ -662,6 +664,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     allowNegativeStock: (settings as any).allowNegativeStock === true,
     now: new Date().toISOString(),
     by: by ?? defaultActor,
+    deviceCode: getActiveDeviceCode(),
   });
 
   const commitBiz = (st: BusinessState): void => {
@@ -700,6 +703,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     run(processTransfer(currentBiz(), itemId, fromWarehouseId, toWarehouseId, quantity, notes, bizOptions()));
 
   const addOrder = (order: Order, opts?: { tableAfter?: Table }): ActionResult => {
+    if (isWebRuntime() && !getActiveDeviceCode()) {
+      return { ok: false, message: 'يجب الاتصال بالخادم مرة واحدة لتسجيل هذا الجهاز قبل البيع' };
+    }
     if (access?.capabilities) {
       const caps = new Set(access.capabilities);
       if (order.paymentMethod === 'credit' && !caps.has('pos.credit_sale')) {
@@ -728,6 +734,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const addVehicleSale = (order: Order, vehicleWarehouseId: string): ActionResult => {
+    if (isWebRuntime() && !getActiveDeviceCode()) {
+      return { ok: false, message: 'يجب الاتصال بالخادم مرة واحدة لتسجيل هذا الجهاز قبل البيع' };
+    }
     const res = run(processSale(currentBiz(), order, { ...bizOptions(order.performedBy), warehouseId: vehicleWarehouseId, warehouseIds: [vehicleWarehouseId] }));
     if (res.ok) setNextOrderNumber(prev => prev + 1);
     return res;

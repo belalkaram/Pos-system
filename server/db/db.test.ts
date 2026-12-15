@@ -53,7 +53,8 @@ describe('migration runner', () => {
     try {
       await cluster.createDatabase('m_split');
       const db = cluster.connect('m_split');
-      const before = TENANT_MIGRATIONS.slice(0, -1);
+      const splitIdx = TENANT_MIGRATIONS.findIndex((m) => m.id === '0007_split_financial_statements');
+      const before = TENANT_MIGRATIONS.slice(0, splitIdx);
       await migrate(db, 'tenant', before);
 
       const { rows: [role] } = await db.query<{ id: string }>(
@@ -68,7 +69,7 @@ describe('migration runner', () => {
       );
 
       const res = await migrate(db, 'tenant', TENANT_MIGRATIONS);
-      expect(res.applied).toEqual(['0007_split_financial_statements']);
+      expect(res.applied).toContain('0007_split_financial_statements');
 
       const { rows } = await db.query<{ resource: string; action: string; scope: string }>(
         `SELECT resource, action, scope FROM role_grants WHERE role_id = $1 ORDER BY resource, action`,

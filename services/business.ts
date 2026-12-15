@@ -62,6 +62,7 @@ export interface BusinessOptions {
   allowNegativeStock: boolean;
   now: string; // ISO
   by?: { name: string; role: string };
+  deviceCode?: string;
 }
 
 export type Result = { ok: true; state: BusinessState } | { ok: false; error: string; message: string };
@@ -71,12 +72,12 @@ const dayOf = (iso: string) => iso.slice(0, 10);
 const unitCost = (inv: InventoryItem[], lines: stock.StockLine[]) =>
   lines.reduce((s, l) => s + toMinor(l.quantity * (inv.find(i => i.id === l.itemId)?.costPerUnit ?? 0)), 0);
 
-const post = (st: BusinessState, p: Parameters<typeof postEntry>[2]): BusinessState => {
-  const r = postEntry(st.ledger, st.counters, p);
+const post = (st: BusinessState, p: Parameters<typeof postEntry>[2], deviceCode?: string): BusinessState => {
+  const r = postEntry(st.ledger, st.counters, deviceCode ? { ...p, deviceCode } : p);
   return { ...st, ledger: r.ledger, counters: r.counters };
 };
-const alloc = (st: BusinessState, t: DocType) => {
-  const r = allocateNumber(st.counters, t);
+const alloc = (st: BusinessState, t: DocType, deviceCode?: string) => {
+  const r = allocateNumber(st.counters, t, deviceCode);
   return { number: r.number, state: { ...st, counters: r.counters } };
 };
 
@@ -112,7 +113,7 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
   const ded = stock.deductForSale(st0.inventory, lines, saleWh, { allowNegative: o.allowNegativeStock, refId: order.id, date: o.now });
   if (!ded.ok) return fail('insufficient_stock', `Insufficient stock for: ${ded.shortages.map(s => s.itemId).join(', ')}`);
 
-  let st = alloc(st0, 'sale');
+  let st = alloc(st0, 'sale', o.deviceCode);
   const invoiceNumber = st.number;
   const cogs = fromMinor(unitCost(st0.inventory, lines));
   const saved: SaleOrder = { ...order, invoiceNumber, warehouseId: saleWh, cogs };
@@ -149,7 +150,7 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
     date: dayOf(o.now), description: `مبيعات ${invoiceNumber}`, sourceType: 'sale', sourceId: order.id, now: o.now,
     partyType: order.paymentMethod === 'credit' ? 'customer' : undefined, partyId: order.paymentMethod === 'credit' ? order.customerId : undefined,
     lines: saleLines({ subtotal: order.subtotal, serviceCharge: order.serviceCharge, tax: order.tax, total: order.total, cogs }, order.paymentMethod, order.splitPayment),
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -217,7 +218,7 @@ const reverseSaleParts = (
   const lines: stock.StockLine[] = [...lineAcc].map(([itemId, quantity]) => ({ itemId, quantity }));
   const wh = order.warehouseId ?? o.warehouseId;
   const res = stock.restoreForSaleReturn(st0.inventory, lines, wh, { refId: `${order.id}-${tag}${st0.counters.sale_return ?? 0}`, date: o.now });
-  const n = allocateNumber(st0.counters, 'sale_return');
+  const n = allocateNumber(st0.counters, 'sale_return', o.deviceCode);
   const refundId = `${order.id}-${tag}${n.seq}`;
 
   let splitRefund: { cash: number; card: number } | undefined;
@@ -268,7 +269,7 @@ const reverseSaleParts = (
     date: dayOf(o.now), description: `${desc} (${n.number})`, sourceType: 'sale_return', sourceId: refundId, now: o.now,
     partyType: order.paymentMethod === 'credit' ? 'customer' : undefined, partyId: order.paymentMethod === 'credit' ? order.customerId : undefined,
     lines: saleReturnLines(amounts as SaleAmounts, order.paymentMethod, splitRefund),
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 };
 
@@ -331,7 +332,7 @@ export const processPurchase = (st0: BusinessState, p: Purchase & { vat?: number
   const costedInventory = stock.applyPurchaseCost(st0.inventory, costLines);
   const lines = p.items.map(i => ({ itemId: i.inventoryItemId, quantity: i.quantity }));
   const rec = stock.receivePurchase(costedInventory, lines, p.warehouseId, { refId: p.id, date: o.now });
-  const a = alloc(st0, 'purchase');
+  const a = alloc(st0, 'purchase', o.deviceCode);
   const doc: PurchaseDoc = { ...p, docNumber: a.number, status: 'active' };
   let s: BusinessState = {
     ...a.state, purchases: [doc, ...a.state.purchases], inventory: rec.inventory,
@@ -346,7 +347,7 @@ export const processPurchase = (st0: BusinessState, p: Purchase & { vat?: number
     date: dayOf(o.now), description: `مشتريات ${a.number}`, sourceType: 'purchase', sourceId: p.id, now: o.now,
     partyType: p.paymentMethod === 'credit' ? 'supplier' : undefined, partyId: p.paymentMethod === 'credit' ? p.supplierId : undefined,
     lines: purchaseLines({ total: p.totalAmount, vat: p.vat }, p.paymentMethod),
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -373,7 +374,7 @@ export const cancelPurchase = (st0: BusinessState, id: string, reason: string, o
 const reversePurchaseParts = (
   st0: BusinessState, p: PurchaseDoc, items: stock.StockLine[], amount: number, desc: string, o: BusinessOptions,
 ): Result => {
-  const n = allocateNumber(st0.counters, 'purchase_return');
+  const n = allocateNumber(st0.counters, 'purchase_return', o.deviceCode);
   const refundId = `${p.id}-${n.seq}`;
   const res = stock.returnPurchase(st0.inventory, items, p.warehouseId, { allowNegative: o.allowNegativeStock, refId: refundId, date: o.now });
   if (!res.ok) return fail('insufficient_stock', `Cannot reverse: stock already consumed for ${res.shortages.map(x => x.itemId).join(', ')}`);
@@ -419,7 +420,7 @@ const reversePurchaseParts = (
     date: dayOf(o.now), description: `${desc} (${n.number})`, sourceType: 'purchase_return', sourceId: refundId, now: o.now,
     partyType: p.paymentMethod === 'credit' ? 'supplier' : undefined, partyId: p.paymentMethod === 'credit' ? p.supplierId : undefined,
     lines: purchaseReturnLines({ total: amount, vat: fromMinor(vatShare) }, p.paymentMethod),
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 };
 
@@ -500,7 +501,7 @@ export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: B
     date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId, now: o.now,
     partyType: party, partyId: party ? tx.referenceId : undefined,
     lines: treasuryLines(tx, { party, cashAccount: tx.paymentMethod === 'bank' ? ACC.BANK : ACC.CASH }),
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -554,7 +555,7 @@ export const processOpeningStock = (st0: BusinessState, item: InventoryItem, o: 
     s = post(s, {
       date: dayOf(o.now), description: `رصيد افتتاحي للمخزون - ${item.nameAr}`, sourceType: 'opening_stock', sourceId: item.id, now: o.now,
       lines: [{ accountCode: ACC.INVENTORY, debit: fromMinor(value) }, { accountCode: ACC.CAPITAL, credit: fromMinor(value) }],
-    });
+    }, o.deviceCode);
   }
   return { ok: true, state: s };
 });
@@ -583,7 +584,7 @@ export const processOpeningParty = (
       lines: partyDebit
         ? [{ accountCode: partyAcc, debit: abs }, { accountCode: ACC.CAPITAL, credit: abs }]
         : [{ accountCode: ACC.CAPITAL, debit: abs }, { accountCode: partyAcc, credit: abs }],
-    });
+    }, o.deviceCode);
   }
   return { ok: true, state: s };
 });
@@ -619,7 +620,7 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
     s = post(s, {
       date: dayOf(date), description: `راتب ${i.employeeName}`, sourceType: 'payroll', sourceId: i.id, now: o.now,
       lines: salaryLines({ gross: i.gross, advancesRecovered: rec, cashAccount: pm === 'bank' ? ACC.BANK : ACC.CASH }),
-    });
+    }, o.deviceCode);
     return { ok: true, state: s };
   }
   if (i.amount <= 0) return fail('invalid_amount', 'Invalid amount');
@@ -637,7 +638,7 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
     lines: issue
       ? [{ accountCode: ACC.EMP_ADVANCES, debit: i.amount }, { accountCode: ACC.CASH, credit: i.amount }]
       : [{ accountCode: ACC.CASH, debit: i.amount }, { accountCode: ACC.EMP_ADVANCES, credit: i.amount }],
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -702,7 +703,7 @@ export const processShiftVariance = (
     sourceId: shift.id,
     now: o.now,
     lines: shiftVarianceLines(variance),
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -720,7 +721,7 @@ export const processAssetPurchase = (
   s = post(s, {
     date: dayOf(date), description: `شراء أصل ثابت - ${a.name}`, sourceType: 'asset_purchase', sourceId: a.id, now: o.now,
     lines: [{ accountCode: ACC.FIXED_ASSETS, debit: a.value }, { accountCode: ACC.CASH, credit: a.value }],
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -754,7 +755,7 @@ export const processDepreciation = (
   const s = post(st0, {
     date: dayOf(o.now), description: `إهلاك ${d.period} - ${d.name}`, sourceType: 'depreciation', sourceId: `${d.assetId}-${d.period}`, now: o.now,
     lines: [{ accountCode: ACC.DEPRECIATION, debit: d.amount }, { accountCode: ACC.ACCUM_DEPR, credit: d.amount }],
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -832,7 +833,7 @@ export const processStockAdjustment = (st0: BusinessState, a: StockAdjustmentInp
       lines: a.delta > 0
         ? [{ accountCode: ACC.INVENTORY, debit: v }, { accountCode: ACC.OTHER_INCOME, credit: v }]
         : [{ accountCode: ACC.GENERAL_EXP, debit: v }, { accountCode: ACC.INVENTORY, credit: v }],
-    });
+    }, o.deviceCode);
   }
   return { ok: true, state: s };
 });
@@ -848,7 +849,7 @@ export const processCashTransfer = (
     date: dayOf(t.date || o.now), description: t.notes ? `تحويل داخلي - ${t.notes}` : 'تحويل داخلي بين الصندوق والبنك',
     sourceType: 'cash_transfer', sourceId: t.id, now: o.now,
     lines: [{ accountCode: code(t.to), debit: t.amount }, { accountCode: code(t.from), credit: t.amount }],
-  });
+  }, o.deviceCode);
   return { ok: true, state: s };
 });
 
@@ -890,7 +891,7 @@ export const processCheckStatus = (
       date: dayOf(c.date || o.now), description: `${received ? 'تحصيل شيك' : 'صرف شيك'} رقم ${c.number}${c.party ? ' - ' + c.party : ''}`,
       sourceType: 'check', sourceId: mine.length === 0 ? c.id : `${c.id}#${mine.length}`, now: o.now,
       partyType: p ? (received ? 'customer' : 'supplier') : undefined, partyId: p?.id, lines,
-    });
+    }, o.deviceCode);
     if (p) s = received ? { ...s, customers: addBalance(s.customers, p.id, -c.amount) } : { ...s, suppliers: addBalance(s.suppliers, p.id, -c.amount) };
     return { ok: true, state: s };
   }
@@ -916,7 +917,7 @@ export const processSupplierDiscount = (st0: BusinessState, d: SupplierDiscountI
     date: dayOf(d.date || o.now), description: `خصم مكتسب من ${sup.name}${d.reason ? ' - ' + d.reason : ''}`,
     sourceType: 'supplier_discount', sourceId: d.id, now: o.now, partyType: 'supplier', partyId: sup.id,
     lines: [{ accountCode: ACC.AP, debit: d.amount }, { accountCode: ACC.OTHER_INCOME, credit: d.amount }],
-  });
+  }, o.deviceCode);
   s = { ...s, suppliers: addBalance(s.suppliers, sup.id, -d.amount) };
   return { ok: true, state: s };
 });

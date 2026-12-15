@@ -41,6 +41,34 @@ export function clientIdOf(v: unknown): string | null {
   return typeof v === 'string' && CLIENT_ID.test(v) ? v : null;
 }
 
+/** Register or refresh a POS browser device and return its persistent store-scoped code ('01', '02', ...). */
+export async function registerDevice(
+  p: TenantPrincipal,
+  deviceIdRaw: unknown,
+  labelRaw?: unknown,
+): Promise<{ deviceId: string; code: string }> {
+  const deviceId = clientIdOf(deviceIdRaw);
+  if (!deviceId) throw bad('معرّف الجهاز غير صالح');
+  const label = typeof labelRaw === 'string' && labelRaw.trim() ? labelRaw.trim().slice(0, 100) : null;
+  return p.db.tx(async (q) => {
+    const existing = await q.query<{ code: string; device_id: string }>(
+      'UPDATE pos_devices SET last_seen_at = now(), label = COALESCE($2, label) WHERE device_id = $1 RETURNING code, device_id',
+      [deviceId, label],
+    );
+    if (existing.rows.length > 0) {
+      return { deviceId: existing.rows[0].device_id, code: existing.rows[0].code };
+    }
+    const seqRes = await q.query<{ s: string | number }>("SELECT nextval(pg_get_serial_sequence('pos_devices', 'seq')) AS s");
+    const seq = Number(seqRes.rows[0].s);
+    const code = String(seq).padStart(2, '0');
+    await q.query(
+      'INSERT INTO pos_devices (seq, device_id, code, label, registered_by) VALUES ($1, $2, $3, $4, $5)',
+      [seq, deviceId, code, label, p.userId],
+    );
+    return { deviceId, code };
+  });
+}
+
 /** What a reader receives for one stored record. */
 function outRecord(p: TenantPrincipal, collection: string, data: Record<string, unknown>) {
   return collection === 'employees' ? projectEmployee(p.permissions, data) : stripSecrets(data);
@@ -121,7 +149,34 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
   );
   const rejected: RejectedRecord[] = [];
   const caps = p.tenant.features.capabilities;
+  const upInvoiceNumbers = [...new Set(
+    up.map((u) => (typeof u.data.invoiceNumber === 'string' ? u.data.invoiceNumber.trim() : '')).filter(Boolean),
+  )];
+  const existingByInv = new Map<string, string>();
+  if (upInvoiceNumbers.length) {
+    const dupRows = await q.query<{ id: string; inv: string }>(
+      "SELECT id, data->>'invoiceNumber' AS inv FROM bridge_records WHERE collection = 'orders' AND data->>'invoiceNumber' = ANY($1::text[])",
+      [upInvoiceNumbers],
+    );
+    for (const r of dupRows.rows) if (r.inv) existingByInv.set(r.inv, r.id);
+  }
+  const seenBatchInv = new Map<string, string>();
   ch.upsert = up.filter((u) => {
+    const invNo = typeof u.data.invoiceNumber === 'string' ? u.data.invoiceNumber.trim() : '';
+    if (invNo) {
+      const ownerInDb = existingByInv.get(invNo);
+      const ownerInBatch = seenBatchInv.get(invNo);
+      if ((ownerInDb && ownerInDb !== u.id) || (ownerInBatch && ownerInBatch !== u.id)) {
+        rejected.push({
+          collection: 'orders',
+          id: u.id,
+          code: 'DUPLICATE_NUMBER',
+          reason: `رقم الفاتورة ${invNo} مستخدم مسبقاً لطلب آخر`,
+        });
+        return false;
+      }
+      seenBatchInv.set(invNo, u.id);
+    }
     const prevData = prevMap.get(u.id);
     const isExisting = !!prevData;
     if (isExisting) {
