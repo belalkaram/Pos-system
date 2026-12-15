@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 — F3: حساب التفعيلات ومحلّل التغيير في النواة (core/tenancy)
+**لماذا:** توفير دوال نقية مشتركة بين الواجهة والسيرفر لحساب الصفحات والقدرات والموارد المعطلة، وتحليل أثر أي تغيير قبل تطبيقه.
+**ما تغيّر:**
+- `core/tenancy/features.ts` و`core/tenancy/tenancy.ts`: إضافة `effectiveFeatures` و`analyzeFeatureChange` (حساب الـ cascades، والتحذيرات، ومنع قفل الصفحات المحمية `locked` أو قفل المشتريات وأذونات المخزون معاً، واقتراحات إعادة التفعيل من `featureReasons`).
+- `core/modules/navigation.ts`: دعم `disabledPages` و`capabilities` في `AccessContext` و`canAccessPath` و`hasCapability` (حتى الـ `superuser` لا يصل لصفحة مقفولة للمتجر).
+- `security/usePermissions.ts` و`security/authClient.ts` و`security/legacyPermissions.ts`: إضافة `hasPage` و`hasCapability` و`isPageDisabledForTenant` مع إبقاء النسخة المكتبية على سلوكها الحالي.
+- `tests/feature-analyzer.test.ts`: 11 اختبار وحدة تغطي كل سيناريوهات §10 F3 والتوافق.
+**التحقق (فعلياً):** `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2418 وحدة) · `npm test` (54 ملفاً، 564 ناجح، 1 متخطى).
+
 ## 2026-12-15 — F2: تعريف التبعيات (dependsOn) في السجل
 **لماذا:** تسجيل كل التبعيات الصلبة (`hard`) والناعمة (`soft`) بين الموديولات والصفحات والقدرات الأساسية وفق §5 و§10.1 لتمكين تحليل الأثر قبل الحفظ.
 **ما تغيّر:**

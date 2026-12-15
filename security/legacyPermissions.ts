@@ -1,7 +1,7 @@
 // TEMPORARY bridge (until R2 stores roles in SQLite): maps the 5 hard-coded roles onto the new
 // permission engine so the app keeps exactly today's access rules (proved by tests/platform-legacy.test.ts).
 import { compilePermissions, type PermissionSet, type RoleDefinition } from '../core/permissions/engine';
-import { MODULES } from '../core/modules/registry';
+import { CAPABILITIES, MODULES } from '../core/modules/registry';
 import { effectiveModules, type TenantConfig } from '../core/tenancy/tenancy';
 import type { AccessContext } from '../core/modules/navigation';
 import { ROUTE_GROUPS, type Role } from './routeGuard';
@@ -38,7 +38,14 @@ export function legacyPermissions(role: Role | null | undefined): PermissionSet 
 }
 
 let legacyModules: ReadonlySet<string> | null = null;
+const legacyDisabledPages: ReadonlySet<string> = new Set();
+const legacyCapabilities: ReadonlySet<string> = new Set(CAPABILITIES.map((c) => c.id));
 export function legacyAccessContext(role: Role | null | undefined): AccessContext {
   legacyModules ??= effectiveModules(LEGACY_TENANT);
-  return { permissions: legacyPermissions(role), modules: legacyModules };
+  return {
+    permissions: legacyPermissions(role),
+    modules: legacyModules,
+    disabledPages: legacyDisabledPages,
+    capabilities: legacyCapabilities,
+  };
 }

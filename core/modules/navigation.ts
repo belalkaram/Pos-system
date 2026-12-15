@@ -6,6 +6,10 @@ export interface AccessContext {
   permissions: PermissionSet;
   /** modules enabled for the tenant (see core/tenancy effectiveModules) */
   modules: ReadonlySet<string>;
+  /** page ids disabled for the tenant (see core/tenancy effectiveFeatures) */
+  disabledPages?: ReadonlySet<string>;
+  /** in-page capabilities enabled for the tenant */
+  capabilities?: ReadonlySet<string>;
 }
 
 /** Unknown paths are denied (secure default). Platform pages need no tenant module, only the permission. */
@@ -15,8 +19,18 @@ export function canAccessPath(ctx: AccessContext, pathname: string): boolean {
   const mod = MODULE_BY_ID.get(page.moduleId);
   if (!mod) return false;
   if (!mod.platform && !ctx.modules.has(mod.id)) return false;
+  if (!mod.platform && ctx.disabledPages) {
+    if (ctx.disabledPages.has(page.id)) return false;
+    if (page.aliasOf && ctx.disabledPages.has(page.aliasOf)) return false;
+  }
   if (page.resource === null) return true;
   return can(ctx.permissions, page.resource, 'view');
+}
+
+/** Whether a tenant capability is enabled (defaults to true when capabilities set is omitted, e.g. legacy desktop). */
+export function hasCapability(ctx: AccessContext, capId: string): boolean {
+  if (!ctx.capabilities) return true;
+  return ctx.capabilities.has(capId);
 }
 
 export interface NavModule {

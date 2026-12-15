@@ -76,6 +76,10 @@ export interface TenantConfig {
   trialEndsAt?: string | null;
   /** super-admin decisions; `enable` may go beyond the vertical/plan, `disable` always wins */
   moduleOverrides?: { enable?: readonly string[]; disable?: readonly string[] };
+  /** per-page / per-capability overrides from tenant_features ('page:<id>' | 'cap:<id>') */
+  featureOverrides?: Record<string, boolean>;
+  /** stored reason for each feature override ('manual' | 'cascade:<sourceKey>') */
+  featureReasons?: Record<string, string>;
 }
 
 export function planById(id: string, plans: readonly PlanDef[] = DEFAULT_PLANS): PlanDef | undefined {
@@ -143,3 +147,12 @@ export function withinLimit(plan: PlanDef | undefined, key: LimitKey, currentCou
   if (!plan) return false;
   return currentCount < plan.limits[key];
 }
+
+export {
+  effectiveFeatures,
+  analyzeFeatureChange,
+  type EffectiveFeatures,
+  type FeatureChange,
+  type ImpactItem,
+  type ChangeAnalysis,
+} from './features';
