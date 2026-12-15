@@ -1,6 +1,5 @@
 
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { saveEmployeeCredentials } from '../security/authClient';
 import { isWebRuntime } from '../services/web/runtime';
 
@@ -17,9 +16,6 @@ import {
 import { Employee, Loan, AttendanceRecord, UserRole } from '../types';
 import { EmptyState } from '../components/ui/Atoms';
 import { showAlert } from '../store/toastStore';
-import { usePermissions } from '../security/usePermissions';
-
-type Tab = 'list' | 'attendance' | 'loans' | 'payroll';
 
 // Role definitions with Arabic and English labels
 const EMPLOYEE_ROLES = [
@@ -31,10 +27,8 @@ const EMPLOYEE_ROLES = [
 ];
 
 const Employees: React.FC = () => {
-  const navigate = useNavigate();
   const { employees, addEmployee, updateEmployee, deleteEmployee, settings } = useData();
   const { t, language } = useLanguage();
-  const perms = usePermissions();
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -128,23 +122,6 @@ const Employees: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('employees')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة الكادر الوظيفي وبيانات الدخول' : 'Manage staff and login credentials'}</p>
-        </div>
-
-        <div className="flex gap-2 bg-surface p-1.5 rounded-2xl border border-cardAccent overflow-x-auto max-w-full shadow-sm">
-          {[
-            { id: 'list', label: t('employees'), route: null },
-            { id: 'attendance', label: language === 'ar' ? 'الحضور' : 'Attendance', route: '/hr/attendance' },
-            { id: 'loans', label: language === 'ar' ? 'السلف' : 'Loans', route: '/hr/loans' },
-            { id: 'payroll', label: language === 'ar' ? 'الرواتب' : 'Payroll', route: '/hr/payroll' }
-          ].filter(tab => !tab.route || perms.canAccessPath(tab.route)).map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => { if (tab.route) navigate(tab.route); }}
-              className={`px-6 py-2.5 rounded-xl text-xs font-black whitespace-nowrap transition-all duration-300 ${tab.id === 'list' ? 'bg-primary text-background glow-primary' : 'text-secondary hover:text-textPrimary'}`}
-            >
-              {tab.label}
-            </button>
-          ))}
         </div>
 
         <div className="flex items-center gap-3">
