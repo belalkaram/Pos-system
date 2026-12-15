@@ -475,11 +475,12 @@ const POS: React.FC = () => {
             ...(salesRepId ? { salesRepId, salesRepName: selectedAgent?.name } : {}),
         };
         const res = addOrder(order, { tableAfter: after.value });
+        const savedOrder = res?.order ?? order;
         if (res && !res.ok) { addToast(res.message || (ar ? 'تعذر إتمام البيع' : 'Could not complete sale'), 'error'); return; }
         clearCart();
         setTableModal(null);
         saleDone.current = true;
-        setLastOrder(order);
+        setLastOrder(savedOrder);
         if (after.value.status === 'available') addToast(ar ? `تم إغلاق حساب ${selectedTable.name}` : `Closed bill for ${selectedTable.name}`, 'success');
         setShowSuccessModal(true);
     };
@@ -580,15 +581,16 @@ const POS: React.FC = () => {
         };
 
         const result = addOrder(order, tableAfter ? { tableAfter } : undefined);
+        const savedOrder = result?.order ?? order;
         if (result && !result.ok) {
             addToast(result.message || (ar ? 'تعذر إتمام البيع' : 'Could not complete sale'), 'error');
             return;
         }
         saleDone.current = true;
-        setLastOrder(order);
+        setLastOrder(savedOrder);
         if (isAutoPrint) {
             // show the receipt as a PDF-style preview (handlePrintOrder persists first); printing stays an explicit button
-            setTimeout(() => { void handlePrintOrder(order, 'thermal'); }, 300);
+            setTimeout(() => { void handlePrintOrder(savedOrder, 'thermal'); }, 300);
         } else {
             setShowSuccessModal(true);
         }
@@ -1075,7 +1077,7 @@ const POS: React.FC = () => {
                             <CheckCircle2 size={36} className="text-accentGreen" />
                         </div>
                         <h3 className="text-xl font-black text-textPrimary mb-1">{ar ? 'تم بنجاح!' : 'Success!'}</h3>
-                        <p className="text-secondary font-bold text-xs mb-4">{ar ? 'رقم الفاتورة:' : 'Invoice #:'} <span className="text-primary font-black">#{lastOrder.id}</span></p>
+                        <p className="text-secondary font-bold text-xs mb-4">{ar ? 'رقم الفاتورة:' : 'Invoice #:'} <span className="text-primary font-black">{(lastOrder as any).invoiceNumber || `#${lastOrder.id}`}</span></p>
                         <div className="grid grid-cols-3 gap-2">
                             <button
                                 onClick={() => handlePrintOrder(lastOrder, 'thermal')}

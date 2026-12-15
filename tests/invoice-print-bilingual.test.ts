@@ -199,5 +199,49 @@ describe('Bilingual Arabic-primary tax invoices & receipts', () => {
       expect(html).not.toContain('Chicken Burger');
       expect(html).not.toContain('Grand Total');
     });
+
+    it('R5-4: prints the saved invoiceNumber and short orderNumber instead of raw UUID id across ReceiptTemplate, thermal, and A4', () => {
+      const savedOrder: any = {
+        ...sampleOrder,
+        id: 'ord-11111111-2222-3333-4444-555555555555',
+        orderNumber: '05-0006',
+        invoiceNumber: 'INV-05-000006',
+      };
+
+      const tplHtml = renderToStaticMarkup(
+        React.createElement(ReceiptTemplate, {
+          order: savedOrder,
+          settings,
+          currency: 'ر.س',
+          language: 'ar',
+          t,
+        }),
+      );
+      expect(tplHtml).toContain('INV-05-000006');
+      expect(tplHtml).toContain('#05-0006');
+      expect(tplHtml).not.toContain('ord-11111111');
+
+      const thermalHtml = buildThermalReceiptHtml({
+        order: savedOrder,
+        settings,
+        currency: 'ر.س',
+        language: 'ar',
+        qrValue: 'ZATCA_QR',
+      });
+      expect(thermalHtml).toContain('>INV-05-000006<');
+      expect(thermalHtml).not.toContain('#INV-05-000006');
+      expect(thermalHtml).not.toContain('ord-11111111');
+
+      const a4Html = buildTaxInvoiceA4Html({
+        order: savedOrder,
+        settings,
+        currency: 'ر.س',
+        language: 'ar',
+        qrValue: 'ZATCA_QR',
+      });
+      expect(a4Html).toContain('INV-05-000006');
+      expect(a4Html).toContain('#05-0006');
+      expect(a4Html).not.toContain('ord-11111111');
+    });
   });
 });

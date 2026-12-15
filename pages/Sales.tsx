@@ -121,7 +121,7 @@ const Sales: React.FC = () => {
     const handleExportExcel = () => {
         const loc = language === 'ar' ? AR_GREGORIAN_LOCALE : 'en-US';
         const exportData = filteredOrders.map(order => ({
-            [ar ? 'رقم الطلب' : 'Order #']: order.id,
+            [ar ? 'رقم الفاتورة' : 'Invoice #']: (order as any).invoiceNumber || order.id,
             [ar ? 'التاريخ' : 'Date']: new Date(order.createdAt).toLocaleDateString(loc),
             [ar ? 'الوقت' : 'Time']: new Date(order.createdAt).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }),
             [ar ? 'نوع الخدمة' : 'Order Type']: order.type === 'dine-in' ? (ar ? 'داخل المطعم' : 'Dine-in') : order.type === 'takeaway' ? (ar ? 'تيك أواي' : 'Takeaway') : (ar ? 'توصيل' : 'Delivery'),
@@ -317,7 +317,7 @@ const Sales: React.FC = () => {
                                     <tr key={order.id} className={`hover:bg-background/40 transition-colors group ${isCancelled ? 'opacity-60' : ''}`}>
                                         <td className="px-5 py-3">
                                             <div className="flex flex-col">
-                                                <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg font-black text-sm w-fit">#{order.id}</span>{isCancelled && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-red-500/15 text-red-500 w-fit">{ar ? 'ملغاة' : 'Cancelled'}</span>}{isRefunded && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 w-fit">{ar ? `مرتجع جزئي (-${refundedTotal.toLocaleString()} ${currency})` : `Partial Refund (-${refundedTotal.toLocaleString()} ${currency})`}</span>}
+                                                <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg font-black text-sm w-fit">{(order as any).invoiceNumber || `#${order.orderNumber || order.id}`}</span>{isCancelled && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-red-500/15 text-red-500 w-fit">{ar ? 'ملغاة' : 'Cancelled'}</span>}{isRefunded && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 w-fit">{ar ? `مرتجع جزئي (-${refundedTotal.toLocaleString()} ${currency})` : `Partial Refund (-${refundedTotal.toLocaleString()} ${currency})`}</span>}
                                             </div>
                                         </td>
                                         <td className="px-5 py-3 text-center">
@@ -374,7 +374,7 @@ const Sales: React.FC = () => {
             {/* Invoice View Modal */}
             {isPreviewMode && printOrder && (
                 <Modal isOpen={isPreviewMode} onClose={() => setIsPreviewMode(false)}>
-                    <Modal.Header title={ar ? 'معاينة الفاتورة الضريبية' : 'Tax Invoice Preview'} subtitle={ar ? `رقم الطلب: #${printOrder.id}` : `Order #: #${printOrder.id}`} />
+                    <Modal.Header title={ar ? 'معاينة الفاتورة الضريبية' : 'Tax Invoice Preview'} subtitle={ar ? `رقم الفاتورة: ${(printOrder as any).invoiceNumber || `#${printOrder.id}`}` : `Invoice #: ${(printOrder as any).invoiceNumber || `#${printOrder.id}`}`} />
                     <Modal.Body className="bg-gray-100">
                         <div className="bg-white shadow-inner p-4 rounded-xl overflow-hidden">
                             <ReceiptTemplate

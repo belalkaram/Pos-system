@@ -782,7 +782,7 @@ export function buildTaxInvoiceA4Html(options: TaxInvoiceA4Options): string {
     <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
-      <title>${esc(invoiceTitle)} #${esc(invoiceNo)}</title>
+      <title>${esc(invoiceTitle)} ${((order as any).invoiceNumber ? esc((order as any).invoiceNumber) : `#${esc(order.id)}`)}</title>
       <style>${a4InvoiceStyles} ${dirCss} .invoice-qr svg { display: inline-block; }</style>
     </head>
     <body>
@@ -801,8 +801,8 @@ export function buildTaxInvoiceA4Html(options: TaxInvoiceA4Options): string {
       <div class="invoice-info">
         <div class="invoice-info-group">
           <h4>${bi('معلومات الفاتورة', 'Invoice Details', bilingual)}</h4>
-          <p>${bi('رقم الفاتورة', 'Invoice #', bilingual)}: #${esc(invoiceNo)}</p>
-          ${invoiceNo !== order.id ? `<p>${bi('رقم الطلب', 'Order #', bilingual)}: #${esc(order.id)}</p>` : ''}
+          <p>${bi('رقم الفاتورة', 'Invoice #', bilingual)}: ${((order as any).invoiceNumber ? esc((order as any).invoiceNumber) : `#${esc(order.id)}`)}</p>
+          ${order.orderNumber ? `<p>${bi('رقم الطلب', 'Order #', bilingual)}: ${esc('#' + order.orderNumber)}</p>` : ''}
           <p>${bi('التاريخ', 'Date', bilingual)}: ${formatDate(created, 'ar')}</p>
           <p>${bi('الوقت', 'Time', bilingual)}: ${formatTime(created, 'ar')}</p>
         </div>
@@ -931,7 +931,7 @@ export function buildThermalReceiptHtml(options: ThermalReceiptOptions): string 
     <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
-      <title>${esc(invoiceTitle)} #${esc(invoiceNo)}</title>
+      <title>${esc(invoiceTitle)} ${((order as any).invoiceNumber ? esc((order as any).invoiceNumber) : `#${esc(order.id)}`)}</title>
       <style>${thermalReceiptStyles} ${dirCss} .receipt-qr svg { display: inline-block; }</style>
     </head>
     <body>
@@ -948,7 +948,7 @@ export function buildThermalReceiptHtml(options: ThermalReceiptOptions): string 
         <div class="receipt-info">
           <div class="receipt-info-row">
             <span>${bi('رقم الفاتورة', 'Invoice #', bilingual)}:</span>
-            <span style="font-weight: bold; font-size: 12px;">#${esc(invoiceNo)}</span>
+            <span style="font-weight: bold; font-size: 12px;">${((order as any).invoiceNumber ? esc((order as any).invoiceNumber) : `#${esc(order.id)}`)}</span>
           </div>
           <div class="receipt-info-row">
             <span>${bi('التاريخ', 'Date', bilingual)}:</span>

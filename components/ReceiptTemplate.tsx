@@ -83,8 +83,14 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
             <div className="space-y-1.5 text-xs mb-4 border-b border-gray-200 pb-3">
                 <div className="flex justify-between items-center py-1">
                     <span className="text-sm font-black !text-black">{bi('رقم الفاتورة', 'Invoice #', bilingual)}:</span>
-                    <span className="text-lg font-black !text-black">#{order.id}</span>
+                    <span className="text-lg font-black !text-black">{(order as any).invoiceNumber || `#${order.id}`}</span>
                 </div>
+                {order.orderNumber && (
+                    <div className="flex justify-between">
+                        <span className="!text-gray-600">{bi('رقم الطلب', 'Order #', bilingual)}:</span>
+                        <span className="font-bold !text-black">#{order.orderNumber}</span>
+                    </div>
+                )}
                 <div className="flex justify-between">
                     <span className="!text-gray-600">{bi('الموظف المسؤول', 'Cashier', bilingual)}:</span>
                     <span className="font-bold !text-black">{order.performedBy?.name || bi('مدير النظام', 'System Admin', bilingual)}</span>

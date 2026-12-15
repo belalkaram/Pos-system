@@ -135,7 +135,7 @@ interface DataContextType {
 }
 
 /** Result of a business action. `ok:false` means nothing was changed. */
-export interface ActionResult { ok: boolean; message?: string }
+export interface ActionResult { ok: boolean; message?: string; order?: SaleOrder }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
@@ -724,8 +724,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (!hasOpenTab) return { ok: false, message: 'اختيار الطاولة غير مفعّل لمتجرك' };
       }
     }
-    const res = run(processSale(currentBiz(), { ...order, shiftId: activeShift ? activeShift.id : undefined }, bizOptions(order.performedBy)));
+    const bizResult = processSale(currentBiz(), { ...order, shiftId: activeShift ? activeShift.id : undefined }, bizOptions(order.performedBy));
+    const res = run(bizResult);
     if (!res.ok) return res;
+    const savedOrder = bizResult.ok ? bizResult.state.orders.find(o => o.id === order.id) : undefined;
     setNextOrderNumber(prev => prev + 1);
     if (activeShift) setActiveShift({ ...activeShift, totalSales: round2(activeShift.totalSales + order.total) });
     if (opts?.tableAfter) {
@@ -734,16 +736,18 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } else if (order.type === 'dine-in' && order.tableId) {
       setTables(prev => prev.map(t => t.id === order.tableId ? { ...t, status: 'occupied', currentOrderId: order.id } : t));
     }
-    return res;
+    return { ...res, order: savedOrder };
   };
 
   const addVehicleSale = (order: Order, vehicleWarehouseId: string): ActionResult => {
     if (isWebRuntime() && !getActiveDeviceCode()) {
       return { ok: false, message: 'يجب الاتصال بالخادم مرة واحدة لتسجيل هذا الجهاز قبل البيع' };
     }
-    const res = run(processSale(currentBiz(), order, { ...bizOptions(order.performedBy), warehouseId: vehicleWarehouseId, warehouseIds: [vehicleWarehouseId] }));
+    const bizResult = processSale(currentBiz(), order, { ...bizOptions(order.performedBy), warehouseId: vehicleWarehouseId, warehouseIds: [vehicleWarehouseId] });
+    const res = run(bizResult);
+    const savedOrder = bizResult.ok ? bizResult.state.orders.find(o => o.id === order.id) : undefined;
     if (res.ok) setNextOrderNumber(prev => prev + 1);
-    return res;
+    return { ...res, order: savedOrder };
   };
 
   const updateOrderStatus = (id: string, status: Order['status'], reason?: string): ActionResult => {
