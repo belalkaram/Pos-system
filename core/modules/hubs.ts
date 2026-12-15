@@ -30,7 +30,7 @@ export interface HubDef {
   section: HubSectionId;
   order: number;
   tabs: readonly HubTabDef[];
-  soloFallback?: { whenOnlyPageId: string; targetHubId: string };
+  soloFallback?: { whenOnlyPageId: string; targetHubId: string; labelAr?: string; labelEn?: string };
 }
 
 export const HUBS: readonly HubDef[] = [
@@ -186,7 +186,7 @@ export const HUBS: readonly HubDef[] = [
     icon: 'Target',
     section: 'commerce',
     order: 80,
-    soloFallback: { whenOnlyPageId: 'basic-data.agents', targetHubId: 'hr' },
+    soloFallback: { whenOnlyPageId: 'basic-data.agents', targetHubId: 'hr', labelAr: 'المندوبون', labelEn: 'Sales Agents' },
     tabs: [
       { pageId: 'sales-team.dashboard', labelAr: 'المتابعة', labelEn: 'Overview' },
       { pageId: 'basic-data.agents', labelAr: 'الدليل', labelEn: 'Agents' },
@@ -366,7 +366,11 @@ export function buildHubs(
     if (!tabs || tabs.length !== 1 || tabs[0].pageId !== hub.soloFallback.whenOnlyPageId) continue;
     const targetTabs = tabsByHubId.get(hub.soloFallback.targetHubId);
     if (!targetTabs || targetTabs.length === 0) continue;
-    targetTabs.push(tabs[0]);
+    targetTabs.push({
+      ...tabs[0],
+      labelAr: hub.soloFallback.labelAr ?? tabs[0].labelAr,
+      labelEn: hub.soloFallback.labelEn ?? tabs[0].labelEn,
+    });
     tabsByHubId.set(hub.id, []);
   }
 

@@ -244,4 +244,25 @@ describe('H1 hubs engine', () => {
       expect(salesTeam!.tabs.map((t) => t.pageId)).toEqual(['basic-data.agents']);
     });
   });
+
+  it('R4-1: never duplicates tab labels within any hub across all roles, verticals, and plans, and uses المندوبون in hr', () => {
+    const restHr = buildHubs(makeCtx('owner', 'restaurant', 'enterprise')).find((h) => h.id === 'hr')!;
+    const agentsTab = restHr.tabs.find((t) => t.pageId === 'basic-data.agents')!;
+    expect(agentsTab.labelAr).toBe('المندوبون');
+    expect(agentsTab.labelEn).toBe('Sales Agents');
+
+    for (const roleSlug of Object.keys(ROLE_TEMPLATES)) {
+      for (const vertical of VERTICAL_IDS) {
+        for (const planId of ['enterprise', 'basic']) {
+          const hubs = buildHubs(makeCtx(roleSlug, vertical, planId));
+          for (const h of hubs) {
+            const arLabels = h.tabs.map((t) => t.labelAr);
+            const enLabels = h.tabs.map((t) => t.labelEn);
+            expect(new Set(arLabels).size, `${planId}/${vertical}/${roleSlug}/${h.id} AR: ${arLabels.join(', ')}`).toBe(arLabels.length);
+            expect(new Set(enLabels).size, `${planId}/${vertical}/${roleSlug}/${h.id} EN: ${enLabels.join(', ')}`).toBe(enLabels.length);
+          }
+        }
+      }
+    }
+  });
 });
