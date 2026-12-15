@@ -73,7 +73,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
 
   const tenantConfig: TenantConfig = useMemo(() => {
     const featureOverrides: Record<string, boolean> = {};
-    const featureReasons: Record<string, string> = {};
+    const featureReasons: Record<string, string> = { ...(tenant.features?.reasons ?? {}) };
     for (const [k, v] of Object.entries(tenant.features?.overrides ?? {})) {
       featureOverrides[k] = v.enabled;
       if (v.reason) featureReasons[k] = v.reason;

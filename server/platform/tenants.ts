@@ -185,6 +185,7 @@ export function publicTenant(s: TenantState, vertical: Vertical, extra?: TenantE
       disabledPages: [...s.features.disabledPages].sort(),
       capabilities: [...s.features.capabilities].sort(),
       overrides: s.featureOverrides,
+      reasons: s.config.featureReasons,
     },
     ...(extra ? {
       ownerUsername: extra.ownerUsername,

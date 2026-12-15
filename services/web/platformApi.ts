@@ -20,7 +20,7 @@ export interface TenantDetail {
   id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; planId: string; trialEndsAt: string | null; ownerName: string | null;
   ownerEmail: string | null; ownerUsername?: string | null; ownerAccount?: TenantOwnerAccount | null; database?: TenantDatabaseInfo | null;
   phone: string | null; suspendedReason: string | null; createdAt: string | null; modules: string[]; moduleOverrides: { enable?: string[]; disable?: string[] };
-  features?: { disabledPages: string[]; capabilities: string[]; overrides: Record<string, { enabled: boolean; reason: string | null }> };
+  features?: { disabledPages: string[]; capabilities: string[]; overrides: Record<string, { enabled: boolean; reason: string | null }>; reasons?: Record<string, string> };
 }
 export interface PlatformAdmin { id: string; email: string; name: string; isActive: boolean; locked: boolean; lastLoginAt: string | null; createdAt: string | null; twoFactor?: boolean }
 export interface TenantUsage { users: number; branches: number; lastActivityAt: string | null; databaseBytes: number | null; records: Record<'orders' | 'menuItems' | 'customers' | 'suppliers' | 'inventory' | 'purchases', number> }
