@@ -105,26 +105,49 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
   if (!up.length) return [] as RejectedRecord[];
   const prev = await q.query<{ id: string; data: Record<string, unknown> }>(
     "SELECT id, data FROM bridge_records WHERE collection = 'orders' AND id = ANY($1::text[])", [up.map((u) => u.id)]);
+  const prevMap = new Map(prev.rows.map((r) => [r.id, r.data]));
   const before = new Map(prev.rows.map((r) => [r.id, financialFingerprint(r.data)]));
+  const tblRows = await q.query<{ id: string; data: Record<string, unknown> }>(
+    "SELECT id, data FROM bridge_records WHERE collection = 'tables'",
+  );
+  const openTableIds = new Set(
+    tblRows.rows
+      .filter((r) => r.data.status === 'occupied' || Array.isArray(r.data.tab) || Boolean(r.data.currentOrderId))
+      .map((r) => r.id),
+  );
   const rejected: RejectedRecord[] = [];
   const caps = p.tenant.features.capabilities;
   ch.upsert = up.filter((u) => {
-    if (!caps.has('pos.price_list_select') && 'priceListId' in u.data) {
-      const { priceListId: _pl, ...rest } = u.data;
-      u.data = rest;
-    }
-    if (!caps.has('pos.agent_select') && ('agentId' in u.data || 'salesRepId' in u.data)) {
-      const { agentId: _a, salesRepId: _sr, ...rest } = u.data;
-      u.data = rest;
+    const prevData = prevMap.get(u.id);
+    const isExisting = !!prevData;
+    if (isExisting) {
+      const preserved: Record<string, unknown> = { ...u.data };
+      if (!caps.has('pos.price_list_select') && 'priceListId' in prevData) preserved.priceListId = prevData.priceListId;
+      if (!caps.has('pos.agent_select')) {
+        if ('agentId' in prevData) preserved.agentId = prevData.agentId;
+        if ('salesRepId' in prevData) preserved.salesRepId = prevData.salesRepId;
+        if ('salesRepName' in prevData) preserved.salesRepName = prevData.salesRepName;
+      }
+      u.data = preserved;
+    } else {
+      if (!caps.has('pos.price_list_select') && 'priceListId' in u.data) {
+        const { priceListId: _pl, ...rest } = u.data;
+        u.data = rest;
+      }
+      if (!caps.has('pos.agent_select') && ('agentId' in u.data || 'salesRepId' in u.data || 'salesRepName' in u.data)) {
+        const { agentId: _a, salesRepId: _sr, salesRepName: _sn, ...rest } = u.data;
+        u.data = rest;
+      }
     }
     if (before.get(u.id) === financialFingerprint(u.data)) return true;
-    const r = checkOrder(u.data, rates, caps);
+    const r = checkOrder(u.data, rates, caps, { isExisting, prevOrder: prevData, openTableIds });
     if (r.ok) return true;
     const f = r as Extract<typeof r, { ok: false }>;
     rejected.push({ collection: 'orders', id: u.id, code: f.code, reason: f.reason });
     return false;
   });
   for (const r of rejected) {
+    if (r.code === 'FEATURE_DISABLED') continue;
     const order = up.find((u) => u.id === r.id)?.data;
     await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
       [p.userId, 'order_rejected', 'orders', r.id, JSON.stringify({ code: r.code, reason: r.reason, rates, order }), ip ?? null]);
@@ -332,73 +355,101 @@ async function screenCollectionByFeature(q: Queryable, p: TenantPrincipal, name:
  * Apply a client diff in ONE transaction. Collections / values the user may not write are skipped and
  * reported in `denied` (never a partial write inside a collection).
  */
+class FeatureRollbackError extends Error {
+  constructor(public readonly rejected: RejectedRecord[]) {
+    super('FEATURE_DISABLED');
+  }
+}
+
 export async function sync(p: TenantPrincipal, body: unknown, clientId: string | null, ip?: string) {
   const parsed = parseSync(body);
   const access = accessFor(p);
   const denied: string[] = [];
   const rejected: RejectedRecord[] = [];
   const summary: Record<string, { upserted: number; deleted: number }> = {};
-  await p.db.tx(async (q) => {
-    // typed tables stamp their writer through this transaction-local setting (trigger bridge_touch)
-    await q.query("SELECT set_config('app.bridge_client', $1, true)", [clientId ?? '']);
-    const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => syncOrder(a) - syncOrder(b));
-    for (const [name, ch] of ordered) {
-      if (!access.write.has(name)) { denied.push(name); continue; }
-      stampBranch(p, name, ch);
-      if (name === 'orders') {
-        const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
-        rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
+  try {
+    await p.db.tx(async (q) => {
+      // typed tables stamp their writer through this transaction-local setting (trigger bridge_touch)
+      await q.query("SELECT set_config('app.bridge_client', $1, true)", [clientId ?? '']);
+      const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => syncOrder(a) - syncOrder(b));
+      for (const [name, ch] of ordered) {
+        if (!access.write.has(name)) { denied.push(name); continue; }
+        stampBranch(p, name, ch);
+        if (name === 'orders') {
+          const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
+          rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
+        }
+        if (name === 'purchases' && ch.upsert?.length && !p.tenant.features.capabilities.has('purchases.credit')) {
+          const prevPurch = await q.query<{ id: string; data: Record<string, unknown> }>(
+            "SELECT id, data FROM bridge_records WHERE collection = 'purchases' AND id = ANY($1::text[])",
+            [ch.upsert.map((u) => u.id)],
+          );
+          const prevPurchMap = new Map(prevPurch.rows.map((r) => [r.id, r.data]));
+          ch.upsert = ch.upsert.filter((u) => {
+            const wasCredit = prevPurchMap.get(u.id)?.paymentMethod === 'credit';
+            if (u.data.paymentMethod === 'credit' && !wasCredit) {
+              rejected.push({ collection: 'purchases', id: u.id, code: 'FEATURE_DISABLED', reason: 'الشراء الآجل غير مفعّل لمتجرك' });
+              return false;
+            }
+            return true;
+          });
+        }
+        rejected.push(...await screenCollectionByFeature(q, p, name, ch));
+        if (isTyped(name)) {
+          await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
+          if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };
+          continue;
+        }
+        const up = ch.upsert ?? [];
+        if (up.length) {
+          await q.query(
+            `INSERT INTO bridge_records (collection, id, seq, data, client_id, updated_by)
+             SELECT $1, u.id, u.seq, u.data::jsonb, $5, $6 FROM unnest($2::text[], $3::float8[], $4::text[]) AS u(id, seq, data)
+             ON CONFLICT (collection, id) DO UPDATE SET seq = EXCLUDED.seq, data = EXCLUDED.data, rev = nextval('bridge_rev'),
+               client_id = EXCLUDED.client_id, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+            [name, up.map((u) => u.id), up.map((u) => u.seq), up.map((u) => JSON.stringify(u.data)), clientId, p.userId]);
+          await q.query('DELETE FROM bridge_tombstones WHERE collection = $1 AND id = ANY($2::text[])', [name, up.map((u) => u.id)]);
+        }
+        const del = ch.delete ?? [];
+        if (del.length) {
+          await q.query('DELETE FROM bridge_records WHERE collection = $1 AND id = ANY($2::text[])', [name, del]);
+          await q.query(
+            `INSERT INTO bridge_tombstones (collection, id, client_id, deleted_by) SELECT $1, d, $3, $4 FROM unnest($2::text[]) AS d
+             ON CONFLICT (collection, id) DO UPDATE SET rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id, deleted_by = EXCLUDED.deleted_by, deleted_at = now()`,
+            [name, del, clientId, p.userId]);
+        }
+        if (up.length || del.length) summary[name] = { upserted: up.length, deleted: del.length };
       }
-      rejected.push(...await screenCollectionByFeature(q, p, name, ch));
-      if (name === 'purchases' && ch.upsert?.length && !p.tenant.features.capabilities.has('purchases.credit')) {
-        ch.upsert = ch.upsert.filter((u) => {
-          if (u.data.paymentMethod === 'credit') {
-            rejected.push({ collection: 'purchases', id: u.id, code: 'FEATURE_DISABLED', reason: 'الشراء الآجل غير مفعّل لمتجرك' });
-            return false;
-          }
-          return true;
-        });
-      }
-      if (isTyped(name)) {
-        await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
-        if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };
-        continue;
-      }
-      const up = ch.upsert ?? [];
-      if (up.length) {
+      for (const [k, v] of Object.entries(parsed.values ?? {})) {
+        if (!access.write.has(k)) { denied.push(k); continue; }
         await q.query(
-          `INSERT INTO bridge_records (collection, id, seq, data, client_id, updated_by)
-           SELECT $1, u.id, u.seq, u.data::jsonb, $5, $6 FROM unnest($2::text[], $3::float8[], $4::text[]) AS u(id, seq, data)
-           ON CONFLICT (collection, id) DO UPDATE SET seq = EXCLUDED.seq, data = EXCLUDED.data, rev = nextval('bridge_rev'),
-             client_id = EXCLUDED.client_id, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-          [name, up.map((u) => u.id), up.map((u) => u.seq), up.map((u) => JSON.stringify(u.data)), clientId, p.userId]);
-        await q.query('DELETE FROM bridge_tombstones WHERE collection = $1 AND id = ANY($2::text[])', [name, up.map((u) => u.id)]);
+          `INSERT INTO bridge_values (key, value, client_id, updated_by) VALUES ($1, $2::jsonb, $3, $4)
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id,
+             updated_by = EXCLUDED.updated_by, updated_at = now()`,
+          [storedKey(p, k), JSON.stringify(v ?? null), clientId, p.userId]);
       }
-      const del = ch.delete ?? [];
-      if (del.length) {
-        await q.query('DELETE FROM bridge_records WHERE collection = $1 AND id = ANY($2::text[])', [name, del]);
-        await q.query(
-          `INSERT INTO bridge_tombstones (collection, id, client_id, deleted_by) SELECT $1, d, $3, $4 FROM unnest($2::text[]) AS d
-           ON CONFLICT (collection, id) DO UPDATE SET rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id, deleted_by = EXCLUDED.deleted_by, deleted_at = now()`,
-          [name, del, clientId, p.userId]);
+      // audit what matters without logging every sale twice: deletions, staff and settings changes
+      const notable = Object.fromEntries(Object.entries(summary).filter(([n, s]) => s.deleted > 0 || n === 'employees'));
+      if (Object.keys(notable).length || parsed.values?.settings !== undefined && access.write.has('settings')) {
+        await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
+          [p.userId, 'bridge_sync', 'bridge', null, JSON.stringify({ ...notable, settings: parsed.values?.settings !== undefined || undefined }), ip ?? null]);
       }
-      if (up.length || del.length) summary[name] = { upserted: up.length, deleted: del.length };
+      if (rejected.some((r) => r.code === 'FEATURE_DISABLED')) {
+        throw new FeatureRollbackError(rejected);
+      }
+    });
+  } catch (e) {
+    if (e instanceof FeatureRollbackError) {
+      for (const r of e.rejected) {
+        await p.db.query(
+          'INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
+          [p.userId, 'feature_rejected', r.collection, r.id, JSON.stringify({ code: r.code, reason: r.reason }), ip ?? null],
+        );
+      }
+      return { ok: true, denied, rejected: e.rejected, rev: await currentRev(p.db) };
     }
-    for (const [k, v] of Object.entries(parsed.values ?? {})) {
-      if (!access.write.has(k)) { denied.push(k); continue; }
-      await q.query(
-        `INSERT INTO bridge_values (key, value, client_id, updated_by) VALUES ($1, $2::jsonb, $3, $4)
-         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id,
-           updated_by = EXCLUDED.updated_by, updated_at = now()`,
-        [storedKey(p, k), JSON.stringify(v ?? null), clientId, p.userId]);
-    }
-    // audit what matters without logging every sale twice: deletions, staff and settings changes
-    const notable = Object.fromEntries(Object.entries(summary).filter(([n, s]) => s.deleted > 0 || n === 'employees'));
-    if (Object.keys(notable).length || parsed.values?.settings !== undefined && access.write.has('settings')) {
-      await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
-        [p.userId, 'bridge_sync', 'bridge', null, JSON.stringify({ ...notable, settings: parsed.values?.settings !== undefined || undefined }), ip ?? null]);
-    }
-  });
+    throw e;
+  }
   return { ok: true, denied, rejected, rev: await currentRev(p.db) };
 }
 

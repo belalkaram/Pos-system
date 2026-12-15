@@ -237,32 +237,18 @@ export async function setTenantStatus(topo: Topology, adminId: string, tenantId:
   if (status !== 'active') await topo.evictTenant(tenantId, v);
 }
 
-export async function setTenantModules(topo: Topology, adminId: string, tenantId: string, changes: Record<string, boolean | null>, ip?: string) {
-  const v = await findTenantVertical(topo, tenantId);
-  const hub = await topo.hub(v);
+export async function setTenantModules(
+  topo: Topology,
+  adminId: string,
+  tenantId: string,
+  changes: Record<string, boolean | null>,
+  ip?: string,
+  acceptCascades = false,
+) {
   const bad = Object.keys(changes).filter((id) => { const m = MODULE_BY_ID.get(id); return !m || m.platform || m.core; });
   if (bad.length) throw new AppError(422, 'VALIDATION_FAILED', 'موديولات غير قابلة للتعديل', Object.fromEntries(bad.map((b) => [b, 'غير مسموح'])));
-  const current = await loadTenantState(hub, v, tenantId);
-  if (!current) throw notFound();
   const featureChanges: FeatureChange[] = Object.entries(changes).map(([id, enabled]) => ({ key: `module:${id}`, enabled }));
-  const analysis = analyzeFeatureChange(current.config, featureChanges, current.plans);
-  if (!analysis.ok) {
-    throw new AppError(422, 'FEATURE_BLOCKED', analysis.blocked[0]?.impactAr ?? 'تغيير غير مسموح',
-      Object.fromEntries(analysis.blocked.map((b) => [b.key, b.impactAr])));
-  }
-  await hub.tx(async (q) => {
-    for (const [moduleId, enabled] of Object.entries(changes)) {
-      if (enabled === null) await q.query('DELETE FROM tenant_modules WHERE tenant_id = $1 AND module_id = $2', [tenantId, moduleId]);
-      else await q.query(
-        `INSERT INTO tenant_modules (tenant_id, module_id, enabled, updated_by) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-        [tenantId, moduleId, enabled, adminId]);
-    }
-  });
-  await audit(topo, hub, adminId, 'tenant.modules', tenantId, { changes, cascades: analysis.cascades }, ip);
-  await topo.evictTenant(tenantId, v);
-  const s = await loadTenantState(hub, v, tenantId);
-  return s ? publicTenant(s, v) : null;
+  return setTenantFeatures(topo, adminId, tenantId, featureChanges, acceptCascades, ip, 'tenant.modules');
 }
 
 function serializeAnalysis(a: ChangeAnalysis) {
@@ -296,6 +282,7 @@ export async function setTenantFeatures(
   changes: readonly FeatureChange[],
   acceptCascades: boolean,
   ip?: string,
+  auditAction: 'tenant.features' | 'tenant.modules' = 'tenant.features',
 ) {
   const v = await findTenantVertical(topo, tenantId);
   const hub = await topo.hub(v);
@@ -357,7 +344,7 @@ export async function setTenantFeatures(
     }
   });
 
-  await audit(topo, hub, adminId, 'tenant.features', tenantId, { changes, cascades: analysis.cascades }, ip);
+  await audit(topo, hub, adminId, auditAction, tenantId, { changes, cascades: analysis.cascades }, ip);
   await topo.evictTenant(tenantId, v);
   const updated = await loadTenantState(hub, v, tenantId);
   return updated ? publicTenant(updated, v) : null;

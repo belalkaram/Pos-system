@@ -28,7 +28,18 @@ export const financialFingerprint = (o: Record<string, unknown>) => canonical([
   o.items, o.subtotal, o.discount, o.tax, o.serviceCharge, o.total, o.paymentMethod, o.type,
 ]);
 
-export function checkOrder(order: Record<string, unknown>, rates: OrderRates, capabilities?: ReadonlySet<string>): OrderCheck {
+export interface OrderCapabilityContext {
+  isExisting?: boolean;
+  prevOrder?: Record<string, unknown>;
+  openTableIds?: ReadonlySet<string>;
+}
+
+export function checkOrder(
+  order: Record<string, unknown>,
+  rates: OrderRates,
+  capabilities?: ReadonlySet<string>,
+  ctx?: OrderCapabilityContext,
+): OrderCheck {
   if (order.status === 'cancelled') return { ok: true }; // a voided invoice carries no money
   const items = order.items;
   if (!Array.isArray(items) || items.length === 0) return fail('ORDER_EMPTY', 'فاتورة بدون أصناف');
@@ -53,13 +64,18 @@ export function checkOrder(order: Record<string, unknown>, rates: OrderRates, ca
     return fail('ORDER_PAYMENT_INVALID', 'طريقة دفع غير معروفة');
   }
   if (capabilities) {
-    if (method === 'credit' && !capabilities.has('pos.credit_sale')) {
+    const prevMethod = ctx?.prevOrder?.paymentMethod;
+    const isExistingCredit = !!ctx?.isExisting && prevMethod === 'credit';
+    if (method === 'credit' && !isExistingCredit && !capabilities.has('pos.credit_sale')) {
       return fail('FEATURE_DISABLED', 'البيع الآجل غير مفعّل لمتجرك');
     }
-    if ((method === 'split' || (Array.isArray(order.splitPayments) && order.splitPayments.length > 0)) && !capabilities.has('pos.split_payment')) {
+    const isSplit = method === 'split' || (Array.isArray(order.splitPayments) && order.splitPayments.length > 0);
+    const wasSplit = prevMethod === 'split' || (Array.isArray(ctx?.prevOrder?.splitPayments) && (ctx!.prevOrder!.splitPayments as unknown[]).length > 0);
+    if (isSplit && !(ctx?.isExisting && wasSplit) && !capabilities.has('pos.split_payment')) {
       return fail('FEATURE_DISABLED', 'الدفع المقسّم غير مفعّل لمتجرك');
     }
-    if ((order.type === 'dine-in' || !!order.tableId) && !capabilities.has('pos.table_select')) {
+    const hasOpenTab = !!order.tableId && !!ctx?.openTableIds?.has(String(order.tableId));
+    if ((order.type === 'dine-in' || !!order.tableId) && !ctx?.isExisting && !hasOpenTab && !capabilities.has('pos.table_select')) {
       return fail('FEATURE_DISABLED', 'اختيار الطاولة غير مفعّل لمتجرك');
     }
   }

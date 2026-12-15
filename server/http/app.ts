@@ -250,7 +250,8 @@ export function createApp(deps: AppDeps) {
     if (!changes || typeof changes !== 'object' || Array.isArray(changes) || Object.values(changes).some((x) => x !== true && x !== false && x !== null)) {
       throw new AppError(422, 'VALIDATION_FAILED', 'صيغة الموديولات: {"moduleId": true|false|null}');
     }
-    res.json({ data: await setTenantModules(topo, res.locals.admin!.adminId, String(req.params.id), changes, ip(req)) });
+    const acceptCascades = req.body?.acceptCascades === true;
+    res.json({ data: await setTenantModules(topo, res.locals.admin!.adminId, String(req.params.id), changes, ip(req), acceptCascades) });
   }));
   platform.put('/tenants/:id/plan', ah(async (req, res) => {
     if (typeof req.body?.planId !== 'string') throw new AppError(422, 'VALIDATION_FAILED', 'الخطة مطلوبة', { planId: 'مطلوب' });

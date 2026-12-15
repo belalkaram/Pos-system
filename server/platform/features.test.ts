@@ -223,4 +223,102 @@ describe('tenant feature visibility on pglite (F4)', () => {
     expect(chkBlocked.status).toBe(403);
     expect(chkBlocked.body.error.code).toBe('FEATURE_DISABLED');
   });
+
+  it('R1-3..R1-6: preserves existing salesRep/priceList, allows cancelling old credit purchase, rolls back sync atomically on FEATURE_DISABLED, and enforces acceptCascades on PUT /modules', async () => {
+    // Re-enable suppliers & purchases on tenantB so we can seed an order & credit purchase
+    await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [
+        { key: 'page:basic-data.suppliers', enabled: null },
+        { key: 'module:suppliers', enabled: null },
+        { key: 'cap:purchases.credit', enabled: null },
+        { key: 'page:basic-data.agents', enabled: null },
+        { key: 'page:basic-data.price-lists', enabled: null },
+      ],
+      acceptCascades: true,
+    });
+
+    const sampleOrder = {
+      id: 'ord-r13',
+      items: [{ id: 'i1', nameAr: 'صنف', totalItemPrice: 115, quantity: 1 }],
+      subtotal: 100, discount: 0, serviceCharge: 0, tax: 15, total: 115,
+      paymentMethod: 'cash', type: 'takeaway', status: 'pending',
+      salesRepId: 'A1', salesRepName: 'أحمد', priceListId: 'pl1',
+    };
+    const seed = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        orders: { upsert: [{ id: 'ord-r13', seq: 1, data: sampleOrder }] },
+        purchases: { upsert: [{ id: 'pur-r14', seq: 1, data: { id: 'pur-r14', paymentMethod: 'credit', supplierId: 's-1', totalAmount: 100, status: 'completed' } }] },
+        inventory: { upsert: [{ id: 'inv-r15', seq: 1, data: { id: 'inv-r15', itemId: 'i1', quantity: 5 } }] },
+      },
+    });
+    expect(seed.status).toBe(200);
+    expect(seed.body.rejected).toEqual([]);
+
+    // Disable agent_select, price_list_select, purchases.credit
+    const lock = await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [
+        { key: 'cap:pos.agent_select', enabled: false },
+        { key: 'cap:pos.price_list_select', enabled: false },
+        { key: 'cap:purchases.credit', enabled: false },
+      ],
+      acceptCascades: true,
+    });
+    expect(lock.status).toBe(200);
+
+    // R1-3: updating existing order status preserves salesRepId, salesRepName, priceListId; new order strips them
+    const updOrd = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        orders: {
+          upsert: [
+            { id: 'ord-r13', seq: 2, data: { ...sampleOrder, status: 'completed' } },
+            { id: 'ord-new', seq: 3, data: { ...sampleOrder, id: 'ord-new' } },
+          ],
+        },
+      },
+    });
+    expect(updOrd.status).toBe(200);
+    const state1 = await ownerB.request('GET', '/api/bridge/state');
+    const savedOld = state1.body.collections.orders.find((r: any) => r.id === 'ord-r13').data;
+    const savedNew = state1.body.collections.orders.find((r: any) => r.id === 'ord-new').data;
+    expect(savedOld.salesRepId).toBe('A1');
+    expect(savedOld.salesRepName).toBe('أحمد');
+    expect(savedOld.priceListId).toBe('pl1');
+    expect(savedNew.salesRepId).toBeUndefined();
+    expect(savedNew.salesRepName).toBeUndefined();
+    expect(savedNew.priceListId).toBeUndefined();
+
+    // R1-4: cancelling existing credit purchase succeeds even when purchases.credit is disabled
+    const cancelOldPur = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        purchases: { upsert: [{ id: 'pur-r14', seq: 2, data: { id: 'pur-r14', paymentMethod: 'credit', supplierId: 's-1', totalAmount: 100, status: 'cancelled' } }] },
+      },
+    });
+    expect(cancelOldPur.status).toBe(200);
+    expect(cancelOldPur.body.rejected).toEqual([]);
+
+    // R1-5: rejecting a new credit purchase rolls back the ENTIRE sync tx (inventory stays 5, not 999)
+    const badBatch = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        purchases: { upsert: [{ id: 'pur-new', seq: 3, data: { id: 'pur-new', paymentMethod: 'credit', supplierId: 's-1', totalAmount: 200, status: 'completed' } }] },
+        inventory: { upsert: [{ id: 'inv-r15', seq: 2, data: { id: 'inv-r15', itemId: 'i1', quantity: 999 } }] },
+      },
+    });
+    expect(badBatch.status).toBe(200);
+    expect(badBatch.body.rejected.some((r: any) => r.id === 'pur-new' && r.code === 'FEATURE_DISABLED')).toBe(true);
+    const state2 = await ownerB.request('GET', '/api/bridge/state');
+    const invRow = state2.body.collections.inventory.find((r: any) => r.id === 'inv-r15').data;
+    expect(invRow.quantity).toBe(5);
+
+    // R1-6: PUT /modules without acceptCascades returns 409 when cascades exist
+    const rRest = await root.request('POST', '/api/platform/tenants', {
+      vertical: 'restaurant', slug: 'feat-rest', name: 'مطعم الاختبار', planId: 'enterprise', status: 'active',
+      owner: { username: 'owner', displayName: 'مالك', password: PW, mustChangePassword: false },
+    });
+    expect(rRest.status).toBe(201);
+    const modNoAccept = await root.request('PUT', `/api/platform/tenants/${rRest.body.data.id}/modules`, {
+      modules: { tables: false },
+    });
+    expect(modNoAccept.status).toBe(409);
+    expect(modNoAccept.body.error.code).toBe('CASCADE_NOT_ACCEPTED');
+  });
 });

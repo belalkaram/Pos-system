@@ -305,7 +305,7 @@ for (const backend of backends) {
 
       it('the owner of the platform decides which modules each tenant gets', async () => {
         const id = tenants['grill-house'].id;
-        const off = await platform.request('PUT', `/api/platform/tenants/${id}/modules`, { modules: { tables: false, 'mobile-sales': true } });
+        const off = await platform.request('PUT', `/api/platform/tenants/${id}/modules`, { modules: { tables: false, 'mobile-sales': true }, acceptCascades: true });
         expect(off.status).toBe(200);
         expect(off.body.data.modules).not.toContain('tables');
         expect(off.body.data.modules).toContain('mobile-sales');

@@ -328,7 +328,8 @@ export function createWebBridge(): WebBridge {
           try {
             const fresh = await readState();
             if (typeof window !== 'undefined') {
-              for (const col of rejectedByCol.keys()) {
+              // Reload all collections so side effects (inventory, customers, suppliers, treasury) also revert.
+              for (const col of Object.keys(BRIDGE_COLLECTIONS)) {
                 const serverRows = Array.isArray(fresh[col]) ? fresh[col] : [];
                 if (typeof StorageEvent !== 'undefined') {
                   window.dispatchEvent(new StorageEvent('storage', { key: col, newValue: JSON.stringify(serverRows) }));

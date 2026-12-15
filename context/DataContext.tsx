@@ -648,7 +648,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Reset the mirror after every render: React state is the source of truth between actions.
   bizRef.current = null;
 
-  const { user: authUser, userRole: authRole, currentEmployee } = useAuth();
+  const { user: authUser, userRole: authRole, currentEmployee, access } = useAuth();
   const defaultActor = useMemo(() => ({
     name: authUser || currentEmployee?.nameAr || currentEmployee?.nameEn || authRole || 'system',
     role: authRole || 'staff',
@@ -700,6 +700,20 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     run(processTransfer(currentBiz(), itemId, fromWarehouseId, toWarehouseId, quantity, notes, bizOptions()));
 
   const addOrder = (order: Order, opts?: { tableAfter?: Table }): ActionResult => {
+    if (access?.capabilities) {
+      const caps = new Set(access.capabilities);
+      if (order.paymentMethod === 'credit' && !caps.has('pos.credit_sale')) {
+        return { ok: false, message: 'البيع الآجل غير مفعّل لمتجرك' };
+      }
+      if ((order.paymentMethod === 'split' || (order as any).splitPayment) && !caps.has('pos.split_payment')) {
+        return { ok: false, message: 'الدفع المقسّم غير مفعّل لمتجرك' };
+      }
+      if ((order.type === 'dine-in' || order.tableId) && !caps.has('pos.table_select')) {
+        const tbl = tables.find(t => t.id === order.tableId);
+        const hasOpenTab = !!tbl && (tbl.status === 'occupied' || Array.isArray((tbl as any).tab) || Boolean(tbl.currentOrderId));
+        if (!hasOpenTab) return { ok: false, message: 'اختيار الطاولة غير مفعّل لمتجرك' };
+      }
+    }
     const res = run(processSale(currentBiz(), { ...order, shiftId: activeShift ? activeShift.id : undefined }, bizOptions(order.performedBy)));
     if (!res.ok) return res;
     setNextOrderNumber(prev => prev + 1);
@@ -747,8 +761,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setLastCompletedOrderId(null);
   };
 
-  const addPurchase = (purchase: Purchase): ActionResult =>
-    run(processPurchase(currentBiz(), purchase, bizOptions(purchase.performedBy)));
+  const addPurchase = (purchase: Purchase): ActionResult => {
+    if (access?.capabilities && purchase.paymentMethod === 'credit' && !new Set(access.capabilities).has('purchases.credit')) {
+      return { ok: false, message: 'الشراء الآجل غير مفعّل لمتجرك' };
+    }
+    return run(processPurchase(currentBiz(), purchase, bizOptions(purchase.performedBy)));
+  };
 
   const deletePurchase = (id: string, reason?: string): ActionResult =>
     run(cancelPurchase(currentBiz(), id, reason || 'إلغاء فاتورة شراء', bizOptions()));
