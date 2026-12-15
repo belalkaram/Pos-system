@@ -16,7 +16,7 @@
 
 ## 2) المراحل
 
-### J1 — أرقام لا تتكرر ✅ (مكتملة مع إصلاحات الجولة 5)
+### J1 — أرقام لا تتكرر ✅ (مقبولة في الجولة 6)
 > الترقيم لكل جهاز يعمل، لكن التجربة بمتصفحين ضيّعت 4 فواتير وكررت رقماً. المطلوب R5-1 إلى R5-5 في [الجولة 5](reviews/FEATURE_VISIBILITY_REVIEW.md). تُسلَّم مع J2.
 - **رمز الجهاز:** السيرفر يعطي كل متصفح رمزاً قصيراً ثابتاً لكل متجر (`01`, `02`…) في جدول `pos_devices`، ويُحفظ محلياً. متصفح بلا رمز لا يبيع أوفلاين قبل أول اتصال.
 - **رقم المستند:** `INV-01-000001`: تسلسل مستقل لكل جهاز. نفس القاعدة لبقية المستندات والقيود. العدادات بمفتاح (الجهاز، النوع).
@@ -26,7 +26,8 @@
 - مسح بيانات المتصفح يعطي رمزاً جديداً، ولا يعيد تسلسلاً قديماً.
 - **بوابة الخروج:** جهازان يبيعان من نفس الحالة، وجهاز أوفلاين 20 فاتورة ثم يتصل: كل الأرقام فريدة، وعدد القيود = عدد الفواتير.
 
-### J2 — القيود في جدول، ومع المستند في نفس المعاملة ✅
+### J2 — القيود في جدول، ومع المستند في نفس المعاملة 🔴 لم تجتز المراجعة
+> الجدول والترحيل سليمان. لكن القيد يُرسل قبل الفاتورة في دفعة مستقلة، والمبيعات تضيع عند تبديل الموظف وامتلاء التخزين، والمخزون يكتبه آخر جهاز. المطلوب R6-1 إلى R6-6 في [الجولة 6](reviews/FEATURE_VISIBILITY_REVIEW.md).
 يعتمد مقترح R3-4 مع التعديلات الآتية:
 - جدول `journal_entries` في قاعدة المتجر: أعمدة المعرّف والرقم والتاريخ والحالة والمصدر والطرف، والسطور JSONB، و`rev`. فهرس على التاريخ وعلى المصدر. الهدف ليس تكبير حد الـ 2MB.
 - migration ينقل الموجود من `bridge_kv`، ويتحقق من العدد ومجموع المدين والدائن قبل حذف أي شيء. القيمة القديمة تبقى نسخة للقراءة فقط.
@@ -74,4 +75,4 @@
 | المرحلة | الحالة | commits | الاختبار | التجربة الحية | ملاحظات |
 |---|---|---|---|---|---|
 | J1 | ✅ | `e8aaa7d`, `2da1adf`, `1212738`, `f2eab75`, `824bf8a`, `7c3f7e8`, `230c0d2`, `c7c335c` | `server/bridge/j1-numbering.test.ts` (3/3)، `server/bridge/r5-integrity.test.ts` (2/2)، `tests/r5-device-counters.test.ts` (3/3)، `tests/invoice-print-bilingual.test.ts`، و`npx playwright test` (Edge + Postgres) | **فشل ما قبل الإصلاح (`1212738`):** `Expected 21, Received 16` + طبع الإيصال `#9`. **بعد الإصلاح (`c7c335c`):** 10 مبيعات متزامنة = 10 فواتير فريدة و10 قيود؛ 20 فاتورة أوفلاين نجت من التحديث وإغلاق السياق = 20 فاتورة و20 قيداً؛ البيع التالي `INV-xx-xxxxxx` جديد؛ المطبوع = المحفوظ لكل فاتورة. **ملحوظة الأمانة في المزامنة:** `activeShift.totalSales` زاد `50` بدلاً من `100` لأن `activeShift` KV آخر كاتب يفوز، والمخزون في `demo-restaurant` بقي `0 -> 0`. |
-| J2 | ✅ | `9aa9b6b`, `c7c335c` | `server/bridge/j2-journal-table.test.ts` (2/2 على PGlite مع `0009_journal_entries_table` ومقارنة ميزان المراجعة قبل/بعد)، `services/web/outbox.test.ts` (2/2)، و`npx playwright test` (`c7c335c`) | جدول `journal_entries` مفعّل في Postgres (`33` قيداً)، ترحيل `0009` يتحقق من العدد والمدين والدائن بالهللة مع إبقاء `bridge_kv` للقراءة فقط، وطابور `pos_pending_outbox` مع شارة وتنبيه خروج. | **حصر ما قبل الكود (`je-<seq>` / `invoiceNumber`):** لا يوجد أي كود يحلّل `je-<رقم>` رقمياً. مواضع التوليد التي حُدّثت: `services/accounting/ledger.ts:36,53`، `pages/Accounting/JournalEntries.tsx:148,227`، `services/business.ts:79,116,221,335,377`، `services/numbering.ts:16,20`. مواضع القراءة والعرض (`entryNumber`/`invoiceNumber`/`docNumber`): `pages/Accounting/GeneralLedger.tsx`، `pages/Accounting/JournalEntries.tsx`، `pages/Invoices/SalesReturns.tsx`، `pages/Invoices/PurchaseReturns.tsx`، `pages/Sales.tsx`، `pages/Purchases.tsx`، `pages/Reports.tsx`، `pages/Settings/AuditLog.tsx`، `pages/TreasuryBanks/BankStatements.tsx`، `pages/TreasuryBanks/DailyJournal.tsx`، `pages/TreasuryBanks/Reconciliation.tsx`، `services/accounting/reports.ts`، `utils/printService.ts`. |
+| J2 | 🔴 R6 | `9aa9b6b`, `c7c335c` | `server/bridge/j2-journal-table.test.ts` (2/2 على PGlite مع `0009_journal_entries_table` ومقارنة ميزان المراجعة قبل/بعد)، `services/web/outbox.test.ts` (2/2)، و`npx playwright test` (`c7c335c`) | جدول `journal_entries` مفعّل في Postgres (`33` قيداً)، ترحيل `0009` يتحقق من العدد والمدين والدائن بالهللة مع إبقاء `bridge_kv` للقراءة فقط، وطابور `pos_pending_outbox` مع شارة وتنبيه خروج. | **حصر ما قبل الكود (`je-<seq>` / `invoiceNumber`):** لا يوجد أي كود يحلّل `je-<رقم>` رقمياً. مواضع التوليد التي حُدّثت: `services/accounting/ledger.ts:36,53`، `pages/Accounting/JournalEntries.tsx:148,227`، `services/business.ts:79,116,221,335,377`، `services/numbering.ts:16,20`. مواضع القراءة والعرض (`entryNumber`/`invoiceNumber`/`docNumber`): `pages/Accounting/GeneralLedger.tsx`، `pages/Accounting/JournalEntries.tsx`، `pages/Invoices/SalesReturns.tsx`، `pages/Invoices/PurchaseReturns.tsx`، `pages/Sales.tsx`، `pages/Purchases.tsx`، `pages/Reports.tsx`، `pages/Settings/AuditLog.tsx`، `pages/TreasuryBanks/BankStatements.tsx`، `pages/TreasuryBanks/DailyJournal.tsx`، `pages/TreasuryBanks/Reconciliation.tsx`، `services/accounting/reports.ts`، `utils/printService.ts`. |
