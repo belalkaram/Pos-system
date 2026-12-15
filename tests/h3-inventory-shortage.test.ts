@@ -112,4 +112,20 @@ describe('H3-a: Stock Shortage merged into Inventory', () => {
     expect(afterLockHub.tabs[0].coveredPageIds).toEqual(['inventory.shortage']);
     expect(afterLockHub.tabs[0].path).toBe('/inventory/shortage');
   });
+
+  it('R5-6: uses DEFAULT_MIN_STOCK_LEVEL (10) consistently when minLevel is undefined', () => {
+    const itemWithoutMin: InventoryItem = {
+      id: 'i-undef',
+      nameAr: 'صنف',
+      nameEn: 'Item',
+      unit: 'kg',
+      costPerUnit: 10,
+      minLevel: undefined as unknown as number,
+      warehouseQuantities: { w1: 8 },
+    };
+    const summary = computeStockShortage([itemWithoutMin]);
+    expect(summary.items).toHaveLength(1);
+    expect(summary.items[0].minStock).toBe(10);
+    expect(summary.items[0].quantity).toBe(8);
+  });
 });

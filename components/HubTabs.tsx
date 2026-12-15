@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { findPage } from '../core/modules/registry';
-import type { BuiltHub } from '../core/modules/hubs';
+import { resolveHubTabsForPath, type BuiltHub } from '../core/modules/hubs';
 
 export interface HubTabsProps {
   hub: BuiltHub | undefined;
@@ -58,7 +58,9 @@ export const HubTabs: React.FC<HubTabsProps> = ({ hub, icons }) => {
     };
   }, [hub?.id, updateScrollEdges]);
 
-  if (!hub || !hub.showTabs) return null;
+  const tabs = useMemo(() => resolveHubTabsForPath(hub, location.pathname), [hub, location.pathname]);
+
+  if (!hub || (!hub.showTabs && tabs.length <= 1)) return null;
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLAnchorElement>, index: number) => {
     const nextKey = isRTL ? 'ArrowLeft' : 'ArrowRight';
@@ -84,7 +86,7 @@ export const HubTabs: React.FC<HubTabsProps> = ({ hub, icons }) => {
           aria-label={ar ? hub.labelAr : hub.labelEn}
           className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-surface border border-cardAccent shadow-sm overflow-x-auto no-scrollbar max-w-full"
         >
-          {hub.tabs.map((tab, index) => {
+          {tabs.map((tab, index) => {
             const Icon = tab.page.icon && icons ? icons[tab.page.icon] : undefined;
             const isTabActive =
               activePageId !== null &&

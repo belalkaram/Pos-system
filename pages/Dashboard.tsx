@@ -8,6 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Order } from '../types';
 import { fromMinor, toMinor } from '../services/money';
+import { computeStockShortage } from '../services/inventoryShortage';
 import { 
   TrendingUp, ShoppingBag, AlertTriangle, DollarSign, 
   PieChart as PieIcon, Zap, Package, CheckCircle2,
@@ -121,10 +122,8 @@ const Dashboard: React.FC = () => {
   );
   const ordersCount = activeOrders.length;
   
-  const lowStockItems = useMemo(() => inventory.filter(i => {
-    const totalQty = Object.values(i.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0);
-    return totalQty <= i.minLevel;
-  }).length, [inventory]);
+  const shortageSummary = useMemo(() => computeStockShortage(inventory), [inventory]);
+  const lowStockItems = shortageSummary.items.length;
 
   const salesData = useMemo(() => {
     const days = Array.from({ length: 7 }, (_, i) => {
@@ -371,15 +370,15 @@ const Dashboard: React.FC = () => {
         <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
            <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><Package className="text-red-500" /> {ar ? 'حالة المخزون (تحذيرات)' : 'Inventory Status (Alerts)'}</h3>
            <div className="space-y-3">
-              {inventory.filter(i => Object.values(i.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0) <= i.minLevel).slice(0, 4).map(item => (
+              {shortageSummary.items.slice(0, 4).map(({ item, quantity, minStock }) => (
                 <div key={item.id} className="flex justify-between items-center p-4 bg-background/50 rounded-2xl border border-red-500/10 hover:border-red-500/30 transition-all">
                    <div className="flex items-center gap-3">
                       <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"></div>
                       <span className="text-sm font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</span>
                    </div>
                    <div className="text-left">
-                       <p className="text-xs font-black text-red-500">{ar ? 'المتبقي:' : 'Remaining:'} {Object.values(item.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0)} {item.unit}</p>
-                       <p className="text-xs text-secondary font-bold">{ar ? 'حد الأمان:' : 'Min Level:'} {item.minLevel}</p>
+                       <p className="text-xs font-black text-red-500">{ar ? 'المتبقي:' : 'Remaining:'} {quantity} {item.unit}</p>
+                       <p className="text-xs text-secondary font-bold">{ar ? 'حد الأمان:' : 'Min Level:'} {minStock}</p>
                    </div>
                 </div>
               ))}

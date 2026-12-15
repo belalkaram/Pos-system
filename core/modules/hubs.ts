@@ -495,3 +495,34 @@ export function findHubForPath(pathname: string, hubs?: readonly BuiltHub[]): Bu
   if (tabs.length === 0) return undefined;
   return finalizeHub(def, tabs);
 }
+
+/** Resolve tabs to display in HubTabs for the current path (e.g. /warehouses for roles without branches). */
+export function resolveHubTabsForPath(hub: BuiltHub | undefined, pathname: string): readonly BuiltHubTab[] {
+  if (!hub) return [];
+  const pg = findPage(pathname);
+  const activeId = pg ? (pg.aliasOf ?? pg.id) : null;
+  if (
+    activeId === 'inventory.warehouses' &&
+    hub.id === 'inventory' &&
+    !hub.tabs.some(
+      (t) => t.coveredPageIds.includes('basic-data.branches') || t.coveredPageIds.includes('inventory.warehouses'),
+    )
+  ) {
+    const whPg = PAGE_BY_ID.get('inventory.warehouses');
+    if (whPg) {
+      return [
+        ...hub.tabs,
+        {
+          pageId: whPg.id,
+          coveredPageIds: [whPg.id],
+          path: whPg.path,
+          resource: whPg.resource,
+          labelAr: 'المخازن',
+          labelEn: 'Warehouses',
+          page: whPg,
+        },
+      ];
+    }
+  }
+  return hub.tabs;
+}
