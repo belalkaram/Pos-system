@@ -10,11 +10,11 @@ import { saveEmployeeCredentials } from '../../security/authClient';
 import { Employee } from '../../types';
 
 const ROLES = [
-    { id: 'admin', ar: 'مدير النظام', en: 'Admin' },
-    { id: 'manager', ar: 'مدير', en: 'Manager' },
-    { id: 'accountant', ar: 'محاسب', en: 'Accountant' },
-    { id: 'cashier', ar: 'كاشير', en: 'Cashier' },
-    { id: 'chef', ar: 'شيف', en: 'Chef' },
+    { id: 'admin', nameAr: 'مدير النظام', nameEn: 'Admin' },
+    { id: 'manager', nameAr: 'مدير', nameEn: 'Manager' },
+    { id: 'accountant', nameAr: 'محاسب', nameEn: 'Accountant' },
+    { id: 'cashier', nameAr: 'كاشير', nameEn: 'Cashier' },
+    { id: 'chef', nameAr: 'شيف', nameEn: 'Chef' },
 ];
 
 const UserManagement: React.FC = () => {
@@ -219,7 +219,7 @@ const UserManagement: React.FC = () => {
                                     <td className="p-3 text-secondary font-mono font-bold" dir="ltr">{u.username || '—'}</td>
                                     <td className="p-3 text-center">
                                         <span className="px-3 py-1 rounded-lg text-xs font-black bg-primary/10 text-primary">
-                                            {ROLES.find((r) => r.id === u.role)?.[ar ? 'ar' : 'en'] || u.role}
+                                            {ROLES.find((r) => r.id === u.role)?.[ar ? 'nameAr' : 'nameEn'] || u.role}
                                         </span>
                                     </td>
                                     <td className="p-3 text-center">
@@ -276,7 +276,7 @@ const UserManagement: React.FC = () => {
                             <div>
                                 <label className="text-xs font-black text-secondary block mb-1">{ar ? 'الدور / الصلاحية' : 'Role'}</label>
                                 <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>
-                                    {ROLES.map(r => <option key={r.id} value={r.id}>{ar ? r.ar : r.en}</option>)}
+                                    {ROLES.map(r => <option key={r.id} value={r.id}>{ar ? r.nameAr : r.nameEn}</option>)}
                                 </Select>
                             </div>
                             <button disabled={saving} onClick={handleSave} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary disabled:opacity-50">

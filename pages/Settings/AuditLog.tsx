@@ -104,14 +104,14 @@ const AuditLog: React.FC = () => {
         return entries.sort((a, b) => (new Date(b.timestamp).getTime() || 0) - (new Date(a.timestamp).getTime() || 0));
     }, [orders, purchases, treasury, stockMovements, shiftHistory, inventory, ar, currency]);
 
-    const types: { id: 'all' | ActivityKind; ar: string; en: string }[] = [
-        { id: 'all', ar: 'الكل', en: 'All' },
-        { id: 'order', ar: 'المبيعات', en: 'Sales' },
-        { id: 'purchase', ar: 'المشتريات', en: 'Purchases' },
-        { id: 'treasury', ar: 'الخزينة', en: 'Treasury' },
-        { id: 'stock', ar: 'المخزون', en: 'Stock' },
-        { id: 'shift', ar: 'الورديات', en: 'Shifts' },
-        { id: 'cancelled', ar: 'الإلغاءات', en: 'Cancellations' },
+    const types: { id: 'all' | ActivityKind; labelAr: string; labelEn: string }[] = [
+        { id: 'all', labelAr: 'الكل', labelEn: 'All' },
+        { id: 'order', labelAr: 'المبيعات', labelEn: 'Sales' },
+        { id: 'purchase', labelAr: 'المشتريات', labelEn: 'Purchases' },
+        { id: 'treasury', labelAr: 'الخزينة', labelEn: 'Treasury' },
+        { id: 'stock', labelAr: 'المخزون', labelEn: 'Stock' },
+        { id: 'shift', labelAr: 'الورديات', labelEn: 'Shifts' },
+        { id: 'cancelled', labelAr: 'الإلغاءات', labelEn: 'Cancellations' },
     ];
 
     const filtered = useMemo(() => {
@@ -157,7 +157,7 @@ const AuditLog: React.FC = () => {
                         />
                     </div>
                     <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value as 'all' | ActivityKind)}>
-                        {types.map(t => <option key={t.id} value={t.id}>{ar ? t.ar : t.en}</option>)}
+                        {types.map(t => <option key={t.id} value={t.id}>{ar ? t.labelAr : t.labelEn}</option>)}
                     </Select>
                 </div>
             </div>
@@ -181,7 +181,7 @@ const AuditLog: React.FC = () => {
                                 <tr key={l.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 text-secondary text-sm whitespace-nowrap">{l.timestamp ? new Date(l.timestamp).toLocaleString(ar ? 'ar-EG' : 'en-US') : '—'}</td>
                                     <td className="p-3"><div className="flex items-center gap-2"><User size={14} className="text-secondary" /><span className="font-bold text-textPrimary">{l.user}</span></div></td>
-                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(l.kind)}`}>{types.find(t => t.id === l.kind)?.[ar ? 'ar' : 'en'] || l.kind}</span></td>
+                                    <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${getTypeColor(l.kind)}`}>{types.find(t => t.id === l.kind)?.[ar ? 'labelAr' : 'labelEn'] || l.kind}</span></td>
                                     <td className="p-3 text-textPrimary font-bold">{l.entity}</td>
                                     <td className="p-3 text-secondary text-sm">{l.details || '—'}</td>
                                 </tr>

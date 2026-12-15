@@ -30,8 +30,8 @@ const PlaceholderPage = React.lazy(() => import('./components/PlaceholderPage'))
 const CustomersSetup = React.lazy(() => import('./pages/BasicData/CustomersSetup'));
 const SuppliersSetup = React.lazy(() => import('./pages/BasicData/SuppliersSetup'));
 const BranchesWarehouses = React.lazy(() => import('./pages/BasicData/BranchesWarehouses'));
-const Categories = React.lazy(() => import('./pages/Categories')); // موجود مسبقاً
-const Menu = React.lazy(() => import('./pages/Menu')); // كارت الصنف - موجود مسبقاً
+const Categories = React.lazy(() => import('./pages/Categories'));
+const Menu = React.lazy(() => import('./pages/Menu'));
 const PriceLists = React.lazy(() => import('./pages/BasicData/PriceLists'));
 const Banks = React.lazy(() => import('./pages/BasicData/Banks'));
 const Agents = React.lazy(() => import('./pages/BasicData/Agents'));
@@ -115,7 +115,7 @@ const IncomeStatement = React.lazy(() => import('./pages/Accounting/IncomeStatem
 // ============================================
 // 10. الموارد البشرية (Human Resources)
 // ============================================
-const Employees = React.lazy(() => import('./pages/Employees')); // موجود
+const Employees = React.lazy(() => import('./pages/Employees'));
 const Attendance = React.lazy(() => import('./pages/HumanResources/Attendance'));
 const Payroll = React.lazy(() => import('./pages/HumanResources/Payroll'));
 const Loans = React.lazy(() => import('./pages/HumanResources/Loans'));

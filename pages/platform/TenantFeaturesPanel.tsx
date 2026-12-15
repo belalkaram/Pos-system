@@ -23,6 +23,7 @@ import {
 } from '../../core/tenancy/tenancy';
 import { platformApi, type PlatformPlan, type TenantDetail } from '../../services/web/platformApi';
 import { useToastStore } from '../../store/toastStore';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface Props {
   tenant: TenantDetail;
@@ -56,6 +57,8 @@ const TriCheckbox: React.FC<{
 };
 
 export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved }) => {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
   const addToast = useToastStore((s) => s.addToast);
   const [draft, setDraft] = useState<Record<string, boolean | null>>({});
   const [acceptCascades, setAcceptCascades] = useState(false);
@@ -170,10 +173,10 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
               CAPABILITIES.some((c) => c.pageId === p.id && (c.labelAr.toLowerCase().includes(q) || c.labelEn.toLowerCase().includes(q))),
           );
         });
-        return { groupId, labelAr: NAV_GROUPS[groupId].labelAr, modules: filteredMods };
+        return { groupId, label: ar ? NAV_GROUPS[groupId].labelAr : NAV_GROUPS[groupId].labelEn, modules: filteredMods };
       })
       .filter((g) => g.modules.length > 0);
-  }, [eligibleModules, search, disabledOnly, nextEff]);
+  }, [eligibleModules, search, disabledOnly, nextEff, ar]);
 
   const diffCounts = useMemo(() => {
     let disabled = 0;
@@ -208,18 +211,18 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
   const handleSave = async () => {
     if (!changes.length || !analysis.ok) return;
     if (analysis.cascades.length > 0 && !acceptCascades) {
-      addToast('يرجى تأكيد التغييرات المتسلسلة أولاً', 'warning');
+      addToast(ar ? 'يرجى تأكيد التغييرات المتسلسلة أولاً' : 'Please confirm cascading changes first', 'warning');
       return;
     }
     setSaving(true);
     try {
       await platformApi.saveFeatures(tenant.id, changes, acceptCascades);
-      addToast('تم حفظ إعدادات الأقسام والصفحات', 'success');
+      addToast(ar ? 'تم حفظ إعدادات الأقسام والصفحات' : 'Module & page settings saved', 'success');
       setDraft({});
       setAcceptCascades(false);
       onSaved();
     } catch (e) {
-      addToast(e instanceof Error ? e.message : 'تعذر الحفظ', 'error');
+      addToast(e instanceof Error ? e.message : (ar ? 'تعذر الحفظ' : 'Save failed'), 'error');
     } finally {
       setSaving(false);
     }
@@ -228,9 +231,18 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
   const cascadeMap = useMemo(() => new Map(analysis.cascades.map((c) => [c.key, c])), [analysis.cascades]);
 
   const labelFor = (key: string) => {
-    if (key.startsWith('module:')) return MODULE_BY_ID.get(key.slice(7))?.labelAr ?? key;
-    if (key.startsWith('page:')) return PAGE_BY_ID.get(key.slice(5))?.labelAr ?? key;
-    if (key.startsWith('cap:')) return CAPABILITY_BY_ID.get(key.slice(4))?.labelAr ?? key;
+    if (key.startsWith('module:')) {
+      const m = MODULE_BY_ID.get(key.slice(7));
+      return m ? (ar ? m.labelAr : m.labelEn) : key;
+    }
+    if (key.startsWith('page:')) {
+      const p = PAGE_BY_ID.get(key.slice(5));
+      return p ? (ar ? p.labelAr : p.labelEn) : key;
+    }
+    if (key.startsWith('cap:')) {
+      const c = CAPABILITY_BY_ID.get(key.slice(4));
+      return c ? (ar ? c.labelAr : c.labelEn) : key;
+    }
     return key;
   };
 
@@ -239,7 +251,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
     const src = reason.slice(8);
     return (
       <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">
-        مقفول تلقائياً بسبب {labelFor(src)}
+        {ar ? `مقفول تلقائياً بسبب ${labelFor(src)}` : `Auto-disabled due to ${labelFor(src)}`}
       </span>
     );
   };
@@ -248,8 +260,8 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
     <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-black text-lg">الأقسام والصفحات والقدرات</h2>
-          <p className="text-xs text-secondary font-bold">تحكم دقيق في الموديولات والصفحات الداخلية وقدرات الكاشير والمشتريات. التغييرات لا تُحفظ إلا بعد المراجعة.</p>
+          <h2 className="font-black text-lg">{ar ? 'الأقسام والصفحات والقدرات' : 'Modules, Pages & Capabilities'}</h2>
+          <p className="text-xs text-secondary font-bold">{ar ? 'تحكم دقيق في الموديولات والصفحات الداخلية وقدرات الكاشير والمشتريات. التغييرات لا تُحفظ إلا بعد المراجعة.' : 'Fine-grained control over modules, pages, and POS/purchasing capabilities. Changes are saved only after review.'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -257,14 +269,14 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
             onClick={() => setShowPreview((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border ${showPreview ? 'border-primary text-primary bg-primary/10' : 'border-cardAccent text-secondary'}`}
           >
-            <Eye size={14} /> معاينة السايد بار
+            <Eye size={14} /> {ar ? 'معاينة السايد بار' : 'Sidebar Preview'}
           </button>
           <button
             type="button"
             onClick={() => setDisabledOnly((v) => !v)}
             className={`px-3 py-1.5 rounded-xl text-xs font-black border ${disabledOnly ? 'border-amber-500 text-amber-500 bg-amber-500/10' : 'border-cardAccent text-secondary'}`}
           >
-            المقفول فقط
+            {ar ? 'المقفول فقط' : 'Disabled Only'}
           </button>
         </div>
       </div>
@@ -275,7 +287,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="ابحث عن موديول أو صفحة أو قدرة..."
+          placeholder={ar ? 'ابحث عن موديول أو صفحة أو قدرة...' : 'Search module, page, or capability...'}
           className="w-full ps-9 pe-3 py-2 bg-background border border-cardAccent rounded-xl text-sm font-bold text-textPrimary"
         />
       </div>
@@ -297,7 +309,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                     className="flex items-center gap-2 font-black text-sm text-textPrimary"
                   >
                     {isCollapsed ? <ChevronLeft size={16} /> : <ChevronDown size={16} />}
-                    <span>{g.labelAr}</span>
+                    <span>{g.label}</span>
                   </button>
                   {toggleableMods.length > 0 && (
                     <div className="flex items-center gap-2">
@@ -305,7 +317,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                       <TriCheckbox
                         checked={groupAllOn}
                         indeterminate={groupSomeOn}
-                        label={`تبديل مجموعة ${g.labelAr}`}
+                        label={ar ? `تبديل مجموعة ${g.label}` : `Toggle ${g.label} group`}
                         onChange={(checked) => {
                           setAcceptCascades(false);
                           setDraft((prev) => {
@@ -339,19 +351,19 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
                               {ModIcon && <ModIcon size={15} className="text-primary shrink-0" />}
-                              <span className="font-black text-sm">{m.labelAr}</span>
-                              {m.core && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-blue-500/10 text-blue-400">أساسي</span>}
+                              <span className="font-black text-sm">{ar ? m.labelAr : m.labelEn}</span>
+                              {m.core && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-blue-500/10 text-blue-400">{ar ? 'أساسي' : 'Core'}</span>}
                               {!m.core && m.status !== 'planned' && !modOverridden && (
-                                <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-cardAccent text-secondary">حسب الخطة</span>
+                                <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-cardAccent text-secondary">{ar ? 'حسب الخطة' : 'Plan Default'}</span>
                               )}
                               {!m.core && m.status !== 'planned' && modOverridden && !modReason?.startsWith('cascade:') && (
-                                <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-primary/15 text-primary">مخصص</span>
+                                <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-primary/15 text-primary">{ar ? 'مخصص' : 'Custom'}</span>
                               )}
                               {renderReasonBadge(modReason)}
-                              {m.status === 'planned' && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-gray-500/10 text-secondary">قريباً</span>}
-                              {modCascade && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-orange-500/10 text-orange-400">تأثير متسلسل</span>}
+                              {m.status === 'planned' && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-gray-500/10 text-secondary">{ar ? 'قريباً' : 'Planned'}</span>}
+                              {modCascade && <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-orange-500/10 text-orange-400">{ar ? 'تأثير متسلسل' : 'Cascade'}</span>}
                               {visiblePages.length > 0 && (
-                                <span className="text-[11px] font-bold text-secondary">({activePages}/{visiblePages.length} صفحة)</span>
+                                <span className="text-[11px] font-bold text-secondary">({activePages}/{visiblePages.length} {ar ? 'صفحة' : 'pages'})</span>
                               )}
                             </div>
                             <div className="flex items-center gap-2">
@@ -361,14 +373,14 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                   className="text-[11px] font-black text-secondary underline"
                                   onClick={() => setDraftChange(modKey, null)}
                                 >
-                                  افتراضي
+                                  {ar ? 'افتراضي' : 'Default'}
                                 </button>
                               )}
                               <TriCheckbox
                                 checked={modOn}
                                 indeterminate={modOn && visiblePages.length > 0 && activePages > 0 && activePages < visiblePages.length}
                                 disabled={modLocked}
-                                label={m.labelAr}
+                                label={ar ? m.labelAr : m.labelEn}
                                 onChange={(checked) => setDraftChange(modKey, checked)}
                               />
                             </div>
@@ -390,23 +402,23 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                     <div className="flex items-center justify-between gap-2 py-1 px-2 rounded-lg hover:bg-background/70">
                                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                         {PgIcon && <PgIcon size={13} className="text-secondary shrink-0" />}
-                                        <span className={`text-xs font-bold ${pgOn ? 'text-textPrimary' : 'text-secondary line-through'}`}>{pg.labelAr}</span>
+                                        <span className={`text-xs font-bold ${pgOn ? 'text-textPrimary' : 'text-secondary line-through'}`}>{ar ? pg.labelAr : pg.labelEn}</span>
                                         {pg.lock === 'locked' && (
                                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500/10 text-amber-500">
-                                            <Lock size={10} /> مقفل
+                                            <Lock size={10} /> {ar ? 'مقفل' : 'Locked'}
                                           </span>
                                         )}
                                         {pg.lock === 'guarded' && (
                                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-500/10 text-purple-400">
-                                            <Shield size={10} /> محمي
+                                            <Shield size={10} /> {ar ? 'محمي' : 'Guarded'}
                                           </span>
                                         )}
                                         {hasOverride && !pgReason?.startsWith('cascade:') && (
-                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-primary/15 text-primary">مخصص</span>
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-primary/15 text-primary">{ar ? 'مخصص' : 'Custom'}</span>
                                         )}
                                         {renderReasonBadge(pgReason)}
                                         {pgCascade && (
-                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">تأثير متسلسل</span>
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-orange-500/10 text-orange-400">{ar ? 'تأثير متسلسل' : 'Cascade'}</span>
                                         )}
                                       </div>
                                       <div className="flex items-center gap-2">
@@ -416,13 +428,13 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                             className="text-[10px] font-black text-secondary underline"
                                             onClick={() => setDraftChange(pgKey, null)}
                                           >
-                                            افتراضي
+                                            {ar ? 'افتراضي' : 'Default'}
                                           </button>
                                         )}
                                         <input
                                           type="checkbox"
                                           role="switch"
-                                          aria-label={pg.labelAr}
+                                          aria-label={ar ? pg.labelAr : pg.labelEn}
                                           className="w-4 h-4 accent-primary cursor-pointer disabled:opacity-40"
                                           checked={pgOn}
                                           disabled={pgLocked}
@@ -439,7 +451,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                           const capOverridden = capKey in (tenant.features?.overrides ?? {}) || capKey in draft;
                                           return (
                                             <div key={cap.id} className="flex items-center justify-between gap-2 py-0.5 px-2 rounded bg-background/40">
-                                              <span className="text-[11px] font-bold text-secondary">↳ {cap.labelAr}</span>
+                                              <span className="text-[11px] font-bold text-secondary">↳ {ar ? cap.labelAr : cap.labelEn}</span>
                                               <div className="flex items-center gap-2">
                                                 {pgOn && capOverridden && (
                                                   <button
@@ -447,13 +459,13 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                                                     className="text-[10px] font-black text-secondary underline"
                                                     onClick={() => setDraftChange(capKey, null)}
                                                   >
-                                                    افتراضي
+                                                    {ar ? 'افتراضي' : 'Default'}
                                                   </button>
                                                 )}
                                                 <input
                                                   type="checkbox"
                                                   role="switch"
-                                                  aria-label={cap.labelAr}
+                                                  aria-label={ar ? cap.labelAr : cap.labelEn}
                                                   className="w-3.5 h-3.5 accent-primary cursor-pointer disabled:opacity-40"
                                                   checked={capOn}
                                                   disabled={!pgOn}
@@ -485,20 +497,20 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
             {changes.length > 0 && (
               <div className="border border-cardAccent rounded-2xl p-4 bg-background/60 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-black text-sm">ملخص الأثر قبل الحفظ</h3>
+                  <h3 className="font-black text-sm">{ar ? 'ملخص الأثر قبل الحفظ' : 'Impact Summary Before Save'}</h3>
                   <button
                     type="button"
                     onClick={() => { setDraft({}); setAcceptCascades(false); }}
                     className="inline-flex items-center gap-1 text-xs font-black text-secondary hover:text-textPrimary"
                   >
-                    <RotateCcw size={12} /> تراجع
+                    <RotateCcw size={12} /> {ar ? 'تراجع' : 'Reset'}
                   </button>
                 </div>
 
                 <div className="flex flex-wrap gap-2 text-xs font-black">
-                  <span className="px-2 py-1 rounded-lg bg-red-500/10 text-red-400">سيُقفل: {diffCounts.disabled}</span>
-                  <span className="px-2 py-1 rounded-lg bg-green-500/10 text-green-500">سيُفتح: {diffCounts.enabled}</span>
-                  <span className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-500">تحذيرات: {analysis.warnings.length}</span>
+                  <span className="px-2 py-1 rounded-lg bg-red-500/10 text-red-400">{ar ? 'سيُقفل' : 'Will disable'}: {diffCounts.disabled}</span>
+                  <span className="px-2 py-1 rounded-lg bg-green-500/10 text-green-500">{ar ? 'سيُفتح' : 'Will enable'}: {diffCounts.enabled}</span>
+                  <span className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-500">{ar ? 'تحذيرات' : 'Warnings'}: {analysis.warnings.length}</span>
                 </div>
 
                 <ul className="space-y-1 text-xs font-bold border-t border-cardAccent pt-2">
@@ -506,7 +518,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                     <li key={c.key} className="flex items-center justify-between gap-2">
                       <span className="text-textPrimary">{labelFor(c.key)}</span>
                       <span className={c.enabled === false ? 'text-red-400' : c.enabled === true ? 'text-green-500' : 'text-secondary'}>
-                        {c.enabled === false ? 'قفل' : c.enabled === true ? 'فتح' : 'افتراضي'}
+                        {c.enabled === false ? (ar ? 'قفل' : 'Disable') : c.enabled === true ? (ar ? 'فتح' : 'Enable') : (ar ? 'افتراضي' : 'Default')}
                       </span>
                     </li>
                   ))}
@@ -514,7 +526,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
 
                 {analysis.blocked.length > 0 && (
                   <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 space-y-1.5">
-                    <p className="text-xs font-black text-red-400 flex items-center gap-1"><Ban size={14} /> تغييرات ممنوعة</p>
+                    <p className="text-xs font-black text-red-400 flex items-center gap-1"><Ban size={14} /> {ar ? 'تغييرات ممنوعة' : 'Blocked Changes'}</p>
                     {analysis.blocked.map((b, i) => (
                       <p key={i} className="text-xs font-bold text-red-300">• {b.impactAr}</p>
                     ))}
@@ -523,7 +535,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
 
                 {analysis.cascades.length > 0 && (
                   <div className="p-3 rounded-xl bg-orange-500/10 border border-orange-500/30 space-y-2">
-                    <p className="text-xs font-black text-orange-400 flex items-center gap-1"><AlertTriangle size={14} /> تأثيرات متسلسلة مطلوبة</p>
+                    <p className="text-xs font-black text-orange-400 flex items-center gap-1"><AlertTriangle size={14} /> {ar ? 'تأثيرات متسلسلة مطلوبة' : 'Required Cascading Effects'}</p>
                     {analysis.cascades.map((c, i) => (
                       <div key={i} className="text-xs">
                         <p className="font-black text-textPrimary">• {c.labelAr}</p>
@@ -537,18 +549,18 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                         onChange={(e) => setAcceptCascades(e.target.checked)}
                         className="w-4 h-4 accent-primary"
                       />
-                      أوافق على تطبيق التغييرات المتسلسلة
+                      {ar ? 'أوافق على تطبيق التغييرات المتسلسلة' : 'I agree to apply cascading changes'}
                     </label>
                   </div>
                 )}
 
                 {analysis.warnings.length > 0 && (
                   <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5">
-                    <p className="text-xs font-black text-amber-500">تحذيرات التشغيل</p>
+                    <p className="text-xs font-black text-amber-500">{ar ? 'تحذيرات التشغيل' : 'Operational Warnings'}</p>
                     {analysis.warnings.map((w, i) => (
                       <div key={i} className="text-xs">
                         <p className="font-bold text-textPrimary">• {w.impactAr}</p>
-                        {w.fallbackAr && <p className="text-[11px] text-secondary">البديل: {w.fallbackAr}</p>}
+                        {w.fallbackAr && <p className="text-[11px] text-secondary">{ar ? 'البديل' : 'Fallback'}: {w.fallbackAr}</p>}
                       </div>
                     ))}
                   </div>
@@ -556,7 +568,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
 
                 {analysis.reenableSuggestions.length > 0 && (
                   <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 space-y-1.5">
-                    <p className="text-xs font-black text-blue-400 flex items-center gap-1"><Sparkles size={14} /> اقتراحات إعادة التفعيل</p>
+                    <p className="text-xs font-black text-blue-400 flex items-center gap-1"><Sparkles size={14} /> {ar ? 'اقتراحات إعادة التفعيل' : 'Re-enable Suggestions'}</p>
                     {analysis.reenableSuggestions.map((s) => (
                       <div key={s.key} className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-textPrimary">{s.labelAr}</span>
@@ -565,7 +577,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                           onClick={() => setDraftChange(s.key, null)}
                           className="text-[11px] font-black text-blue-400 underline"
                         >
-                          إعادة تفعيل
+                          {ar ? 'إعادة تفعيل' : 'Re-enable'}
                         </button>
                       </div>
                     ))}
@@ -579,23 +591,23 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
                   className="w-full py-2.5 rounded-xl bg-primary text-background font-black text-sm flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <CheckCircle2 size={16} />
-                  {saving ? 'جارٍ الحفظ...' : 'تأكيد وحفظ التغييرات'}
+                  {saving ? (ar ? 'جارٍ الحفظ...' : 'Saving...') : (ar ? 'تأكيد وحفظ التغييرات' : 'Confirm & Save Changes')}
                 </button>
               </div>
             )}
 
             {showPreview && (
               <div className="border border-cardAccent rounded-2xl p-4 bg-background/60 space-y-2">
-                <h3 className="font-black text-sm">معاينة السايد بار (المالك)</h3>
+                <h3 className="font-black text-sm">{ar ? 'معاينة السايد بار (المالك)' : 'Sidebar Preview (Owner)'}</h3>
                 <div className="space-y-2 max-h-96 overflow-y-auto custom-scrollbar">
                   {ownerPreviewNav.map((g) => (
                     <div key={g.id} className="space-y-1">
-                      <p className="text-[11px] font-black text-secondary uppercase">{g.labelAr}</p>
+                      <p className="text-[11px] font-black text-secondary uppercase">{ar ? g.labelAr : g.labelEn}</p>
                       {g.modules.map((m) => (
                         <div key={m.id} className="ps-2 space-y-0.5">
-                          <p className="text-xs font-black text-primary">{m.labelAr}</p>
+                          <p className="text-xs font-black text-primary">{ar ? m.labelAr : m.labelEn}</p>
                           {m.pages.map((pg) => (
-                            <p key={pg.id} className="ps-3 text-[11px] font-bold text-textPrimary">• {pg.labelAr}</p>
+                            <p key={pg.id} className="ps-3 text-[11px] font-bold text-textPrimary">• {ar ? pg.labelAr : pg.labelEn}</p>
                           ))}
                         </div>
                       ))}

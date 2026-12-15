@@ -88,7 +88,7 @@ const StockCount: React.FC = () => {
                     itemId: i.id,
                     warehouseId: activeWh,
                     delta: diff ?? 0,
-                    reason: 'تسوية جرد'
+                    reason: language === 'ar' ? 'تسوية جرد' : 'Stock count adjustment'
                 };
             })
             .filter(x => x.delta !== 0);
@@ -102,7 +102,7 @@ const StockCount: React.FC = () => {
             : `Approve count and adjust ${items.length} item(s) with a variance value of ${fromMinor(varianceMinor).toFixed(2)} SAR?`);
         if (!ok) return;
         const res = adjustStock(items);
-        if (!res.ok) { showAlert(res.message || 'تعذر اعتماد الجرد'); return; }
+        if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر اعتماد الجرد' : 'Failed to approve stock count')); return; }
         setCounts({});
     };
 

@@ -119,16 +119,23 @@ const Menu: React.FC = () => {
     };
 
     const handleDownloadTemplate = () => {
-        const headers = ["الاسم بالعربي", "الاسم بالإنجليزي", "القسم بالعربي", "القسم بالإنجليزي", "السعر", "اسم الخيار (اختياري)"];
-        const rows = [
+        const headers = language === 'ar'
+            ? ["الاسم بالعربي", "الاسم بالإنجليزي", "القسم بالعربي", "القسم بالإنجليزي", "السعر", "اسم الخيار (اختياري)"]
+            : ["Name (AR)", "Name (EN)", "Category (AR)", "Category (EN)", "Price", "Option Name (Optional)"];
+        const rows = language === 'ar' ? [
             ["بيتزا مشكل", "Mixed Pizza", "بيتزا", "Pizza", "100", "صغير"],
             ["بيتزا مشكل", "Mixed Pizza", "بيتزا", "Pizza", "150", "كبير"],
             ["عصير مانجو", "Mango Juice", "مشروبات", "Drinks", "40", ""],
             ["عصير مانجو", "Mango Juice", "مشروبات", "Drinks", "80", "لتر عائلي"]
+        ] : [
+            ["بيتزا مشكل", "Mixed Pizza", "بيتزا", "Pizza", "100", "Small"],
+            ["بيتزا مشكل", "Mixed Pizza", "بيتزا", "Pizza", "150", "Large"],
+            ["عصير مانجو", "Mango Juice", "مشروبات", "Drinks", "40", ""],
+            ["عصير مانجو", "Mango Juice", "مشروبات", "Drinks", "80", "Family Liter"]
         ];
 
         void downloadXlsx("smart_menu_template.xlsx", [{ name: "Menu Template", rows: [headers, ...rows], widths: [24, 24, 20, 20, 10, 24] }]);
-        addToast('تم تحميل قالب الدمج التلقائي', 'success');
+        addToast(language === 'ar' ? 'تم تحميل قالب الدمج التلقائي' : 'Smart merge template downloaded', 'success');
     };
 
     const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -214,10 +221,10 @@ const Menu: React.FC = () => {
                     importedCount++;
                 });
 
-                addToast(`تم دمج واستيراد ${importedCount} صنف بنجاح`, 'success');
+                addToast(language === 'ar' ? `تم دمج واستيراد ${importedCount} صنف بنجاح` : `Merged and imported ${importedCount} items successfully`, 'success');
                 setShowImportModal(false);
             } catch (error) {
-                addToast("حدث خطأ، تأكد من سلامة ملف الإكسيل", "error");
+                addToast(language === 'ar' ? "حدث خطأ، تأكد من سلامة ملف الإكسيل" : "An error occurred, please check the Excel file", "error");
             } finally {
                 setIsProcessing(false);
             }
@@ -230,7 +237,7 @@ const Menu: React.FC = () => {
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الأصناف والمنتجات' : 'Items & Products List'}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">تحكم في الأصناف، الأحجام، والإضافات</p>
+                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'تحكم في الأصناف، الأحجام، والإضافات' : 'Manage items, sizes, and add-ons'}</p>
                 </div>
                 <div className="flex items-center gap-3">
                     {/* View Mode Toggle */}
@@ -238,20 +245,20 @@ const Menu: React.FC = () => {
                         <button
                             onClick={() => setViewMode('grid')}
                             className={`p-2.5 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
-                            title="عرض شبكي"
+                            title={language === 'ar' ? 'عرض شبكي' : 'Grid View'}
                         >
                             <LayoutGrid size={18} />
                         </button>
                         <button
                             onClick={() => setViewMode('list')}
                             className={`p-2.5 rounded-lg transition-all ${viewMode === 'list' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
-                            title="عرض قائمة"
+                            title={language === 'ar' ? 'عرض قائمة' : 'List View'}
                         >
                             <List size={18} />
                         </button>
                     </div>
                     <button onClick={() => setShowImportModal(true)} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-3.5 rounded-2xl hover:text-textPrimary transition-all font-black text-sm">
-                        <FileSpreadsheet size={20} className="text-accentGreen" /> استيراد ودمج ذكي
+                        <FileSpreadsheet size={20} className="text-accentGreen" /> {language === 'ar' ? 'استيراد ودمج ذكي' : 'Smart Import & Merge'}
                     </button>
                     <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm shadow-xl">
                         <Plus size={20} /> {t('addItem')}
@@ -342,8 +349,8 @@ const Menu: React.FC = () => {
                                             </div>
                                             <p className="text-xl font-black text-primary">{item.basePrice} <span className="text-xs text-secondary font-bold">{currency}</span></p>
                                             <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar">
-                                                {item.variants.length > 0 && <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg border border-accentBlue/20">+{item.variants.length} أحجام</span>}
-                                                {item.addons.length > 0 && <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg border border-accentGreen/20">+{item.addons.length} إضافات</span>}
+                                                {item.variants.length > 0 && <span className="px-2 py-1 bg-accentBlue/10 text-accentBlue text-xs font-black rounded-lg border border-accentBlue/20">+{item.variants.length} {language === 'ar' ? 'أحجام' : 'sizes'}</span>}
+                                                {item.addons.length > 0 && <span className="px-2 py-1 bg-accentGreen/10 text-accentGreen text-xs font-black rounded-lg border border-accentGreen/20">+{item.addons.length} {language === 'ar' ? 'إضافات' : 'add-ons'}</span>}
                                             </div>
                                         </div>
                                         <div className="absolute top-0 right-0 w-16 h-16 bg-primary/5 rounded-full blur-3xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-colors" />
@@ -359,13 +366,13 @@ const Menu: React.FC = () => {
                             <table className="w-full">
                                 <thead>
                                     <tr className="border-b border-cardAccent bg-background/50">
-                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الصنف</th>
-                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">القسم</th>
-                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">السعر</th>
-                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الحالة</th>
-                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الأحجام</th>
-                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الإضافات</th>
-                                        <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الصنف' : 'Item'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'القسم' : 'Category'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'السعر' : 'Price'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الأحجام' : 'Sizes'}</th>
+                                        <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الإضافات' : 'Add-ons'}</th>
+                                        <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -448,37 +455,37 @@ const Menu: React.FC = () => {
                             <div className="bg-primary/5 p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-4">
                                 <div className="flex items-center gap-3 mb-2">
                                     <Sparkles className="text-primary animate-pulse" size={28} />
-                                    <h4 className="text-xl font-black text-textPrimary">دليل استيراد قائمة الأصناف</h4>
+                                    <h4 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'دليل استيراد قائمة الأصناف' : 'Menu Import Guide'}</h4>
                                 </div>
-                                <p className="text-sm text-secondary font-bold leading-relaxed">جهّز ملف إكسيل لقائمة الأصناف والأقسام والأسعار واستورده في النظام بسهولة عبر الخطوات التالية:</p>
+                                <p className="text-sm text-secondary font-bold leading-relaxed">{language === 'ar' ? 'جهّز ملف إكسيل لقائمة الأصناف والأقسام والأسعار واستورده في النظام بسهولة عبر الخطوات التالية:' : 'Prepare an Excel file with items, categories, and prices and import it easily via these steps:'}</p>
 
                                 <div className="space-y-4 pt-4">
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">1</div>
                                         <div>
-                                            <p className="font-black text-textPrimary text-sm">تحميل قالب الدمج</p>
-                                            <button onClick={handleDownloadTemplate} className="mt-2 flex items-center gap-2 text-primary hover:underline font-bold text-xs"><Download size={14} /> اضغط هنا لتحميل القالب الفارغ</button>
+                                            <p className="font-black text-textPrimary text-sm">{language === 'ar' ? 'تحميل قالب الدمج' : 'Download Merge Template'}</p>
+                                            <button onClick={handleDownloadTemplate} className="mt-2 flex items-center gap-2 text-primary hover:underline font-bold text-xs"><Download size={14} /> {language === 'ar' ? 'اضغط هنا لتحميل القالب الفارغ' : 'Click here to download the blank template'}</button>
                                         </div>
                                     </div>
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">2</div>
                                         <div>
-                                            <p className="font-black text-textPrimary text-sm">تعبئة ملف الإكسيل</p>
-                                            <p className="text-xs text-secondary mt-1">أدخل الأصناف والأقسام والأسعار والأحجام في أعمدة القالب</p>
+                                            <p className="font-black text-textPrimary text-sm">{language === 'ar' ? 'تعبئة ملف الإكسيل' : 'Fill in the Excel File'}</p>
+                                            <p className="text-xs text-secondary mt-1">{language === 'ar' ? 'أدخل الأصناف والأقسام والأسعار والأحجام في أعمدة القالب' : 'Enter items, categories, prices, and sizes in the template columns'}</p>
                                         </div>
                                     </div>
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">3</div>
                                         <div>
-                                            <p className="font-black text-textPrimary text-sm">حفظ الملف</p>
-                                            <p className="text-xs text-secondary mt-1">احفظ ملف الإكسيل بصيغة xlsx أو csv بعد الانتهاء من تعبئته</p>
+                                            <p className="font-black text-textPrimary text-sm">{language === 'ar' ? 'حفظ الملف' : 'Save the File'}</p>
+                                            <p className="text-xs text-secondary mt-1">{language === 'ar' ? 'احفظ ملف الإكسيل بصيغة xlsx أو csv بعد الانتهاء من تعبئته' : 'Save the Excel file as xlsx or csv after filling it out'}</p>
                                         </div>
                                     </div>
                                     <div className="flex gap-4">
                                         <div className="w-8 h-8 rounded-full bg-primary text-background flex items-center justify-center font-black shrink-0">4</div>
                                         <div>
-                                            <p className="font-black text-textPrimary text-sm">الرفع النهائي هنا</p>
-                                            <p className="text-xs text-secondary mt-1">استخدم زر الرفع على اليسار لرفع ملف الإكسيل المحفوظ</p>
+                                            <p className="font-black text-textPrimary text-sm">{language === 'ar' ? 'الرفع النهائي هنا' : 'Upload Here'}</p>
+                                            <p className="text-xs text-secondary mt-1">{language === 'ar' ? 'استخدم زر الرفع على اليسار لرفع ملف الإكسيل المحفوظ' : 'Use the upload area on the side to upload the saved Excel file'}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -499,14 +506,14 @@ const Menu: React.FC = () => {
                                         ) : (
                                             <FileSpreadsheet size={64} className="text-secondary opacity-30 mb-4 group-hover:scale-110 group-hover:text-primary transition-all" />
                                         )}
-                                        <p className="font-black text-textPrimary text-lg">{isProcessing ? 'جاري التحليل والدمج...' : 'ارفع ملف الإكسيل المولد هنا'}</p>
-                                        <p className="text-xs text-secondary mt-3">سيتم دمج الأصناف والأقسام المتكررة آلياً</p>
+                                        <p className="font-black text-textPrimary text-lg">{isProcessing ? (language === 'ar' ? 'جاري التحليل والدمج...' : 'Analyzing & merging...') : (language === 'ar' ? 'ارفع ملف الإكسيل المولد هنا' : 'Upload generated Excel file here')}</p>
+                                        <p className="text-xs text-secondary mt-3">{language === 'ar' ? 'سيتم دمج الأصناف والأقسام المتكررة آلياً' : 'Duplicate items and categories will be merged automatically'}</p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-3 p-3 bg-accentGreen/5 rounded-2xl border border-accentGreen/20">
                                     <CheckCircle2 size={24} className="text-accentGreen shrink-0" />
-                                    <p className="text-xs text-accentGreen font-bold leading-relaxed">نظام الدمج الذكي يقوم بتوحيد الأقسام المتكررة وتحويل الأسعار المختلفة لنفس المنتج إلى (أحجام/خيارات) تلقائياً.</p>
+                                    <p className="text-xs text-accentGreen font-bold leading-relaxed">{language === 'ar' ? 'نظام الدمج الذكي يقوم بتوحيد الأقسام المتكررة وتحويل الأسعار المختلفة لنفس المنتج إلى (أحجام/خيارات) تلقائياً.' : 'Smart merge unifies duplicate categories and converts different prices for the same item into (sizes/options) automatically.'}</p>
                                 </div>
                             </div>
                         </div>
@@ -519,13 +526,13 @@ const Menu: React.FC = () => {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
                     <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-3xl shadow-2xl p-4 md:p-6 my-8">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-black text-textPrimary">{isEdit ? 'تعديل صنف' : t('addItem')}</h3>
+                            <h3 className="text-xl font-black text-textPrimary">{isEdit ? (language === 'ar' ? 'تعديل صنف' : 'Edit Item') : t('addItem')}</h3>
                             <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22} /></button>
                         </div>
 
                         <div className="flex gap-4 border-b border-cardAccent mb-4">
-                            <button onClick={() => setActiveTab('info')} className={`pb-4 px-4 text-sm font-black transition-all ${activeTab === 'info' ? 'text-primary border-b-2 border-primary' : 'text-secondary hover:text-textPrimary'}`}>البيانات الأساسية</button>
-                            <button onClick={() => setActiveTab('recipe')} className={`pb-4 px-4 text-sm font-black transition-all ${activeTab === 'recipe' ? 'text-primary border-b-2 border-primary' : 'text-secondary hover:text-textPrimary'}`}>مكونات الوصفة (Recipe)</button>
+                            <button onClick={() => setActiveTab('info')} className={`pb-4 px-4 text-sm font-black transition-all ${activeTab === 'info' ? 'text-primary border-b-2 border-primary' : 'text-secondary hover:text-textPrimary'}`}>{language === 'ar' ? 'البيانات الأساسية' : 'Basic Info'}</button>
+                            <button onClick={() => setActiveTab('recipe')} className={`pb-4 px-4 text-sm font-black transition-all ${activeTab === 'recipe' ? 'text-primary border-b-2 border-primary' : 'text-secondary hover:text-textPrimary'}`}>{language === 'ar' ? 'مكونات الوصفة (Recipe)' : 'Recipe Ingredients'}</button>
                         </div>
 
                         {activeTab === 'info' ? (
@@ -591,14 +598,14 @@ const Menu: React.FC = () => {
                                     <div className="space-y-3">
                                         {formData.variants.map((v, idx) => (
                                             <div key={v.id} className="flex gap-2 items-center">
-                                                <input placeholder="الاسم (عربي)" className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.nameAr} onChange={e => {
+                                                <input placeholder={language === 'ar' ? 'الاسم (عربي)' : 'Name (AR)'} className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.nameAr} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].nameAr = e.target.value; setFormData({ ...formData, variants: newV });
                                                 }} />
-                                                <input type="number" aria-label="زيادة السعر" placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
+                                                <input type="number" aria-label={language === 'ar' ? 'زيادة السعر' : 'Price Increase'} placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].price = Number(e.target.value); setFormData({ ...formData, variants: newV });
                                                 }} />
                                                 <span className="w-24 text-xs font-black text-secondary">= {(Number(formData.basePrice) + Number(v.price || 0)).toFixed(2)} {currency}</span>
-                                                <button aria-label="حذف الحجم" onClick={() => removeVariantField(v.id)} className="p-2 text-red-500"><Trash size={16} /></button>
+                                                <button aria-label={language === 'ar' ? 'حذف الحجم' : 'Delete Size'} onClick={() => removeVariantField(v.id)} className="p-2 text-red-500"><Trash size={16} /></button>
                                             </div>
                                         ))}
                                     </div>
@@ -610,18 +617,18 @@ const Menu: React.FC = () => {
                                             <h4 className="text-xs font-black text-accentGreen uppercase">{language === 'ar' ? 'الإضافات' : 'Add-ons'}</h4>
                                             <p className="text-xs text-secondary font-bold mt-1">{language === 'ar' ? 'يختار منها الكاشير أكثر من إضافة (شوت إسبريسو، صوص، جبن...)' : 'The cashier can pick several (extra shot, sauce, cheese...)'}</p>
                                         </div>
-                                        <button aria-label="إضافة" onClick={addAddonField} className="p-2 bg-accentGreen text-background rounded-lg hover:scale-110 transition-transform"><Plus size={16} /></button>
+                                        <button aria-label={language === 'ar' ? 'إضافة' : 'Add'} onClick={addAddonField} className="p-2 bg-accentGreen text-background rounded-lg hover:scale-110 transition-transform"><Plus size={16} /></button>
                                     </div>
                                     <div className="space-y-3">
                                         {formData.addons.map((a, idx) => (
                                             <div key={a.id} className="flex gap-2 items-center">
-                                                <input placeholder="اسم الإضافة" className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.nameAr} onChange={e => {
+                                                <input placeholder={language === 'ar' ? 'اسم الإضافة' : 'Add-on Name'} className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.nameAr} onChange={e => {
                                                     const newA = [...formData.addons]; newA[idx] = { ...newA[idx], nameAr: e.target.value, nameEn: newA[idx].nameEn || e.target.value }; setFormData({ ...formData, addons: newA });
                                                 }} />
-                                                <input type="number" aria-label="سعر الإضافة" placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.price} onChange={e => {
+                                                <input type="number" aria-label={language === 'ar' ? 'سعر الإضافة' : 'Add-on Price'} placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.price} onChange={e => {
                                                     const newA = [...formData.addons]; newA[idx] = { ...newA[idx], price: Number(e.target.value) }; setFormData({ ...formData, addons: newA });
                                                 }} />
-                                                <button aria-label="حذف الإضافة" onClick={() => removeAddonField(a.id)} className="p-2 text-red-500"><Trash size={16} /></button>
+                                                <button aria-label={language === 'ar' ? 'حذف الإضافة' : 'Delete Add-on'} onClick={() => removeAddonField(a.id)} className="p-2 text-red-500"><Trash size={16} /></button>
                                             </div>
                                         ))}
                                         {formData.addons.length === 0 && <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'لا توجد إضافات' : 'No add-ons'}</p>}
@@ -631,11 +638,11 @@ const Menu: React.FC = () => {
                         ) : (
                             <div className="space-y-4 animate-in slide-in-from-right duration-300">
                                 <div className="bg-purple-500/10 p-4 rounded-2xl border border-purple-500/20 text-purple-600 text-xs font-bold leading-relaxed mb-4">
-                                    ربط الصنف بالمخزون يساعد في حساب التكلفة الفعلية وخصم الكميات تلقائياً عند البيع.
+                                    {language === 'ar' ? 'ربط الصنف بالمخزون يساعد في حساب التكلفة الفعلية وخصم الكميات تلقائياً عند البيع.' : 'Linking an item to inventory helps calculate actual cost and deduct stock automatically on sale.'}
                                 </div>
 
                                 <div className="flex justify-between items-center bg-background/50 p-4 rounded-2xl border border-cardAccent">
-                                    <h4 className="font-black text-textPrimary text-sm">التكلفة التقديرية:</h4>
+                                    <h4 className="font-black text-textPrimary text-sm">{language === 'ar' ? 'التكلفة التقديرية:' : 'Estimated Cost:'}</h4>
                                     <span className="text-xl font-black text-accentGreen">{calculateCost().toFixed(2)} {currency}</span>
                                 </div>
 
@@ -645,18 +652,18 @@ const Menu: React.FC = () => {
                                             <Select
                                                 className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                 value={item.inventoryItemId}
-                                                placeholder="اختر المادة الخام..."
+                                                placeholder={language === 'ar' ? 'اختر المادة الخام...' : 'Select raw material...'}
                                                 onChange={(e) => updateRecipeItem(idx, 'inventoryItemId', e.target.value)}
                                             >
-                                                <option value="">اختر المادة الخام</option>
+                                                <option value="">{language === 'ar' ? 'اختر المادة الخام' : 'Select raw material'}</option>
                                                 {inventory.map(inv => (
-                                                    <option key={inv.id} value={inv.id}>{inv.nameAr} ({inv.unit})</option>
+                                                    <option key={inv.id} value={inv.id}>{language === 'ar' ? inv.nameAr : inv.nameEn} ({inv.unit})</option>
                                                 ))}
                                             </Select>
                                             <div className="flex items-center gap-2">
                                                 <input
                                                     type="number"
-                                                    placeholder="الكمية"
+                                                    placeholder={language === 'ar' ? 'الكمية' : 'Qty'}
                                                     className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                     value={item.quantity}
                                                     onChange={(e) => updateRecipeItem(idx, 'quantity', Number(e.target.value))}
@@ -669,7 +676,7 @@ const Menu: React.FC = () => {
                                         </div>
                                     ))}
                                     <button onClick={addRecipeItem} className="w-full py-2.5 border border-dashed border-cardAccent rounded-xl text-secondary hover:text-textPrimary hover:border-primary/50 text-xs font-black transition-all flex items-center justify-center gap-2">
-                                        <Plus size={16} /> إضافة مكون
+                                        <Plus size={16} /> {language === 'ar' ? 'إضافة مكون' : 'Add Ingredient'}
                                     </button>
                                 </div>
                             </div>
@@ -677,9 +684,9 @@ const Menu: React.FC = () => {
 
                         <button onClick={() => {
                             const name = formData.nameAr.trim();
-                            if (!name) { addToast('اكتب اسم الصنف', 'error'); setActiveTab('info'); return; }
-                            if (!(Number(formData.basePrice) >= 0)) { addToast('السعر غير صحيح', 'error'); setActiveTab('info'); return; }
-                            if (!formData.categoryId) { addToast('اختر القسم (أضف قسماً من «فئات الأصناف» أولاً)', 'error'); setActiveTab('info'); return; }
+                            if (!name) { addToast(language === 'ar' ? 'اكتب اسم الصنف' : 'Enter item name', 'error'); setActiveTab('info'); return; }
+                            if (!(Number(formData.basePrice) >= 0)) { addToast(language === 'ar' ? 'السعر غير صحيح' : 'Invalid price', 'error'); setActiveTab('info'); return; }
+                            if (!formData.categoryId) { addToast(language === 'ar' ? 'اختر القسم (أضف قسماً من «فئات الأصناف» أولاً)' : 'Select a category (add one from Item Categories first)', 'error'); setActiveTab('info'); return; }
                             const cleanRecipe = (formData.recipe || []).filter(r => r.inventoryItemId && r.quantity > 0);
                             const computedCost = cleanRecipe.length > 0
                                 ? round2(cleanRecipe.reduce((total, item) => {

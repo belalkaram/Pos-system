@@ -92,7 +92,7 @@ const Employees: React.FC = () => {
       previousUsername: isEdit ? originalUsername : undefined,
     });
     if (!cred.ok) {
-      showAlert(cred.reason || 'تعذر حفظ بيانات الدخول');
+      showAlert(cred.reason || (language === 'ar' ? 'تعذر حفظ بيانات الدخول' : 'Failed to save credentials'));
       return;
     }
     if (!cred.keepPlain) formEmployee.password = '';
@@ -127,7 +127,7 @@ const Employees: React.FC = () => {
       <div className="flex flex-col md:flex-row justify-between items-center gap-3 no-print">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('employees')}</h2>
-          <p className="text-secondary text-xs mt-1 font-bold">إدارة الكادر الوظيفي وبيانات الدخول</p>
+          <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة الكادر الوظيفي وبيانات الدخول' : 'Manage staff and login credentials'}</p>
         </div>
 
         <div className="flex gap-2 bg-surface p-1.5 rounded-2xl border border-cardAccent overflow-x-auto max-w-full shadow-sm">
@@ -153,14 +153,14 @@ const Employees: React.FC = () => {
             <button
               onClick={() => setViewMode('grid')}
               className={`p-2.5 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
-              title="عرض شبكي"
+              title={language === 'ar' ? 'عرض شبكي' : 'Grid View'}
             >
               <LayoutGrid size={18} />
             </button>
             <button
               onClick={() => setViewMode('list')}
               className={`p-2.5 rounded-lg transition-all ${viewMode === 'list' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
-              title="عرض قائمة"
+              title={language === 'ar' ? 'عرض قائمة' : 'List View'}
             >
               <List size={18} />
             </button>
@@ -223,7 +223,7 @@ const Employees: React.FC = () => {
 
                 <div className="mt-4 flex justify-between items-center text-secondary border-t border-cardAccent pt-6">
                   <div className="flex flex-col">
-                    <span className="text-xs uppercase font-black tracking-widest mb-1">الراتب الأساسي</span>
+                    <span className="text-xs uppercase font-black tracking-widest mb-1">{language === 'ar' ? 'الراتب الأساسي' : 'Base Salary'}</span>
                     <span className="text-textPrimary font-black text-lg">{emp.baseSalary.toLocaleString()} <span className="text-xs text-secondary">{currency}</span></span>
                   </div>
                   <div className="flex gap-2">
@@ -242,12 +242,12 @@ const Employees: React.FC = () => {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-cardAccent bg-background/50">
-                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الموظف</th>
-                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الوظيفة</th>
-                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الراتب</th>
-                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الهاتف</th>
-                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">الحالة</th>
-                  <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">إجراءات</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الموظف' : 'Employee'}</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الوظيفة' : 'Role'}</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الراتب' : 'Salary'}</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الهاتف' : 'Phone'}</th>
+                  <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
+                  <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -312,8 +312,8 @@ const Employees: React.FC = () => {
           <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-xl shadow-2xl p-4 sm:p-5 animate-in fade-in zoom-in duration-300">
             <div className="flex justify-between items-center mb-5">
               <div>
-                <h3 className="text-xl font-black text-textPrimary">{isEdit ? 'تعديل بيانات الموظف' : t('addEmployee')}</h3>
-                <p className="text-xs text-secondary font-bold mt-1">تحديث البيانات الأساسية ومعلومات الدخول</p>
+                <h3 className="text-xl font-black text-textPrimary">{isEdit ? (language === 'ar' ? 'تعديل بيانات الموظف' : 'Edit Employee') : t('addEmployee')}</h3>
+                <p className="text-xs text-secondary font-bold mt-1">{language === 'ar' ? 'تحديث البيانات الأساسية ومعلومات الدخول' : 'Update basic info and login credentials'}</p>
               </div>
               <button onClick={() => setShowAddModal(false)} className="text-secondary hover:text-textPrimary transition-colors bg-background/50 p-2 rounded-xl"><XCircle size={22} /></button>
             </div>
@@ -322,18 +322,18 @@ const Employees: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('nameAr')}</label>
-                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameAr} placeholder="أدخل الاسم بالعربية..." onChange={e => setFormEmployee({ ...formEmployee, nameAr: e.target.value })} />
+                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameAr} placeholder={language === 'ar' ? 'أدخل الاسم بالعربية...' : 'Enter Arabic name...'} onChange={e => setFormEmployee({ ...formEmployee, nameAr: e.target.value })} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('nameEn')}</label>
-                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameEn} onChange={e => setFormEmployee({ ...formEmployee, nameEn: e.target.value })} placeholder="الاسم بالإنجليزي (اختياري)" />
+                  <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formEmployee.nameEn} onChange={e => setFormEmployee({ ...formEmployee, nameEn: e.target.value })} placeholder={language === 'ar' ? 'الاسم بالإنجليزي (اختياري)' : 'English name (optional)'} />
                 </div>
               </div>
 
               {/* Role Selection */}
               <div className="space-y-3">
                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 flex items-center gap-2">
-                  <Shield size={14} /> نوع الصلاحية / الوظيفة
+                  <Shield size={14} /> {language === 'ar' ? 'نوع الصلاحية / الوظيفة' : 'Role / Permissions'}
                 </label>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {EMPLOYEE_ROLES.map(role => {
@@ -382,37 +382,39 @@ const Employees: React.FC = () => {
               {WEB_ACCOUNTS ? (
                 <p className="p-4 bg-primary/5 rounded-3xl border border-primary/20 text-xs text-secondary text-center font-bold">
                   <Key size={14} className="inline ml-1 text-primary" />
-                  حسابات الدخول وصلاحياتها تُدار من: الإعدادات ← المستخدمون والصلاحيات
+                  {language === 'ar' ? 'حسابات الدخول وصلاحياتها تُدار من: الإعدادات ← المستخدمون والصلاحيات' : 'Login accounts and permissions are managed in: Settings → Users & Roles'}
                 </p>
               ) : (
                 <div className="p-4 bg-primary/5 rounded-3xl border border-primary/20">
                   <h4 className="text-xs font-black text-primary uppercase tracking-[0.2em] flex items-center gap-2 mb-4">
-                    <Key size={14} /> بيانات الدخول للنظام (إلزامية)
+                    <Key size={14} /> {language === 'ar' ? 'بيانات الدخول للنظام (إلزامية)' : 'System Login Credentials (Required)'}
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="space-y-2">
-                      <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المستخدم</label>
+                      <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'اسم المستخدم' : 'Username'}</label>
                       <input
                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                         value={formEmployee.username}
                         onChange={e => setFormEmployee({ ...formEmployee, username: e.target.value.toLowerCase().replace(/\s/g, '') })}
-                        placeholder="مثال: ahmed123"
+                        placeholder={language === 'ar' ? 'مثال: ahmed123' : 'e.g. ahmed123'}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">كلمة المرور</label>
+                      <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'كلمة المرور' : 'Password'}</label>
                       <input
                         type="password"
                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                         value={formEmployee.password}
                         onChange={e => setFormEmployee({ ...formEmployee, password: e.target.value })}
-                        placeholder={isEdit ? 'اتركه فارغاً للإبقاء على كلمة المرور الحالية' : '8 أحرف على الأقل'}
+                        placeholder={isEdit ? (language === 'ar' ? 'اتركه فارغاً للإبقاء على كلمة المرور الحالية' : 'Leave blank to keep current password') : (language === 'ar' ? '8 أحرف على الأقل' : 'At least 8 characters')}
                         autoComplete="new-password"
                       />
                     </div>
                   </div>
                   <p className="text-xs text-secondary mt-4 text-center">
-                    سيستخدم الموظف هذه البيانات لتسجيل الدخول للنظام بصلاحيات {getRoleInfo(formEmployee.role || 'cashier').labelAr}
+                    {language === 'ar'
+                      ? `سيستخدم الموظف هذه البيانات لتسجيل الدخول للنظام بصلاحيات ${getRoleInfo(formEmployee.role || 'cashier').labelAr}`
+                      : `The employee will use these credentials to log in with ${getRoleInfo(formEmployee.role || 'cashier').labelEn} permissions`}
                   </p>
                 </div>
               )}

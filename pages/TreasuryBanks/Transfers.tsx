@@ -11,14 +11,13 @@ import { usePermissions } from '../../security/usePermissions';
 interface Transfer { id: string; date: string; fromAccount: string; toAccount: string; amount: number; notes?: string; }
 interface BankOption { id: string; name: string; isActive?: boolean; }
 
-const CASH_LABEL = 'الصندوق';
-const DEFAULT_BANK_LABEL = 'البنك';
-
 const Transfers: React.FC = () => {
     const { language } = useLanguage();
     const { settings, postCashTransfer } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
-    const dateLocale = language === 'ar' ? 'ar-EG' : 'en-US';
+    const dateLocale = language === 'ar' ? 'ar-SA' : 'en-US';
+    const cashLabel = language === 'ar' ? 'الصندوق' : 'Cash Drawer';
+    const defaultBankLabel = language === 'ar' ? 'البنك' : 'Bank';
 
     const [transfers, setTransfers] = useState<Transfer[]>(() => {
         try {
@@ -44,10 +43,10 @@ const Transfers: React.FC = () => {
     // the ledger has two liquid accounts: cash on hand (1110) and bank/card settlements (1120)
     const accounts = useMemo(() => {
         const bankNames = banks.filter(b => b.isActive !== false).map(b => b.name).filter(Boolean);
-        return [CASH_LABEL, DEFAULT_BANK_LABEL, ...bankNames.filter(n => n !== DEFAULT_BANK_LABEL && n !== CASH_LABEL)];
-    }, [banks]);
+        return [cashLabel, defaultBankLabel, ...bankNames.filter(n => n !== defaultBankLabel && n !== cashLabel)];
+    }, [banks, cashLabel, defaultBankLabel]);
 
-    const kindOf = (name: string): 'cash' | 'bank' => (name === CASH_LABEL ? 'cash' : 'bank');
+    const kindOf = (name: string): 'cash' | 'bank' => (name === cashLabel ? 'cash' : 'bank');
 
     const save = (data: Transfer[]) => { localStorage.setItem('internal_transfers', JSON.stringify(data)); setTransfers(data); };
 
@@ -60,7 +59,7 @@ const Transfers: React.FC = () => {
             return;
         }
         const bankLabel = fromKind === 'bank' ? formData.fromAccount : formData.toAccount;
-        const bankTag = bankLabel !== DEFAULT_BANK_LABEL ? bankLabel : '';
+        const bankTag = bankLabel !== defaultBankLabel ? bankLabel : '';
         const composedNotes = [bankTag, formData.notes.trim()].filter(Boolean).join(' - ');
 
         const id = Date.now().toString();
@@ -71,7 +70,7 @@ const Transfers: React.FC = () => {
             amount: formData.amount,
             notes: composedNotes || undefined,
         });
-        if (!res.ok) { showAlert(res.message || 'تعذر تنفيذ التحويل'); return; }
+        if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر تنفيذ التحويل' : 'Transfer failed')); return; }
         save([...transfers, {
             id,
             date: new Date().toISOString().split('T')[0],

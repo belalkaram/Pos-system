@@ -5,7 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 
 export const DialogContainer: React.FC = () => {
   const { current, closeCurrent } = useDialogStore();
-  const { dir } = useLanguage();
+  const { dir, language } = useLanguage();
   const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -80,7 +80,7 @@ export const DialogContainer: React.FC = () => {
           <button
             type="button"
             onClick={cancel}
-            aria-label="إغلاق"
+            aria-label={language === 'ar' ? 'إغلاق' : 'Close'}
             className="text-secondary hover:text-textPrimary transition-colors p-1 shrink-0"
           >
             <X size={18} />

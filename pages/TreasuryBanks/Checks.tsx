@@ -27,14 +27,13 @@ interface BankOption {
     isActive?: boolean;
 }
 
-const DEFAULT_BANK = 'البنك الرئيسي (1120)';
-
 const CheckManagement: React.FC = () => {
     const { language } = useLanguage();
     const { settings, customers, suppliers, setCheckStatus } = useData();
     const { addToast } = useToastStore();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
-    const dateLocale = language === 'ar' ? 'ar-EG' : 'en-US';
+    const dateLocale = language === 'ar' ? 'ar-SA' : 'en-US';
+    const defaultBank = language === 'ar' ? 'البنك الرئيسي (1120)' : 'Main Bank (1120)';
 
     const [checks, setChecks] = useState<Check[]>(() => {
         try {
@@ -47,7 +46,7 @@ const CheckManagement: React.FC = () => {
     const [filterType, setFilterType] = useState<string>('all');
     const [formData, setFormData] = useState({
         number: '',
-        bank: DEFAULT_BANK,
+        bank: defaultBank,
         amount: 0,
         dueDate: '',
         type: 'received' as 'received' | 'issued',
@@ -74,7 +73,7 @@ const CheckManagement: React.FC = () => {
 
     const resetForm = () => setFormData({
         number: '',
-        bank: DEFAULT_BANK,
+        bank: defaultBank,
         amount: 0,
         dueDate: '',
         type: 'received',
@@ -103,7 +102,7 @@ const CheckManagement: React.FC = () => {
             {
                 id: Date.now().toString(),
                 number: formData.number.trim(),
-                bank: formData.bank || DEFAULT_BANK,
+                bank: formData.bank || defaultBank,
                 amount: formData.amount,
                 date: new Date().toISOString().split('T')[0],
                 dueDate: formData.dueDate,
@@ -126,7 +125,7 @@ const CheckManagement: React.FC = () => {
             status
         );
         if (r && !r.ok) {
-            addToast(r.message || 'تعذر تسجيل حالة الشيك', 'error');
+            addToast(r.message || (language === 'ar' ? 'تعذر تسجيل حالة الشيك' : 'Failed to update check status'), 'error');
             return;
         }
         save(checks.map(x => x.id === id ? { ...x, status } : x));
@@ -190,13 +189,13 @@ const CheckManagement: React.FC = () => {
                             filtered.map(c => (
                                 <tr key={c.id} className="border-b border-cardAccent/50 hover:bg-background/30">
                                     <td className="p-3 font-black text-primary">{c.number}</td>
-                                    <td className="p-3 text-secondary font-bold">{c.bank || DEFAULT_BANK}</td>
+                                    <td className="p-3 text-secondary font-bold">{c.bank || defaultBank}</td>
                                     <td className="p-3 text-textPrimary">{c.party}</td>
                                     <td className="p-3 font-black">{c.amount.toLocaleString()} {currency}</td>
                                     <td className="p-3 text-secondary">{formatDueDate(c.dueDate)}</td>
                                     <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${c.type === 'received' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{c.type === 'received' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
                                     <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${c.status === 'collected' ? 'bg-accentGreen/10 text-accentGreen' : c.status === 'bounced' ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary'}`}>{c.status === 'collected' ? (language === 'ar' ? 'محصل' : 'Collected') : c.status === 'bounced' ? (language === 'ar' ? 'مرتد' : 'Bounced') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
-                                    <td className="p-3 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center"><button title="تحصيل / صرف" onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title="مرتد" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title="ارتداد الشيك" onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
+                                    <td className="p-3 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center"><button title={language === 'ar' ? 'تحصيل / صرف' : 'Collect / Clear'} onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title={language === 'ar' ? 'مرتد' : 'Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title={language === 'ar' ? 'ارتداد الشيك' : 'Mark Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
                                 </tr>
                             ))}
                     </tbody>
@@ -218,7 +217,7 @@ const CheckManagement: React.FC = () => {
                             placeholder={language === 'ar' ? 'اختر البنك...' : 'Select Bank...'}
                             onChange={e => setFormData({ ...formData, bank: e.target.value })}
                         >
-                            <option value={DEFAULT_BANK}>{language === 'ar' ? DEFAULT_BANK : 'Main Bank (1120)'}</option>
+                            <option value={defaultBank}>{defaultBank}</option>
                             {banks.filter(b => b.isActive !== false).map(b => (
                                 <option key={b.id} value={b.name}>{b.name}</option>
                             ))}

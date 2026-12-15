@@ -22,8 +22,7 @@ interface SalesRoute {
     isActive: boolean;
 }
 
-const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const getDays = (language: 'ar' | 'en') => language === 'ar' ? ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const Routes: React.FC = () => {
     const { customers } = useData();
@@ -234,7 +233,7 @@ const Routes: React.FC = () => {
                         <div className="flex items-center gap-2 mb-4">
                             <Calendar size={14} className="text-secondary" />
                             <span className="text-sm font-bold text-accentBlue">
-                                {language === 'ar' ? DAYS[route.dayOfWeek] : DAYS_EN[route.dayOfWeek]}
+                                {getDays(language)[route.dayOfWeek]}
                             </span>
                         </div>
 
@@ -317,7 +316,7 @@ const Routes: React.FC = () => {
                                         placeholder={language === 'ar' ? 'اختر اليوم...' : 'Select day...'}
                                         onChange={e => setFormData({ ...formData, dayOfWeek: Number(e.target.value) })}
                                     >
-                                        {(language === 'ar' ? DAYS : DAYS_EN).map((day, i) => (
+                                        {getDays(language).map((day, i) => (
                                             <option key={i} value={i}>{day}</option>
                                         ))}
                                     </Select>

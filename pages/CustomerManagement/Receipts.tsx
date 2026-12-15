@@ -77,7 +77,7 @@ const CustomerReceipts: React.FC = () => {
             paymentMethod: formData.paymentMethod,
             amount: formData.amount,
             date: formData.date,
-            description: formData.description || `سند قبض من ${selectedCustomer.name}`,
+            description: formData.description || (language === 'ar' ? `سند قبض من ${selectedCustomer.name}` : `Receipt from ${selectedCustomer.name}`),
             referenceId: selectedCustomer.id
         });
 
@@ -109,7 +109,7 @@ const CustomerReceipts: React.FC = () => {
         printVoucher({
             type: 'receipt',
             voucherNumber: transaction.id.slice(-8).toUpperCase(),
-            date: new Date(transaction.date).toLocaleDateString('ar-EG'),
+            date: new Date(transaction.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US'),
             partyName: getCustomerName(transaction),
             amount: transaction.amount,
             description: transaction.description,
@@ -239,7 +239,7 @@ const CustomerReceipts: React.FC = () => {
                                         <div className="flex items-center gap-3">
                                             <Calendar size={16} className="text-secondary" />
                                             <span className="text-secondary font-bold">
-                                                {new Date(r.date).toLocaleDateString('ar-EG')}
+                                                {new Date(r.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}
                                             </span>
                                         </div>
                                     </td>

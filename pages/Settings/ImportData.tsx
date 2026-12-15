@@ -16,11 +16,11 @@ interface ImportSummary {
     errors: string[];
 }
 
-const TARGETS: { id: ImportTarget; ar: string; en: string; template: string }[] = [
-    { id: 'menuItems', ar: 'الأصناف (القائمة)', en: 'Menu Items', template: 'الاسم عربي,الاسم إنجليزي,السعر,التكلفة,الفئة,الباركود' },
-    { id: 'inventory', ar: 'المخزون', en: 'Inventory', template: 'الاسم عربي,الاسم إنجليزي,الوحدة,التكلفة,الحد الأدنى,الكمية' },
-    { id: 'customers', ar: 'العملاء', en: 'Customers', template: 'الاسم,الهاتف,العنوان,الرصيد الافتتاحي,الحد الائتماني' },
-    { id: 'suppliers', ar: 'الموردون', en: 'Suppliers', template: 'الاسم,الشركة,الهاتف,العنوان,الرصيد الافتتاحي' },
+const TARGETS: { id: ImportTarget; nameAr: string; nameEn: string; templateAr: string; templateEn: string }[] = [
+    { id: 'menuItems', nameAr: 'الأصناف (القائمة)', nameEn: 'Menu Items', templateAr: 'الاسم عربي,الاسم إنجليزي,السعر,التكلفة,الفئة,الباركود', templateEn: 'Name AR,Name EN,Price,Cost,Category,Barcode' },
+    { id: 'inventory', nameAr: 'المخزون', nameEn: 'Inventory', templateAr: 'الاسم عربي,الاسم إنجليزي,الوحدة,التكلفة,الحد الأدنى,الكمية', templateEn: 'Name AR,Name EN,Unit,Cost,Min Level,Quantity' },
+    { id: 'customers', nameAr: 'العملاء', nameEn: 'Customers', templateAr: 'الاسم,الهاتف,العنوان,الرصيد الافتتاحي,الحد الائتماني', templateEn: 'Name,Phone,Address,Opening Balance,Credit Limit' },
+    { id: 'suppliers', nameAr: 'الموردون', nameEn: 'Suppliers', templateAr: 'الاسم,الشركة,الهاتف,العنوان,الرصيد الافتتاحي', templateEn: 'Name,Company,Phone,Address,Opening Balance' },
 ];
 
 const str = (v: Cell): string => String(v ?? '').trim();
@@ -32,10 +32,11 @@ const num = (v: Cell): number => {
 
 const normHeader = (h: string): string => h.trim().toLowerCase().replace(/[\s_-]+/g, '');
 
-const findCol = (headers: string[], aliases: string[], fallbackIndex: number): number => {
+const findCol = (headers: string[], aliases: { nameAr: string[]; en: string[] }, fallbackIndex: number): number => {
+    const all = [...aliases.nameAr, ...aliases.en];
     for (let i = 0; i < headers.length; i++) {
         const h = normHeader(headers[i]);
-        if (aliases.some((a) => h === normHeader(a) || h.includes(normHeader(a)))) return i;
+        if (all.some((a) => h === normHeader(a) || h.includes(normHeader(a)))) return i;
     }
     return fallbackIndex;
 };
@@ -89,12 +90,12 @@ const ImportData: React.FC = () => {
 
                 try {
                     if (target === 'menuItems') {
-                        const nameAr = str(row[findCol(headers, ['الاسمعربي', 'الاسم', 'namear', 'name'], 0)]);
-                        const nameEn = str(row[findCol(headers, ['الاسمإنجليزي', 'nameen'], 1)]) || nameAr;
-                        const priceVal = num(row[findCol(headers, ['السعر', 'baseprice', 'price'], 2)]);
-                        const costVal = num(row[findCol(headers, ['التكلفة', 'cost'], 3)]);
-                        const catVal = str(row[findCol(headers, ['الفئة', 'القسم', 'category'], 4)]);
-                        const barcode = str(row[findCol(headers, ['الباركود', 'barcode'], 5)]);
+                        const nameAr = str(row[findCol(headers, { nameAr: ['الاسمعربي', 'الاسم'], en: ['namear', 'name'] }, 0)]);
+                        const nameEn = str(row[findCol(headers, { nameAr: ['الاسمإنجليزي'], en: ['nameen'] }, 1)]) || nameAr;
+                        const priceVal = num(row[findCol(headers, { nameAr: ['السعر'], en: ['baseprice', 'price'] }, 2)]);
+                        const costVal = num(row[findCol(headers, { nameAr: ['التكلفة'], en: ['cost'] }, 3)]);
+                        const catVal = str(row[findCol(headers, { nameAr: ['الفئة', 'القسم'], en: ['category'] }, 4)]);
+                        const barcode = str(row[findCol(headers, { nameAr: ['الباركود'], en: ['barcode'] }, 5)]);
 
                         if (!nameAr || !Number.isFinite(priceVal) || priceVal < 0) {
                             skipped++;
@@ -120,12 +121,12 @@ const ImportData: React.FC = () => {
                         });
                         imported++;
                     } else if (target === 'inventory') {
-                        const nameAr = str(row[findCol(headers, ['الاسمعربي', 'الاسم', 'namear', 'name'], 0)]);
-                        const nameEn = str(row[findCol(headers, ['الاسمإنجليزي', 'nameen'], 1)]) || nameAr;
-                        const unit = str(row[findCol(headers, ['الوحدة', 'unit'], 2)]) || (ar ? 'قطعة' : 'pcs');
-                        const costVal = num(row[findCol(headers, ['التكلفة', 'costperunit', 'cost'], 3)]);
-                        const minVal = num(row[findCol(headers, ['الحدالأدنى', 'minlevel', 'min'], 4)]);
-                        const qtyVal = num(row[findCol(headers, ['الكمية', 'quantity', 'qty'], 5)]);
+                        const nameAr = str(row[findCol(headers, { nameAr: ['الاسمعربي', 'الاسم'], en: ['namear', 'name'] }, 0)]);
+                        const nameEn = str(row[findCol(headers, { nameAr: ['الاسمإنجليزي'], en: ['nameen'] }, 1)]) || nameAr;
+                        const unit = str(row[findCol(headers, { nameAr: ['الوحدة'], en: ['unit'] }, 2)]) || (ar ? 'قطعة' : 'pcs');
+                        const costVal = num(row[findCol(headers, { nameAr: ['التكلفة'], en: ['costperunit', 'cost'] }, 3)]);
+                        const minVal = num(row[findCol(headers, { nameAr: ['الحدالأدنى'], en: ['minlevel', 'min'] }, 4)]);
+                        const qtyVal = num(row[findCol(headers, { nameAr: ['الكمية'], en: ['quantity', 'qty'] }, 5)]);
 
                         if (!nameAr) {
                             skipped++;
@@ -155,11 +156,11 @@ const ImportData: React.FC = () => {
                             errors.push(ar ? `سطر ${rowNum}: ${res.message || 'تعذر الإضافة'}` : `Row ${rowNum}: ${res.message || 'Failed'}`);
                         }
                     } else if (target === 'customers') {
-                        const name = str(row[findCol(headers, ['الاسم', 'name'], 0)]);
-                        const phone = str(row[findCol(headers, ['الهاتف', 'phone'], 1)]);
-                        const address = str(row[findCol(headers, ['العنوان', 'address'], 2)]);
-                        const balVal = num(row[findCol(headers, ['الرصيد', 'balance'], 3)]);
-                        const limitVal = num(row[findCol(headers, ['الحدالائتماني', 'creditlimit'], 4)]);
+                        const name = str(row[findCol(headers, { nameAr: ['الاسم'], en: ['name'] }, 0)]);
+                        const phone = str(row[findCol(headers, { nameAr: ['الهاتف'], en: ['phone'] }, 1)]);
+                        const address = str(row[findCol(headers, { nameAr: ['العنوان'], en: ['address'] }, 2)]);
+                        const balVal = num(row[findCol(headers, { nameAr: ['الرصيد'], en: ['balance'] }, 3)]);
+                        const limitVal = num(row[findCol(headers, { nameAr: ['الحدالائتماني'], en: ['creditlimit'] }, 4)]);
 
                         if (!name) {
                             skipped++;
@@ -180,11 +181,11 @@ const ImportData: React.FC = () => {
                             errors.push(ar ? `سطر ${rowNum}: ${res.message || 'تعذر الإضافة'}` : `Row ${rowNum}: ${res.message || 'Failed'}`);
                         }
                     } else if (target === 'suppliers') {
-                        const name = str(row[findCol(headers, ['الاسم', 'name'], 0)]);
-                        const companyName = str(row[findCol(headers, ['الشركة', 'company'], 1)]);
-                        const phone = str(row[findCol(headers, ['الهاتف', 'phone'], 2)]);
-                        const address = str(row[findCol(headers, ['العنوان', 'address'], 3)]);
-                        const balVal = num(row[findCol(headers, ['الرصيد', 'balance'], 4)]);
+                        const name = str(row[findCol(headers, { nameAr: ['الاسم'], en: ['name'] }, 0)]);
+                        const companyName = str(row[findCol(headers, { nameAr: ['الشركة'], en: ['company'] }, 1)]);
+                        const phone = str(row[findCol(headers, { nameAr: ['الهاتف'], en: ['phone'] }, 2)]);
+                        const address = str(row[findCol(headers, { nameAr: ['العنوان'], en: ['address'] }, 3)]);
+                        const balVal = num(row[findCol(headers, { nameAr: ['الرصيد'], en: ['balance'] }, 4)]);
 
                         if (!name) {
                             skipped++;
@@ -235,7 +236,7 @@ const ImportData: React.FC = () => {
     const downloadTemplate = (tId: ImportTarget) => {
         const spec = TARGETS.find((x) => x.id === tId);
         if (!spec) return;
-        const blob = new Blob(['\uFEFF' + spec.template + '\n'], { type: 'text/csv;charset=utf-8' });
+        const blob = new Blob(['\uFEFF' + (ar ? spec.templateAr : spec.templateEn) + '\n'], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -258,7 +259,7 @@ const ImportData: React.FC = () => {
                         className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-2xl text-textPrimary font-bold"
                     >
                         {TARGETS.map((t) => (
-                            <option key={t.id} value={t.id}>{ar ? t.ar : t.en}</option>
+                            <option key={t.id} value={t.id}>{ar ? t.nameAr : t.nameEn}</option>
                         ))}
                     </Select>
                 </div>
@@ -273,7 +274,7 @@ const ImportData: React.FC = () => {
                         className={`bg-surface p-4 rounded-2xl border transition-all flex items-center gap-3 ${target === t.id ? 'border-primary/60 bg-primary/5' : 'border-cardAccent hover:border-primary/40'}`}
                     >
                         <Download size={20} className="text-primary shrink-0" />
-                        <span className="font-bold text-textPrimary text-sm">{ar ? `قالب ${t.ar}` : `${t.en} Template`}</span>
+                        <span className="font-bold text-textPrimary text-sm">{ar ? `قالب ${t.nameAr}` : `${t.nameEn} Template`}</span>
                     </button>
                 ))}
             </div>
@@ -288,7 +289,7 @@ const ImportData: React.FC = () => {
                 <input ref={fileRef} type="file" accept=".csv,.xlsx" onChange={handleFileSelect} className="hidden" />
                 {dragging ? <FileSpreadsheet size={48} className="mx-auto text-primary mb-4" /> : <Upload size={48} className="mx-auto text-secondary/50 mb-4" />}
                 <p className="text-textPrimary font-bold text-lg mb-2">{ar ? 'اضغط لاختيار ملف أو اسحبه وأفلته هنا' : 'Click to select or drag & drop file here'}</p>
-                <p className="text-secondary text-sm">{ar ? 'الملفات المدعومة: .xlsx, .csv (الهدف المختار: ' + (TARGETS.find(x => x.id === target)?.ar ?? '') + ')' : 'Supported: .xlsx, .csv'}</p>
+                <p className="text-secondary text-sm">{ar ? 'الملفات المدعومة: .xlsx, .csv (الهدف المختار: ' + (TARGETS.find(x => x.id === target)?.nameAr ?? '') + ')' : 'Supported: .xlsx, .csv (' + (TARGETS.find(x => x.id === target)?.nameEn ?? '') + ')'}</p>
             </div>
 
             {importing && (

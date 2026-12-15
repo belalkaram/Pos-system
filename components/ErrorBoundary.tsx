@@ -1,8 +1,24 @@
 import React from 'react';
 import { EmptyState } from './ui/Atoms';
+import { useLanguageCode } from '../context/LanguageContext';
 
 interface Props { children: React.ReactNode; resetKey?: string }
 interface State { error: Error | null }
+
+const ErrorFallback: React.FC<{ error: Error; onRetry: () => void }> = ({ error, onRetry }) => {
+  const language = useLanguageCode();
+  return (
+    <div className="bg-surface rounded-3xl border border-cardAccent m-4 font-cairo">
+      <EmptyState
+        variant="error"
+        title={language === 'ar' ? 'حدث خطأ في هذه الصفحة' : 'An error occurred on this page'}
+        description={error.message || (language === 'ar' ? 'حدث خطأ غير متوقع أثناء عرض البيانات' : 'An unexpected error occurred while displaying data')}
+        actionLabel={language === 'ar' ? 'إعادة المحاولة' : 'Retry'}
+        onAction={onRetry}
+      />
+    </div>
+  );
+};
 
 /** Keeps one broken page from blanking the whole app; resets when the route changes. */
 export class ErrorBoundary extends React.Component<Props, State> {
@@ -20,16 +36,6 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (!this.state.error) return this.props.children;
-    return (
-        <div className="bg-surface rounded-3xl border border-cardAccent m-4 font-cairo">
-          <EmptyState
-            variant="error"
-            title="حدث خطأ في هذه الصفحة"
-            description={this.state.error.message || 'حدث خطأ غير متوقع أثناء عرض البيانات'}
-            actionLabel="إعادة المحاولة"
-            onAction={() => this.setState({ error: null })}
-          />
-        </div>
-        );
+    return <ErrorFallback error={this.state.error} onRetry={() => this.setState({ error: null })} />;
   }
 }

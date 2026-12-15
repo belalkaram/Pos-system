@@ -1,4 +1,4 @@
-﻿
+
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
@@ -251,19 +251,19 @@ const Dashboard: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <StatCard title={t('totalSales')} value={`${totalSales.toLocaleString()} ${currency}`} icon={DollarSign} colorClass="text-accentGreen" subtitle="إجمالي الدخل" />
+        <StatCard title={t('totalSales')} value={`${totalSales.toLocaleString()} ${currency}`} icon={DollarSign} colorClass="text-accentGreen" subtitle={ar ? 'إجمالي الدخل' : 'Total revenue'} />
         <StatCard title={ar ? 'صافي الربح' : 'Net Profit'} value={`${netProfit.toLocaleString()} ${currency}`} icon={Wallet} colorClass={netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'} subtitle={ar ? 'من دفتر الأستاذ' : 'From the ledger'} />
-        <StatCard title={t('totalOrders')} value={ordersCount} icon={ShoppingBag} colorClass="text-primary" subtitle="عدد الفواتير" />
-        <StatCard title={t('lowStock')} value={lowStockItems} icon={AlertTriangle} colorClass="text-red-500" subtitle="أصناف النواقص" />
-        <StatCard title="متوسط الفاتورة" value={`${ordersCount > 0 ? (totalSales / ordersCount).toFixed(1) : '0'} ${currency}`} icon={TrendingUp} colorClass="text-accentBlue" subtitle="معدل صرف العميل" />
+        <StatCard title={t('totalOrders')} value={ordersCount} icon={ShoppingBag} colorClass="text-primary" subtitle={ar ? 'عدد الفواتير' : 'Invoices count'} />
+        <StatCard title={t('lowStock')} value={lowStockItems} icon={AlertTriangle} colorClass="text-red-500" subtitle={ar ? 'أصناف النواقص' : 'Low stock items'} />
+        <StatCard title={ar ? 'متوسط الفاتورة' : 'Avg. Invoice'} value={`${ordersCount > 0 ? (totalSales / ordersCount).toFixed(1) : '0'} ${currency}`} icon={TrendingUp} colorClass="text-accentBlue" subtitle={ar ? 'معدل صرف العميل' : 'Customer avg. spend'} />
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        {([['cash', 'نقدي', 'Cash', Banknote, paymentSplit.cash], ['card', 'بطاقة', 'Card', CreditCard, paymentSplit.card], ['credit', 'آجل', 'Credit', Wallet, paymentSplit.credit]] as const).map(([k, a, e, Ico, v]) => (
+        {([['cash', ar ? 'نقدي' : 'Cash', Banknote, paymentSplit.cash], ['card', ar ? 'بطاقة' : 'Card', CreditCard, paymentSplit.card], ['credit', ar ? 'آجل' : 'Credit', Wallet, paymentSplit.credit]] as const).map(([k, label, Ico, v]) => (
           <div key={k} className="bg-surface p-3 rounded-2xl border border-cardAccent flex items-center gap-3">
             <Ico size={18} className="text-primary shrink-0" />
             <div className="min-w-0">
-              <p className="text-xs text-secondary font-black">{ar ? a : e}</p>
+              <p className="text-xs text-secondary font-black">{label}</p>
               <p className="text-sm font-black text-textPrimary truncate">{v.toLocaleString()} {currency}</p>
             </div>
           </div>
@@ -274,7 +274,7 @@ const Dashboard: React.FC = () => {
         {/* شارت المبيعات الرئيسي */}
         <div className="lg:col-span-8 bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><TrendingUp className="text-primary" /> مبيعات آخر ٧ أيام</h3>
+            <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><TrendingUp className="text-primary" /> {ar ? 'مبيعات آخر ٧ أيام' : 'Last 7 Days Sales'}</h3>
           </div>
           <div className="h-[320px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -297,9 +297,9 @@ const Dashboard: React.FC = () => {
 
         {/* توزيع الأقسام مبيعاً */}
         <div className="lg:col-span-4 bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
-          <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><PieIcon className="text-primary" /> توزيع الأقسام</h3>
+          <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><PieIcon className="text-primary" /> {ar ? 'توزيع الأقسام' : 'Category Distribution'}</h3>
           {categoryDistribution.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-secondary/30 text-xs font-black py-10">لا توجد بيانات</div>
+            <div className="h-full flex items-center justify-center text-secondary/30 text-xs font-black py-10">{ar ? 'لا توجد بيانات' : 'No data available'}</div>
           ) : (
             <div className="flex flex-col items-center">
                 <div className="relative w-40 h-40 mb-4 flex items-center justify-center shrink-0">
@@ -338,13 +338,13 @@ const Dashboard: React.FC = () => {
         {/* الأصناف الأكثر مبيعاً - تصميم جديد بالكامل */}
         <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><Trophy className="text-yellow-500" /> الأصناف الأكثر طلباً</h3>
+              <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><Trophy className="text-yellow-500" /> {ar ? 'الأصناف الأكثر طلباً' : 'Top Selling Items'}</h3>
               <BarChart3 size={18} className="text-secondary opacity-30" />
            </div>
            
            <div className="space-y-4">
               {topProducts.length === 0 ? (
-                  <p className="text-center py-10 text-secondary text-xs italic font-bold">لا توجد عمليات بيع مسجلة</p>
+                  <p className="text-center py-10 text-secondary text-xs italic font-bold">{ar ? 'لا توجد عمليات بيع مسجلة' : 'No recorded sales yet'}</p>
               ) : topProducts.map((prod, idx) => (
                   <div key={idx} className="space-y-2">
                       <div className="flex justify-between items-end">
@@ -353,7 +353,7 @@ const Dashboard: React.FC = () => {
                               <span className="text-sm font-black text-textPrimary">{prod.name}</span>
                           </div>
                           <div className="text-right">
-                              <span className="text-xs font-black text-textPrimary">{prod.qty} <span className="text-xs text-secondary font-bold">طلب</span></span>
+                              <span className="text-xs font-black text-textPrimary">{prod.qty} <span className="text-xs text-secondary font-bold">{ar ? 'طلب' : 'orders'}</span></span>
                           </div>
                       </div>
                       <div className="h-2 w-full bg-background rounded-full overflow-hidden border border-cardAccent">
@@ -369,7 +369,7 @@ const Dashboard: React.FC = () => {
 
         {/* تنبيهات النواقص السريعة */}
         <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
-           <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><Package className="text-red-500" /> حالة المخزون (تحذيرات)</h3>
+           <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><Package className="text-red-500" /> {ar ? 'حالة المخزون (تحذيرات)' : 'Inventory Status (Alerts)'}</h3>
            <div className="space-y-3">
               {inventory.filter(i => Object.values(i.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0) <= i.minLevel).slice(0, 4).map(item => (
                 <div key={item.id} className="flex justify-between items-center p-4 bg-background/50 rounded-2xl border border-red-500/10 hover:border-red-500/30 transition-all">
@@ -378,8 +378,8 @@ const Dashboard: React.FC = () => {
                       <span className="text-sm font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</span>
                    </div>
                    <div className="text-left">
-                       <p className="text-xs font-black text-red-500">المتبقي: {Object.values(item.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0)} {item.unit}</p>
-                       <p className="text-xs text-secondary font-bold">حد الأمان: {item.minLevel}</p>
+                       <p className="text-xs font-black text-red-500">{ar ? 'المتبقي:' : 'Remaining:'} {Object.values(item.warehouseQuantities || {}).reduce((a: number, b: number) => a + b, 0)} {item.unit}</p>
+                       <p className="text-xs text-secondary font-bold">{ar ? 'حد الأمان:' : 'Min Level:'} {item.minLevel}</p>
                    </div>
                 </div>
               ))}
@@ -391,7 +391,7 @@ const Dashboard: React.FC = () => {
               ) : lowStockItems === 0 && (
                 <div className="flex flex-col items-center justify-center py-10 opacity-60">
                     <CheckCircle2 size={40} className="text-accentGreen mb-2" />
-                    <p className="text-xs font-black text-textPrimary">المخزون في حالة ممتازة</p>
+                    <p className="text-xs font-black text-textPrimary">{ar ? 'المخزون في حالة ممتازة' : 'Inventory is in great shape'}</p>
                 </div>
               )}
            </div>
@@ -400,7 +400,7 @@ const Dashboard: React.FC = () => {
 
       {/* آخر العمليات المالية */}
       <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
-           <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><CheckCircle2 className="text-accentGreen" /> سجل العمليات الأخيرة</h3>
+           <h3 className="text-lg font-black text-textPrimary mb-4 flex items-center gap-3"><CheckCircle2 className="text-accentGreen" /> {ar ? 'سجل العمليات الأخيرة' : 'Recent Operations'}</h3>
            {activeOrders.length === 0 && (
              <p className="text-center py-8 text-secondary text-xs font-bold">{ar ? 'لا توجد عمليات حديثة' : 'No recent operations'}</p>
            )}
@@ -412,7 +412,7 @@ const Dashboard: React.FC = () => {
                          <ShoppingBag size={18} />
                       </div>
                       <div>
-                         <p className="text-xs font-black text-secondary">فاتورة #{order.id.slice(-4)}</p>
+                         <p className="text-xs font-black text-secondary">{ar ? 'فاتورة' : 'Invoice'} #{order.id.slice(-4)}</p>
                          <p className="text-xs font-black text-textPrimary">{new Date(order.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p>
                       </div>
                    </div>

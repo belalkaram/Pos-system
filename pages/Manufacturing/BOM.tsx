@@ -18,7 +18,7 @@ import { round2 } from '../../services/money';
 interface BOMItem {
     id: string;
     name: string;
-    outputItemId: string; // المنتج النهائي
+    outputItemId: string; // Final output item
     outputQuantity: number;
     ingredients: {
         itemId: string;

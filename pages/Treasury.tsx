@@ -124,8 +124,8 @@ const Treasury: React.FC = () => {
         return (
             <div className="max-w-2xl mx-auto space-y-4 font-cairo animate-in fade-in duration-500 pb-20">
                 <div className="text-center">
-                    <h2 className="text-xl sm:text-xl font-black text-textPrimary mb-2">محاسبة الوردية اليومية</h2>
-                    <p className="text-secondary text-sm">مراجعة النقدية وإغلاق الصندوق للمستخدم: {user}</p>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary mb-2">{language === 'ar' ? 'محاسبة الوردية اليومية' : 'Daily Shift Accounting'}</h2>
+                    <p className="text-secondary text-sm">{language === 'ar' ? `مراجعة النقدية وإغلاق الصندوق للمستخدم: ${user}` : `Cash review and drawer closing for user: ${user}`}</p>
                 </div>
 
                 {!activeShift ? (
@@ -133,14 +133,14 @@ const Treasury: React.FC = () => {
                         <div className="w-14 h-14 bg-accentGreen/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-accentGreen border border-accentGreen/20">
                             <CheckCircle2 size={40} />
                         </div>
-                        <h3 className="text-xl font-black text-textPrimary mb-2">الوردية مغلقة حالياً</h3>
-                        <p className="text-secondary font-bold text-sm">يمكنك فتح وردية جديدة من شاشة نقطة البيع (POS)</p>
+                        <h3 className="text-xl font-black text-textPrimary mb-2">{language === 'ar' ? 'الوردية مغلقة حالياً' : 'Shift is Currently Closed'}</h3>
+                        <p className="text-secondary font-bold text-sm">{language === 'ar' ? 'يمكنك فتح وردية جديدة من شاشة نقطة البيع (POS)' : 'You can open a new shift from the POS screen'}</p>
                     </div>
                 ) : (
                     <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent space-y-4 shadow-2xl relative overflow-hidden">
                         <div className="flex justify-between items-center relative z-10">
                             <div className="space-y-1">
-                                <p className="text-xs font-black text-secondary uppercase tracking-[0.2em]">إجمالي مبيعاتك في هذه الوردية</p>
+                                <p className="text-xs font-black text-secondary uppercase tracking-[0.2em]">{language === 'ar' ? 'إجمالي مبيعاتك في هذه الوردية' : 'Your Total Sales in This Shift'}</p>
                                 <h3 className="text-2xl font-black text-primary">{activeShift.totalSales.toLocaleString()} <span className="text-sm font-bold opacity-50">{currency}</span></h3>
                             </div>
                             <Calculator size={48} className="text-primary opacity-20" />
@@ -148,11 +148,11 @@ const Treasury: React.FC = () => {
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="bg-background/40 p-4 rounded-3xl border border-cardAccent">
-                                <p className="text-xs font-black text-secondary mb-1">رصيد البداية</p>
+                                <p className="text-xs font-black text-secondary mb-1">{language === 'ar' ? 'رصيد البداية' : 'Opening Balance'}</p>
                                 <p className="text-lg font-black text-textPrimary">{activeShift.startBalance.toLocaleString()}</p>
                             </div>
                             <div className="bg-background/40 p-4 rounded-3xl border border-cardAccent">
-                                <p className="text-xs font-black text-secondary mb-1">المتوقع في الصندوق</p>
+                                <p className="text-xs font-black text-secondary mb-1">{language === 'ar' ? 'المتوقع في الصندوق' : 'Expected in Drawer'}</p>
                                 <p className="text-lg font-black text-accentGreen">{expectedDrawerBalance.toLocaleString()}</p>
                             </div>
                         </div>
@@ -162,9 +162,9 @@ const Treasury: React.FC = () => {
                                 onClick={() => setShowCloseModal(true)}
                                 className="w-full flex items-center justify-center gap-3 py-3 bg-red-500 text-white rounded-2xl font-black text-xl hover:bg-red-600 transition-all shadow-xl active:scale-95"
                             >
-                                <Lock size={20} /> إغلاق الوردية (التقفيل)
+                                <Lock size={20} /> {language === 'ar' ? 'إغلاق الوردية (التقفيل)' : 'Close Shift'}
                             </button>
-                            <p className="text-center text-xs text-secondary mt-4 italic">بمجرد التأكيد، سيتم تصفير درج النقدية وترحيل المبلغ للخزينة الرئيسية</p>
+                            <p className="text-center text-xs text-secondary mt-4 italic">{language === 'ar' ? 'بمجرد التأكيد، سيتم تصفير درج النقدية وترحيل المبلغ للخزينة الرئيسية' : 'Once confirmed, the cash drawer will be zeroed and transferred to the main treasury'}</p>
                         </div>
                     </div>
                 )}
@@ -172,14 +172,14 @@ const Treasury: React.FC = () => {
                 {/* Close Shift Modal */}
                 {showCloseModal && activeShift && (
                     <Modal isOpen={showCloseModal} onClose={() => setShowCloseModal(false)}>
-                        <Modal.Header title="تأكيد إغلاق الوردية" subtitle="أدخل المبلغ الفعلي الموجود في الدرج" />
+                        <Modal.Header title={language === 'ar' ? 'تأكيد إغلاق الوردية' : 'Confirm Shift Closure'} subtitle={language === 'ar' ? 'أدخل المبلغ الفعلي الموجود في الدرج' : 'Enter the actual amount in the drawer'} />
                         <Modal.Body>
                             <div className="space-y-4">
                                 <div className="p-4 bg-yellow-500/10 rounded-2xl border border-yellow-500/20 text-xs text-yellow-600 font-bold leading-relaxed">
-                                    تنبيه: سيتم تسجيل الفرق (عجز أو زيادة) بشكل آلي بناءً على المبلغ الذي ستدخله الآن.
+                                    {language === 'ar' ? 'تنبيه: سيتم تسجيل الفرق (عجز أو زيادة) بشكل آلي بناءً على المبلغ الذي ستدخله الآن.' : 'Notice: Any difference (shortage or surplus) will be recorded automatically based on the amount you enter now.'}
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">إجمالي النقدية الفعلية (الدرج)</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'إجمالي النقدية الفعلية (الدرج)' : 'Actual Cash in Drawer'}</label>
                                     <div className="relative">
                                         <Banknote className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={24} />
                                         <input
@@ -194,7 +194,7 @@ const Treasury: React.FC = () => {
                             </div>
                         </Modal.Body>
                         <Modal.Footer>
-                            <Button fullWidth size="lg" variant="danger" onClick={handleCloseShiftAction}>تأكيد الإغلاق النهائي</Button>
+                            <Button fullWidth size="lg" variant="danger" onClick={handleCloseShiftAction}>{language === 'ar' ? 'تأكيد الإغلاق النهائي' : 'Confirm Final Closure'}</Button>
                         </Modal.Footer>
                     </Modal>
                 )}
@@ -308,7 +308,7 @@ const Treasury: React.FC = () => {
 
             {showModal && (
                 <Modal isOpen={showModal} onClose={() => setShowModal(false)}>
-                    <Modal.Header title={transactionType === 'income' ? t('receiptVoucher') : t('paymentVoucher')} subtitle="تسجيل حركة مالية جديدة في الخزينة" />
+                    <Modal.Header title={transactionType === 'income' ? t('receiptVoucher') : t('paymentVoucher')} subtitle={language === 'ar' ? 'تسجيل حركة مالية جديدة في الخزينة' : 'Record a new treasury transaction'} />
                     <Modal.Body>
                         <div className="space-y-4">
                             <div className="space-y-2">
@@ -320,7 +320,7 @@ const Treasury: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'التصنيف' : 'Category'}</label>
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
-                                    value={category} placeholder="اختر التصنيف..."
+                                    value={category} placeholder={language === 'ar' ? 'اختر التصنيف...' : 'Select category...'}
                                     onChange={e => setCategory(e.target.value)}
                                 >
                                     {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -329,12 +329,12 @@ const Treasury: React.FC = () => {
 
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('description')}</label>
-                                <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="مثلاً: دفعة إيجار، توريد نقدي..." />
+                                <Input value={description} onChange={e => setDescription(e.target.value)} placeholder={language === 'ar' ? 'مثلاً: دفعة إيجار، توريد نقدي...' : 'e.g. Rent payment, cash deposit...'} />
                             </div>
                         </div>
                     </Modal.Body>
                     <Modal.Footer>
-                        <Button fullWidth size="lg" variant={transactionType === 'income' ? 'success' : 'danger'} onClick={handleSaveTransaction}>حفظ العملية</Button>
+                        <Button fullWidth size="lg" variant={transactionType === 'income' ? 'success' : 'danger'} onClick={handleSaveTransaction}>{language === 'ar' ? 'حفظ العملية' : 'Save Transaction'}</Button>
                     </Modal.Footer>
                 </Modal>
             )}

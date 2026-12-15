@@ -3,10 +3,19 @@ import React, { useState } from 'react';
 import { DataTable, type Column } from '../../components/dynamic/DataTable';
 import { useAsync } from '../../components/dynamic/useAsync';
 import { adminApi, type AuditEntry } from '../../services/web/adminApi';
+import { useLanguage } from '../../context/LanguageContext';
 
-const ACTIONS: Record<string, string> = {
-  create: 'إضافة', update: 'تعديل', delete: 'حذف', login: 'تسجيل دخول', login_failed: 'دخول فاشل', logout: 'خروج',
-  reset_password: 'إعادة تعيين كلمة مرور', change_password: 'تغيير كلمة المرور', sync: 'مزامنة', bridge_sync: 'مزامنة بيانات',
+const ACTIONS: Record<string, { labelAr: string; labelEn: string }> = {
+  create: { labelAr: 'إضافة', labelEn: 'Create' },
+  update: { labelAr: 'تعديل', labelEn: 'Update' },
+  delete: { labelAr: 'حذف', labelEn: 'Delete' },
+  login: { labelAr: 'تسجيل دخول', labelEn: 'Login' },
+  login_failed: { labelAr: 'دخول فاشل', labelEn: 'Failed Login' },
+  logout: { labelAr: 'خروج', labelEn: 'Logout' },
+  reset_password: { labelAr: 'إعادة تعيين كلمة مرور', labelEn: 'Reset Password' },
+  change_password: { labelAr: 'تغيير كلمة المرور', labelEn: 'Change Password' },
+  sync: { labelAr: 'مزامنة', labelEn: 'Sync' },
+  bridge_sync: { labelAr: 'مزامنة بيانات', labelEn: 'Bridge Sync' },
 };
 
 const summary = (c: unknown) => {
@@ -16,6 +25,8 @@ const summary = (c: unknown) => {
 };
 
 const WebAuditLog: React.FC = () => {
+  const { language, dir } = useLanguage();
+  const ar = language === 'ar';
   const first = useAsync(() => adminApi.audit(), []);
   const [more, setMore] = useState<AuditEntry[]>([]);
   const [busy, setBusy] = useState(false);
@@ -30,27 +41,27 @@ const WebAuditLog: React.FC = () => {
       const next = await adminApi.audit(rows[rows.length - 1].id);
       setMore((m) => [...m, ...next]);
       if (next.length < 50) setEnd(true);
-    } catch (e: any) { setMoreErr(e?.message ?? 'تعذر التحميل'); } finally { setBusy(false); }
+    } catch (e: any) { setMoreErr(e?.message ?? (ar ? 'تعذر التحميل' : 'Failed to load')); } finally { setBusy(false); }
   };
 
   const columns: Column<AuditEntry>[] = [
-    { key: 'at', label: 'الوقت', render: (r) => new Date(r.at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'medium' }) },
-    { key: 'user', label: 'المستخدم', render: (r) => r.display_name ?? '—' },
-    { key: 'action', label: 'العملية', render: (r) => <span className="font-black">{ACTIONS[r.action] ?? r.action}</span> },
-    { key: 'resource', label: 'المورد', render: (r) => r.resource ?? '—' },
-    { key: 'changes', label: 'التفاصيل', render: (r) => <span dir="ltr" className="text-xs text-secondary font-mono break-all">{summary(r.changes)}</span> },
+    { key: 'at', label: ar ? 'الوقت' : 'Time', render: (r) => new Date(r.at).toLocaleString(ar ? 'ar-SA' : 'en-US', { dateStyle: 'short', timeStyle: 'medium' }) },
+    { key: 'user', label: ar ? 'المستخدم' : 'User', render: (r) => r.display_name ?? '—' },
+    { key: 'action', label: ar ? 'العملية' : 'Action', render: (r) => <span className="font-black">{ACTIONS[r.action] ? (ar ? ACTIONS[r.action].labelAr : ACTIONS[r.action].labelEn) : r.action}</span> },
+    { key: 'resource', label: ar ? 'المورد' : 'Resource', render: (r) => r.resource ?? '—' },
+    { key: 'changes', label: ar ? 'التفاصيل' : 'Details', render: (r) => <span dir="ltr" className="text-xs text-secondary font-mono break-all">{summary(r.changes)}</span> },
     { key: 'ip', label: 'IP', render: (r) => <span dir="ltr" className="text-xs">{r.ip ?? '—'}</span> },
   ];
   return (
-    <div className="p-4 md:p-6 space-y-4" dir="rtl">
+    <div className="p-4 md:p-6 space-y-4" dir={dir}>
       <div>
-        <h1 className="text-2xl font-black text-textPrimary">سجل المراقبة</h1>
-        <p className="text-sm text-secondary font-bold">كل عملية حساسة (دخول، صلاحيات، حذف، إعدادات) تُسجَّل هنا ولا يمكن تعديلها.</p>
+        <h1 className="text-2xl font-black text-textPrimary">{ar ? 'سجل المراقبة' : 'Audit Log'}</h1>
+        <p className="text-sm text-secondary font-bold">{ar ? 'كل عملية حساسة (دخول، صلاحيات، حذف، إعدادات) تُسجَّل هنا ولا يمكن تعديلها.' : 'Every sensitive action (login, permissions, deletion, settings) is recorded here and cannot be modified.'}</p>
       </div>
-      <DataTable columns={columns} rows={rows} rowKey={(r) => String(r.id)} loading={first.loading} error={first.error} onRetry={first.reload} emptyTitle="لا توجد عمليات مسجلة بعد" />
+      <DataTable columns={columns} rows={rows} rowKey={(r) => String(r.id)} loading={first.loading} error={first.error} onRetry={first.reload} emptyTitle={ar ? 'لا توجد عمليات مسجلة بعد' : 'No audit entries yet'} />
       {rows && rows.length >= 50 && !end && (
         <div className="text-center">
-          <button onClick={loadMore} disabled={busy} className="px-5 py-2 rounded-2xl border border-cardAccent font-black text-secondary disabled:opacity-50">{busy ? '...' : 'تحميل المزيد'}</button>
+          <button onClick={loadMore} disabled={busy} className="px-5 py-2 rounded-2xl border border-cardAccent font-black text-secondary disabled:opacity-50">{busy ? '...' : (ar ? 'تحميل المزيد' : 'Load More')}</button>
           {moreErr && <p className="text-xs text-red-400 font-bold mt-1">{moreErr}</p>}
         </div>
       )}

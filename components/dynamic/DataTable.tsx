@@ -1,6 +1,7 @@
 // Generic table with the three states every screen needs: loading, error (with retry) and empty.
 import React from 'react';
 import { EmptyState } from '../ui/Atoms';
+import { useLanguageCode } from '../../context/LanguageContext';
 
 export interface Column<T> {
   key: string;
@@ -21,7 +22,9 @@ interface Props<T> {
   actions?: (row: T) => React.ReactNode;
 }
 
-export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, emptyTitle = 'لا توجد بيانات بعد', emptyHint, actions }: Props<T>) {
+export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, emptyTitle, emptyHint, actions }: Props<T>) {
+  const language = useLanguageCode();
+  const resolvedEmptyTitle = emptyTitle ?? (language === 'ar' ? 'لا توجد بيانات بعد' : 'No data yet');
   const colSpan = columns.length + (actions ? 1 : 0);
   let body: React.ReactNode;
   if (error) {
@@ -31,7 +34,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
             variant="error"
             compact
             title={error}
-            actionLabel={onRetry ? 'إعادة المحاولة' : undefined}
+            actionLabel={onRetry ? (language === 'ar' ? 'إعادة المحاولة' : 'Retry') : undefined}
             onAction={onRetry}
           />
         </td></tr>
@@ -45,7 +48,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
   } else if (!rows?.length) {
           body = (
               <tr><td colSpan={colSpan} className="p-2">
-                <EmptyState compact title={emptyTitle} description={emptyHint} />
+                <EmptyState compact title={resolvedEmptyTitle} description={emptyHint} />
               </td></tr>
               );
   } else {
@@ -66,7 +69,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
                   <thead>
                     <tr className="border-b border-cardAccent bg-background/50">
                       {columns.map((c) => <th key={c.key} scope="col" className="text-right p-3 text-xs font-black text-secondary">{c.label}</th>)}
-                      {actions && <th scope="col" className="p-3"><span className="sr-only">إجراءات</span></th>}
+                      {actions && <th scope="col" className="p-3"><span className="sr-only">{language === 'ar' ? 'إجراءات' : 'Actions'}</span></th>}
                     </tr>
                   </thead>
                   <tbody>{body}</tbody>

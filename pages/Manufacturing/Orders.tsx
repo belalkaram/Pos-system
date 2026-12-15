@@ -287,7 +287,7 @@ const ManufacturingOrders: React.FC = () => {
                                             {getStatusName(order.status)}
                                         </span>
                                     </td>
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(order.createdAt).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(order.createdAt).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')}</span></td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             {order.status === 'pending' && (

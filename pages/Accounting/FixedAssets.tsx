@@ -29,13 +29,19 @@ interface FixedAsset {
     depreciatedPeriods?: string[];
 }
 
-const CATEGORIES = ['مباني', 'سيارات', 'أثاث', 'أجهزة كمبيوتر', 'معدات', 'أخرى'];
-const CATEGORIES_EN = ['Buildings', 'Vehicles', 'Furniture', 'Computers', 'Equipment', 'Other'];
-
+const DEFAULT_CATEGORY = 'buildings';
 const FixedAssets: React.FC = () => {
     const { language } = useLanguage();
     const { settings, postAssetPurchase, revertAssetPurchase, postDepreciation } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const categoryOptions = useMemo(() => [
+        { value: 'مباني', label: language === 'ar' ? 'مباني' : 'Buildings' },
+        { value: 'سيارات', label: language === 'ar' ? 'سيارات' : 'Vehicles' },
+        { value: 'أثاث', label: language === 'ar' ? 'أثاث' : 'Furniture' },
+        { value: 'أجهزة كمبيوتر', label: language === 'ar' ? 'أجهزة كمبيوتر' : 'Computers' },
+        { value: 'معدات', label: language === 'ar' ? 'معدات' : 'Equipment' },
+        { value: 'أخرى', label: language === 'ar' ? 'أخرى' : 'Other' },
+    ], [language]);
 
     const [assets, setAssets] = useState<FixedAsset[]>(() => {
         const saved = localStorage.getItem('fixed_assets');
@@ -50,7 +56,7 @@ const FixedAssets: React.FC = () => {
     const [formData, setFormData] = useState({
         code: '',
         name: '',
-        category: CATEGORIES[0],
+        category: categoryOptions[0].value,
         purchaseDate: new Date().toISOString().split('T')[0],
         purchaseValue: 0,
         depreciationRate: 10,
@@ -89,7 +95,7 @@ const FixedAssets: React.FC = () => {
         };
 
         const posted = postAssetPurchase({ id: newAsset.id, name: newAsset.name, value: newAsset.purchaseValue, date: newAsset.purchaseDate });
-        if (!posted.ok) { showAlert(posted.message || 'تعذر تسجيل شراء الأصل'); return; }
+        if (!posted.ok) { showAlert(posted.message || (language === 'ar' ? 'تعذر تسجيل شراء الأصل' : 'Failed to record asset purchase')); return; }
         saveAssets([...assets, newAsset]);
         closeModal();
     };
@@ -126,7 +132,7 @@ const FixedAssets: React.FC = () => {
     const closeModal = () => {
         setShowModal(false);
         setEditingAsset(null);
-        setFormData({ code: '', name: '', category: CATEGORIES[0], purchaseDate: new Date().toISOString().split('T')[0], purchaseValue: 0, depreciationRate: 10, location: '' });
+        setFormData({ code: '', name: '', category: categoryOptions[0].value, purchaseDate: new Date().toISOString().split('T')[0], purchaseValue: 0, depreciationRate: 10, location: '' });
     };
 
     const handleDelete = async (id: string) => {
@@ -184,7 +190,7 @@ const FixedAssets: React.FC = () => {
         };
     }, [assets]);
 
-    const categories = language === 'ar' ? CATEGORIES : CATEGORIES_EN;
+    const categoryLabel = (val: string) => categoryOptions.find(c => c.value === val)?.label || val;
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
@@ -217,8 +223,8 @@ const FixedAssets: React.FC = () => {
                         onChange={(e) => setFilterCategory(e.target.value)}
                     >
                         <option value="all">{language === 'ar' ? 'جميع الفئات' : 'All Categories'}</option>
-                        {categories.map((cat, i) => (
-                            <option key={i} value={CATEGORIES[i]}>{cat}</option>
+                        {categoryOptions.map((cat) => (
+                            <option key={cat.value} value={cat.value}>{cat.label}</option>
                         ))}
                     </Select>
 
@@ -374,7 +380,7 @@ const FixedAssets: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.code}
                                         onChange={e => setFormData({ ...formData, code: e.target.value })}
-                                        placeholder="FA001"
+                                        placeholder={language === 'ar' ? 'مثال: FA001' : 'e.g. FA001'}
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -387,8 +393,8 @@ const FixedAssets: React.FC = () => {
                                         placeholder={language === 'ar' ? 'اختر الفئة...' : 'Select category...'}
                                         onChange={e => setFormData({ ...formData, category: e.target.value })}
                                     >
-                                        {CATEGORIES.map((cat, i) => (
-                                            <option key={i} value={cat}>{language === 'ar' ? cat : CATEGORIES_EN[i]}</option>
+                                        {categoryOptions.map((cat) => (
+                                            <option key={cat.value} value={cat.value}>{cat.label}</option>
                                         ))}
                                     </Select>
                                 </div>

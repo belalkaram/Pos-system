@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { validateRecord, type EntityDef, type FieldDef } from '../../core/forms/schema';
 import type { FieldAccess } from '../../core/permissions/engine';
 import { DateInput, Select } from '../ui/fields';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface Props {
   entity: EntityDef;
@@ -29,6 +30,7 @@ function toInput(f: FieldDef, v: unknown): string | boolean {
 }
 
 export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access, serverErrors, submitLabel, busy, onSubmit, onCancel, relationOptions }) => {
+  const { language } = useLanguage();
   const fields = useMemo(() => entity.fields.filter((f) => !f.readOnly && (access ? access(f.name) !== 'hidden' : true)), [entity, access]);
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(fields.map((f) => [f.name, toInput(f, initial[f.name] ?? f.defaultValue)])));
@@ -58,30 +60,31 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
         const ro = !!access && access(f.name) !== 'write';
         const err = shown[f.name];
         const common = { id, disabled: ro || busy, 'aria-invalid': err ? true : undefined, 'aria-describedby': err ? `${id}-err` : undefined };
+        const fieldLabel = language === 'ar' ? f.labelAr : f.labelEn;
         let control: React.ReactNode;
         if (f.type === 'boolean') {
           control = <input type="checkbox" {...common} checked={!!values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.checked })} className="w-5 h-5 accent-primary" />;
         } else if (f.type === 'relation' && relationOptions?.[f.name]) {
           control = (
-            <Select {...common} placeholder={`اختر ${f.labelAr}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
+            <Select {...common} placeholder={language === 'ar' ? `اختر ${fieldLabel}...` : `Select ${fieldLabel}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
               <option value="">—</option>
               {relationOptions[f.name].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </Select>
           );
         } else if (f.type === 'select' && f.options) {
           control = (
-            <Select {...common} placeholder={`اختر ${f.labelAr}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
+            <Select {...common} placeholder={language === 'ar' ? `اختر ${fieldLabel}...` : `Select ${fieldLabel}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls}>
               <option value="">—</option>
-              {f.options.map((o) => <option key={o.value} value={o.value}>{o.labelAr}</option>)}
+              {f.options.map((o) => <option key={o.value} value={o.value}>{language === 'ar' ? o.labelAr : o.labelEn}</option>)}
             </Select>
           );
         } else if (f.type === 'textarea') {
-          control = <textarea {...common} rows={3} maxLength={f.maxLength} placeholder={`أدخل ${f.labelAr}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls} />;
+          control = <textarea {...common} rows={3} maxLength={f.maxLength} placeholder={language === 'ar' ? `أدخل ${fieldLabel}...` : `Enter ${fieldLabel}...`} value={String(values[f.name] ?? '')} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={inputCls} />;
         } else if (f.type === 'date') {
           control = (
             <DateInput
               {...common}
-              placeholder={`اختر ${f.labelAr}`}
+              placeholder={language === 'ar' ? `اختر ${fieldLabel}` : `Select ${fieldLabel}`}
               value={String(values[f.name] ?? '')}
               onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
               className={inputCls}
@@ -95,7 +98,7 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
               ? '05xxxxxxxx'
               : numeric
                 ? '0.00'
-                : `أدخل ${f.labelAr}...`;
+                : (language === 'ar' ? `أدخل ${fieldLabel}...` : `Enter ${fieldLabel}...`);
           control = (
             <input
               {...common}
@@ -113,7 +116,7 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
         return (
           <div key={f.name} className={f.type === 'boolean' ? 'flex items-center gap-3' : 'space-y-1'}>
             <label htmlFor={id} className="text-xs font-black text-secondary block">
-              {f.labelAr}{f.required && mode === 'create' ? <span className="text-red-400"> *</span> : null}
+              {fieldLabel}{f.required && mode === 'create' ? <span className="text-red-400"> *</span> : null}
             </label>
             {control}
             {err && <p id={`${id}-err`} className="text-xs font-bold text-red-400">{err}</p>}
@@ -122,9 +125,9 @@ export const EntityForm: React.FC<Props> = ({ entity, initial = {}, mode, access
       })}
       <div className="flex gap-2 pt-2">
         <button type="submit" disabled={busy} className="flex-1 bg-primary text-background py-2.5 rounded-2xl font-black disabled:opacity-60">
-          {busy ? '...' : submitLabel ?? (mode === 'create' ? 'إضافة' : 'حفظ التغييرات')}
+          {busy ? '...' : submitLabel ?? (mode === 'create' ? (language === 'ar' ? 'إضافة' : 'Add') : (language === 'ar' ? 'حفظ التغييرات' : 'Save Changes'))}
         </button>
-        {onCancel && <button type="button" onClick={onCancel} className="px-5 py-2.5 rounded-2xl border border-cardAccent font-black text-secondary">إلغاء</button>}
+        {onCancel && <button type="button" onClick={onCancel} className="px-5 py-2.5 rounded-2xl border border-cardAccent font-black text-secondary">{language === 'ar' ? 'إلغاء' : 'Cancel'}</button>}
       </div>
     </form>
   );

@@ -30,8 +30,9 @@ const Sales: React.FC = () => {
     const canVoid = perms.can('sales_invoices', 'void');
     const [page, setPage] = useState(1);
     const { t, language } = useLanguage();
+    const ar = language === 'ar';
     const { userRole } = useAuth();
-    const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const currency = ar ? settings.currencyAr : settings.currencyEn;
 
     // Filter States
     const [showFilters, setShowFilters] = useState(true);
@@ -99,11 +100,11 @@ const Sales: React.FC = () => {
 
     // إلغاء فاتورة = حالة ملغاة بسبب + عكس المخزون والخزينة والقيد (لا حذف فعلي)
     const handleCancelOrder = async (order: Order) => {
-        if (!canVoid) { showAlert('ليست لديك صلاحية إلغاء الفواتير'); return; }
-        const reason = await promptDialog('سبب إلغاء الفاتورة (مطلوب):');
+        if (!canVoid) { showAlert(ar ? 'ليست لديك صلاحية إلغاء الفواتير' : 'You do not have permission to void invoices'); return; }
+        const reason = await promptDialog(ar ? 'سبب إلغاء الفاتورة (مطلوب):' : 'Cancellation reason (required):');
         if (!reason || !reason.trim()) return;
         const res = updateOrderStatus(order.id, 'cancelled', reason.trim());
-        if (!res.ok) showAlert(res.message || 'تعذر إلغاء الفاتورة');
+        if (!res.ok) showAlert(res.message || (ar ? 'تعذر إلغاء الفاتورة' : 'Failed to cancel invoice'));
     };
 
     const resetFilters = () => {
@@ -117,34 +118,35 @@ const Sales: React.FC = () => {
 
     // Excel Export Function
     const handleExportExcel = () => {
+        const loc = language === 'ar' ? 'ar-SA' : 'en-US';
         const exportData = filteredOrders.map(order => ({
-            'رقم الطلب': order.id,
-            'التاريخ': new Date(order.createdAt).toLocaleDateString('ar-EG'),
-            'الوقت': new Date(order.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
-            'نوع الخدمة': order.type === 'dine-in' ? 'داخل المطعم' : order.type === 'takeaway' ? 'تيك أواي' : 'توصيل',
-            'طريقة الدفع': order.paymentMethod === 'cash' ? 'نقدي' : order.paymentMethod === 'card' ? 'بطاقة' : 'آجل',
-            'الحالة': order.status === 'completed' ? 'مكتمل' : order.status === 'cancelled' ? 'ملغي' : 'معلق',
-            'المجموع الفرعي': order.subtotal,
-            'الضريبة': order.tax,
-            'رسوم الخدمة': order.serviceCharge || 0,
-            'الإجمالي': order.total,
-            'المسؤول': order.performedBy?.name || 'غير محدد',
-            'عدد الأصناف': order.items.length,
-            'الأصناف': order.items.map(i => `${i.nameAr || i.nameEn} x${i.quantity}`).join(' | ')
+            [ar ? 'رقم الطلب' : 'Order #']: order.id,
+            [ar ? 'التاريخ' : 'Date']: new Date(order.createdAt).toLocaleDateString(loc),
+            [ar ? 'الوقت' : 'Time']: new Date(order.createdAt).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }),
+            [ar ? 'نوع الخدمة' : 'Order Type']: order.type === 'dine-in' ? (ar ? 'داخل المطعم' : 'Dine-in') : order.type === 'takeaway' ? (ar ? 'تيك أواي' : 'Takeaway') : (ar ? 'توصيل' : 'Delivery'),
+            [ar ? 'طريقة الدفع' : 'Payment Method']: order.paymentMethod === 'cash' ? (ar ? 'نقدي' : 'Cash') : order.paymentMethod === 'card' ? (ar ? 'بطاقة' : 'Card') : (ar ? 'آجل' : 'Credit'),
+            [ar ? 'الحالة' : 'Status']: order.status === 'completed' ? (ar ? 'مكتمل' : 'Completed') : order.status === 'cancelled' ? (ar ? 'ملغي' : 'Cancelled') : (ar ? 'معلق' : 'Pending'),
+            [ar ? 'المجموع الفرعي' : 'Subtotal']: order.subtotal,
+            [ar ? 'الضريبة' : 'Tax']: order.tax,
+            [ar ? 'رسوم الخدمة' : 'Service Charge']: order.serviceCharge || 0,
+            [ar ? 'الإجمالي' : 'Total']: order.total,
+            [ar ? 'المسؤول' : 'Cashier']: order.performedBy?.name || (ar ? 'غير محدد' : 'Unspecified'),
+            [ar ? 'عدد الأصناف' : 'Items Count']: order.items.length,
+            [ar ? 'الأصناف' : 'Items']: order.items.map(i => `${ar ? (i.nameAr || i.nameEn) : (i.nameEn || i.nameAr)} x${i.quantity}`).join(' | ')
         }));
 
         const summaryData = [
-            { 'البيان': 'إجمالي المبيعات', 'القيمة': totalGross },
-            { 'البيان': 'إجمالي الضريبة', 'القيمة': totalTax },
-            { 'البيان': 'صافي المبيعات', 'القيمة': totalNet },
-            { 'البيان': 'عدد الطلبات', 'القيمة': filteredOrders.length },
-            { 'البيان': 'تاريخ التصدير', 'القيمة': new Date().toLocaleString('ar-EG') }
+            { [ar ? 'البيان' : 'Metric']: ar ? 'إجمالي المبيعات' : 'Total Sales', [ar ? 'القيمة' : 'Value']: totalGross },
+            { [ar ? 'البيان' : 'Metric']: ar ? 'إجمالي الضريبة' : 'Total Tax', [ar ? 'القيمة' : 'Value']: totalTax },
+            { [ar ? 'البيان' : 'Metric']: ar ? 'صافي المبيعات' : 'Net Sales', [ar ? 'القيمة' : 'Value']: totalNet },
+            { [ar ? 'البيان' : 'Metric']: ar ? 'عدد الطلبات' : 'Orders Count', [ar ? 'القيمة' : 'Value']: filteredOrders.length },
+            { [ar ? 'البيان' : 'Metric']: ar ? 'تاريخ التصدير' : 'Export Date', [ar ? 'القيمة' : 'Value']: new Date().toLocaleString(loc) }
         ];
 
         const timestamp = new Date().toISOString().slice(0, 10);
         void downloadXlsx(`sales_report_${timestamp}.xlsx`, [
-            { name: 'المبيعات', rows: recordsToRows(exportData), widths: [15, 12, 10, 15, 12, 10, 12, 10, 12, 12, 15, 12, 50] },
-            { name: 'ملخص', rows: recordsToRows(summaryData), widths: [20, 25] },
+            { name: ar ? 'المبيعات' : 'Sales', rows: recordsToRows(exportData), widths: [15, 12, 10, 15, 12, 10, 12, 10, 12, 12, 15, 12, 50] },
+            { name: ar ? 'ملخص' : 'Summary', rows: recordsToRows(summaryData), widths: [20, 25] },
         ]);
     };
 
@@ -154,14 +156,14 @@ const Sales: React.FC = () => {
             <div className="flex flex-wrap gap-3 justify-between items-center no-print">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('salesHistory')}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">تتبع وتحليل العمليات بدقة متناهية</p>
+                    <p className="text-secondary text-xs mt-1 font-bold">{ar ? 'تتبع وتحليل العمليات بدقة متناهية' : 'Track and analyze sales transactions'}</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                     <button
                         onClick={() => setShowFilters(!showFilters)}
                         className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl border transition-all font-black text-sm ${showFilters ? 'bg-primary/20 border-primary text-primary' : 'bg-surface border-cardAccent text-secondary hover:text-textPrimary'}`}
                     >
-                        <Filter size={18} /> {showFilters ? 'إخفاء الفلاتر' : 'تفعيل الفلترة'}
+                        <Filter size={18} /> {showFilters ? (ar ? 'إخفاء الفلاتر' : 'Hide Filters') : (ar ? 'تفعيل الفلترة' : 'Show Filters')}
                     </button>
                     {userRole !== 'cashier' && (
                         <button onClick={handleExportExcel} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-2.5 rounded-2xl hover:text-textPrimary hover:bg-accentGreen/10 hover:border-accentGreen/30 transition-all font-black text-sm">
@@ -177,12 +179,12 @@ const Sales: React.FC = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Search */}
                         <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">رقم الطلب / المرجع</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'رقم الطلب / المرجع' : 'Order # / Reference'}</label>
                             <div className="relative group">
                                 <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary group-focus-within:text-primary transition-colors" size={16} />
                                 <Input
                                     className="pr-12 h-12"
-                                    placeholder="بحث رقمي سريع..."
+                                    placeholder={ar ? 'بحث رقمي سريع...' : 'Quick search...'}
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                 />
@@ -191,7 +193,7 @@ const Sales: React.FC = () => {
 
                         {/* Dates */}
                         <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">من تاريخ</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'من تاريخ' : 'From Date'}</label>
                             <DateInput
                                 className="h-12"
                                 value={dateFrom}
@@ -199,7 +201,7 @@ const Sales: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">إلى تاريخ</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'إلى تاريخ' : 'To Date'}</label>
                             <DateInput
                                 className="h-12"
                                 value={dateTo}
@@ -215,7 +217,7 @@ const Sales: React.FC = () => {
                                 onClick={resetFilters}
                                 className="h-12 gap-2 border-dashed border-cardAccent hover:border-red-500/50 hover:text-red-500"
                             >
-                                <RotateCcw size={16} /> إعادة تعيين الفلترة
+                                <RotateCcw size={16} /> {ar ? 'إعادة تعيين الفلترة' : 'Reset Filters'}
                             </Button>
                         </div>
                     </div>
@@ -229,7 +231,7 @@ const Sales: React.FC = () => {
                                     onClick={() => setTypeFilter(type)}
                                     className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all ${typeFilter === type ? 'bg-primary text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
                                 >
-                                    {type === 'all' ? 'كل الأنواع' : t(type as any)}
+                                    {type === 'all' ? (ar ? 'كل الأنواع' : 'All Types') : t(type as any)}
                                 </button>
                             ))}
                         </div>
@@ -242,7 +244,7 @@ const Sales: React.FC = () => {
                                     onClick={() => setPaymentFilter(pm)}
                                     className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all ${paymentFilter === pm ? 'bg-accentBlue text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
                                 >
-                                    {pm === 'all' ? 'كل الدفع' : t(pm as any)}
+                                    {pm === 'all' ? (ar ? 'كل الدفع' : 'All Payments') : t(pm as any)}
                                 </button>
                             ))}
                         </div>
@@ -255,7 +257,7 @@ const Sales: React.FC = () => {
                                     onClick={() => setStatusFilter(st)}
                                     className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all ${statusFilter === st ? 'bg-accentGreen text-white shadow-lg' : 'text-secondary hover:text-textPrimary'}`}
                                 >
-                                    {st === 'all' ? 'كل الحالات' : st === 'completed' ? 'مكتمل' : st === 'cancelled' ? 'ملغي' : 'معلق'}
+                                    {st === 'all' ? (ar ? 'كل الحالات' : 'All Statuses') : st === 'completed' ? (ar ? 'مكتمل' : 'Completed') : st === 'cancelled' ? (ar ? 'ملغي' : 'Cancelled') : (ar ? 'معلق' : 'Pending')}
                                 </button>
                             ))}
                         </div>
@@ -267,12 +269,12 @@ const Sales: React.FC = () => {
             {userRole !== 'cashier' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 no-print">
                     <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group">
-                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">إجمالي مبيعات الفلترة</p>
+                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">{ar ? 'إجمالي مبيعات الفلترة' : 'Filtered Gross Sales'}</p>
                         <h3 className="text-xl sm:text-xl font-black text-accentGreen group-hover:scale-105 transition-transform duration-500">{totalGross.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-accentGreen/10 rounded-full blur-2xl group-hover:bg-accentGreen/20 transition-all" />
                     </div>
                     <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent relative overflow-hidden group">
-                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">ضريبة القيمة المضافة</p>
+                        <p className="text-secondary text-xs font-black uppercase tracking-widest mb-2">{ar ? 'ضريبة القيمة المضافة' : 'Value Added Tax (VAT)'}</p>
                         <h3 className="text-xl sm:text-xl font-black text-red-500 group-hover:scale-105 transition-transform duration-500">{totalTax.toLocaleString()} <span className="text-sm opacity-50 font-bold">{currency}</span></h3>
                         <div className="absolute -bottom-4 -left-4 w-14 h-14 bg-red-500/10 rounded-full blur-2xl group-hover:bg-red-500/20 transition-all" />
                     </div>
@@ -290,10 +292,10 @@ const Sales: React.FC = () => {
                     <table className="w-full text-sm text-right">
                         <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                             <tr>
-                                <th className="px-5 py-3 font-black tracking-widest">رقم الطلب</th>
-                                <th className="px-5 py-3 font-black tracking-widest text-center">المسؤول</th>
-                                <th className="px-5 py-3 font-black tracking-widest">التفاصيل</th>
-                                <th className="px-5 py-3 font-black tracking-widest text-center">نوع الخدمة</th>
+                                <th className="px-5 py-3 font-black tracking-widest">{ar ? 'رقم الطلب' : 'Order #'}</th>
+                                <th className="px-5 py-3 font-black tracking-widest text-center">{ar ? 'المسؤول' : 'Cashier'}</th>
+                                <th className="px-5 py-3 font-black tracking-widest">{ar ? 'التفاصيل' : 'Details'}</th>
+                                <th className="px-5 py-3 font-black tracking-widest text-center">{ar ? 'نوع الخدمة' : 'Order Type'}</th>
                                 <th className="px-5 py-3 font-black tracking-widest text-left">{t('total')}</th>
                                 <th className="px-5 py-3 font-black tracking-widest text-left">{t('action')}</th>
                             </tr>
@@ -304,8 +306,8 @@ const Sales: React.FC = () => {
                                     <td colSpan={6} className="text-center py-12">
                                         <div className="flex flex-col items-center opacity-30">
                                             <ShoppingBag size={64} className="mb-4" />
-                                            <p className="font-black text-lg italic text-textPrimary">لا توجد مبيعات مطابقة لهذه الفلاتر</p>
-                                            <Button variant="outline" size="sm" className="mt-4" onClick={resetFilters}>عرض كل المبيعات</Button>
+                                            <p className="font-black text-lg italic text-textPrimary">{ar ? 'لا توجد مبيعات مطابقة لهذه الفلاتر' : 'No sales match these filters'}</p>
+                                            <Button variant="outline" size="sm" className="mt-4" onClick={resetFilters}>{ar ? 'عرض كل المبيعات' : 'Show All Sales'}</Button>
                                         </div>
                                     </td>
                                 </tr>
@@ -314,7 +316,7 @@ const Sales: React.FC = () => {
                                     <tr key={order.id} className={`hover:bg-background/40 transition-colors group ${isCancelled ? 'opacity-60' : ''}`}>
                                         <td className="px-5 py-3">
                                             <div className="flex flex-col">
-                                                <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg font-black text-sm w-fit">#{order.id}</span>{isCancelled && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-red-500/15 text-red-500 w-fit">ملغاة</span>}{isRefunded && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 w-fit">مرتجع جزئي (-{refundedTotal.toLocaleString()} {currency})</span>}
+                                                <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg font-black text-sm w-fit">#{order.id}</span>{isCancelled && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-red-500/15 text-red-500 w-fit">{ar ? 'ملغاة' : 'Cancelled'}</span>}{isRefunded && <span className="mt-1 text-[11px] font-black px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 w-fit">{ar ? `مرتجع جزئي (-${refundedTotal.toLocaleString()} ${currency})` : `Partial Refund (-${refundedTotal.toLocaleString()} ${currency})`}</span>}
                                             </div>
                                         </td>
                                         <td className="px-5 py-3 text-center">
@@ -342,13 +344,13 @@ const Sales: React.FC = () => {
                                             </div>
                                         </td>
                                         <td className="px-5 py-3 text-left">
-                                            <div className="flex flex-col items-end"><span className={`text-lg font-black text-textPrimary ${isCancelled ? 'line-through' : ''}`}>{order.total.toLocaleString()} <span className="text-xs opacity-40">{currency}</span></span>{isRefunded && <span className="text-xs font-black text-amber-500">الصافي: {netOrderTotal.toLocaleString()} {currency}</span>}</div>
+                                            <div className="flex flex-col items-end"><span className={`text-lg font-black text-textPrimary ${isCancelled ? 'line-through' : ''}`}>{order.total.toLocaleString()} <span className="text-xs opacity-40">{currency}</span></span>{isRefunded && <span className="text-xs font-black text-amber-500">{ar ? 'الصافي:' : 'Net:'} {netOrderTotal.toLocaleString()} {currency}</span>}</div>
                                         </td>
                                         <td className="px-5 py-3">
                                             <div className="flex justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                                <button onClick={() => handleViewAction(order)} className="p-3 bg-background border border-cardAccent text-secondary hover:text-textPrimary rounded-xl transition-all shadow-sm" title="معاينة"><Eye size={18} /></button>
-                                                <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title="طباعة"><Printer size={18} /></button>
-                                                {canVoid && order.status !== 'cancelled' && <button onClick={() => handleCancelOrder(order)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm" title="إلغاء الفاتورة"><XCircle size={18} /></button>}
+                                                <button onClick={() => handleViewAction(order)} className="p-3 bg-background border border-cardAccent text-secondary hover:text-textPrimary rounded-xl transition-all shadow-sm" title={ar ? 'معاينة' : 'Preview'}><Eye size={18} /></button>
+                                                <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title={ar ? 'طباعة' : 'Print'}><Printer size={18} /></button>
+                                                {canVoid && order.status !== 'cancelled' && <button onClick={() => handleCancelOrder(order)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm" title={ar ? 'إلغاء الفاتورة' : 'Cancel Invoice'}><XCircle size={18} /></button>}
                                             </div>
                                         </td>
                                     </tr>
@@ -371,7 +373,7 @@ const Sales: React.FC = () => {
             {/* Invoice View Modal */}
             {isPreviewMode && printOrder && (
                 <Modal isOpen={isPreviewMode} onClose={() => setIsPreviewMode(false)}>
-                    <Modal.Header title="معاينة الفاتورة الضريبية" subtitle={`رقم الطلب: #${printOrder.id}`} />
+                    <Modal.Header title={ar ? 'معاينة الفاتورة الضريبية' : 'Tax Invoice Preview'} subtitle={ar ? `رقم الطلب: #${printOrder.id}` : `Order #: #${printOrder.id}`} />
                     <Modal.Body className="bg-gray-100">
                         <div className="bg-white shadow-inner p-4 rounded-xl overflow-hidden">
                             <ReceiptTemplate
@@ -394,7 +396,7 @@ const Sales: React.FC = () => {
                                 <FileText size={16} /> A4
                             </Button>
                             <Button onClick={() => { handlePrintAction(printOrder, 'thermal'); setIsPreviewMode(false); }} className="gap-2">
-                                <Printer size={16} /> حراري
+                                <Printer size={16} /> {ar ? 'حراري' : 'Thermal'}
                             </Button>
                         </div>
                     </Modal.Footer>

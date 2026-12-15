@@ -74,7 +74,7 @@ const Vehicles: React.FC = () => {
         };
 
         // each van owns a warehouse: its stock, loading and sales are real inventory movements
-        addWarehouse({ id: vehicleWarehouseId(newVehicle.id), name: `سيارة ${newVehicle.plateNumber}`, location: newVehicle.driverName });
+        addWarehouse({ id: vehicleWarehouseId(newVehicle.id), name: language === 'ar' ? `سيارة ${newVehicle.plateNumber}` : `Vehicle ${newVehicle.plateNumber}`, location: newVehicle.driverName });
         saveVehicles([...vehicles, newVehicle]);
         closeModal();
     };
@@ -92,8 +92,8 @@ const Vehicles: React.FC = () => {
         };
 
         const wh = warehouses.find(w => w.id === vehicleWarehouseId(editingVehicle.id));
-        if (wh) updateWarehouse({ ...wh, name: `سيارة ${updatedVehicle.plateNumber}`, location: updatedVehicle.driverName });
-        else addWarehouse({ id: vehicleWarehouseId(editingVehicle.id), name: `سيارة ${updatedVehicle.plateNumber}`, location: updatedVehicle.driverName });
+        if (wh) updateWarehouse({ ...wh, name: language === 'ar' ? `سيارة ${updatedVehicle.plateNumber}` : `Vehicle ${updatedVehicle.plateNumber}`, location: updatedVehicle.driverName });
+        else addWarehouse({ id: vehicleWarehouseId(editingVehicle.id), name: language === 'ar' ? `سيارة ${updatedVehicle.plateNumber}` : `Vehicle ${updatedVehicle.plateNumber}`, location: updatedVehicle.driverName });
         saveVehicles(vehicles.map(v => v.id === editingVehicle.id ? updatedVehicle : v));
         closeModal();
     };
@@ -119,7 +119,7 @@ const Vehicles: React.FC = () => {
     const handleDelete = async (id: string) => {
         const wh = vehicleWarehouseId(id);
         if (inventory.some(i => (i.warehouseQuantities?.[wh] ?? 0) > 0)) {
-            addToast('لا يمكن حذف سيارة بها مخزون — أرجع الكميات للمخزن الرئيسي أولاً', 'error');
+            addToast(language === 'ar' ? 'لا يمكن حذف سيارة بها مخزون — أرجع الكميات للمخزن الرئيسي أولاً' : 'Cannot delete a vehicle with stock — return quantities to the main warehouse first', 'error');
             return;
         }
         if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذه السيارة؟' : 'Delete this vehicle?')) {
@@ -342,7 +342,7 @@ const Vehicles: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.plateNumber}
                                         onChange={e => setFormData({ ...formData, plateNumber: e.target.value })}
-                                        placeholder="ABC 1234"
+                                        placeholder={language === 'ar' ? 'أ ب ج 1234' : 'ABC 1234'}
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -353,7 +353,7 @@ const Vehicles: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.model}
                                         onChange={e => setFormData({ ...formData, model: e.target.value })}
-                                        placeholder="Toyota Hilux"
+                                        placeholder={language === 'ar' ? 'تويوتا هايلكس' : 'Toyota Hilux'}
                                     />
                                 </div>
                             </div>

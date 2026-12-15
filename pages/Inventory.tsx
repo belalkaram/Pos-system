@@ -98,14 +98,14 @@ const Inventory: React.FC = () => {
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('inventory')}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">إدارة المواد الخام والكميات المتوفرة</p>
+                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة المواد الخام والكميات المتوفرة' : 'Manage raw materials and available quantities'}</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                     <Button variant="secondary" onClick={() => setShowTransferModal(true)} className="gap-3">
-                        <ArrowRightLeft size={18} className="text-accentBlue" /> نقل مخزون
+                        <ArrowRightLeft size={18} className="text-accentBlue" /> {language === 'ar' ? 'نقل مخزون' : 'Transfer Stock'}
                     </Button>
                     <Button onClick={handleOpenAdd} className="gap-3">
-                        <Plus size={20} /> إضافة مادة
+                        <Plus size={20} /> {language === 'ar' ? 'إضافة مادة' : 'Add Material'}
                     </Button>
                 </div>
             </div>
@@ -115,7 +115,7 @@ const Inventory: React.FC = () => {
                 <div className="relative flex-1 w-full">
                     <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
                     <Input
-                        placeholder="ابحث باسم المادة الخام..."
+                        placeholder={language === 'ar' ? 'ابحث باسم المادة الخام...' : 'Search by raw material name...'}
                         className="pr-12 py-2.5 h-12"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -127,7 +127,7 @@ const Inventory: React.FC = () => {
                         onClick={() => setWarehouseFilter('all')}
                         className={`px-6 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap ${warehouseFilter === 'all' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
                     >
-                        كل المخازن
+                        {language === 'ar' ? 'كل المخازن' : 'All Warehouses'}
                     </button>
                     {warehouses.map(w => (
                         <button
@@ -143,17 +143,17 @@ const Inventory: React.FC = () => {
 
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl">
                 {filteredInventory.length === 0 ? (
-                    <EmptyState icon={Archive} title="لا توجد مواد خام" description="ابدأ بإضافة أول مادة خام لتتبع مخزونك بدقة" actionLabel="إضافة الآن" onAction={handleOpenAdd} />
+                    <EmptyState icon={Archive} title={language === 'ar' ? 'لا توجد مواد خام' : 'No raw materials'} description={language === 'ar' ? 'ابدأ بإضافة أول مادة خام لتتبع مخزونك بدقة' : 'Start by adding your first raw material to track inventory'} actionLabel={language === 'ar' ? 'إضافة الآن' : 'Add Now'} onAction={handleOpenAdd} />
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-right">
                             <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
                                 <tr>
-                                    <th className="px-5 py-3 font-black">اسم المادة</th>
-                                    <th className="px-5 py-3 font-black text-center">{warehouseFilter === 'all' ? 'الكمية الإجمالية' : 'كمية المخزن'}</th>
-                                    <th className="px-5 py-3 font-black">حد التنبيه</th>
-                                    <th className="px-5 py-3 font-black">التكلفة</th>
-                                    <th className="px-5 py-3 font-black text-left">إجراء</th>
+                                    <th className="px-5 py-3 font-black">{language === 'ar' ? 'اسم المادة' : 'Material Name'}</th>
+                                    <th className="px-5 py-3 font-black text-center">{warehouseFilter === 'all' ? (language === 'ar' ? 'الكمية الإجمالية' : 'Total Qty') : (language === 'ar' ? 'كمية المخزن' : 'Warehouse Qty')}</th>
+                                    <th className="px-5 py-3 font-black">{language === 'ar' ? 'حد التنبيه' : 'Low Stock Alert'}</th>
+                                    <th className="px-5 py-3 font-black">{language === 'ar' ? 'التكلفة' : 'Cost'}</th>
+                                    <th className="px-5 py-3 font-black text-left">{language === 'ar' ? 'إجراء' : 'Action'}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-cardAccent">
@@ -198,52 +198,52 @@ const Inventory: React.FC = () => {
 
             {showModal && (
                 <Modal isOpen={showModal} onClose={() => setShowModal(false)}>
-                    <Modal.Header title={isEdit ? 'تعديل مادة خام' : 'إضافة مادة خام جديدة'} subtitle="أدخل تفاصيل المادة الخام والكميات الأولية" />
+                    <Modal.Header title={isEdit ? (language === 'ar' ? 'تعديل مادة خام' : 'Edit Raw Material') : (language === 'ar' ? 'إضافة مادة خام جديدة' : 'Add New Raw Material')} subtitle={language === 'ar' ? 'أدخل تفاصيل المادة الخام والكميات الأولية' : 'Enter raw material details and initial quantities'} />
                     <Modal.Body>
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المادة (عربي)</label>
-                                    <Input value={formItem.nameAr} onChange={e => setFormItem({ ...formItem, nameAr: e.target.value })} placeholder="مثال: طحين ابيض" />
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'اسم المادة (عربي)' : 'Material Name (Arabic)'}</label>
+                                    <Input value={formItem.nameAr} onChange={e => setFormItem({ ...formItem, nameAr: e.target.value })} placeholder={language === 'ar' ? 'مثال: طحين ابيض' : 'e.g. طحين ابيض'} />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">اسم المادة (إنجليزي)</label>
-                                    <Input value={formItem.nameEn} onChange={e => setFormItem({ ...formItem, nameEn: e.target.value })} placeholder="e.g. White Flour" />
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'اسم المادة (إنجليزي)' : 'Material Name (English)'}</label>
+                                    <Input value={formItem.nameEn} onChange={e => setFormItem({ ...formItem, nameEn: e.target.value })} placeholder={language === 'ar' ? 'مثال: White Flour' : 'e.g. White Flour'} />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">وحدة القياس</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'وحدة القياس' : 'Unit of Measure'}</label>
                                     <Select
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold appearance-none"
                                         value={formItem.unit}
-                                        placeholder="اختر وحدة القياس..."
+                                        placeholder={language === 'ar' ? 'اختر وحدة القياس...' : 'Select unit...'}
                                         onChange={e => setFormItem({ ...formItem, unit: e.target.value })}
                                     >
-                                        <option value="kg">كيلوجرام (KG)</option>
-                                        <option value="g">جرام (G)</option>
-                                        <option value="l">لتر (L)</option>
-                                        <option value="ml">ملليلتر (ML)</option>
-                                        <option value="piece">قطعة (Piece)</option>
-                                        <option value="box">كرتونة (Box)</option>
-                                        <option value="sack">شوال (Sack)</option>
+                                        <option value="kg">{language === 'ar' ? 'كيلوجرام (KG)' : 'Kilogram (KG)'}</option>
+                                        <option value="g">{language === 'ar' ? 'جرام (G)' : 'Gram (G)'}</option>
+                                        <option value="l">{language === 'ar' ? 'لتر (L)' : 'Liter (L)'}</option>
+                                        <option value="ml">{language === 'ar' ? 'ملليلتر (ML)' : 'Milliliter (ML)'}</option>
+                                        <option value="piece">{language === 'ar' ? 'قطعة (Piece)' : 'Piece'}</option>
+                                        <option value="box">{language === 'ar' ? 'كرتونة (Box)' : 'Box'}</option>
+                                        <option value="sack">{language === 'ar' ? 'شوال (Sack)' : 'Sack'}</option>
                                     </Select>
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">حد التنبيه (Low Stock Alert)</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'حد التنبيه (Low Stock Alert)' : 'Low Stock Alert'}</label>
                                     <Input type="number" value={formItem.minLevel} placeholder="0" onChange={e => setFormItem({ ...formItem, minLevel: Number(e.target.value) })} />
                                 </div>
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">تكلفة الوحدة الواحدة</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{language === 'ar' ? 'تكلفة الوحدة الواحدة' : 'Unit Cost'}</label>
                                 <Input type="number" disabled={isEdit} value={formItem.costPerUnit} placeholder="0.00" onChange={e => setFormItem({ ...formItem, costPerUnit: Number(e.target.value) })} />
                             </div>
 
                             {!isEdit && (
                                 <div className="p-4 bg-background/50 rounded-2xl border border-cardAccent">
-                                    <h4 className="text-xs font-black text-secondary mb-4 flex items-center gap-2"><WarehouseIcon size={14} /> رصيد المخزون الافتتاحي</h4>
+                                    <h4 className="text-xs font-black text-secondary mb-4 flex items-center gap-2"><WarehouseIcon size={14} /> {language === 'ar' ? 'رصيد المخزون الافتتاحي' : 'Opening Stock Balance'}</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         {warehouses.map(w => (
                                             <div key={w.id} className="space-y-1">
@@ -268,7 +268,7 @@ const Inventory: React.FC = () => {
                         </div>
                     </Modal.Body>
                     <Modal.Footer>
-                        <Button fullWidth size="lg" onClick={handleSave}>{isEdit ? 'حفظ التغييرات' : 'إضافة المادة'}</Button>
+                        <Button fullWidth size="lg" onClick={handleSave}>{isEdit ? (language === 'ar' ? 'حفظ التغييرات' : 'Save Changes') : (language === 'ar' ? 'إضافة المادة' : 'Add Material')}</Button>
                     </Modal.Footer>
                 </Modal>
             )}
@@ -278,7 +278,7 @@ const Inventory: React.FC = () => {
                     <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-2xl shadow-2xl p-4 sm:p-6 animate-in zoom-in duration-300">
                         <div className="flex justify-between items-center mb-5">
                             <h3 className="text-xl sm:text-xl font-black text-textPrimary flex items-center gap-4">
-                                <ArrowRightLeft className="text-primary" size={32} /> نقل مخزون بين المواقع
+                                <ArrowRightLeft className="text-primary" size={32} /> {language === 'ar' ? 'نقل مخزون بين المواقع' : 'Transfer Stock Between Locations'}
                             </h3>
                             <button onClick={resetTransferModal} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22} /></button>
                         </div>
@@ -286,36 +286,36 @@ const Inventory: React.FC = () => {
                         <div className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div className="space-y-3">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">المادة الخام</label>
-                                    <Select value={transferData.itemId} placeholder="اختر المادة..." className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
-                                        <option value="">اختر المادة...</option>
-                                        {inventory.map(i => <option key={i.id} value={i.id}>{i.nameAr}</option>)}
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">{language === 'ar' ? 'المادة الخام' : 'Raw Material'}</label>
+                                    <Select value={transferData.itemId} placeholder={language === 'ar' ? 'اختر المادة...' : 'Select material...'} className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, itemId: e.target.value })}>
+                                        <option value="">{language === 'ar' ? 'اختر المادة...' : 'Select material...'}</option>
+                                        {inventory.map(i => <option key={i.id} value={i.id}>{language === 'ar' ? i.nameAr : i.nameEn}</option>)}
                                     </Select>
                                 </div>
                                 <div className="space-y-3">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">الكمية</label>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">{language === 'ar' ? 'الكمية' : 'Quantity'}</label>
                                     <Input type="number" value={transferData.quantity || ''} placeholder="0.00" className="p-3 h-auto text-xl font-black" onChange={e => setTransferData({ ...transferData, quantity: Number(e.target.value) })} />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-3">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">من موقع</label>
-                                    <Select value={transferData.fromId} placeholder="اختر موقع المصدر..." className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
-                                        <option value="">المصدر</option>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">{language === 'ar' ? 'من موقع' : 'From Location'}</label>
+                                    <Select value={transferData.fromId} placeholder={language === 'ar' ? 'اختر موقع المصدر...' : 'Select source...'} className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, fromId: e.target.value })}>
+                                        <option value="">{language === 'ar' ? 'المصدر' : 'Source'}</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                     </Select>
                                 </div>
                                 <div className="space-y-3">
-                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">إلى موقع</label>
-                                    <Select value={transferData.toId} placeholder="اختر موقع الوجهة..." className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
-                                        <option value="">الوجهة</option>
+                                    <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-3">{language === 'ar' ? 'إلى موقع' : 'To Location'}</label>
+                                    <Select value={transferData.toId} placeholder={language === 'ar' ? 'اختر موقع الوجهة...' : 'Select destination...'} className="w-full px-3.5 py-2.5 bg-background border border-cardAccent rounded-xl text-textPrimary font-black outline-none focus:border-primary/50" onChange={e => setTransferData({ ...transferData, toId: e.target.value })}>
+                                        <option value="">{language === 'ar' ? 'الوجهة' : 'Destination'}</option>
                                         {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                     </Select>
                                 </div>
                             </div>
 
-                            <Button fullWidth size="lg" onClick={handleTransfer} className="py-3 text-xl">تأكيد عملية النقل</Button>
+                            <Button fullWidth size="lg" onClick={handleTransfer} className="py-3 text-xl">{language === 'ar' ? 'تأكيد عملية النقل' : 'Confirm Transfer'}</Button>
                         </div>
                     </div>
                 </div>

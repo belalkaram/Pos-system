@@ -73,7 +73,7 @@ const SupplierDiscounts: React.FC = () => {
 
         // the discount is real money: it lowers the supplier's balance and posts Dr AP / Cr other income
         const r = postSupplierDiscount({ id: `SD-${newDiscount.id}`, supplierId: supplier.id, amount: newDiscount.amount, reason: newDiscount.reason });
-        if (r && !r.ok) { addToast(r.message || 'تعذر تسجيل الخصم', 'error'); return; }
+        if (r && !r.ok) { addToast(r.message || (language === 'ar' ? 'تعذر تسجيل الخصم' : 'Failed to record discount'), 'error'); return; }
         saveDiscounts([...discounts, newDiscount]);
         closeModal();
     };
@@ -200,7 +200,7 @@ const SupplierDiscounts: React.FC = () => {
                         ) : (
                             filteredDiscounts.map(d => (
                                 <tr key={d.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(d.date).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(d.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}</span></td>
                                     <td className="p-3">
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center font-black text-primary">

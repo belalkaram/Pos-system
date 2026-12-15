@@ -333,7 +333,7 @@ const CostCenters: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.code}
                                         onChange={e => setFormData({ ...formData, code: e.target.value })}
-                                        placeholder="CC001"
+                                        placeholder={language === 'ar' ? 'مثال: CC001' : 'e.g. CC001'}
                                     />
                                 </div>
                                 <div className="space-y-2">

@@ -16,9 +16,10 @@ import { printShiftZReport } from '../utils/printService';
 const Shifts: React.FC = () => {
   const { activeShift, shiftHistory, openShift, closeShift, orders, treasury, settings } = useData();
   const { language } = useLanguage();
+  const ar = language === 'ar';
   const { user } = useAuth();
   const { addToast } = useToastStore();
-  const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+  const currency = ar ? settings.currencyAr : settings.currencyEn;
 
   const [showOpenModal, setShowOpenModal] = useState(false);
   const [startBalanceInput, setStartBalanceInput] = useState('0');
@@ -52,13 +53,13 @@ const Shifts: React.FC = () => {
   const handleConfirmOpen = () => {
     const val = round2(Number(startBalanceInput) || 0);
     if (val < 0) {
-      addToast('رصيد البداية لا يمكن أن يكون بالسالب', 'error');
+      addToast(ar ? 'رصيد البداية لا يمكن أن يكون بالسالب' : 'Opening balance cannot be negative', 'error');
       return;
     }
-    openShift(user || 'user', user || 'المستخدم', val);
+    openShift(user || 'user', user || (ar ? 'المستخدم' : 'User'), val);
     setShowOpenModal(false);
     setStartBalanceInput('0');
-    addToast('تم فتح الوردية بنجاح', 'success');
+    addToast(ar ? 'تم فتح الوردية بنجاح' : 'Shift opened successfully', 'success');
   };
 
   const handleOpenCloseModal = () => {
@@ -70,13 +71,13 @@ const Shifts: React.FC = () => {
     if (!activeShift) return;
     const val = round2(Number(endBalanceInput));
     if (!Number.isFinite(val) || val < 0) {
-      addToast('أدخل الرصيد الفعلي في الدرج بشكل صحيح', 'error');
+      addToast(ar ? 'أدخل الرصيد الفعلي في الدرج بشكل صحيح' : 'Enter a valid actual drawer balance', 'error');
       return;
     }
     closeShift(val);
     setShowCloseModal(false);
     setEndBalanceInput('');
-    addToast('تم إغلاق الوردية وترحيلها للسجل', 'success');
+    addToast(ar ? 'تم إغلاق الوردية وترحيلها للسجل' : 'Shift closed and archived', 'success');
   };
 
   const previewVariance = activeBreakdown
@@ -111,51 +112,51 @@ const Shifts: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-black text-textPrimary">الوردية المفتوحة الآن</h3>
-                  <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-accentGreen/15 text-accentGreen">مفتوحة</span>
+                  <h3 className="text-lg font-black text-textPrimary">{ar ? 'الوردية المفتوحة الآن' : 'Active Shift'}</h3>
+                  <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-accentGreen/15 text-accentGreen">{ar ? 'مفتوحة' : 'Open'}</span>
                 </div>
                 <p className="text-xs text-secondary font-bold">
-                  المستخدم: {activeShift.userName} · بدأ في {new Date(activeShift.startTime).toLocaleString()}
+                  {ar ? 'المستخدم:' : 'User:'} {activeShift.userName} · {ar ? 'بدأ في' : 'Started'} {new Date(activeShift.startTime).toLocaleString(language === 'ar' ? 'ar-SA' : 'en-US')}
                 </p>
               </div>
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold text-secondary">الرصيد المتوقع بالدرج</p>
+              <p className="text-xs font-bold text-secondary">{ar ? 'الرصيد المتوقع بالدرج' : 'Expected Drawer Balance'}</p>
               <p className="text-2xl font-black text-primary">{activeBreakdown.expectedBalance.toLocaleString()} <span className="text-xs">{currency}</span></p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
             <div className="bg-background/60 p-3 rounded-2xl border border-cardAccent">
-              <p className="text-[11px] text-secondary font-bold">رصيد البداية</p>
+              <p className="text-[11px] text-secondary font-bold">{ar ? 'رصيد البداية' : 'Opening Balance'}</p>
               <p className="text-sm font-black text-textPrimary mt-1">{activeShift.startBalance.toLocaleString()} {currency}</p>
             </div>
             <div className="bg-background/60 p-3 rounded-2xl border border-cardAccent">
-              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><Banknote size={12} className="text-accentGreen" /> مبيعات نقدي</p>
+              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><Banknote size={12} className="text-accentGreen" /> {ar ? 'مبيعات نقدي' : 'Cash Sales'}</p>
               <p className="text-sm font-black text-accentGreen mt-1">{activeBreakdown.cashSales.toLocaleString()} {currency}</p>
             </div>
             <div className="bg-background/60 p-3 rounded-2xl border border-cardAccent">
-              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><CreditCard size={12} className="text-accentBlue" /> مبيعات بطاقة</p>
+              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><CreditCard size={12} className="text-accentBlue" /> {ar ? 'مبيعات بطاقة' : 'Card Sales'}</p>
               <p className="text-sm font-black text-accentBlue mt-1">{activeBreakdown.cardSales.toLocaleString()} {currency}</p>
             </div>
             <div className="bg-background/60 p-3 rounded-2xl border border-cardAccent">
-              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><Receipt size={12} className="text-primary" /> مبيعات آجل</p>
+              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><Receipt size={12} className="text-primary" /> {ar ? 'مبيعات آجل' : 'Credit Sales'}</p>
               <p className="text-sm font-black text-primary mt-1">{activeBreakdown.creditSales.toLocaleString()} {currency}</p>
             </div>
             <div className="bg-background/60 p-3 rounded-2xl border border-cardAccent">
-              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><RotateCcw size={12} className="text-red-500" /> مرتجعات نقدي</p>
+              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><RotateCcw size={12} className="text-red-500" /> {ar ? 'مرتجعات نقدي' : 'Cash Refunds'}</p>
               <p className="text-sm font-black text-red-500 mt-1">{activeBreakdown.cashRefunds.toLocaleString()} {currency}</p>
             </div>
             <div className="bg-background/60 p-3 rounded-2xl border border-cardAccent">
-              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><ArrowDownLeft size={12} className="text-accentGreen" /> مقبوضات نقدية</p>
+              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><ArrowDownLeft size={12} className="text-accentGreen" /> {ar ? 'مقبوضات نقدية' : 'Cash Receipts'}</p>
               <p className="text-sm font-black text-accentGreen mt-1">{activeBreakdown.cashReceipts.toLocaleString()} {currency}</p>
             </div>
             <div className="bg-background/60 p-3 rounded-2xl border border-cardAccent">
-              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><ArrowUpRight size={12} className="text-amber-500" /> مصروفات نقدية</p>
+              <p className="text-[11px] text-secondary font-bold flex items-center gap-1"><ArrowUpRight size={12} className="text-amber-500" /> {ar ? 'مصروفات نقدية' : 'Cash Expenses'}</p>
               <p className="text-sm font-black text-amber-500 mt-1">{activeBreakdown.cashExpenses.toLocaleString()} {currency}</p>
             </div>
             <div className="bg-background/60 p-3 rounded-2xl border border-primary/20">
-              <p className="text-[11px] text-secondary font-bold">المتوقع بالدرج</p>
+              <p className="text-[11px] text-secondary font-bold">{ar ? 'المتوقع بالدرج' : 'Expected Drawer'}</p>
               <p className="text-sm font-black text-primary mt-1">{activeBreakdown.expectedBalance.toLocaleString()} {currency}</p>
             </div>
           </div>
@@ -168,25 +169,25 @@ const Shifts: React.FC = () => {
           <table className="w-full text-sm text-right">
             <thead className="text-xs text-secondary uppercase bg-background/50 border-b border-cardAccent">
               <tr>
-                <th className="px-4 py-3 font-black tracking-widest">التاريخ / المستخدم</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">الفتح / الإغلاق</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">افتتاحي</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">نقدي</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">بطاقة</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">آجل</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">مرتجع نقدي</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">مقبوضات</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">مصروفات</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">المتوقع</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">الفعلي</th>
-                <th className="px-4 py-3 font-black tracking-widest text-left">الفرق (العجز/الزيادة)</th>
-                <th className="px-4 py-3 font-black tracking-widest text-center">{language === 'ar' ? 'تقرير Z' : 'Z-Report'}</th>
+                <th className="px-4 py-3 font-black tracking-widest">{ar ? 'التاريخ / المستخدم' : 'Date / User'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'الفتح / الإغلاق' : 'Open / Close'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'افتتاحي' : 'Opening'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'نقدي' : 'Cash'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'بطاقة' : 'Card'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'آجل' : 'Credit'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'مرتجع نقدي' : 'Cash Refund'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'مقبوضات' : 'Receipts'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'مصروفات' : 'Expenses'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'المتوقع' : 'Expected'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'الفعلي' : 'Actual'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-left">{ar ? 'الفرق (العجز/الزيادة)' : 'Variance'}</th>
+                <th className="px-4 py-3 font-black tracking-widest text-center">{ar ? 'تقرير Z' : 'Z-Report'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cardAccent">
               {shiftHistory.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center py-12 text-secondary opacity-40 italic font-black">لا توجد ورديات مغلقة مسجلة حالياً</td>
+                  <td colSpan={13} className="text-center py-12 text-secondary opacity-40 italic font-black">{ar ? 'لا توجد ورديات مغلقة مسجلة حالياً' : 'No closed shifts recorded yet'}</td>
                 </tr>
               ) : (
                 shiftHistory.map(shift => {
@@ -210,8 +211,8 @@ const Shifts: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 text-center">
                         <div className="flex flex-col gap-1">
-                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">فتح: {new Date(shift.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">قفل: {shift.endTime ? new Date(shift.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}</span>
+                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">{ar ? 'فتح:' : 'Open:'} {new Date(shift.startTime).toLocaleTimeString(language === 'ar' ? 'ar-SA' : 'en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="text-xs bg-background px-2 py-0.5 rounded border border-cardAccent text-secondary font-black">{ar ? 'قفل:' : 'Close:'} {shift.endTime ? new Date(shift.endTime).toLocaleTimeString(language === 'ar' ? 'ar-SA' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : '--:--'}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-center font-bold text-textPrimary">{shift.startBalance.toLocaleString()}</td>
@@ -226,12 +227,12 @@ const Shifts: React.FC = () => {
                       <td className="px-4 py-3 text-left">
                         {diff === 0 ? (
                           <span className="inline-flex items-center gap-1.5 text-accentGreen font-black text-xs">
-                            <CheckCircle2 size={14} /> متطابق
+                            <CheckCircle2 size={14} /> {ar ? 'متطابق' : 'Matched'}
                           </span>
                         ) : (
                           <span className={`inline-flex items-center gap-1.5 font-black text-xs ${isShortage ? 'text-red-500' : 'text-accentBlue'}`}>
                             {isShortage ? <AlertTriangle size={14} /> : <TrendingUp size={14} />}
-                            {isShortage ? 'عجز: ' : 'زيادة: '} {Math.abs(diff).toLocaleString()} {currency}
+                            {isShortage ? (ar ? 'عجز: ' : 'Short: ') : (ar ? 'زيادة: ' : 'Over: ')} {Math.abs(diff).toLocaleString()} {currency}
                           </span>
                         )}
                       </td>
@@ -256,11 +257,11 @@ const Shifts: React.FC = () => {
       {/* Open Shift Modal */}
       {showOpenModal && (
         <Modal isOpen={showOpenModal} onClose={() => setShowOpenModal(false)}>
-          <Modal.Header title="فتح وردية جديدة" subtitle={`المستخدم: ${user || 'المستخدم'}`} />
+          <Modal.Header title={ar ? 'فتح وردية جديدة' : 'Open New Shift'} subtitle={ar ? `المستخدم: ${user || 'المستخدم'}` : `User: ${user || 'User'}`} />
           <Modal.Body>
             <div className="space-y-3">
               <label htmlFor="shift-start-bal" className="text-xs font-black text-secondary uppercase tracking-widest block">
-                الرصيد الافتتاحي للدرج ({currency})
+                {ar ? `الرصيد الافتتاحي للدرج (${currency})` : `Opening Drawer Balance (${currency})`}
               </label>
               <input
                 id="shift-start-bal"
@@ -276,8 +277,8 @@ const Shifts: React.FC = () => {
           </Modal.Body>
           <Modal.Footer>
             <div className="grid grid-cols-2 gap-2 w-full">
-              <Button variant="outline" onClick={() => setShowOpenModal(false)}>إلغاء</Button>
-              <Button onClick={handleConfirmOpen}>تأكيد فتح الوردية</Button>
+              <Button variant="outline" onClick={() => setShowOpenModal(false)}>{ar ? 'إلغاء' : 'Cancel'}</Button>
+              <Button onClick={handleConfirmOpen}>{ar ? 'تأكيد فتح الوردية' : 'Confirm Open Shift'}</Button>
             </div>
           </Modal.Footer>
         </Modal>
@@ -286,24 +287,24 @@ const Shifts: React.FC = () => {
       {/* Close Shift Modal */}
       {showCloseModal && activeShift && activeBreakdown && (
         <Modal isOpen={showCloseModal} onClose={() => setShowCloseModal(false)}>
-          <Modal.Header title="إغلاق الوردية" subtitle={`المستخدم: ${activeShift.userName}`} />
+          <Modal.Header title={ar ? 'إغلاق الوردية' : 'Close Shift'} subtitle={ar ? `المستخدم: ${activeShift.userName}` : `User: ${activeShift.userName}`} />
           <Modal.Body>
             <div className="space-y-4">
               <div className="bg-background/60 rounded-2xl p-3 border border-cardAccent space-y-1.5 text-xs font-bold">
-                <div className="flex justify-between"><span className="text-secondary">الرصيد الافتتاحي</span><span className="text-textPrimary">{activeShift.startBalance.toLocaleString()} {currency}</span></div>
-                <div className="flex justify-between"><span className="text-secondary">مبيعات نقدي</span><span className="text-accentGreen">+{activeBreakdown.cashSales.toLocaleString()} {currency}</span></div>
-                <div className="flex justify-between"><span className="text-secondary">مرتجعات نقدي</span><span className="text-red-500">-{activeBreakdown.cashRefunds.toLocaleString()} {currency}</span></div>
-                <div className="flex justify-between"><span className="text-secondary">مقبوضات نقدية</span><span className="text-accentGreen">+{activeBreakdown.cashReceipts.toLocaleString()} {currency}</span></div>
-                <div className="flex justify-between"><span className="text-secondary">مصروفات نقدية</span><span className="text-amber-500">-{activeBreakdown.cashExpenses.toLocaleString()} {currency}</span></div>
+                <div className="flex justify-between"><span className="text-secondary">{ar ? 'الرصيد الافتتاحي' : 'Opening Balance'}</span><span className="text-textPrimary">{activeShift.startBalance.toLocaleString()} {currency}</span></div>
+                <div className="flex justify-between"><span className="text-secondary">{ar ? 'مبيعات نقدي' : 'Cash Sales'}</span><span className="text-accentGreen">+{activeBreakdown.cashSales.toLocaleString()} {currency}</span></div>
+                <div className="flex justify-between"><span className="text-secondary">{ar ? 'مرتجعات نقدي' : 'Cash Refunds'}</span><span className="text-red-500">-{activeBreakdown.cashRefunds.toLocaleString()} {currency}</span></div>
+                <div className="flex justify-between"><span className="text-secondary">{ar ? 'مقبوضات نقدية' : 'Cash Receipts'}</span><span className="text-accentGreen">+{activeBreakdown.cashReceipts.toLocaleString()} {currency}</span></div>
+                <div className="flex justify-between"><span className="text-secondary">{ar ? 'مصروفات نقدية' : 'Cash Expenses'}</span><span className="text-amber-500">-{activeBreakdown.cashExpenses.toLocaleString()} {currency}</span></div>
                 <div className="flex justify-between pt-2 border-t border-cardAccent text-sm font-black">
-                  <span className="text-textPrimary">الرصيد المتوقع بالدرج</span>
+                  <span className="text-textPrimary">{ar ? 'الرصيد المتوقع بالدرج' : 'Expected Drawer Balance'}</span>
                   <span className="text-primary">{activeBreakdown.expectedBalance.toLocaleString()} {currency}</span>
                 </div>
               </div>
 
               <div className="space-y-2">
                 <label htmlFor="shift-end-bal" className="text-xs font-black text-secondary uppercase tracking-widest block">
-                  الرصيد الفعلي المعدود ({currency})
+                  {ar ? `الرصيد الفعلي المعدود (${currency})` : `Actual Counted Balance (${currency})`}
                 </label>
                 <input
                   id="shift-end-bal"
@@ -318,17 +319,17 @@ const Shifts: React.FC = () => {
               </div>
 
               <div className="flex justify-between items-center px-3 py-2 rounded-xl bg-background/40 border border-cardAccent text-xs font-black">
-                <span className="text-secondary">الفرق (العجز / الزيادة)</span>
+                <span className="text-secondary">{ar ? 'الفرق (العجز / الزيادة)' : 'Variance (Short / Over)'}</span>
                 <span className={previewVariance === 0 ? 'text-accentGreen' : previewVariance < 0 ? 'text-red-500' : 'text-accentBlue'}>
-                  {previewVariance === 0 ? 'متطابق (0)' : `${previewVariance < 0 ? 'عجز' : 'زيادة'} ${Math.abs(previewVariance).toLocaleString()} ${currency}`}
+                  {previewVariance === 0 ? (ar ? 'متطابق (0)' : 'Matched (0)') : `${previewVariance < 0 ? (ar ? 'عجز' : 'Short') : (ar ? 'زيادة' : 'Over')} ${Math.abs(previewVariance).toLocaleString()} ${currency}`}
                 </span>
               </div>
             </div>
           </Modal.Body>
           <Modal.Footer>
             <div className="grid grid-cols-2 gap-2 w-full">
-              <Button variant="outline" onClick={() => setShowCloseModal(false)}>إلغاء</Button>
-              <Button variant="danger" onClick={handleConfirmClose}>تأكيد إغلاق الوردية</Button>
+              <Button variant="outline" onClick={() => setShowCloseModal(false)}>{ar ? 'إلغاء' : 'Cancel'}</Button>
+              <Button variant="danger" onClick={handleConfirmClose}>{ar ? 'تأكيد إغلاق الوردية' : 'Confirm Close Shift'}</Button>
             </div>
           </Modal.Footer>
         </Modal>

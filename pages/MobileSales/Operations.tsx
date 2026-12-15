@@ -101,8 +101,8 @@ const Operations: React.FC = () => {
         const c = customers.find(x => x.id === form.customerId);
         const route = salesRoutes.find(r => r.id === form.routeId);
         const lines = form.lines.filter(l => l.itemId && l.qty > 0);
-        if (!v) { addToast('اختر السيارة', 'error'); return; }
-        if (form.paymentMethod === 'credit' && !c) { addToast('البيع الآجل يتطلب عميلاً', 'error'); return; }
+        if (!v) { addToast(language === 'ar' ? 'اختر السيارة' : 'Select a vehicle', 'error'); return; }
+        if (form.paymentMethod === 'credit' && !c) { addToast(language === 'ar' ? 'البيع الآجل يتطلب عميلاً' : 'Credit sale requires a customer', 'error'); return; }
         const est = estimate(c?.id, lines, form.paymentMethod, form.priceListId);
         if (!est.ok) { addToast((est as { message: string }).message, 'error'); return; }
         saveOperations([...operations, {
@@ -111,7 +111,7 @@ const Operations: React.FC = () => {
             vehiclePlate: v.plateNumber,
             driverName: v.driverName || '',
             customerId: c?.id || '',
-            customerName: c?.name || 'عميل نقدي',
+            customerName: c?.name || (language === 'ar' ? 'عميل نقدي' : 'Cash Customer'),
             routeId: route?.id || undefined,
             routeName: route?.name || undefined,
             priceListId: form.priceListId || undefined,
@@ -140,11 +140,11 @@ const Operations: React.FC = () => {
                 method: op.paymentMethod || 'cash',
                 pricing: pricingCtx(op.customerId || undefined, op.priceListId),
                 now: new Date().toISOString(),
-                by: { name: op.driverName || 'مندوب', role: 'driver' }, // attributes the sale to the driver for commissions
+                by: { name: op.driverName || (language === 'ar' ? 'مندوب' : 'Driver'), role: 'driver' }, // attributes the sale to the driver for commissions
             });
             if (!b.ok) { addToast((b as { message: string }).message, 'error'); return; }
             const r = addVehicleSale(b.order, vehicleWarehouseId(op.vehicleId));
-            if (r && !r.ok) { addToast(r.message || 'تعذر تسجيل البيع — تحقق من مخزون السيارة', 'error'); return; }
+            if (r && !r.ok) { addToast(r.message || (language === 'ar' ? 'تعذر تسجيل البيع — تحقق من مخزون السيارة' : 'Failed to record sale — check vehicle stock'), 'error'); return; }
             saveOperations(operations.map(o => o.id === id ? { ...o, status, orderId: b.order.id, total: b.order.total } : o));
             return;
         }
@@ -386,14 +386,14 @@ const Operations: React.FC = () => {
                     <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-lg shadow-2xl p-3 sm:p-5 max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-black text-textPrimary">{language === 'ar' ? 'عملية بيع جديدة' : 'New operation'}</h3><button onClick={() => setShowModal(false)} className="text-secondary"><XCircle size={22} /></button></div>
                         <div className="space-y-4">
-                            <Select aria-label="السيارة" placeholder="اختر السيارة..." className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
-                                <option value="">اختر السيارة...</option>
+                            <Select aria-label={language === 'ar' ? 'السيارة' : 'Vehicle'} placeholder={language === 'ar' ? 'اختر السيارة...' : 'Select vehicle...'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.vehicleId} onChange={e => setForm({ ...form, vehicleId: e.target.value })}>
+                                <option value="">{language === 'ar' ? 'اختر السيارة...' : 'Select vehicle...'}</option>
                                 {vehicles.map(v => <option key={v.id} value={v.id}>{v.plateNumber} - {v.model}</option>)}
                             </Select>
                             {salesRoutes.length > 0 && (
                                 <Select
-                                    aria-label="خط السير"
-                                    placeholder="خط السير (اختياري)..."
+                                    aria-label={language === 'ar' ? 'خط السير' : 'Route'}
+                                    placeholder={language === 'ar' ? 'خط السير (اختياري)...' : 'Route (optional)...'}
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
                                     value={form.routeId}
                                     onChange={e => {
@@ -411,12 +411,12 @@ const Operations: React.FC = () => {
                                         .map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
                                 </Select>
                             )}
-                            <Select aria-label="العميل" placeholder="اختر العميل (أو عميل نقدي)..." className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
-                                <option value="">عميل نقدي</option>
+                            <Select aria-label={language === 'ar' ? 'العميل' : 'Customer'} placeholder={language === 'ar' ? 'اختر العميل (أو عميل نقدي)...' : 'Select customer (or cash)...'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value })}>
+                                <option value="">{language === 'ar' ? 'عميل نقدي' : 'Cash Customer'}</option>
                                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </Select>
                             {priceLists.length > 0 && (
-                                <Select aria-label="قائمة الأسعار" placeholder="قائمة الأسعار (اختياري)..." className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.priceListId} onChange={e => setForm({ ...form, priceListId: e.target.value })}>
+                                <Select aria-label={language === 'ar' ? 'قائمة الأسعار' : 'Price List'} placeholder={language === 'ar' ? 'قائمة الأسعار (اختياري)...' : 'Price list (optional)...'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={form.priceListId} onChange={e => setForm({ ...form, priceListId: e.target.value })}>
                                     <option value="">{language === 'ar' ? 'السعر الافتراضي' : 'Default Pricing'}</option>
                                     {priceLists.filter((pl: any) => pl.isActive !== false).map((pl: any) => (
                                         <option key={pl.id} value={pl.id}>{pl.name}</option>
@@ -424,22 +424,22 @@ const Operations: React.FC = () => {
                                 </Select>
                             )}
                             <div className="flex gap-3">
-                                <button onClick={() => setForm({ ...form, paymentMethod: 'cash' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'cash' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>نقدي</button>
-                                <button onClick={() => setForm({ ...form, paymentMethod: 'credit' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'credit' ? 'bg-primary text-background' : 'bg-background border border-cardAccent text-secondary'}`}>آجل</button>
+                                <button onClick={() => setForm({ ...form, paymentMethod: 'cash' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'cash' ? 'bg-accentGreen text-white' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'نقدي' : 'Cash'}</button>
+                                <button onClick={() => setForm({ ...form, paymentMethod: 'credit' })} className={`flex-1 py-2.5 rounded-xl font-black ${form.paymentMethod === 'credit' ? 'bg-primary text-background' : 'bg-background border border-cardAccent text-secondary'}`}>{language === 'ar' ? 'آجل' : 'Credit'}</button>
                             </div>
                             {form.lines.map((l, i) => (
                                 <div key={i} className="flex gap-2">
-                                    <Select aria-label="الصنف" placeholder="اختر الصنف..." className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
-                                        <option value="">الصنف...</option>
-                                        {menuItems.map(m => <option key={m.id} value={m.id}>{m.nameAr}</option>)}
+                                    <Select aria-label={language === 'ar' ? 'الصنف' : 'Item'} placeholder={language === 'ar' ? 'اختر الصنف...' : 'Select item...'} className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.itemId} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, itemId: e.target.value } : x) })}>
+                                        <option value="">{language === 'ar' ? 'الصنف...' : 'Item...'}</option>
+                                        {menuItems.map(m => <option key={m.id} value={m.id}>{language === 'ar' ? m.nameAr : (m.nameEn || m.nameAr)}</option>)}
                                     </Select>
-                                    <input aria-label="الكمية" placeholder="1" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
+                                    <input aria-label={language === 'ar' ? 'الكمية' : 'Quantity'} placeholder="1" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
                                     {form.lines.length > 1 && <button onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })} className="text-red-500 px-1"><XCircle size={20} /></button>}
                                 </div>
                             ))}
-                            <button onClick={() => setForm({ ...form, lines: [...form.lines, { itemId: '', qty: 1 }] })} className="text-primary font-black text-sm">+ صنف آخر</button>
-                            {(() => { const e = estimate(form.customerId || undefined, form.lines.filter(l => l.itemId && l.qty > 0), form.paymentMethod, form.priceListId); return e.ok ? <p className="text-center font-black text-primary">الإجمالي: {e.order.total.toLocaleString()} {currency}</p> : null; })()}
-                            <button onClick={handleCreate} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black text-sm glow-primary">حفظ العملية</button>
+                            <button onClick={() => setForm({ ...form, lines: [...form.lines, { itemId: '', qty: 1 }] })} className="text-primary font-black text-sm">{language === 'ar' ? '+ صنف آخر' : '+ Add Item'}</button>
+                            {(() => { const e = estimate(form.customerId || undefined, form.lines.filter(l => l.itemId && l.qty > 0), form.paymentMethod, form.priceListId); return e.ok ? <p className="text-center font-black text-primary">{language === 'ar' ? 'الإجمالي' : 'Total'}: {e.order.total.toLocaleString()} {currency}</p> : null; })()}
+                            <button onClick={handleCreate} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'حفظ العملية' : 'Save Operation'}</button>
                         </div>
                     </div>
                 </div>

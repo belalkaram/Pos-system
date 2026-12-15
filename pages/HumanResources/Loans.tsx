@@ -77,7 +77,7 @@ const Loans: React.FC = () => {
         };
 
         const posted = postHrCash({ kind: 'loan_issue', id: newLoan.id, employeeName: newLoan.employeeName, amount: newLoan.amount });
-        if (!posted.ok) { showAlert(posted.message || 'تعذر تسجيل السلفة'); return; }
+        if (!posted.ok) { showAlert(posted.message || (language === 'ar' ? 'تعذر تسجيل السلفة' : 'Failed to record loan')); return; }
         saveLoans([...loans, newLoan]);
         closeModal();
     };
@@ -88,7 +88,7 @@ const Loans: React.FC = () => {
         const paymentAmount = fromMinor(Math.min(toMinor(loan.monthlyInstallment), toMinor(loan.remainingAmount)));
         if (paymentAmount <= 0) return;
         const posted = postHrCash({ kind: 'loan_repay', id: `${loanId}-${loan.payments.length + 1}`, employeeName: loan.employeeName, amount: paymentAmount });
-        if (!posted.ok) { showAlert(posted.message || 'تعذر تسجيل السداد'); return; }
+        if (!posted.ok) { showAlert(posted.message || (language === 'ar' ? 'تعذر تسجيل السداد' : 'Failed to record repayment')); return; }
         saveLoans(loans.map(l => {
             if (l.id === loanId && l.status === 'active') {
                 const newRemaining = fromMinor(Math.max(0, toMinor(l.remainingAmount) - toMinor(paymentAmount)));

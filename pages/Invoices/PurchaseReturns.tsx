@@ -71,7 +71,7 @@ const PurchaseReturns: React.FC = () => {
                                     <td className="p-3 text-secondary">{r.date}</td>
                                     <td className="p-3 font-black text-primary">{r.originalInvoice}</td>
                                     <td className="p-3 font-bold text-textPrimary">{r.supplierName}</td>
-                                    <td className="p-3 text-textPrimary">{r.items.map(i => `${i.name} ×${i.qty}`).join('، ')}</td>
+                                    <td className="p-3 text-textPrimary">{r.items.map(i => `${i.name} ×${i.qty}`).join(ar ? '، ' : ', ')}</td>
                                     <td className="p-3 font-black text-red-500">{r.total.toLocaleString()} {currency}</td>
                                     <td className="p-3 text-secondary text-sm">{r.reason}</td>
                                 </tr>

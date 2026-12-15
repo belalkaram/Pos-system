@@ -135,7 +135,7 @@ const Settlements: React.FC = () => {
                 category: 'general',
                 amount: st.expenses,
                 date: now,
-                description: `مصروفات سيارة ${st.vehiclePlate}`
+                description: language === 'ar' ? `مصروفات سيارة ${st.vehiclePlate}` : `Vehicle expenses ${st.vehiclePlate}`
             });
             if (!resExp.ok) {
                 showAlert(resExp.message || (language === 'ar' ? 'تعذر تسجيل مصروفات التسوية' : 'Failed to post settlement expenses'));
@@ -151,13 +151,13 @@ const Settlements: React.FC = () => {
                 category: 'other',
                 amount: Math.abs(diff),
                 date: now,
-                description: `${diff > 0 ? 'عجز' : 'زيادة'} تسوية سيارة ${st.vehiclePlate}`
+                description: language === 'ar' ? `${diff > 0 ? 'عجز' : 'زيادة'} تسوية سيارة ${st.vehiclePlate}` : `Vehicle ${st.vehiclePlate} settlement ${diff > 0 ? 'shortage' : 'surplus'}`
             });
             if (!resDiff.ok) {
                 showAlert(resDiff.message || (language === 'ar' ? 'تعذر تسجيل فرق التسوية' : 'Failed to post settlement variance'));
                 return;
             }
-            addToast(`${diff > 0 ? 'عجز' : 'زيادة'} في التسوية: ${Math.abs(diff).toLocaleString()}`, diff > 0 ? 'error' : 'info');
+            addToast(language === 'ar' ? `${diff > 0 ? 'عجز' : 'زيادة'} في التسوية: ${Math.abs(diff).toLocaleString()}` : `Settlement ${diff > 0 ? 'shortage' : 'surplus'}: ${Math.abs(diff).toLocaleString()}`, diff > 0 ? 'error' : 'info');
         }
 
         saveSettlements(settlements.map(s => s.id === id ? { ...s, status: 'approved' as const } : s));
@@ -302,7 +302,7 @@ const Settlements: React.FC = () => {
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(s.date).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(s.date).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')}</span></td>
                                     <td className="p-3"><span className="font-bold text-accentGreen">{s.cashCollected.toLocaleString()}</span></td>
                                     <td className="p-3"><span className="font-bold text-accentBlue">{round2((s.expectedCash ?? 0) - s.expenses).toLocaleString()}</span></td>
                                     <td className="p-3"><span className="font-bold text-red-500">-{s.expenses.toLocaleString()}</span></td>

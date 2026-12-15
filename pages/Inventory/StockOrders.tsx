@@ -119,7 +119,7 @@ const StockOrders: React.FC = () => {
                 return;
             }
             for (const it of order.items) {
-                const res = transferStock(it.itemId, order.fromWarehouseId, order.toWarehouseId, it.qty, order.notes || 'إذن تحويل مخزني');
+                const res = transferStock(it.itemId, order.fromWarehouseId, order.toWarehouseId, it.qty, order.notes || (language === 'ar' ? 'إذن تحويل مخزني' : 'Stock transfer order'));
                 if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر اعتماد التحويل' : 'Transfer failed')); return; }
             }
             save(orders.map(o => o.id === id ? { ...o, status: 'approved' } : o));
@@ -131,9 +131,9 @@ const StockOrders: React.FC = () => {
             itemId: it.itemId,
             warehouseId: order.warehouseId,
             delta: order.type === 'add' ? it.qty : -it.qty,
-            reason: order.notes || (order.type === 'add' ? 'إذن إضافة مخزون' : 'إذن صرف مخزون'),
+            reason: order.notes || (order.type === 'add' ? (language === 'ar' ? 'إذن إضافة مخزون' : 'Stock addition order') : (language === 'ar' ? 'إذن صرف مخزون' : 'Stock issue order')),
         })));
-        if (!res.ok) { showAlert(res.message || 'تعذر اعتماد الإذن'); return; }
+        if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر اعتماد الإذن' : 'Failed to approve order')); return; }
         save(orders.map(o => o.id === id ? { ...o, status: 'approved' } : o));
     };
 

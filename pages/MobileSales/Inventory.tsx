@@ -49,11 +49,11 @@ const VehicleInventoryPage: React.FC = () => {
             return;
         }
         if (!warehouses.some(w => w.id === vehicleWarehouseId(selectedVehicle))) {
-            addToast('مخزن السيارة غير موجود — أعد حفظ السيارة من صفحة السيارات', 'error');
+            addToast(language === 'ar' ? 'مخزن السيارة غير موجود — أعد حفظ السيارة من صفحة السيارات' : 'Vehicle warehouse not found — re-save the vehicle from the Vehicles page', 'error');
             return;
         }
-        const r = transferStock(formData.itemId, mainWarehouse, vehicleWarehouseId(selectedVehicle), formData.quantity, 'تحميل سيارة');
-        if (r && !r.ok) { addToast(r.message || 'تعذر التحميل', 'error'); return; }
+        const r = transferStock(formData.itemId, mainWarehouse, vehicleWarehouseId(selectedVehicle), formData.quantity, language === 'ar' ? 'تحميل سيارة' : 'Vehicle Load');
+        if (r && !r.ok) { addToast(r.message || (language === 'ar' ? 'تعذر التحميل' : 'Failed to load'), 'error'); return; }
         setShowModal(false);
         setFormData({ itemId: '', quantity: 0 });
     };
@@ -73,8 +73,8 @@ const VehicleInventoryPage: React.FC = () => {
             addToast(language === 'ar' ? 'الكمية المرتجعة غير صالحة' : 'Invalid return quantity', 'error');
             return;
         }
-        const r = transferStock(returnTarget.itemId, vehicleWarehouseId(selectedVehicle), mainWarehouse, returnQty, 'إرجاع للمخزن الرئيسي');
-        if (r && !r.ok) { addToast(r.message || 'تعذر الإرجاع للمخزن الرئيسي', 'error'); return; }
+        const r = transferStock(returnTarget.itemId, vehicleWarehouseId(selectedVehicle), mainWarehouse, returnQty, language === 'ar' ? 'إرجاع للمخزن الرئيسي' : 'Return to Main Warehouse');
+        if (r && !r.ok) { addToast(r.message || (language === 'ar' ? 'تعذر الإرجاع للمخزن الرئيسي' : 'Failed to return to main warehouse'), 'error'); return; }
         addToast(language === 'ar' ? 'تم إرجاع الكمية للمخزن الرئيسي' : 'Returned to main warehouse', 'success');
         setReturnTarget(null);
         setReturnQty(0);

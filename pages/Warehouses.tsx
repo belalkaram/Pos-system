@@ -52,10 +52,10 @@ const Warehouses: React.FC = () => {
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-white">{t('warehouses')}</h2>
-          <p className="text-secondary text-xs mt-1 font-bold">إدارة مواقع التخزين والتوزيع المكاني</p>
+          <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة مواقع التخزين والتوزيع المكاني' : 'Manage storage locations and distribution'}</p>
         </div>
         <Button onClick={handleOpenAdd} className="gap-2">
-          <Plus size={20} /> إضافة مخزن
+          <Plus size={20} /> {language === 'ar' ? 'إضافة مخزن' : 'Add Warehouse'}
         </Button>
       </div>
 
@@ -63,9 +63,9 @@ const Warehouses: React.FC = () => {
         <div className="bg-surface rounded-3xl border border-cardAccent">
           <EmptyState
             icon={WarehouseIcon}
-            title="لا توجد مخازن بعد"
-            description="ابدأ بإضافة أول مخزن لتنظيم مواقع التخزين والتوزيع"
-            actionLabel="إضافة مخزن"
+            title={language === 'ar' ? 'لا توجد مخازن بعد' : 'No warehouses yet'}
+            description={language === 'ar' ? 'ابدأ بإضافة أول مخزن لتنظيم مواقع التخزين والتوزيع' : 'Start by adding your first warehouse to organize storage and distribution'}
+            actionLabel={language === 'ar' ? 'إضافة مخزن' : 'Add Warehouse'}
             onAction={handleOpenAdd}
           />
         </div>
@@ -80,18 +80,18 @@ const Warehouses: React.FC = () => {
                   </div>
                   <div>
                     <h3 className="font-black text-white text-lg">{w.name}</h3>
-                    <p className="text-xs text-secondary font-bold flex items-center gap-1"><MapPin size={14} /> {w.location || 'غير محدد'}</p>
+                    <p className="text-xs text-secondary font-bold flex items-center gap-1"><MapPin size={14} /> {w.location || (language === 'ar' ? 'غير محدد' : 'Unspecified')}</p>
                   </div>
                 </div>
               </div>
 
               <div className="flex gap-2 mt-4 pt-4 border-t border-white/5">
                 <button onClick={() => handleOpenEdit(w)} className="flex-1 py-2.5 bg-background border border-white/5 text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
-                  <Edit3 size={14} /> تعديل
+                  <Edit3 size={14} /> {language === 'ar' ? 'تعديل' : 'Edit'}
                 </button>
                 {w.id !== '1' && (
                   <button onClick={() => handleDelete(w.id)} className="flex-1 py-2.5 bg-background border border-white/5 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm font-bold text-xs flex items-center justify-center gap-2">
-                    <Trash2 size={14} /> حذف
+                    <Trash2 size={14} /> {language === 'ar' ? 'حذف' : 'Delete'}
                   </button>
                 )}
               </div>
@@ -102,21 +102,21 @@ const Warehouses: React.FC = () => {
 
       {showModal && (
         <Modal isOpen={showModal} onClose={() => setShowModal(false)}>
-          <Modal.Header title={isEdit ? 'تعديل بيانات المخزن' : 'إضافة مخزن جديد'} subtitle="أدخل تفاصيل الموقع والمسمى" />
+          <Modal.Header title={isEdit ? (language === 'ar' ? 'تعديل بيانات المخزن' : 'Edit Warehouse') : (language === 'ar' ? 'إضافة مخزن جديد' : 'Add New Warehouse')} subtitle={language === 'ar' ? 'أدخل تفاصيل الموقع والمسمى' : 'Enter warehouse name and location'} />
           <Modal.Body>
             <div className="space-y-4">
               <div className="space-y-2">
                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('name')}</label>
-                <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="مثال: المخزن الرئيسي" autoFocus />
+                <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder={language === 'ar' ? 'مثال: المخزن الرئيسي' : 'e.g. Main Warehouse'} autoFocus />
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('location')}</label>
-                <Input value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} placeholder="مثال: الطابق الأرضي - خلف المطبخ" />
+                <Input value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} placeholder={language === 'ar' ? 'مثال: الطابق الأرضي - خلف المطبخ' : 'e.g. Ground Floor - Behind Kitchen'} />
               </div>
             </div>
           </Modal.Body>
           <Modal.Footer>
-            <Button fullWidth size="lg" onClick={handleSave}>{isEdit ? 'حفظ التغييرات' : 'إضافة المخزن'}</Button>
+            <Button fullWidth size="lg" onClick={handleSave}>{isEdit ? (language === 'ar' ? 'حفظ التغييرات' : 'Save Changes') : (language === 'ar' ? 'إضافة المخزن' : 'Add Warehouse')}</Button>
           </Modal.Footer>
         </Modal>
       )}

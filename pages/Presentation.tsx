@@ -10,56 +10,79 @@ import { useLanguage } from '../context/LanguageContext';
 
 const Presentation: React.FC = () => {
   const { language } = useLanguage();
+  const ar = language === 'ar';
   const [activeSlide, setActiveSlide] = useState(0);
 
   const slides = [
     {
-      title: "نظرة عامة على المشروع",
-      subtitle: "Smart Accountant System V2.5",
-      description: "نظام إداري متكامل مصمم خصيصاً للمطاعم والمنشآت التجارية، يجمع بين البساطة في الاستخدام والتعقيد الهندسي في المعالجة.",
+      title: ar ? "نظرة عامة على المشروع" : "Project Overview",
+      subtitle: ar ? "نظام المحاسب الذكي V2.5" : "Smart Accountant System V2.5",
+      description: ar
+        ? "نظام إداري متكامل مصمم خصيصاً للمطاعم والمنشآت التجارية، يجمع بين البساطة في الاستخدام والتعقيد الهندسي في المعالجة."
+        : "An integrated management system tailored for restaurants and commercial businesses, combining ease of use with robust engineering.",
       icon: LayoutDashboard,
       color: "from-orange-400 to-red-500",
-      features: ["واجهة مستخدم احترافية", "دعم كامل للغتين (AR/EN)", "أداء فائق السرعة", "تصميم متجاوب بالكامل"]
+      features: ar
+        ? ["واجهة مستخدم احترافية", "دعم كامل للغتين (AR/EN)", "أداء فائق السرعة", "تصميم متجاوب بالكامل"]
+        : ["Professional User Interface", "Full Bilingual Support (AR/EN)", "Blazing Fast Performance", "Fully Responsive Design"]
     },
     {
-      title: "الهيكل الهندسي والتقني",
-      subtitle: "The Technical Stack",
-      description: "تم بناء النظام باستخدام أحدث التقنيات لضمان الاستقرار والأمان.",
+      title: ar ? "الهيكل الهندسي والتقني" : "Engineering & Tech Stack",
+      subtitle: ar ? "البنية التقنية للنظام" : "The Technical Stack",
+      description: ar
+        ? "تم بناء النظام باستخدام أحدث التقنيات لضمان الاستقرار والأمان."
+        : "Built with modern technologies to ensure stability, reliability, and security.",
       icon: Cpu,
       color: "from-blue-400 to-cyan-500",
       features: ["React 19 & TypeScript", "Context API State Management", "Tailwind CSS Design System", "Local Persistence (Offline First)"]
     },
     {
-      title: "محرك المبيعات (POS)",
-      subtitle: "Advanced Point of Sale",
-      description: "نظام بيع ذكي يدعم العمليات المعقدة في ثوانٍ معدودة.",
+      title: ar ? "محرك المبيعات (POS)" : "Point of Sale Engine (POS)",
+      subtitle: ar ? "نقطة بيع متقدمة" : "Advanced Point of Sale",
+      description: ar
+        ? "نظام بيع ذكي يدعم العمليات المعقدة في ثوانٍ معدودة."
+        : "Smart sales engine supporting complex workflows in seconds.",
       icon: ShoppingCart,
       color: "from-green-400 to-emerald-600",
-      features: ["تعدد الأحجام والأنواع (Variants)", "إضافات مخصصة لكل صنف (Add-ons)", "دعم الطاولات، السفري والتوصيل", "طباعة فواتير حرارية متوافقة مع معايير الزكاة"]
+      features: ar
+        ? ["تعدد الأحجام والأنواع (Variants)", "إضافات مخصصة لكل صنف (Add-ons)", "دعم الطاولات، السفري والتوصيل", "طباعة فواتير حرارية متوافقة مع معايير الزكاة"]
+        : ["Multiple Sizes & Variants", "Custom Item Add-ons", "Dine-in, Takeaway & Delivery", "ZATCA-Compliant Thermal Receipts"]
     },
     {
-      title: "إدارة المخزون والمستودعات",
-      subtitle: "Inventory Intelligence",
-      description: "تتبع دقيق لكل جرام من المواد الخام عبر مواقع تخزين متعددة.",
+      title: ar ? "إدارة المخزون والمستودعات" : "Inventory & Warehouses",
+      subtitle: ar ? "ذكاء المخزون" : "Inventory Intelligence",
+      description: ar
+        ? "تتبع دقيق لكل جرام من المواد الخام عبر مواقع تخزين متعددة."
+        : "Accurate tracking of every raw material across multiple storage locations.",
       icon: Archive,
       color: "from-purple-400 to-indigo-600",
-      features: ["تنبيهات الحد الأدنى للمخزون", "تحويلات بين المستودعات", "تتبع حركة الصنف (Stock Movement)", "ربط المشتريات بتكلفة الوحدة"]
+      features: ar
+        ? ["تنبيهات الحد الأدنى للمخزون", "تحويلات بين المستودعات", "تتبع حركة الصنف (Stock Movement)", "ربط المشتريات بتكلفة الوحدة"]
+        : ["Low Stock Alerts", "Inter-Warehouse Transfers", "Full Stock Movement Tracking", "Unit Cost Linked to Purchases"]
     },
     {
-      title: "الموارد البشرية والرواتب",
-      subtitle: "HR & Payroll Engine",
-      description: "إدارة كاملة للكادر الوظيفي وحساباتهم المالية.",
+      title: ar ? "الموارد البشرية والرواتب" : "HR & Payroll",
+      subtitle: ar ? "محرك الموارد البشرية والرواتب" : "HR & Payroll Engine",
+      description: ar
+        ? "إدارة كاملة للكادر الوظيفي وحساباتهم المالية."
+        : "Complete staff management and financial payroll processing.",
       icon: Users,
       color: "from-pink-400 to-rose-600",
-      features: ["تسجيل حضور وانصراف ذكي", "مسيرات رواتب آلية", "إدارة السلف والجزاءات", "تتبع المكافآت الشهرية"]
+      features: ar
+        ? ["تسجيل حضور وانصراف ذكي", "مسيرات رواتب آلية", "إدارة السلف والجزاءات", "تتبع المكافآت الشهرية"]
+        : ["Smart Attendance Tracking", "Automated Payroll Runs", "Advances & Deductions Management", "Monthly Bonuses Tracking"]
     },
     {
-      title: "الخزينة والذكاء المالي",
-      subtitle: "Financial Intelligence",
-      description: "تقارير مالية فورية تعكس حالة المنشأة بكل دقة.",
+      title: ar ? "الخزينة والذكاء المالي" : "Treasury & Financial Intelligence",
+      subtitle: ar ? "الذكاء المالي" : "Financial Intelligence",
+      description: ar
+        ? "تقارير مالية فورية تعكس حالة المنشأة بكل دقة."
+        : "Real-time financial reports reflecting business performance accurately.",
       icon: Landmark,
       color: "from-amber-400 to-orange-600",
-      features: ["سندات قبض وصرف فورية", "تتبع ديون العملاء والموردين", "تقارير أرباح وخسائر", "تحليل توزيع القائمة مبيعاً"]
+      features: ar
+        ? ["سندات قبض وصرف فورية", "تتبع ديون العملاء والموردين", "تقارير أرباح وخسائر", "تحليل توزيع القائمة مبيعاً"]
+        : ["Instant Receipt & Payment Vouchers", "Customer & Supplier Balances", "Profit & Loss Statements", "Menu Sales Mix Analysis"]
     }
   ];
 
@@ -80,7 +103,7 @@ const Presentation: React.FC = () => {
         <div className="space-y-4 animate-in fade-in slide-in-from-right duration-700">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-surface rounded-xl border border-cardAccent">
             <Zap size={14} className="text-primary" />
-            <span className="text-xs font-black uppercase tracking-widest text-secondary">System Overview</span>
+            <span className="text-xs font-black uppercase tracking-widest text-secondary">{ar ? 'نظرة عامة على النظام' : 'System Overview'}</span>
           </div>
 
           <div className="space-y-4">
@@ -156,14 +179,14 @@ const Presentation: React.FC = () => {
               B
             </div>
             <div>
-              <h3 className="text-textPrimary font-black text-lg">Developed by <a href="https://belalkaram.dev" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Eng. Belal Karam</a></h3>
-              <p className="text-secondary text-xs font-bold uppercase tracking-widest">Lead Software Architect</p>
+              <h3 className="text-textPrimary font-black text-lg">{ar ? 'تطوير ' : 'Developed by '}<a href="https://belalkaram.dev" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">{ar ? 'م. بلال كرم' : 'Eng. Belal Karam'}</a></h3>
+              <p className="text-secondary text-xs font-bold uppercase tracking-widest">{ar ? 'مهندس برمجيات رئيسي' : 'Lead Software Architect'}</p>
             </div>
           </div>
 
           <div className="flex gap-4 opacity-70">
             <div className="flex items-center gap-2 text-textPrimary font-bold text-xs"><Layers size={14} /> v2.5.0</div>
-            <div className="flex items-center gap-2 text-textPrimary font-bold text-xs"><Copyright size={14} /> 2025 All Rights Reserved</div>
+            <div className="flex items-center gap-2 text-textPrimary font-bold text-xs"><Copyright size={14} /> {ar ? '2025 جميع الحقوق محفوظة' : '2025 All Rights Reserved'}</div>
           </div>
         </div>
       </div>

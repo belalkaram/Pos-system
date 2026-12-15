@@ -1,6 +1,7 @@
 import React from 'react';
 import { useToastStore, type ToastType } from '../../store/toastStore';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
+import { useLanguageCode } from '../../context/LanguageContext';
 
 const CONFIG: Record<ToastType, { icon: React.ReactNode; border: string; badge: string; bar: string }> = {
   success: {
@@ -31,12 +32,13 @@ const CONFIG: Record<ToastType, { icon: React.ReactNode; border: string; badge: 
 
 export const ToastContainer: React.FC = () => {
   const { toasts, removeToast } = useToastStore();
+  const language = useLanguageCode();
   if (!toasts.length) return null;
 
   return (
     <div
       className="fixed bottom-6 left-6 z-[300] flex flex-col gap-3 pointer-events-none max-w-[min(92vw,400px)] font-cairo"
-      dir="rtl"
+      dir={language === 'ar' ? 'rtl' : 'ltr'}
       aria-live="polite"
     >
       {toasts.map((toast) => {
@@ -57,7 +59,7 @@ export const ToastContainer: React.FC = () => {
             <button
               type="button"
               onClick={() => removeToast(toast.id)}
-              aria-label="إغلاق التنبيه"
+              aria-label={language === 'ar' ? 'إغلاق التنبيه' : 'Close notification'}
               className="text-secondary hover:text-textPrimary transition-colors p-1 shrink-0"
             >
               <X size={15} />

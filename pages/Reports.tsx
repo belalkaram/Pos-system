@@ -47,6 +47,7 @@ const Reports: React.FC = () => {
 
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
   const dateLocale = language === 'ar' ? 'ar-SA' : 'en-US';
+  const ar = language === 'ar';
 
   const pnl = useMemo(
     () => incomeStatement(ledger.accounts, ledger.entries, { from: dateRange.start, to: dateRange.end }),
@@ -113,12 +114,12 @@ const Reports: React.FC = () => {
   );
 
   const reportTypes = [
-    { id: 'sales', name: t('totalSales'), icon: FileText, color: 'text-primary', bg: 'bg-primary/10', desc: 'تقرير مفصل لعمليات البيع والتحصيل.' },
-    { id: 'purchases', name: t('purchasesReport'), icon: Truck, color: 'text-accentBlue', bg: 'bg-accentBlue/10', desc: 'تتبع المشتريات من الموردين وتكاليف التوريد.' },
-    { id: 'treasury', name: t('treasuryReport'), icon: Landmark, color: 'text-accentGreen', bg: 'bg-accentGreen/10', desc: 'سجل حركات الخزينة الواردة والصادرة.' },
-    { id: 'profit_loss', name: t('profitAndLoss'), icon: DollarSign, color: 'text-purple-500', bg: 'bg-purple-500/10', desc: 'تحليل الأداء المالي وصافي الأرباح.' },
-    { id: 'inventory', name: t('inventory'), icon: Package, color: 'text-orange-400', bg: 'bg-orange-400/10', desc: 'جرد المخزون الحالي وقيمته المالية.' },
-    { id: 'expenses', name: t('expensesReport'), icon: TrendingDown, color: 'text-red-500', bg: 'bg-red-500/10', desc: 'تحليل المصروفات الإدارية والتشغيلية.' },
+    { id: 'sales', name: t('totalSales'), icon: FileText, color: 'text-primary', bg: 'bg-primary/10', desc: ar ? 'تقرير مفصل لعمليات البيع والتحصيل.' : 'Detailed report of sales and collections.' },
+    { id: 'purchases', name: t('purchasesReport'), icon: Truck, color: 'text-accentBlue', bg: 'bg-accentBlue/10', desc: ar ? 'تتبع المشتريات من الموردين وتكاليف التوريد.' : 'Track supplier purchases and supply costs.' },
+    { id: 'treasury', name: t('treasuryReport'), icon: Landmark, color: 'text-accentGreen', bg: 'bg-accentGreen/10', desc: ar ? 'سجل حركات الخزينة الواردة والصادرة.' : 'Log of incoming and outgoing treasury movements.' },
+    { id: 'profit_loss', name: t('profitAndLoss'), icon: DollarSign, color: 'text-purple-500', bg: 'bg-purple-500/10', desc: ar ? 'تحليل الأداء المالي وصافي الأرباح.' : 'Financial performance and net profit analysis.' },
+    { id: 'inventory', name: t('inventory'), icon: Package, color: 'text-orange-400', bg: 'bg-orange-400/10', desc: ar ? 'جرد المخزون الحالي وقيمته المالية.' : 'Current inventory count and financial valuation.' },
+    { id: 'expenses', name: t('expensesReport'), icon: TrendingDown, color: 'text-red-500', bg: 'bg-red-500/10', desc: ar ? 'تحليل المصروفات الإدارية والتشغيلية.' : 'Administrative and operating expenses analysis.' },
     { id: 'vat_return', name: language === 'ar' ? 'إقرار ضريبة القيمة المضافة' : 'VAT Return', icon: FileText, color: 'text-accentBlue', bg: 'bg-accentBlue/10', desc: language === 'ar' ? 'ملخص المبيعات الخاضعة والضريبة المستحقة للفترة.' : 'Taxable sales, input/output VAT and net payable.' },
     { id: 'cash_flow', name: language === 'ar' ? 'قائمة التدفقات النقدية' : 'Cash Flow Statement', icon: Landmark, color: 'text-accentGreen', bg: 'bg-accentGreen/10', desc: language === 'ar' ? 'حركة النقدية والبنوك: تشغيلية واستثمارية وتمويلية.' : 'Cash & bank movement: operating, investing, financing.' },
     { id: 'aging', name: language === 'ar' ? 'أعمار الديون (عملاء وموردون)' : 'Aging (Customers & Suppliers)', icon: Calendar, color: 'text-orange-400', bg: 'bg-orange-400/10', desc: language === 'ar' ? 'تحليل أعمار الذمم المدينة والدائنة حتى تاريخ نهاية الفترة.' : 'Receivables and payables aging as of period end.' },
@@ -151,43 +152,44 @@ const Reports: React.FC = () => {
     const filteredPurchases = filterByDate(activePurchases, 'date');
     const filteredTreasury = filterByDate(treasury, 'date');
 
-    const reportName = reportTypes.find(r => r.id === selectedReport)?.name || 'تقرير';
+    const reportName = reportTypes.find(r => r.id === selectedReport)?.name || ar ? 'تقرير' : 'Report';
+    const periodSubtitle = ar ? `الفترة: ${dateRange.start} - ${dateRange.end}` : `Period: ${dateRange.start} - ${dateRange.end}`;
 
     if (selectedReport === 'sales') {
       const totalNetSales = fromMinor(filteredOrders.reduce((s, o) => s + toMinor(netOrderTotal(o)), 0));
       printTable({
         title: reportName,
-        subtitle: `الفترة: ${dateRange.start} - ${dateRange.end}`,
+        subtitle: periodSubtitle,
         settings,
-        headers: ['رقم الطلب', 'التاريخ', 'النوع', 'الدفع', 'الصافي'],
+        headers: ar ? ['رقم الطلب', 'التاريخ', 'النوع', 'الدفع', 'الصافي'] : ['Order #', 'Date', 'Type', 'Payment', 'Net'],
         rows: filteredOrders.map((o) => [
           `#${o.id}`,
           new Date(o.createdAt).toLocaleDateString(dateLocale),
-          o.type === 'dine-in' ? 'داخلي' : o.type === 'takeaway' ? 'تيك أواي' : 'توصيل',
-          o.paymentMethod === 'cash' ? 'نقدي' : o.paymentMethod === 'card' ? 'بطاقة' : 'آجل',
-          `${netOrderTotal(o).toLocaleString()} ${currency}`
+          o.type === 'dine-in' ? ar ? 'داخلي' : 'Dine-in' : o.type === 'takeaway' ? ar ? 'تيك أواي' : 'Takeaway' : ar ? 'توصيل' : 'Delivery',
+          o.paymentMethod === 'cash' ? ar ? 'نقدي' : 'Cash' : o.paymentMethod === 'card' ? ar ? 'بطاقة' : 'Card' : ar ? 'آجل' : 'Credit',
+          `${netOrderTotal(o).toLocaleString(dateLocale)} ${currency}`
         ]),
         summary: [
-          { label: 'عدد الطلبات', value: filteredOrders.length },
-          { label: 'صافي المبيعات', value: `${totalNetSales.toLocaleString()} ${currency}` }
+          { label: ar ? 'عدد الطلبات' : 'Orders Count', value: filteredOrders.length },
+          { label: ar ? 'صافي المبيعات' : 'Net Sales', value: `${totalNetSales.toLocaleString(dateLocale)} ${currency}` }
         ]
       });
     } else if (selectedReport === 'purchases') {
       const totalNetPurchases = fromMinor(filteredPurchases.reduce((s, p) => s + toMinor(netPurchaseTotal(p)), 0));
       printTable({
         title: reportName,
-        subtitle: `الفترة: ${dateRange.start} - ${dateRange.end}`,
+        subtitle: periodSubtitle,
         settings,
-        headers: ['التاريخ', 'المورد', 'رقم الفاتورة', 'الصافي'],
+        headers: ar ? ['التاريخ', 'المورد', 'رقم الفاتورة', 'الصافي'] : ['Date', 'Supplier', 'Invoice #', 'Net'],
         rows: filteredPurchases.map((p) => [
           p.date,
           p.supplierName || '-',
           p.invoiceNumber || '-',
-          `${netPurchaseTotal(p).toLocaleString()} ${currency}`
+          `${netPurchaseTotal(p).toLocaleString(dateLocale)} ${currency}`
         ]),
         summary: [
-          { label: 'عدد الفواتير', value: filteredPurchases.length },
-          { label: 'صافي المشتريات', value: `${totalNetPurchases.toLocaleString()} ${currency}` }
+          { label: ar ? 'عدد الفواتير' : 'Invoices Count', value: filteredPurchases.length },
+          { label: ar ? 'صافي المشتريات' : 'Net Purchases', value: `${totalNetPurchases.toLocaleString(dateLocale)} ${currency}` }
         ]
       });
     } else if (selectedReport === 'treasury') {
@@ -195,18 +197,18 @@ const Reports: React.FC = () => {
       const expense = filteredTreasury.filter((t: TreasuryTransaction) => t.type === 'expense');
       printTable({
         title: reportName,
-        subtitle: `الفترة: ${dateRange.start} - ${dateRange.end}`,
+        subtitle: periodSubtitle,
         settings,
-        headers: ['التاريخ', 'النوع', 'البيان', 'المبلغ'],
+        headers: ar ? ['التاريخ', 'النوع', 'البيان', 'المبلغ'] : ['Date', 'Type', 'Description', 'Amount'],
         rows: filteredTreasury.map((t: TreasuryTransaction) => [
           new Date(t.date).toLocaleDateString(dateLocale),
-          t.type === 'income' ? 'إيداع' : 'صرف',
+          t.type === 'income' ? ar ? 'إيداع' : 'Inflow' : ar ? 'صرف' : 'Outflow',
           t.description,
-          `${t.amount.toLocaleString()} ${currency}`
+          `${t.amount.toLocaleString(dateLocale)} ${currency}`
         ]),
         summary: [
-          { label: 'إجمالي المقبوضات', value: `${fromMinor(income.reduce((s, t) => s + toMinor(t.amount), 0)).toLocaleString()} ${currency}` },
-          { label: 'إجمالي المدفوعات', value: `${fromMinor(expense.reduce((s, t) => s + toMinor(t.amount), 0)).toLocaleString()} ${currency}` }
+          { label: ar ? 'إجمالي المقبوضات' : 'Total Inflows', value: `${fromMinor(income.reduce((s, t) => s + toMinor(t.amount), 0)).toLocaleString(dateLocale)} ${currency}` },
+          { label: ar ? 'إجمالي المدفوعات' : 'Total Outflows', value: `${fromMinor(expense.reduce((s, t) => s + toMinor(t.amount), 0)).toLocaleString(dateLocale)} ${currency}` }
         ]
       });
     } else if (selectedReport === 'inventory') {
@@ -214,7 +216,7 @@ const Reports: React.FC = () => {
         title: reportName,
         subtitle: new Date().toLocaleDateString(dateLocale),
         settings,
-        headers: ['الصنف', 'الكمية', 'الوحدة', 'التكلفة', 'القيمة'],
+        headers: ar ? ['الصنف', 'الكمية', 'الوحدة', 'التكلفة', 'القيمة'] : ['Item', 'Qty', 'Unit', 'Cost', 'Value'],
         rows: inventory.map((item: InventoryItem) => {
           const qty = Object.values(item.warehouseQuantities).reduce((a: number, b: number) => a + b, 0);
           return [
@@ -222,16 +224,16 @@ const Reports: React.FC = () => {
             qty,
             item.unit,
             item.costPerUnit,
-            `${(qty * item.costPerUnit).toLocaleString()} ${currency}`
+            `${(qty * item.costPerUnit).toLocaleString(dateLocale)} ${currency}`
           ];
         }),
         summary: [
-          { label: 'عدد الأصناف', value: inventory.length },
+          { label: ar ? 'عدد الأصناف' : 'Items Count', value: inventory.length },
           {
-            label: 'إجمالي قيمة المخزون', value: `${inventory.reduce((s: number, item: InventoryItem) => {
+            label: ar ? 'إجمالي قيمة المخزون' : 'Total Inventory Value', value: `${inventory.reduce((s: number, item: InventoryItem) => {
               const qty = Object.values(item.warehouseQuantities).reduce((a: number, b: number) => a + b, 0);
               return s + (qty * item.costPerUnit);
-            }, 0).toLocaleString()} ${currency}`
+            }, 0).toLocaleString(dateLocale)} ${currency}`
           }
         ]
       });
@@ -239,16 +241,16 @@ const Reports: React.FC = () => {
       const expenses = filteredTreasury.filter((t: TreasuryTransaction) => t.type === 'expense');
       printTable({
         title: reportName,
-        subtitle: `الفترة: ${dateRange.start} - ${dateRange.end}`,
+        subtitle: periodSubtitle,
         settings,
-        headers: ['التاريخ', 'البيان', 'المبلغ'],
+        headers: ar ? ['التاريخ', 'البيان', 'المبلغ'] : ['Date', 'Description', 'Amount'],
         rows: expenses.map((e: TreasuryTransaction) => [
           new Date(e.date).toLocaleDateString(dateLocale),
           e.description,
-          `${e.amount.toLocaleString()} ${currency}`
+          `${e.amount.toLocaleString(dateLocale)} ${currency}`
         ]),
         summary: [
-          { label: 'إجمالي المصروفات', value: `${fromMinor(expenses.reduce((s, t) => s + toMinor(t.amount), 0)).toLocaleString()} ${currency}` }
+          { label: ar ? 'إجمالي المصروفات' : 'Total Expenses', value: `${fromMinor(expenses.reduce((s, t) => s + toMinor(t.amount), 0)).toLocaleString(dateLocale)} ${currency}` }
         ]
       });
     } else if (selectedReport === 'vat_return') {
@@ -256,32 +258,32 @@ const Reports: React.FC = () => {
         title: reportName,
         subtitle: `${dateRange.start} - ${dateRange.end}`,
         settings,
-        headers: ['البند', 'المبلغ'],
+        headers: ar ? ['البند', 'المبلغ'] : ['Item', 'Amount'],
         rows: [
-          ['المبيعات الخاضعة (صافي)', vat.standardSalesNet],
-          ['مردودات المبيعات', vat.salesReturnsNet],
-          ['صافي المبيعات الخاضعة', vat.netTaxableSales],
-          ['ضريبة المخرجات', vat.outputVat],
-          ['صافي المشتريات (تقديري)', vat.estimatedPurchasesNet],
-          ['ضريبة المدخلات', vat.purchasesVatInput],
+          [ar ? 'المبيعات الخاضعة (صافي)' : 'Standard-rated sales (net)', vat.standardSalesNet],
+          [ar ? 'مردودات المبيعات' : 'Sales returns', vat.salesReturnsNet],
+          [ar ? 'صافي المبيعات الخاضعة' : 'Net taxable sales', vat.netTaxableSales],
+          [ar ? 'ضريبة المخرجات' : 'Output VAT', vat.outputVat],
+          [ar ? 'صافي المشتريات (تقديري)' : 'Purchases net (estimated)', vat.estimatedPurchasesNet],
+          [ar ? 'ضريبة المدخلات' : 'Input VAT', vat.purchasesVatInput],
         ].map(([k, v]) => [k, `${Number(v).toLocaleString(dateLocale)} ${currency}`]),
-        summary: [{ label: 'صافي الضريبة المستحقة', value: `${vat.netVatPayable.toLocaleString(dateLocale)} ${currency}` }]
+        summary: [{ label: ar ? 'صافي الضريبة المستحقة' : 'Net VAT Payable', value: `${vat.netVatPayable.toLocaleString(dateLocale)} ${currency}` }]
       });
     } else if (selectedReport === 'cash_flow') {
       printTable({
         title: reportName,
         subtitle: `${dateRange.start} - ${dateRange.end}`,
         settings,
-        headers: ['البند', 'المبلغ'],
+        headers: ar ? ['البند', 'المبلغ'] : ['Item', 'Amount'],
         rows: [
-          ['الرصيد الافتتاحي', cash.openingCash],
-          ['التدفقات التشغيلية', cash.operatingCash],
-          ['التدفقات الاستثمارية', cash.investingCash],
-          ['التدفقات التمويلية', cash.financingCash],
+          [ar ? 'الرصيد الافتتاحي' : 'Opening cash', cash.openingCash],
+          [ar ? 'التدفقات التشغيلية' : 'Operating cash flow', cash.operatingCash],
+          [ar ? 'التدفقات الاستثمارية' : 'Investing cash flow', cash.investingCash],
+          [ar ? 'التدفقات التمويلية' : 'Financing cash flow', cash.financingCash],
         ].map(([k, v]) => [k, `${Number(v).toLocaleString(dateLocale)} ${currency}`]),
         summary: [
-          { label: 'صافي التغير النقدي', value: `${cash.netCashChange.toLocaleString(dateLocale)} ${currency}` },
-          { label: 'الرصيد الختامي', value: `${cash.closingCash.toLocaleString(dateLocale)} ${currency}` }
+          { label: ar ? 'صافي التغير النقدي' : 'Net cash change', value: `${cash.netCashChange.toLocaleString(dateLocale)} ${currency}` },
+          { label: ar ? 'الرصيد الختامي' : 'Closing cash', value: `${cash.closingCash.toLocaleString(dateLocale)} ${currency}` }
         ]
       });
     } else if (selectedReport === 'aging') {
@@ -290,11 +292,11 @@ const Reports: React.FC = () => {
         title: reportName,
         subtitle: `${language === 'ar' ? 'حتى' : 'As of'} ${dateRange.end}`,
         settings,
-        headers: ['النوع', 'الطرف', '0-30', '31-60', '61-90', '+90', 'الإجمالي'],
-        rows: [...toRows('عميل', arAging), ...toRows('مورد', apAging)],
+        headers: ar ? ['النوع', 'الطرف', '0-30', '31-60', '61-90', '+90', 'الإجمالي'] : ['Type', 'Party', '0-30', '31-60', '61-90', '+90', 'Total'],
+        rows: [...toRows(ar ? 'عميل' : 'Customer', arAging), ...toRows(ar ? 'مورد' : 'Supplier', apAging)],
         summary: [
-          { label: 'إجمالي الذمم المدينة', value: `${arAging.totals.total.toLocaleString(dateLocale)} ${currency}` },
-          { label: 'إجمالي الذمم الدائنة', value: `${apAging.totals.total.toLocaleString(dateLocale)} ${currency}` }
+          { label: ar ? 'إجمالي الذمم المدينة' : 'Total Receivables', value: `${arAging.totals.total.toLocaleString(dateLocale)} ${currency}` },
+          { label: ar ? 'إجمالي الذمم الدائنة' : 'Total Payables', value: `${apAging.totals.total.toLocaleString(dateLocale)} ${currency}` }
         ]
       });
     } else if (selectedReport === 'profit_loss') {
@@ -321,7 +323,7 @@ const Reports: React.FC = () => {
         <div className="relative z-10">
           <h2 className="text-2xl font-black text-textPrimary tracking-tight">{t('reports')}</h2>
           <p className="text-secondary text-sm mt-2 font-bold flex items-center gap-2">
-            <Zap size={14} className="text-primary" /> تحليلات ذكية لأداء منشأتك المالية
+            <Zap size={14} className="text-primary" /> {ar ? 'تحليلات ذكية لأداء منشأتك المالية' : 'Smart analytics for your business financial performance'}
           </p>
         </div>
 
@@ -329,10 +331,10 @@ const Reports: React.FC = () => {
           {/* Quick Range Selector */}
           <div className="flex bg-background/60 p-1.5 rounded-2xl border border-cardAccent w-full sm:w-auto">
             {[
-              { id: 'today', label: 'اليوم' },
-              { id: 'week', label: 'الأسبوع' },
-              { id: 'month', label: 'الشهر' },
-              { id: 'year', label: 'العام' }
+              { id: 'today', label: ar ? 'اليوم' : 'Today' },
+              { id: 'week', label: ar ? 'الأسبوع' : 'Week' },
+              { id: 'month', label: ar ? 'الشهر' : 'Month' },
+              { id: 'year', label: ar ? 'العام' : 'Year' }
             ].map((r) => (
               <button
                 key={r.id}
@@ -346,7 +348,7 @@ const Reports: React.FC = () => {
 
           <div className="flex items-center gap-4 bg-background/80 px-6 py-2.5 rounded-2xl border border-cardAccent shadow-inner group hover:border-primary/30 transition-all w-full sm:w-auto">
             <div className="flex flex-col">
-              <span className="text-xs font-black text-primary uppercase mb-1">من تاريخ</span>
+              <span className="text-xs font-black text-primary uppercase mb-1">{ar ? 'من تاريخ' : 'From Date'}</span>
               <DateInput
                 className="bg-transparent text-sm font-black text-textPrimary border-none outline-none focus:ring-0 p-0 cursor-pointer"
                 value={dateRange.start}
@@ -355,7 +357,7 @@ const Reports: React.FC = () => {
             </div>
             <div className="h-8 w-px bg-cardAccent mx-2" />
             <div className="flex flex-col">
-              <span className="text-xs font-black text-primary uppercase mb-1">إلى تاريخ</span>
+              <span className="text-xs font-black text-primary uppercase mb-1">{ar ? 'إلى تاريخ' : 'To Date'}</span>
               <DateInput
                 className="bg-transparent text-sm font-black text-textPrimary border-none outline-none focus:ring-0 p-0 cursor-pointer"
                 value={dateRange.end}
@@ -384,7 +386,7 @@ const Reports: React.FC = () => {
 
             <div className="flex items-center justify-between pt-6 border-t border-cardAccent">
               <div className="flex items-center gap-3 text-primary text-xs font-black uppercase tracking-widest">
-                فتح التقرير <ArrowRightLeft size={16} className="rotate-180 group-hover:translate-x-1 transition-transform" />
+                {ar ? 'فتح التقرير' : 'Open Report'} <ArrowRightLeft size={16} className="rotate-180 group-hover:translate-x-1 transition-transform" />
               </div>
               <div className="p-3 bg-background rounded-2xl border border-cardAccent text-secondary opacity-40 group-hover:opacity-100 group-hover:text-primary transition-all">
                 <Eye size={18} />
@@ -409,9 +411,9 @@ const Reports: React.FC = () => {
                 <div>
                   <h3 className="text-xl sm:text-xl font-black text-textPrimary">{reportTypes.find(r => r.id === selectedReport)?.name}</h3>
                   <div className="flex items-center gap-3 mt-1">
-                    <span className="text-xs text-secondary font-bold">تحليل الفترة من</span>
+                    <span className="text-xs text-secondary font-bold">{ar ? 'تحليل الفترة من' : 'Period from'}</span>
                     <span className="px-3 py-1 bg-cardAccent/40 rounded-lg text-xs font-black text-textPrimary">{dateRange.start}</span>
-                    <span className="text-xs text-secondary font-bold">إلى</span>
+                    <span className="text-xs text-secondary font-bold">{ar ? 'إلى' : 'to'}</span>
                     <span className="px-3 py-1 bg-cardAccent/40 rounded-lg text-xs font-black text-textPrimary">{dateRange.end}</span>
                   </div>
                 </div>
@@ -420,7 +422,7 @@ const Reports: React.FC = () => {
                 <button onClick={handlePrintReport} className="flex items-center gap-3 bg-surface text-textPrimary border border-cardAccent px-5 py-2.5 rounded-2xl font-black text-sm hover:bg-cardAccent/40 active:scale-95 transition-all"><Printer size={18} /> {t('print')}</button>
                 <button
                   onClick={() => {
-                    const data = generateReportData(selectedReport, activeOrders, activePurchases, treasury, inventory, filterByDate, pnl, extra);
+                    const data = generateReportData(selectedReport, activeOrders, activePurchases, treasury, inventory, filterByDate, pnl, extra, language);
                     exportToCSV(data, selectedReport);
                   }}
                   className="flex items-center gap-3 bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm glow-primary active:scale-95 transition-all"
@@ -453,9 +455,9 @@ const Reports: React.FC = () => {
       {/* Hidden Print Area */}
       <div className="hidden print:block bg-white text-black p-4 sm:p-6">
         <div className="text-center mb-5 border-b-2 border-black pb-8">
-          <h1 className="text-2xl font-black mb-2">{settings.restaurantNameAr}</h1>
+          <h1 className="text-2xl font-black mb-2">{ar ? settings.restaurantNameAr : (settings.restaurantNameEn || settings.restaurantNameAr)}</h1>
           <h2 className="text-xl font-bold text-gray-700">{reportTypes.find(r => r.id === selectedReport)?.name}</h2>
-          <p className="text-lg mt-2">نطاق التقرير: من {dateRange.start} إلى {dateRange.end}</p>
+          <p className="text-lg mt-2">{ar ? `نطاق التقرير: من ${dateRange.start} إلى ${dateRange.end}` : `Report period: ${dateRange.start} to ${dateRange.end}`}</p>
         </div>
         {selectedReport && (
           <ReportContent
@@ -535,18 +537,18 @@ const AgingTable = ({ title, report, isPrint, currency, locale }: { title: strin
 
 const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extra, filterByDate, currency, language, isPrint = false }: any) => {
   const locale = language === 'ar' ? 'ar-SA' : 'en-US';
-  const L = (ar: string, en: string) => (language === 'ar' ? ar : en);
+  const ar = language === 'ar';
   if (type === 'vat_return' && extra) {
     const v = extra.vat;
     return (
       <KeyValueTable isPrint={isPrint} currency={currency} locale={locale} rows={[
-        { label: L('المبيعات الخاضعة (صافي)', 'Standard-rated sales (net)'), value: v.standardSalesNet },
-        { label: L('مردودات المبيعات', 'Sales returns'), value: v.salesReturnsNet },
-        { label: L('صافي المبيعات الخاضعة', 'Net taxable sales'), value: v.netTaxableSales, bold: true },
-        { label: L('ضريبة المخرجات', 'Output VAT'), value: v.outputVat },
-        { label: L('صافي المشتريات (تقديري)', 'Purchases net (estimated)'), value: v.estimatedPurchasesNet },
-        { label: L('ضريبة المدخلات', 'Input VAT'), value: v.purchasesVatInput },
-        { label: L('صافي الضريبة المستحقة', 'Net VAT payable'), value: v.netVatPayable, bold: true },
+        { label: ar ? 'المبيعات الخاضعة (صافي)' : 'Standard-rated sales (net)', value: v.standardSalesNet },
+        { label: ar ? 'مردودات المبيعات' : 'Sales returns', value: v.salesReturnsNet },
+        { label: ar ? 'صافي المبيعات الخاضعة' : 'Net taxable sales', value: v.netTaxableSales, bold: true },
+        { label: ar ? 'ضريبة المخرجات' : 'Output VAT', value: v.outputVat },
+        { label: ar ? 'صافي المشتريات (تقديري)' : 'Purchases net (estimated)', value: v.estimatedPurchasesNet },
+        { label: ar ? 'ضريبة المدخلات' : 'Input VAT', value: v.purchasesVatInput },
+        { label: ar ? 'صافي الضريبة المستحقة' : 'Net VAT payable', value: v.netVatPayable, bold: true },
       ]} />
     );
   }
@@ -555,12 +557,12 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
     return (
       <div className="space-y-5">
         <KeyValueTable isPrint={isPrint} currency={currency} locale={locale} rows={[
-          { label: L('الرصيد الافتتاحي', 'Opening cash'), value: c.openingCash },
-          { label: L('التدفقات التشغيلية', 'Operating cash flow'), value: c.operatingCash },
-          { label: L('التدفقات الاستثمارية', 'Investing cash flow'), value: c.investingCash },
-          { label: L('التدفقات التمويلية', 'Financing cash flow'), value: c.financingCash },
-          { label: L('صافي التغير النقدي', 'Net cash change'), value: c.netCashChange, bold: true },
-          { label: L('الرصيد الختامي', 'Closing cash'), value: c.closingCash, bold: true },
+          { label: ar ? 'الرصيد الافتتاحي' : 'Opening cash', value: c.openingCash },
+          { label: ar ? 'التدفقات التشغيلية' : 'Operating cash flow', value: c.operatingCash },
+          { label: ar ? 'التدفقات الاستثمارية' : 'Investing cash flow', value: c.investingCash },
+          { label: ar ? 'التدفقات التمويلية' : 'Financing cash flow', value: c.financingCash },
+          { label: ar ? 'صافي التغير النقدي' : 'Net cash change', value: c.netCashChange, bold: true },
+          { label: ar ? 'الرصيد الختامي' : 'Closing cash', value: c.closingCash, bold: true },
         ]} />
         {!isPrint && c.operatingLines.length > 0 && (
           <KeyValueTable isPrint={false} currency={currency} locale={locale}
@@ -572,8 +574,8 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
   if (type === 'aging' && extra) {
     return (
       <div className="space-y-6">
-        <AgingTable title={L('أعمار ديون العملاء', 'Customer receivables aging')} report={extra.arAging} isPrint={isPrint} currency={currency} locale={locale} />
-        <AgingTable title={L('أعمار ديون الموردين', 'Supplier payables aging')} report={extra.apAging} isPrint={isPrint} currency={currency} locale={locale} />
+        <AgingTable title={ar ? 'أعمار ديون العملاء' : 'Customer receivables aging'} report={extra.arAging} isPrint={isPrint} currency={currency} locale={locale} />
+        <AgingTable title={ar ? 'أعمار ديون الموردين' : 'Supplier payables aging'} report={extra.apAging} isPrint={isPrint} currency={currency} locale={locale} />
       </div>
     );
   }
@@ -589,28 +591,28 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
       <div className="space-y-5">
         {!isPrint && (
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-            <SummaryCard title="صافي المبيعات" value={totalSales} currency={currency} color="text-primary" />
-            <SummaryCard title="عدد الطلبات" value={filteredOrders.length} currency="" color="text-accentBlue" />
-            <SummaryCard title="كمية الأصناف المباعة" value={totalQty} currency="" color="text-accentGreen" />
-            <SummaryCard title="متوسط الفاتورة" value={filteredOrders.length ? fromMinor(Math.round(toMinor(totalSales) / filteredOrders.length)) : 0} currency={currency} color="text-purple-500" />
+            <SummaryCard title={ar ? 'صافي المبيعات' : 'Net Sales'} value={totalSales} currency={currency} color="text-primary" />
+            <SummaryCard title={ar ? 'عدد الطلبات' : 'Orders Count'} value={filteredOrders.length} currency="" color="text-accentBlue" />
+            <SummaryCard title={ar ? 'كمية الأصناف المباعة' : 'Items Sold Qty'} value={totalQty} currency="" color="text-accentGreen" />
+            <SummaryCard title={ar ? 'متوسط الفاتورة' : 'Avg. Invoice'} value={filteredOrders.length ? fromMinor(Math.round(toMinor(totalSales) / filteredOrders.length)) : 0} currency={currency} color="text-purple-500" />
           </div>
         )}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-cardAccent bg-surface/20'}`}>
           <table className={`w-full text-sm text-right border-collapse ${isPrint ? 'text-black' : 'text-textPrimary'}`}>
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-cardAccent'}>
               <tr>
-                <th className="px-6 py-3">رقم الطلب</th>
-                <th className="px-6 py-3 text-center">التاريخ</th>
-                <th className="px-6 py-3 text-center">النوع</th>
-                <th className="px-6 py-3 text-center">الدفع</th>
-                <th className="px-6 py-3 text-left">الصافي</th>
+                <th className="px-6 py-3">{ar ? 'رقم الطلب' : 'Order #'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'التاريخ' : 'Date'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'النوع' : 'Type'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'الدفع' : 'Payment'}</th>
+                <th className="px-6 py-3 text-left">{ar ? 'الصافي' : 'Net'}</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-cardAccent'}>
               {filteredOrders.map((o) => (
                 <tr key={o.id} className={isPrint ? 'border-b border-gray-200' : 'hover:bg-cardAccent/40 transition-colors'}>
                   <td className="px-6 py-3 font-bold">#{o.id}</td>
-                  <td className="px-6 py-3 text-center text-xs opacity-70">{new Date(o.createdAt).toLocaleString()}</td>
+                  <td className="px-6 py-3 text-center text-xs opacity-70">{new Date(o.createdAt).toLocaleString(locale)}</td>
                   <td className="px-6 py-3 text-center text-xs font-black">{o.type}</td>
                   <td className="px-6 py-3 text-center text-xs">{o.paymentMethod}</td>
                   <td className="px-6 py-3 text-left font-black text-primary">{netOrderTotal(o).toLocaleString()} {currency}</td>
@@ -627,15 +629,15 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
     const totalPurchases = fromMinor(filteredPurchases.reduce((s, p) => s + toMinor(netPurchaseTotal(p)), 0));
     return (
       <div className="space-y-5">
-        {!isPrint && <SummaryCard title="صافي المشتريات" value={totalPurchases} currency={currency} color="text-accentBlue" />}
+        {!isPrint && <SummaryCard title={ar ? 'صافي المشتريات' : 'Net Purchases'} value={totalPurchases} currency={currency} color="text-accentBlue" />}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-cardAccent bg-surface/20'}`}>
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-cardAccent'}>
               <tr>
-                <th className="px-6 py-3">تاريخ الفاتورة</th>
-                <th className="px-6 py-3 text-center">المورد</th>
-                <th className="px-6 py-3 text-center">رقم المرجع</th>
-                <th className="px-6 py-3 text-left">الصافي</th>
+                <th className="px-6 py-3">{ar ? 'تاريخ الفاتورة' : 'Invoice Date'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'المورد' : 'Supplier'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'رقم المرجع' : 'Reference #'}</th>
+                <th className="px-6 py-3 text-left">{ar ? 'الصافي' : 'Net'}</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-cardAccent'}>
@@ -661,28 +663,28 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
       <div className="space-y-5">
         {!isPrint && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <SummaryCard title="إجمالي المقبوضات" value={income} currency={currency} color="text-accentGreen" />
-            <SummaryCard title="إجمالي المدفوعات" value={expense} currency={currency} color="text-red-500" />
-            <SummaryCard title="صافي حركة الصندوق" value={fromMinor(toMinor(income) - toMinor(expense))} currency={currency} color="text-primary" />
+            <SummaryCard title={ar ? 'إجمالي المقبوضات' : 'Total Inflows'} value={income} currency={currency} color="text-accentGreen" />
+            <SummaryCard title={ar ? 'إجمالي المدفوعات' : 'Total Outflows'} value={expense} currency={currency} color="text-red-500" />
+            <SummaryCard title={ar ? 'صافي حركة الصندوق' : 'Net Cash Movement'} value={fromMinor(toMinor(income) - toMinor(expense))} currency={currency} color="text-primary" />
           </div>
         )}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-cardAccent bg-surface/20'}`}>
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-cardAccent'}>
               <tr>
-                <th className="px-6 py-3">التاريخ</th>
-                <th className="px-6 py-3 text-center">النوع</th>
-                <th className="px-6 py-3">البيان</th>
-                <th className="px-6 py-3 text-left">المبلغ</th>
+                <th className="px-6 py-3">{ar ? 'التاريخ' : 'Date'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'النوع' : 'Type'}</th>
+                <th className="px-6 py-3">{ar ? 'البيان' : 'Description'}</th>
+                <th className="px-6 py-3 text-left">{ar ? 'المبلغ' : 'Amount'}</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-cardAccent'}>
               {filteredTreasury.map((t) => (
                 <tr key={t.id} className={isPrint ? 'border-b' : 'hover:bg-cardAccent/40 transition-colors'}>
-                  <td className="px-6 py-3 text-xs opacity-60">{new Date(t.date).toLocaleDateString()}</td>
+                  <td className="px-6 py-3 text-xs opacity-60">{new Date(t.date).toLocaleDateString(locale)}</td>
                   <td className={`px-6 py-3 text-center font-black ${t.type === 'income' ? 'text-accentGreen' : 'text-red-500'}`}>
                     <span className={`px-3 py-1 rounded-lg text-xs ${t.type === 'income' ? 'bg-accentGreen/10' : 'bg-red-500/10'}`}>
-                      {t.type === 'income' ? 'إيداع' : 'صرف'}
+                      {t.type === 'income' ? ar ? 'إيداع' : 'Inflow' : ar ? 'صرف' : 'Outflow'}
                     </span>
                   </td>
                   <td className="px-6 py-3 text-xs font-bold">{t.description}</td>
@@ -758,7 +760,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
         </div>
 
         <div className={`p-8 rounded-3xl text-center border-2 relative overflow-hidden ${netProfit >= 0 ? 'border-accentGreen/30 bg-accentGreen/5' : 'border-red-500/30 bg-red-500/5'}`}>
-          <h3 className="text-xl font-black text-secondary mb-4 relative z-10">صافي الربح / الخسارة للفترة المختارة</h3>
+          <h3 className="text-xl font-black text-secondary mb-4 relative z-10">{ar ? 'صافي الربح / الخسارة للفترة المختارة' : 'Net Profit / Loss for Selected Period'}</h3>
           <div className={`text-7xl font-black relative z-10 ${netProfit >= 0 ? 'text-accentGreen' : 'text-red-500'} ${netProfit >= 0 ? 'glow-primary' : ''}`}>
             {netProfit.toLocaleString()} <span className="text-2xl font-bold">{currency}</span>
           </div>
@@ -779,15 +781,15 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
     }, 0);
     return (
       <div className="space-y-5">
-        {!isPrint && <SummaryCard title="إجمالي القيمة المالية للمخزون" value={totalInventoryValue} currency={currency} color="text-orange-400" />}
+        {!isPrint && <SummaryCard title={ar ? 'إجمالي القيمة المالية للمخزون' : 'Total Inventory Value'} value={totalInventoryValue} currency={currency} color="text-orange-400" />}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-cardAccent bg-surface/20'}`}>
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-cardAccent'}>
               <tr>
-                <th className="px-6 py-3">الصنف</th>
-                <th className="px-6 py-3 text-center">الكمية الحالية</th>
-                <th className="px-6 py-3 text-center">سعر التكلفة</th>
-                <th className="px-6 py-3 text-left">قيمة المخزون</th>
+                <th className="px-6 py-3">{ar ? 'الصنف' : 'Item'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'الكمية الحالية' : 'Current Qty'}</th>
+                <th className="px-6 py-3 text-center">{ar ? 'سعر التكلفة' : 'Unit Cost'}</th>
+                <th className="px-6 py-3 text-left">{ar ? 'قيمة المخزون' : 'Inventory Value'}</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-cardAccent'}>
@@ -814,20 +816,20 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
     const totalExpenses = fromMinor(expenses.reduce((s, t) => s + toMinor(t.amount), 0));
     return (
       <div className="space-y-5">
-        {!isPrint && <SummaryCard title="إجمالي المصاريف" value={totalExpenses} currency={currency} color="text-red-500" />}
+        {!isPrint && <SummaryCard title={ar ? 'إجمالي المصاريف' : 'Total Expenses'} value={totalExpenses} currency={currency} color="text-red-500" />}
         <div className={`rounded-3xl overflow-hidden border ${isPrint ? 'border-black' : 'border-cardAccent bg-surface/20'}`}>
           <table className="w-full text-sm text-right">
             <thead className={isPrint ? 'border-b-2 border-black bg-gray-100' : 'bg-background/50 border-b border-cardAccent'}>
               <tr>
-                <th className="px-6 py-3">التاريخ</th>
-                <th className="px-6 py-3">البند / البيان</th>
-                <th className="px-6 py-3 text-left">المبلغ</th>
+                <th className="px-6 py-3">{ar ? 'التاريخ' : 'Date'}</th>
+                <th className="px-6 py-3">{ar ? 'البند / البيان' : 'Description'}</th>
+                <th className="px-6 py-3 text-left">{ar ? 'المبلغ' : 'Amount'}</th>
               </tr>
             </thead>
             <tbody className={isPrint ? '' : 'divide-y divide-cardAccent'}>
               {expenses.map((e) => (
                 <tr key={e.id} className={isPrint ? 'border-b' : 'hover:bg-cardAccent/40 transition-colors'}>
-                  <td className="px-6 py-3 text-xs opacity-60">{new Date(e.date).toLocaleDateString()}</td>
+                  <td className="px-6 py-3 text-xs opacity-60">{new Date(e.date).toLocaleDateString(locale)}</td>
                   <td className="px-6 py-3 font-bold text-textPrimary">{e.description}</td>
                   <td className="px-6 py-3 text-left font-black text-red-500">{e.amount.toLocaleString()} {currency}</td>
                 </tr>
@@ -839,7 +841,7 @@ const ReportContent = ({ type, orders, purchases, treasury, inventory, pnl, extr
     );
   }
 
-  return <div className="p-8 text-center text-secondary italic font-bold">لا توجد بيانات متاحة لهذا التقرير في هذه الفترة.</div>;
+  return <div className="p-8 text-center text-secondary italic font-bold">{ar ? 'لا توجد بيانات متاحة لهذا التقرير في هذه الفترة.' : 'No data available for this report in this period.'}</div>;
 };
 
 const SummaryCard = ({ title, value, currency, color }: any) => (
@@ -852,7 +854,7 @@ const SummaryCard = ({ title, value, currency, color }: any) => (
   </div>
 );
 
-const generateReportData = (type: string, orders: OrderWithRefund[], purchases: PurchaseWithStatus[], treasury: any[], inventory: any[], filterFn: any, pnl?: any, extra?: any) => {
+const generateReportData = (type: string, orders: OrderWithRefund[], purchases: PurchaseWithStatus[], treasury: any[], inventory: any[], filterFn: any, pnl?: any, extra?: any, language: 'ar' | 'en' = 'ar') => {
   switch (type) {
     case 'vat_return':
       return extra ? Object.entries(extra.vat).map(([k, v]) => ({ Item: k, Amount: v })) : [];
@@ -895,13 +897,13 @@ const generateReportData = (type: string, orders: OrderWithRefund[], purchases: 
     case 'profit_loss':
       if (!pnl) return [];
       return [
-        ...pnl.revenue.map((r: any) => ({ Section: 'Revenue', Code: r.code, Account: r.nameAr, Amount: r.amount })),
-        ...pnl.expenses.map((e: any) => ({ Section: 'Expense', Code: e.code, Account: e.nameAr, Amount: -e.amount })),
+        ...pnl.revenue.map((r: any) => ({ Section: 'Revenue', Code: r.code, Account: language === 'ar' ? r.nameAr : r.nameEn, Amount: r.amount })),
+        ...pnl.expenses.map((e: any) => ({ Section: 'Expense', Code: e.code, Account: language === 'ar' ? e.nameAr : e.nameEn, Amount: -e.amount })),
         { Section: 'Summary', Code: '', Account: 'Net Income', Amount: pnl.netIncome },
       ];
     case 'inventory':
       return inventory.map((i: any) => ({
-        Name: i.nameAr,
+        Name: language === 'ar' ? i.nameAr : i.nameEn,
         Unit: i.unit,
         Qty: Object.values(i.warehouseQuantities).reduce((a: any, b: any) => a + b, 0),
         Cost: i.costPerUnit

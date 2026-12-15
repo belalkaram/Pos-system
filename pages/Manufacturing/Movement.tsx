@@ -69,7 +69,7 @@ const ManufacturingMovement: React.FC = () => {
                 type: 'production',
                 itemName: order.recipeName,
                 quantity: order.quantity,
-                unit: 'وحدة'
+                unit: language === 'ar' ? 'وحدة' : 'Unit'
             });
         });
 
@@ -211,7 +211,7 @@ const ManufacturingMovement: React.FC = () => {
                         ) : (
                             filteredMovements.map(m => (
                                 <tr key={m.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
-                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(m.date).toLocaleDateString('ar-EG')}</span></td>
+                                    <td className="p-3"><span className="text-secondary font-bold">{new Date(m.date).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')}</span></td>
                                     <td className="p-3"><span className="font-black text-primary">{m.orderNumber}</span></td>
                                     <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-lg text-xs font-black ${m.type === 'production' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>

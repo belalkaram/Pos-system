@@ -2,10 +2,12 @@
 // reads them (the Electron build does this at startup in index.tsx).
 import React, { useEffect, useState } from 'react';
 import type { WebBridge } from '../../services/web/webBridge';
+import { useLanguageCode } from '../../context/LanguageContext';
 
 export const WebSessionGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
+  const language = useLanguageCode();
 
   useEffect(() => {
     let cancelled = false;
@@ -29,14 +31,14 @@ export const WebSessionGate: React.FC<{ children: React.ReactNode }> = ({ childr
       {state === 'loading' ? (
         <>
           <div className="w-10 h-10 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
-          <p className="font-bold">جارٍ تحميل بيانات المتجر…</p>
+          <p className="font-bold">{language === 'ar' ? 'جارٍ تحميل بيانات المتجر…' : 'Loading store data…'}</p>
         </>
       ) : (
         <>
-          <p className="text-textPrimary font-black text-lg">تعذر تحميل بيانات المتجر</p>
-          <p className="text-sm">تحقق من الاتصال بالإنترنت ثم أعد المحاولة.</p>
+          <p className="text-textPrimary font-black text-lg">{language === 'ar' ? 'تعذر تحميل بيانات المتجر' : 'Failed to load store data'}</p>
+          <p className="text-sm">{language === 'ar' ? 'تحقق من الاتصال بالإنترنت ثم أعد المحاولة.' : 'Check your internet connection and try again.'}</p>
           <button type="button" onClick={() => setAttempt((a) => a + 1)} className="bg-primary text-background px-6 py-2 rounded-xl font-black">
-            إعادة المحاولة
+            {language === 'ar' ? 'إعادة المحاولة' : 'Retry'}
           </button>
         </>
       )}

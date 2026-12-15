@@ -12,7 +12,8 @@ import { INITIAL_SETTINGS } from '../constants';
 
 const Settings: React.FC = () => {
     const { settings, updateSettings, restoreData, flushNow } = useData();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+    const ar = language === 'ar';
     const { addToast } = useToastStore();
     const web = isWebRuntime();
 
@@ -47,11 +48,11 @@ const Settings: React.FC = () => {
 
     const handleSaveSecurity = async () => {
         if (securityForm.newPassword !== securityForm.confirmPassword) {
-            addToast('كلمات المرور غير متطابقة', 'error');
+            addToast(ar ? 'كلمات المرور غير متطابقة' : 'Passwords do not match', 'error');
             return;
         }
         if (!securityForm.currentPassword) {
-            addToast('أدخل كلمة المرور الحالية', 'error');
+            addToast(ar ? 'أدخل كلمة المرور الحالية' : 'Enter current password', 'error');
             return;
         }
 
@@ -62,14 +63,14 @@ const Settings: React.FC = () => {
             newPassword: securityForm.newPassword || undefined,
         });
         if (!r.ok) {
-            addToast(r.reason || 'تعذر تحديث بيانات الأمان', 'error');
+            addToast(r.reason || (ar ? 'تعذر تحديث بيانات الأمان' : 'Failed to update security settings'), 'error');
             return;
         }
 
         const updatedSettings = { ...formData, adminUsername: securityForm.newUsername, adminPassword: '' };
         updateSettings(updatedSettings);
         setFormData(updatedSettings);
-        addToast('تم تحديث بيانات الأمان بنجاح', 'success');
+        addToast(ar ? 'تم تحديث بيانات الأمان بنجاح' : 'Security settings updated', 'success');
         setSecurityForm({ ...securityForm, currentPassword: '', newPassword: '', confirmPassword: '' });
     };
 
@@ -87,32 +88,32 @@ const Settings: React.FC = () => {
         try {
             const result = await createBackup();
             if (result) {
-                addToast('تم تصدير النسخة الاحتياطية بنجاح', 'success');
+                addToast(ar ? 'تم تصدير النسخة الاحتياطية بنجاح' : 'Backup exported successfully', 'success');
             } else {
-                addToast('تم إلغاء التصدير', 'info');
+                addToast(ar ? 'تم إلغاء التصدير' : 'Export cancelled', 'info');
             }
         } catch (error) {
-            addToast('فشل في تصدير النسخة الاحتياطية', 'error');
+            addToast(ar ? 'فشل في تصدير النسخة الاحتياطية' : 'Failed to export backup', 'error');
         } finally {
             setIsBackingUp(false);
         }
     };
 
     const handleRestoreBackup = async () => {
-        if (!(await confirmDialog('هل أنت متأكد؟ سيتم استبدال البيانات الحالية بالنسخة الاحتياطية.'))) {
+        if (!(await confirmDialog(ar ? 'هل أنت متأكد؟ سيتم استبدال البيانات الحالية بالنسخة الاحتياطية.' : 'Are you sure? Current data will be replaced by the backup.'))) {
             return;
         }
         setIsRestoring(true);
         try {
             const result = await restoreBackup();
             if (result) {
-                addToast('تم استعادة النسخة الاحتياطية بنجاح. يرجى إعادة تشغيل التطبيق.', 'success');
+                addToast(ar ? 'تم استعادة النسخة الاحتياطية بنجاح. يرجى إعادة تشغيل التطبيق.' : 'Backup restored successfully. Please restart the app.', 'success');
                 setTimeout(() => window.location.reload(), 2000);
             } else {
-                addToast('تم إلغاء الاستعادة', 'info');
+                addToast(ar ? 'تم إلغاء الاستعادة' : 'Restore cancelled', 'info');
             }
         } catch (error) {
-            addToast('فشل في استعادة النسخة الاحتياطية', 'error');
+            addToast(ar ? 'فشل في استعادة النسخة الاحتياطية' : 'Failed to restore backup', 'error');
         } finally {
             setIsRestoring(false);
         }
@@ -123,7 +124,7 @@ const Settings: React.FC = () => {
             <div className="flex flex-wrap gap-3 justify-between items-center">
                 <div>
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('settings')}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">تخصيص النظام وتعديل بيانات المنشأة والأمان</p>
+                    <p className="text-secondary text-xs mt-1 font-bold">{ar ? 'تخصيص النظام وتعديل بيانات المنشأة والأمان' : 'Customize system, business identity, and security settings'}</p>
                 </div>
                 <button onClick={handleSaveGeneral} className="bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm shadow-xl glow-primary active:scale-95 transition-all">
                     {t('save')}
@@ -134,35 +135,35 @@ const Settings: React.FC = () => {
                 {/* Company Details */}
                 <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent space-y-4 shadow-sm">
                     <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
-                        <Building2 className="text-primary" /> هوية المنشأة (تظهر بالفاتورة)
+                        <Building2 className="text-primary" /> {ar ? 'هوية المنشأة (تظهر بالفاتورة)' : 'Business Identity (Shown on Receipt)'}
                     </h3>
                     <div className="space-y-4">
                         <div className="grid grid-cols-1 gap-4">
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> اسم المطعم (عربي)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> {ar ? 'اسم المطعم (عربي)' : 'Business Name (Arabic)'}</label>
                                 <input name="restaurantNameAr" value={formData.restaurantNameAr} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> اسم المطعم (إنجليزي)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> {ar ? 'اسم المطعم (إنجليزي)' : 'Business Name (English)'}</label>
                                 <input name="restaurantNameEn" value={formData.restaurantNameEn} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Hash size={14} /> الرقم الضريبي</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Hash size={14} /> {ar ? 'الرقم الضريبي' : 'Tax ID'}</label>
                                 <input name="taxId" value={formData.taxId} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="000-000-000" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> نوع/اسم الفرع</label>
-                                <input name="branchNameAr" value={formData.branchNameAr} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="مثلاً: الفرع الرئيسي" />
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Store size={14} /> {ar ? 'نوع/اسم الفرع' : 'Branch Name'}</label>
+                                <input name="branchNameAr" value={formData.branchNameAr} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder={ar ? 'مثلاً: الفرع الرئيسي' : 'e.g. Main Branch'} />
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><MapPin size={14} /> العنوان التفصيلي</label>
-                            <input name="addressAr" value={formData.addressAr} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="المدينة، الحي، الشارع" />
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><MapPin size={14} /> {ar ? 'العنوان التفصيلي' : 'Address'}</label>
+                            <input name="addressAr" value={formData.addressAr} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder={ar ? 'المدينة، الحي، الشارع' : 'City, District, Street'} />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Phone size={14} /> رقم التواصل</label>
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1"><Phone size={14} /> {ar ? 'رقم التواصل' : 'Contact Phone'}</label>
                             <input name="phone" value={formData.phone} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" placeholder="01XXXXXXXXX" />
                         </div>
                     </div>
@@ -171,7 +172,7 @@ const Settings: React.FC = () => {
                 {/* Tax & Services Settings */}
                 <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent space-y-4 shadow-sm">
                     <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
-                        <Calculator className="text-primary" /> إعدادات الضرائب والخدمة
+                        <Calculator className="text-primary" /> {ar ? 'إعدادات الضرائب والخدمة' : 'Tax & Service Settings'}
                     </h3>
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
@@ -180,17 +181,17 @@ const Settings: React.FC = () => {
                                 <input type="number" step="0.5" min="0" max="100" name="taxRate" value={Math.round((Number(formData.taxRate) || 0) * 10000) / 100} onChange={e => setFormData({ ...formData, taxRate: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 })} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">رسوم الخدمة (%)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'رسوم الخدمة (%)' : 'Service Charge (%)'}</label>
                                 <input type="number" step="0.5" min="0" max="100" name="serviceRate" value={Math.round((Number(formData.serviceRate) || 0) * 10000) / 100} onChange={e => setFormData({ ...formData, serviceRate: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 })} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">العملة (عربي)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'العملة (عربي)' : 'Currency (Arabic)'}</label>
                                 <input name="currencyAr" value={formData.currencyAr} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">العملة (EN)</label>
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'العملة (EN)' : 'Currency (English)'}</label>
                                 <input name="currencyEn" value={formData.currencyEn} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" />
                             </div>
                         </div>
@@ -202,12 +203,12 @@ const Settings: React.FC = () => {
                     <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-primary/20 space-y-4 shadow-2xl shadow-primary/5 relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
                         <h3 className="text-lg font-black text-primary flex items-center gap-3 relative z-10">
-                            <ShieldCheck /> إعدادات الأمان والدخول
+                            <ShieldCheck /> {ar ? 'إعدادات الأمان والدخول' : 'Security & Login Settings'}
                         </h3>
                         <div className="space-y-4 relative z-10">
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                    <Lock size={14} /> كلمة المرور الحالية
+                                    <Lock size={14} /> {ar ? 'كلمة المرور الحالية' : 'Current Password'}
                                 </label>
                                 <input
                                     type="password"
@@ -220,7 +221,7 @@ const Settings: React.FC = () => {
                             </div>
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                    <UserCog size={14} /> اسم مستخدم المدير الجديد
+                                    <UserCog size={14} /> {ar ? 'اسم مستخدم المدير الجديد' : 'New Admin Username'}
                                 </label>
                                 <input
                                     name="newUsername"
@@ -231,12 +232,12 @@ const Settings: React.FC = () => {
                             </div>
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                    <Lock size={14} /> كلمة مرور المدير الجديدة
+                                    <Lock size={14} /> {ar ? 'كلمة مرور المدير الجديدة' : 'New Admin Password'}
                                 </label>
                                 <input
                                     type="password"
                                     name="newPassword"
-                                    placeholder="اتركه فارغاً للحفاظ على القديمة"
+                                    placeholder={ar ? 'اتركه فارغاً للحفاظ على القديمة' : 'Leave blank to keep current'}
                                     value={securityForm.newPassword}
                                     onChange={handleSecurityChange}
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
@@ -244,7 +245,7 @@ const Settings: React.FC = () => {
                             </div>
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2 flex items-center gap-1">
-                                    تأكيد كلمة المرور
+                                    {ar ? 'تأكيد كلمة المرور' : 'Confirm Password'}
                                 </label>
                                 <input
                                     type="password"
@@ -258,7 +259,7 @@ const Settings: React.FC = () => {
                                 onClick={handleSaveSecurity}
                                 className="w-full py-2.5 bg-primary/10 text-primary border border-primary/30 rounded-2xl font-black text-xs hover:bg-primary hover:text-background transition-all"
                             >
-                                تحديث بيانات الدخول
+                                {ar ? 'تحديث بيانات الدخول' : 'Update Login Credentials'}
                             </button>
                         </div>
                     </div>
@@ -277,7 +278,7 @@ const Settings: React.FC = () => {
                                 className="flex-1 flex items-center justify-center gap-2 bg-background p-4 rounded-2xl text-xs font-black text-textPrimary border border-cardAccent hover:border-primary/50 transition-all disabled:opacity-50"
                             >
                                 {isBackingUp ? <Loader2 size={16} className="text-primary animate-spin" /> : <Download size={16} className="text-primary" />}
-                                {isBackingUp ? 'جاري التصدير...' : 'تصدير نسخة'}
+                                {isBackingUp ? (ar ? 'جاري التصدير...' : 'Exporting...') : (ar ? 'تصدير نسخة' : 'Export Backup')}
                             </button>
                             {!web && (
                                 <button
@@ -286,7 +287,7 @@ const Settings: React.FC = () => {
                                     className="flex-1 flex items-center justify-center gap-2 bg-background p-4 rounded-2xl text-xs font-black text-textPrimary border border-cardAccent hover:border-accentBlue/50 transition-all disabled:opacity-50"
                                 >
                                     {isRestoring ? <Loader2 size={16} className="text-accentBlue animate-spin" /> : <Upload size={16} className="text-accentBlue" />}
-                                    {isRestoring ? 'جاري الاستعادة...' : 'استعادة نسخة'}
+                                    {isRestoring ? (ar ? 'جاري الاستعادة...' : 'Restoring...') : (ar ? 'استعادة نسخة' : 'Restore Backup')}
                                 </button>
                             )}
                         </div>
@@ -294,7 +295,7 @@ const Settings: React.FC = () => {
 
                     <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent space-y-4">
                         <h3 className="text-lg font-black text-textPrimary flex items-center gap-3">
-                            <Printer className="text-primary" /> خيارات الطباعة
+                            <Printer className="text-primary" /> {ar ? 'خيارات الطباعة' : 'Printing Options'}
                         </h3>
                         <div className="space-y-4">
                             <Select name="printFormat" value={formData.printFormat} onChange={handleChange} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold">
@@ -310,23 +311,23 @@ const Settings: React.FC = () => {
             <div className="md:col-span-2 bg-red-500/5 p-3 sm:p-5 rounded-3xl border border-red-500/20 space-y-4 flex flex-col md:flex-row items-center justify-between gap-3">
                 <div>
                     <h3 className="text-lg font-black text-red-500 flex items-center gap-3 mb-2">
-                        منطقة الخطر (Factory Reset)
+                        {ar ? 'منطقة الخطر (Factory Reset)' : 'Danger Zone (Factory Reset)'}
                     </h3>
                     <p className="text-xs text-secondary font-bold max-w-xl leading-relaxed">
                         {web
-                            ? 'إعادة الضبط المصنعي غير متاحة في نسخة الويب السحابية حفاظاً على بيانات الخادم. يرجى التواصل مع إدارة المنصة لإعادة تهيئة المتجر.'
-                            : 'هذا الإجراء سيقوم بمسح جميع البيانات المحفوظة (المبيعات، المنتجات، الإعدادات، الموظفين) وإعادة التطبيق لحالته الأصلية. لا يمكن التراجع عن هذا الإجراء!'}
+                            ? (ar ? 'إعادة الضبط المصنعي غير متاحة في نسخة الويب السحابية حفاظاً على بيانات الخادم. يرجى التواصل مع إدارة المنصة لإعادة تهيئة المتجر.' : 'Factory reset is unavailable in the cloud web version to protect server data. Contact platform admin to reset the store.')
+                            : (ar ? 'هذا الإجراء سيقوم بمسح جميع البيانات المحفوظة (المبيعات، المنتجات، الإعدادات، الموظفين) وإعادة التطبيق لحالته الأصلية. لا يمكن التراجع عن هذا الإجراء!' : 'This action will erase all saved data (sales, products, settings, staff) and restore the app to its initial state. This cannot be undone!')}
                     </p>
                 </div>
                 <button
                     disabled={web}
                     onClick={async () => {
                         if (web) {
-                            addToast('إعادة الضبط المصنعي غير متاحة في نسخة الويب', 'warning');
+                            addToast(ar ? 'إعادة الضبط المصنعي غير متاحة في نسخة الويب' : 'Factory reset is not available in the web version', 'warning');
                             return;
                         }
-                        if (await confirmDialog('تحذير هام جداً!\n\nهل أنت متأكد تماماً أنك تريد مسح جميع البيانات؟\nلن تتمكن من استرجاع البيانات بعد هذا الإجراء.')) {
-                            if (await confirmDialog('تأكيد نهائي: هل تريد حقاً تصفير النظام بالكامل؟')) {
+                        if (await confirmDialog(ar ? 'تحذير هام جداً!\n\nهل أنت متأكد تماماً أنك تريد مسح جميع البيانات؟\nلن تتمكن من استرجاع البيانات بعد هذا الإجراء.' : 'Critical Warning!\n\nAre you sure you want to erase all data?\nYou will not be able to recover any data afterwards.')) {
+                            if (await confirmDialog(ar ? 'تأكيد نهائي: هل تريد حقاً تصفير النظام بالكامل؟' : 'Final Confirmation: Reset the entire system?')) {
                                 restoreData({
                                     categories: [],
                                     menuItems: [],
@@ -334,7 +335,7 @@ const Settings: React.FC = () => {
                                     tables: [],
                                     nextOrderNumber: 1,
                                     inventory: [],
-                                    warehouses: [{ id: 'WH-MAIN', name: 'المخزن الرئيسي', location: '' }],
+                                    warehouses: [{ id: 'WH-MAIN', name: ar ? 'المخزن الرئيسي' : 'Main Warehouse', location: '' }],
                                     stockMovements: [],
                                     customers: [],
                                     suppliers: [],
@@ -356,7 +357,7 @@ const Settings: React.FC = () => {
                     }}
                     className="bg-red-500 hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-2xl font-black text-sm shadow-lg shadow-red-500/20 transition-all active:scale-95 whitespace-nowrap"
                 >
-                    مسح كافة البيانات (Reset)
+                    {ar ? 'مسح كافة البيانات (Reset)' : 'Erase All Data (Reset)'}
                 </button>
             </div>
         </div>

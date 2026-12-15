@@ -354,7 +354,7 @@ const Banks: React.FC = () => {
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-mono focus:border-primary outline-none"
                                         value={formData.iban}
                                         onChange={e => setFormData({ ...formData, iban: e.target.value })}
-                                        placeholder="SA0000000000000000000000"
+                                        placeholder={language === 'ar' ? 'مثال: SA0000000000000000000000' : 'e.g. SA0000000000000000000000'}
                                     />
                                 </div>
                                 <div className="space-y-2">

@@ -36,7 +36,7 @@ const SupplierPayments: React.FC = () => {
         return treasury.filter(t =>
             t.type === 'expense'
             && !t.id.startsWith('TX-P-')
-            && (t.category === 'purchases' || t.description?.includes('سند صرف'))
+            && (t.category === 'purchases' || (language === 'ar' ? t.description?.includes('سند صرف') : (t.description?.includes('Payment Voucher') || t.description?.includes('سند صرف'))))
         ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [treasury]);
 
@@ -99,7 +99,7 @@ const SupplierPayments: React.FC = () => {
             paymentMethod: formData.paymentMethod,
             amount: formData.amount,
             date: formData.date,
-            description: formData.description || `سند صرف إلى ${selectedSupplier.name}`,
+            description: formData.description || (language === 'ar' ? `سند صرف إلى ${selectedSupplier.name}` : `Payment Voucher to ${selectedSupplier.name}`),
             referenceId: selectedSupplier.id
         });
 
@@ -139,7 +139,7 @@ const SupplierPayments: React.FC = () => {
         printVoucher({
             type: 'payment',
             voucherNumber: transaction.id.slice(-8).toUpperCase(),
-            date: new Date(transaction.date).toLocaleDateString('ar-EG'),
+            date: new Date(transaction.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US'),
             partyName: getSupplierName(transaction),
             amount: transaction.amount,
             description: transaction.description,
@@ -267,7 +267,7 @@ const SupplierPayments: React.FC = () => {
                                         <div className="flex items-center gap-3">
                                             <Calendar size={16} className="text-secondary" />
                                             <span className="text-secondary font-bold">
-                                                {new Date(p.date).toLocaleDateString('ar-EG')}
+                                                {new Date(p.date).toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US')}
                                             </span>
                                         </div>
                                     </td>

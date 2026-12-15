@@ -143,7 +143,7 @@ const Login: React.FC = () => {
                 value={store}
                 onChange={(e) => setStore(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                 className="w-full ps-12 pe-4 py-2.5 bg-background border border-cardAccent rounded-2xl focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all font-bold text-textPrimary placeholder:text-secondary/50 text-start"
-                placeholder="my-store"
+                placeholder={ar ? 'مثال: my-store' : 'my-store'}
                 autoComplete="organization"
                 maxLength={32}
               />
@@ -241,7 +241,7 @@ const Login: React.FC = () => {
           )}
 
           <p className="text-center text-xs font-black text-secondary pt-8 opacity-30">
-            V 2.5 PREMIUM ACCOUNTING SYSTEM
+            {ar ? 'الإصدار 2.5 • نظام المحاسبة المتقدم' : 'V 2.5 PREMIUM ACCOUNTING SYSTEM'}
           </p>
 
         </form>

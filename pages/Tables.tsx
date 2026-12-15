@@ -15,13 +15,14 @@ const minutesSince = (iso: string | undefined, now: number) => (iso ? Math.max(0
 const Tables: React.FC = () => {
     const { tables, addTable, deleteTable, settings } = useData();
     const { language } = useLanguage();
+    const ar = language === 'ar';
     const navigate = useNavigate();
     const { addToast } = useToastStore();
     const [showAdd, setShowAdd] = useState(false);
     const [newTableName, setNewTableName] = useState('');
     const [newTableCap, setNewTableCap] = useState(4);
     const [now, setNow] = useState(() => Date.now());
-    const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
+    const currency = ar ? settings.currencyAr : settings.currencyEn;
 
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 30000);
@@ -30,16 +31,16 @@ const Tables: React.FC = () => {
 
     const handleAddTable = () => {
         const name = newTableName.trim();
-        if (!name) { addToast('اكتب اسم الطاولة', 'error'); return; }
-        if (tables.some(t => t.name.trim() === name)) { addToast('يوجد طاولة بنفس الاسم', 'error'); return; }
+        if (!name) { addToast(ar ? 'اكتب اسم الطاولة' : 'Enter table name', 'error'); return; }
+        if (tables.some(t => t.name.trim() === name)) { addToast(ar ? 'يوجد طاولة بنفس الاسم' : 'A table with this name already exists', 'error'); return; }
         addTable({ id: Date.now().toString(), name, capacity: Math.max(1, newTableCap || 1), status: 'available' });
         setShowAdd(false);
         setNewTableName('');
     };
 
     const handleDelete = async (table: Table) => {
-        if (hasTab(table) || table.status === 'occupied') { addToast('لا يمكن حذف طاولة عليها حساب مفتوح', 'error'); return; }
-        if (await confirmDialog(`حذف ${table.name}؟`, { title: 'حذف طاولة', danger: true })) deleteTable(table.id);
+        if (hasTab(table) || table.status === 'occupied') { addToast(ar ? 'لا يمكن حذف طاولة عليها حساب مفتوح' : 'Cannot delete a table with an open bill', 'error'); return; }
+        if (await confirmDialog(ar ? `حذف ${table.name}؟` : `Delete ${table.name}?`, { title: ar ? 'حذف طاولة' : 'Delete Table', danger: true })) deleteTable(table.id);
     };
 
     const handleTableClick = (tableId: string) => {
@@ -54,13 +55,15 @@ const Tables: React.FC = () => {
         <div className="space-y-4 font-cairo pb-6">
             <div className="flex flex-wrap gap-3 justify-between items-center">
                 <div>
-                    <h2 className="text-xl font-black text-textPrimary">إدارة الطاولات</h2>
+                    <h2 className="text-xl font-black text-textPrimary">{ar ? 'إدارة الطاولات' : 'Table Management'}</h2>
                     <p className="text-secondary text-xs mt-1 font-bold">
-                        {tables.length} طاولة · {open} مشغولة · {tables.length - open} متاحة — اضغط على الطاولة لفتح حسابها في شاشة البيع
+                        {ar
+                            ? `${tables.length} طاولة · ${open} مشغولة · ${tables.length - open} متاحة — اضغط على الطاولة لفتح حسابها في شاشة البيع`
+                            : `${tables.length} tables · ${open} occupied · ${tables.length - open} available — click a table to open its bill in POS`}
                     </p>
                 </div>
                 <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 bg-primary text-background px-5 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
-                    <Plus size={20} /> إضافة طاولة
+                    <Plus size={20} /> {ar ? 'إضافة طاولة' : 'Add Table'}
                 </button>
             </div>
 
@@ -68,9 +71,9 @@ const Tables: React.FC = () => {
                 <div className="bg-surface rounded-3xl border border-cardAccent">
                     <EmptyState
                         icon={Utensils}
-                        title="لا توجد طاولات بعد"
-                        description="أضف طاولات الصالة لفتح حساب لكل طاولة وإرسال الطلبات للمطبخ"
-                        actionLabel="إضافة طاولة"
+                        title={ar ? 'لا توجد طاولات بعد' : 'No tables yet'}
+                        description={ar ? 'أضف طاولات الصالة لفتح حساب لكل طاولة وإرسال الطلبات للمطبخ' : 'Add dining tables to open bills and send orders to the kitchen'}
+                        actionLabel={ar ? 'إضافة طاولة' : 'Add Table'}
                         onAction={() => setShowAdd(true)}
                     />
                 </div>
@@ -98,22 +101,22 @@ const Tables: React.FC = () => {
                                 </div>
                                 <h3 className="text-lg font-black text-textPrimary">{table.name}</h3>
                                 <div className="flex items-center gap-1 text-xs font-bold text-secondary mt-1">
-                                    <Users size={14} /> {table.capacity} مقاعد
+                                    <Users size={14} /> {table.capacity} {ar ? 'مقاعد' : 'seats'}
                                 </div>
                                 {tab ? (
                                     <div className="mt-2 space-y-1 text-xs font-black">
                                         <p className="text-primary flex items-center justify-center gap-1"><Receipt size={13} /> {total.toFixed(2)} {currency}</p>
-                                        <p className="text-secondary flex items-center justify-center gap-1"><Clock size={13} /> منذ {mins} د</p>
-                                        {waiting > 0 && <p className="text-accentBlue flex items-center justify-center gap-1"><ChefHat size={13} /> {waiting} في المطبخ</p>}
+                                        <p className="text-secondary flex items-center justify-center gap-1"><Clock size={13} /> {ar ? `منذ ${mins} د` : `${mins}m ago`}</p>
+                                        {waiting > 0 && <p className="text-accentBlue flex items-center justify-center gap-1"><ChefHat size={13} /> {waiting} {ar ? 'في المطبخ' : 'in kitchen'}</p>}
                                     </div>
                                 ) : (
-                                    <p className={`mt-2 text-xs font-black ${busy ? 'text-primary' : 'text-accentGreen'}`}>{busy ? 'مشغولة (طلب مدفوع)' : 'متاحة'}</p>
+                                    <p className={`mt-2 text-xs font-black ${busy ? 'text-primary' : 'text-accentGreen'}`}>{busy ? (ar ? 'مشغولة (طلب مدفوع)' : 'Occupied (Paid Order)') : (ar ? 'متاحة' : 'Available')}</p>
                                 )}
 
                                 <span className={`absolute top-4 right-4 w-3 h-3 rounded-full ${busy ? 'bg-primary' : 'bg-accentGreen'}`} />
 
                                 {!busy && (
-                                    <button aria-label={`حذف ${table.name}`} onClick={(e) => { e.stopPropagation(); void handleDelete(table); }}
+                                    <button aria-label={ar ? `حذف ${table.name}` : `Delete ${table.name}`} onClick={(e) => { e.stopPropagation(); void handleDelete(table); }}
                                         className="absolute top-3 left-3 p-1.5 bg-background rounded-lg text-red-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                         <X size={14} />
                                     </button>
@@ -127,20 +130,20 @@ const Tables: React.FC = () => {
             {showAdd && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setShowAdd(false)}>
                     <div className="bg-surface rounded-3xl border border-white/10 w-full max-w-sm shadow-2xl p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
-                        <h3 className="text-xl font-black text-textPrimary mb-4">إضافة طاولة جديدة</h3>
+                        <h3 className="text-xl font-black text-textPrimary mb-4">{ar ? 'إضافة طاولة جديدة' : 'Add New Table'}</h3>
                         <div className="space-y-3">
-                            <label className="block text-xs font-black text-secondary" htmlFor="tbl-name">اسم الطاولة</label>
-                            <input id="tbl-name" autoFocus className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-textPrimary font-bold" placeholder="مثلاً: T-10" value={newTableName}
+                            <label className="block text-xs font-black text-secondary" htmlFor="tbl-name">{ar ? 'اسم الطاولة' : 'Table Name'}</label>
+                            <input id="tbl-name" autoFocus className="w-full px-3 py-2 bg-background border border-white/5 rounded-2xl text-textPrimary font-bold" placeholder={ar ? 'مثلاً: T-10' : 'e.g., T-10'} value={newTableName}
                                 onChange={e => setNewTableName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') handleAddTable(); }} />
-                            <label className="block text-xs font-black text-secondary" htmlFor="tbl-cap">عدد المقاعد</label>
+                            <label className="block text-xs font-black text-secondary" htmlFor="tbl-cap">{ar ? 'عدد المقاعد' : 'Seats'}</label>
                             <div className="flex items-center gap-3 bg-background px-3 py-2 rounded-2xl border border-white/5">
                                 <Users className="text-secondary" size={18} />
                                 <input id="tbl-cap" inputMode="numeric" placeholder="4" className="bg-transparent w-full text-textPrimary font-bold outline-none" value={newTableCap || ''}
                                     onChange={e => setNewTableCap(Number(e.target.value.replace(/\D/g, '')) || 0)} />
                             </div>
                             <div className="grid grid-cols-2 gap-2 pt-2">
-                                <button onClick={handleAddTable} className="bg-primary text-background py-2.5 rounded-2xl font-black">حفظ</button>
-                                <button onClick={() => setShowAdd(false)} className="bg-background text-secondary py-2.5 rounded-2xl font-black border border-white/5">إلغاء</button>
+                                <button onClick={handleAddTable} className="bg-primary text-background py-2.5 rounded-2xl font-black">{ar ? 'حفظ' : 'Save'}</button>
+                                <button onClick={() => setShowAdd(false)} className="bg-background text-secondary py-2.5 rounded-2xl font-black border border-white/5">{ar ? 'إلغاء' : 'Cancel'}</button>
                             </div>
                         </div>
                     </div>

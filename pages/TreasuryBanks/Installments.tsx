@@ -26,7 +26,7 @@ const Installments: React.FC = () => {
         const customer = customers.find(c => c.id === formData.customerId);
         if (!customer || formData.totalAmount <= 0 || formData.months < 1) return;
         if (toMinor(formData.totalAmount) > toMinor(customer.balance)) {
-            addToast(`مبلغ التقسيط أكبر من مديونية العميل (${customer.balance.toLocaleString()})`, 'error');
+            addToast(language === 'ar' ? `مبلغ التقسيط أكبر من مديونية العميل (${customer.balance.toLocaleString()})` : `Installment amount exceeds customer balance (${customer.balance.toLocaleString()})`, 'error');
             return;
         }
         const newInst: Installment = {
@@ -48,7 +48,7 @@ const Installments: React.FC = () => {
         // each installment is a real customer receipt: treasury + ledger + customer balance
         const res = addTransaction({
             id: `INS-${inst.id}-${n}`, type: 'income', category: 'debt_payment', amount,
-            date: new Date().toISOString(), description: `قسط ${n} من ${inst.months} - ${inst.customerName}`, referenceId: inst.customerId,
+            date: new Date().toISOString(), description: language === 'ar' ? `قسط ${n} من ${inst.months} - ${inst.customerName}` : `Installment ${n} of ${inst.months} - ${inst.customerName}`, referenceId: inst.customerId,
         });
         if (!res.ok) {
             addToast(res.message || (language === 'ar' ? 'تعذر تسجيل دفع القسط' : 'Failed to record installment payment'), 'error');

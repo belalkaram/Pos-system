@@ -46,7 +46,7 @@ const Categories: React.FC = () => {
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('categories')}</h2>
-          <p className="text-secondary text-xs mt-1 font-bold">إدارة الأقسام الرئيسية في قائمة الطعام</p>
+          <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة الأقسام الرئيسية في قائمة الطعام' : 'Manage main menu categories'}</p>
         </div>
         <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
           <Plus size={20} /> {t('add')}
@@ -57,8 +57,8 @@ const Categories: React.FC = () => {
         <div className="bg-surface rounded-3xl border border-cardAccent">
           <EmptyState
             icon={Grid}
-            title="لا توجد فئات بعد"
-            description="ابدأ بإضافة أول قسم لتنظيم أصناف القائمة"
+            title={language === 'ar' ? 'لا توجد فئات بعد' : 'No categories yet'}
+            description={language === 'ar' ? 'ابدأ بإضافة أول قسم لتنظيم أصناف القائمة' : 'Start by adding your first category to organize menu items'}
             actionLabel={t('add')}
             onAction={handleOpenAdd}
           />
@@ -85,17 +85,17 @@ const Categories: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-surface rounded-3xl border border-cardAccent w-full max-w-md shadow-2xl p-3 sm:p-5 animate-in fade-in zoom-in duration-300">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-black text-textPrimary">{isEdit ? 'تعديل قسم' : 'إضافة قسم جديد'}</h3>
+              <h3 className="text-xl font-black text-textPrimary">{isEdit ? (language === 'ar' ? 'تعديل قسم' : 'Edit Category') : (language === 'ar' ? 'إضافة قسم جديد' : 'Add New Category')}</h3>
               <button onClick={() => setShowModal(false)} className="text-secondary hover:text-textPrimary transition-colors"><XCircle size={22} /></button>
             </div>
             <div className="space-y-4">
               <div className="space-y-2">
-                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (عربي)</label>
-                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} placeholder="أدخل اسم القسم بالعربية..." onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
+                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'اسم القسم (عربي)' : 'Category Name (Arabic)'}</label>
+                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} placeholder={language === 'ar' ? 'أدخل اسم القسم بالعربية...' : 'Enter Arabic category name...'} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">اسم القسم (إنجليزي)</label>
-                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} placeholder="أدخل اسم القسم بالإنجليزية..." onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
+                <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'اسم القسم (إنجليزي)' : 'Category Name (English)'}</label>
+                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameEn} placeholder={language === 'ar' ? 'أدخل اسم القسم بالإنجليزية...' : 'Enter English category name...'} onChange={e => setFormData({ ...formData, nameEn: e.target.value })} />
               </div>
               <button onClick={handleSave} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-4 hover:scale-[1.02] transition-all">
                 {t('save')}

@@ -38,6 +38,8 @@ const KitchenTicket = React.memo(({
     /** shown instead of the invoice number (rounds sent from an open table bill have none yet) */
     label?: string,
 }) => {
+    const { language } = useLanguage();
+    const ar = language === 'ar';
     const [elapsed, setElapsed] = useState(0);
 
     useEffect(() => {
@@ -77,11 +79,11 @@ const KitchenTicket = React.memo(({
                             {isLate && <AlertTriangle size={14} className="text-red-500" />}
                         </div>
                         <p className="text-xs font-black text-secondary uppercase tracking-widest truncate max-w-[80px]">
-                            {order.type === 'dine-in' ? (table?.name || 'طاولة') : order.type === 'delivery' ? 'توصيل' : 'سفري'}
+                            {order.type === 'dine-in' ? (table?.name || (ar ? 'طاولة' : 'Table')) : order.type === 'delivery' ? (ar ? 'توصيل' : 'Delivery') : (ar ? 'سفري' : 'Takeaway')}
                         </p>
                     </div>
                     <div className={`px-1.5 py-0.5 rounded-lg text-xs font-black flex items-center gap-1 text-white shadow-sm ${getBadgeColor()}`}>
-                        <Clock size={8} /> {elapsed} د
+                        <Clock size={8} /> {elapsed} {ar ? 'د' : 'm'}
                     </div>
                 </div>
 
@@ -91,24 +93,24 @@ const KitchenTicket = React.memo(({
                             <div className="flex gap-2 items-start">
                                 <span className="text-xs font-black text-primary">{item.quantity}x</span>
                                 <div className="min-w-0 flex-1">
-                                    <span className="text-xs font-black text-textPrimary block truncate">{item.nameAr}</span>
+                                    <span className="text-xs font-black text-textPrimary block truncate">{ar ? item.nameAr : (item.nameEn || item.nameAr)}</span>
                                     {item.selectedVariant && (
                                         <span className="text-xs font-bold text-accentBlue block leading-none mt-0.5">
-                                            {item.selectedVariant.nameAr}
+                                            {ar ? item.selectedVariant.nameAr : (item.selectedVariant.nameEn || item.selectedVariant.nameAr)}
                                         </span>
                                     )}
                                     {item.selectedAddons && item.selectedAddons.length > 0 && (
                                         <div className="flex flex-wrap gap-1 mt-1">
                                             {item.selectedAddons.map((addon, aIdx) => (
                                                 <span key={addon.id || aIdx} className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-accentGreen/15 text-accentGreen">
-                                                    + {addon.nameAr || addon.nameEn}
+                                                    + {ar ? (addon.nameAr || addon.nameEn) : (addon.nameEn || addon.nameAr)}
                                                 </span>
                                             ))}
                                         </div>
                                     )}
                                     {item.notes && item.notes.trim() && (
                                         <p className="text-[11px] font-black text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5 mt-1 break-words">
-                                            ملاحظة: {item.notes.trim()}
+                                            {ar ? 'ملاحظة:' : 'Note:'} {item.notes.trim()}
                                         </p>
                                     )}
                                 </div>
@@ -120,13 +122,13 @@ const KitchenTicket = React.memo(({
 
             <div className="p-2 bg-background/80 border-t border-cardAccent">
                 {order.status === 'pending' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'preparing')} className="w-full py-2 bg-blue-600 text-white rounded-lg font-black text-xs hover:bg-blue-700 transition-all">بدء التحضير</button>
+                    <button onClick={() => onUpdateStatus(order.id, 'preparing')} className="w-full py-2 bg-blue-600 text-white rounded-lg font-black text-xs hover:bg-blue-700 transition-all">{ar ? 'بدء التحضير' : 'Start Preparing'}</button>
                 )}
                 {order.status === 'preparing' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'ready')} className="w-full py-2 bg-accentGreen text-white rounded-lg font-black text-xs hover:bg-accentGreen/90 transition-all">جاهز</button>
+                    <button onClick={() => onUpdateStatus(order.id, 'ready')} className="w-full py-2 bg-accentGreen text-white rounded-lg font-black text-xs hover:bg-accentGreen/90 transition-all">{ar ? 'جاهز' : 'Ready'}</button>
                 )}
                 {order.status === 'ready' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'completed')} className="w-full py-2 bg-emerald-500 text-white rounded-lg font-black text-xs hover:bg-emerald-600 transition-all">إتمام</button>
+                    <button onClick={() => onUpdateStatus(order.id, 'completed')} className="w-full py-2 bg-emerald-500 text-white rounded-lg font-black text-xs hover:bg-emerald-600 transition-all">{ar ? 'إتمام' : 'Complete'}</button>
                 )}
             </div>
         </div>
@@ -135,6 +137,8 @@ const KitchenTicket = React.memo(({
 
 const Kitchen: React.FC = () => {
     const { orders, updateOrderStatus, tables, updateTable, recallLastOrder, lastCompletedOrderId, categories } = useData();
+    const { language } = useLanguage();
+    const ar = language === 'ar';
     const [stationFilter, setStationFilter] = useState('all');
     const [prevOrdersCount, setPrevOrdersCount] = useState(0);
     const [isMuted, setIsMuted] = useState(false);
@@ -192,7 +196,7 @@ const Kitchen: React.FC = () => {
             order.items.forEach(item => {
                 const key = `${item.id}-${item.selectedVariant?.id || 'base'}`;
                 if (counts[key]) counts[key].qty += item.quantity;
-                else counts[key] = { name: item.nameAr, qty: item.quantity, variant: item.selectedVariant?.nameAr };
+                else counts[key] = { name: ar ? item.nameAr : (item.nameEn || item.nameAr), qty: item.quantity, variant: ar ? item.selectedVariant?.nameAr : (item.selectedVariant?.nameEn || item.selectedVariant?.nameAr) };
             });
         });
         return Object.values(counts);
@@ -206,11 +210,11 @@ const Kitchen: React.FC = () => {
                         <Flame size={16} />
                     </div>
                     <div>
-                        <h2 className="text-lg font-black text-textPrimary leading-tight">شاشة طلبات المطبخ</h2>
-                        <p className="text-xs font-bold text-secondary">متابعة وتحديث حالة الطلبات الواردة من الكاشير لحظياً</p>
+                        <h2 className="text-lg font-black text-textPrimary leading-tight">{ar ? 'شاشة طلبات المطبخ' : 'Kitchen Display'}</h2>
+                        <p className="text-xs font-bold text-secondary">{ar ? 'متابعة وتحديث حالة الطلبات الواردة من الكاشير لحظياً' : 'Track and update incoming cashier orders in real time'}</p>
                         <div className="flex items-center gap-2 mt-0.5">
                              <button onClick={() => setIsMuted(!isMuted)} className={`text-xs font-black uppercase ${isMuted ? 'text-red-500' : 'text-accentGreen'}`}>
-                                {isMuted ? 'صامت' : 'تنبيه مفعل'}
+                                {isMuted ? (ar ? 'صامت' : 'Muted') : (ar ? 'تنبيه مفعل' : 'Sound On')}
                              </button>
                         </div>
                     </div>
@@ -219,16 +223,16 @@ const Kitchen: React.FC = () => {
                 <div className="flex gap-2">
                     {lastCompletedOrderId && (
                         <button onClick={recallLastOrder} className="flex items-center gap-1.5 bg-purple-600/20 text-purple-400 border border-purple-600/30 px-3 py-1.5 rounded-xl font-black text-xs hover:bg-purple-600 hover:text-white transition-all">
-                            <RotateCcw size={14} /> تراجع
+                            <RotateCcw size={14} /> {ar ? 'تراجع' : 'Recall'}
                         </button>
                     )}
                     <button onClick={() => setIsCompact(!isCompact)} aria-pressed={isCompact} className="flex items-center gap-1.5 bg-background border border-cardAccent px-3 py-1.5 rounded-xl font-black text-xs text-secondary hover:text-textPrimary transition-all">
-                        {isCompact ? <Maximize2 size={14} /> : <Minimize2 size={14} />} {isCompact ? 'عرض موسّع' : 'عرض مضغوط'}
+                        {isCompact ? <Maximize2 size={14} /> : <Minimize2 size={14} />} {isCompact ? (ar ? 'عرض موسّع' : 'Expanded') : (ar ? 'عرض مضغوط' : 'Compact')}
                     </button>
                     <div className="flex bg-background p-1 rounded-xl border border-cardAccent max-w-[60vw] overflow-x-auto no-scrollbar">
-                        <button onClick={() => setStationFilter('all')} className={`px-3 py-1 rounded-lg font-black text-xs transition-all ${stationFilter === 'all' ? 'bg-primary text-background shadow-sm' : 'text-secondary'}`}>الكل</button>
+                        <button onClick={() => setStationFilter('all')} className={`px-3 py-1 rounded-lg font-black text-xs transition-all ${stationFilter === 'all' ? 'bg-primary text-background shadow-sm' : 'text-secondary'}`}>{ar ? 'الكل' : 'All'}</button>
                         {categories.map(cat => (
-                             <button key={cat.id} onClick={() => setStationFilter(cat.id)} className={`px-3 py-1 rounded-lg font-black text-xs whitespace-nowrap transition-all ${stationFilter === cat.id ? 'bg-primary text-background shadow-sm' : 'text-secondary'}`}>{cat.nameAr}</button>
+                             <button key={cat.id} onClick={() => setStationFilter(cat.id)} className={`px-3 py-1 rounded-lg font-black text-xs whitespace-nowrap transition-all ${stationFilter === cat.id ? 'bg-primary text-background shadow-sm' : 'text-secondary'}`}>{ar ? cat.nameAr : (cat.nameEn || cat.nameAr)}</button>
                         ))}
                     </div>
                 </div>
@@ -240,7 +244,7 @@ const Kitchen: React.FC = () => {
                     <div className="flex gap-2 min-w-max">
                         <div className="flex items-center gap-1 px-2 text-primary">
                             <ListOrdered size={14} />
-                            <span className="text-xs font-black uppercase whitespace-nowrap">المطلوب:</span>
+                            <span className="text-xs font-black uppercase whitespace-nowrap">{ar ? 'المطلوب:' : 'Needed:'}</span>
                         </div>
                         {consolidatedItems.map((item, idx) => (
                             <div key={idx} className="bg-background px-3 py-1.5 rounded-lg border border-primary/10 flex items-center gap-2 shadow-sm">
@@ -253,7 +257,7 @@ const Kitchen: React.FC = () => {
             )}
 
             {activeOrders.length === 0 ? (
-                <EmptyState icon={CheckCircle2} title="المطبخ فارغ" description="جميع الطلبات تم تجهيزها بنجاح" />
+                <EmptyState icon={CheckCircle2} title={ar ? 'المطبخ فارغ' : 'Kitchen is Clear'} description={ar ? 'جميع الطلبات تم تجهيزها بنجاح' : 'All orders have been prepared'} />
             ) : (
                 <div className="flex-1 overflow-y-auto custom-scrollbar pb-4">
                     <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8">
