@@ -368,8 +368,8 @@
 
 | البند | الحالة | commit | الاختبار | ملاحظات |
 |---|---|---|---|---|
-| R4-1 | ⬜ | | | |
-| R4-2 | ⬜ | | | |
-| R4-3 | ⬜ | | | |
-| R4-4 | ⬜ | | | |
-| R4-5 | ⬜ | | | |
+| R4-1 | ✅ تم | `5a757f4` | `tests/feature-hubs.test.ts` (14/14، يتحقق من عدم تكرار أي اسم تبويب في كل مدخل ولكل دور وفئة وخطة) | إضافة `soloFallback.labelAr/labelEn` (`المندوبون` / `Sales Agents`) في `core/modules/hubs.ts` |
+| R4-2 | ✅ تم | `1f3d548` | `npx tsc --noEmit` + `npm run build` + `npx vitest run --maxWorkers=2` (64/64) | حذف شريط التبويبات المكرر من `pages/Employees.tsx`، والتأكد أن بقية الشاشات بلا أشرطة تنقل مكررة |
+| R4-3 | ✅ تم | `a028499` | `tests/hubTabs.test.ts` (9/9، يختبر `/sales` و`/purchases` و`/menu` و`/categories` و`/inventory` و`/treasury` و`/employees` و`/settings`) | استبدال `NavLink` بـ `Link` وتحديد التبويب النشط عبر `findPage(location.pathname)` ثم `aliasOf ?? id` |
+| R4-4 | ✅ تم | `abd1ec7` | `npx tsc --noEmit` + `npm run build` + `npx vitest run --maxWorkers=2` (65/65) | تعريف `.no-scrollbar` في `index.css` وإضافة تلاشي الأطراف `canScrollStart`/`canScrollEnd` في `components/HubTabs.tsx` |
+| R4-5 | ✅ تم | `c021eb6` | `tests/invoice-print-bilingual.test.ts` (7/7) و`tests/dateFormat.test.ts` (7/7 مع فحص استاتيكي) | إضافة `formatOrderType`/`formatPaymentMethod` ثنائية اللغة في `ReceiptTemplate.tsx`، واستبدال `'ar-SA'` للتواريخ في 21 ملفاً تحت `pages/` بـ `AR_GREGORIAN_LOCALE` |

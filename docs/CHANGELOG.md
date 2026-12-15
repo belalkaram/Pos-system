@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-15 — الجولة 4 (R4-1..R4-5) والمرحلة J1 (ترقيم الأجهزة ومنع التكرار)
+**لماذا:** معالجة ملاحظات مراجعة الجولة 4 على الدمج والطباعة الثنائية والتواريخ، وتنفيذ المرحلة J1 لمنع تصادم أرقام الفواتير ومعرّفات القيود بين الأجهزة مع رفض السيرفر للأرقام المكررة.
+- **R4-1 (`5a757f4`):** تخصيص تسمية بديلة لـ `soloFallback` في تبويب الوكلاء (`core/modules/hubs.ts`) ومنع تكرار أسماء التبويبات في اختبار `tests/feature-hubs.test.ts`.
+- **R4-2 (`1f3d548`):** إزالة شريط التبويبات المكرر من `pages/Employees.tsx`.
+- **R4-3 (`a028499`):** تمييز التبويب النشط في `components/HubTabs.tsx` على المسارات البديلة عبر `findPage`/`aliasOf` و`aria-current="page"` مع اختبار `tests/hubTabs.test.ts`.
+- **R4-4 (`abd1ec7`):** إخفاء شريط التمرير وإظهار تلاشي الحواف في `components/HubTabs.tsx` و`index.css`.
+- **R4-5 (`c021eb6`):** ثنائية اللغة لنوع الطلب وطريقة الدفع في `components/ReceiptTemplate.tsx`، وتوحيد التواريخ على `AR_GREGORIAN_LOCALE` في `utils/dateFormat.ts` و21 صفحة مع `tests/invoice-print-bilingual.test.ts` و`tests/dateFormat.test.ts`.
+- **J1 (`e8aaa7d`, `2da1adf`):**
+  - إضافة migration `0008_pos_devices` (`server/db/migrations/index.ts`) ونقطة `POST /api/bridge/device` (`server/bridge/service.ts`, `server/http/app.ts`) لتخصيص رمز جهاز فريد (`01`, `02`, ...).
+  - عدّادات مستقلة لكل جهاز (`INV-01-000001` وغيرها) ومعرّفات قيود `je-<uuid>` في `services/numbering.ts` و`services/device.ts` و`services/accounting/ledger.ts` و`services/business.ts` و`pages/Accounting/JournalEntries.tsx` و`context/DataContext.tsx` و`services/web/webBridge.ts` و`utils/kvBridge.ts`.
+  - رفض الأرقام المكررة (`DUPLICATE_NUMBER`) في `screenOrders` مع حفظ الفواتير المطبوعة محلياً في `duplicate_printed_orders` دون إعادة ترقيمها.
+  - اختبارات `server/bridge/j1-numbering.test.ts` وتجربة حية لمتصفح واحد (`owner`, جهاز `01`, `INV-01-000001`, قيد `je-...`)؛ تعذّر اختبار متصفح ثانٍ وقطع الشبكة في `webview_browser` (الحالة 🟦).
+
 ## 2026-12-15 — ترتيب التنفيذ: H3 قبل J وZ (توثيق فقط)
 **لماذا:** قرار المالك إكمال دمج الصفحات أولاً. أضيفت إلى H3 الفروق بين الشاشات المكررة.
 
