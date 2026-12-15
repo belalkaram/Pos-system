@@ -65,7 +65,6 @@ const DeletedInvoices = React.lazy(() => import('./pages/Invoices/DeletedInvoice
 // 5. المخزون (Inventory)
 // ============================================
 const Inventory = React.lazy(() => import('./pages/Inventory'));
-const Warehouses = React.lazy(() => import('./pages/Warehouses'));
 const StockMovement = React.lazy(() => import('./pages/Inventory/StockMovement'));
 const StockOrders = React.lazy(() => import('./pages/Inventory/StockOrders'));
 const StockCount = React.lazy(() => import('./pages/Inventory/StockCount'));
@@ -90,7 +89,6 @@ const Commissions = React.lazy(() => import('./pages/SalesTeam/Commissions'));
 // ============================================
 // 8. الخزينة والبنوك (Treasury & Banks)
 // ============================================
-const Treasury = React.lazy(() => import('./pages/Treasury'));
 const CashManagement = React.lazy(() => import('./pages/TreasuryBanks/CashManagement'));
 const DailyJournal = React.lazy(() => import('./pages/TreasuryBanks/DailyJournal'));
 const MonthlyProfits = React.lazy(() => import('./pages/TreasuryBanks/MonthlyProfits'));
@@ -141,7 +139,6 @@ const Reports = React.lazy(() => import('./pages/Reports'));
 // ============================================
 // 13. الإعدادات (Settings)
 // ============================================
-const Settings = React.lazy(() => import('./pages/Settings'));
 const UserManagement = React.lazy(() => import('./pages/Settings/UserManagement'));
 const SystemSettings = React.lazy(() => import('./pages/Settings/SystemSettings'));
 const ImportData = React.lazy(() => import('./pages/Settings/ImportData'));
@@ -162,6 +159,14 @@ const ItemsRoute: React.FC = () => {
   return isWebRuntime() && tenant?.vertical === 'supermarket' ? <ItemsWeb /> : <Menu />;
 };
 const CategoriesRoute: React.FC = () => (isWebRuntime() ? <CategoriesWeb /> : <Categories />);
+const LegacyTreasuryRoute: React.FC = () => {
+  const { userRole } = useAuth();
+  const perms = usePermissions();
+  if (userRole === 'cashier' || (!perms.canAccessPath('/treasury/cash') && perms.canAccessPath('/pos/shifts'))) {
+    return <Navigate to="/pos/shifts" replace />;
+  }
+  return <CashManagement />;
+};
 const WebAuditLog = React.lazy(() => import('./pages/Settings/WebAuditLog'));
 const PlatformApp = React.lazy(() => import('./pages/platform/PlatformApp'));
 
@@ -442,14 +447,14 @@ const App: React.FC = () => {
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.inventory} />}>
                       <Route path="inventory" element={<Inventory />} />
-                      <Route path="warehouses" element={<Warehouses />} />
+                      <Route path="warehouses" element={<BranchesWarehouses />} />
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.invoices} />}>
                       <Route path="sales" element={<Sales />} />
                       <Route path="purchases" element={<Purchases />} />
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.treasury} />}>
-                      <Route path="treasury" element={<Treasury />} />
+                      <Route path="treasury" element={<LegacyTreasuryRoute />} />
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.hr} />}>
                       <Route path="employees" element={<Employees />} />
@@ -458,7 +463,7 @@ const App: React.FC = () => {
                       <Route path="reports" element={<Reports />} />
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.settings} />}>
-                      <Route path="settings" element={<Settings />} />
+                      <Route path="settings" element={<SystemSettings />} />
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
                       <Route path="tables" element={<Tables />} />

@@ -203,9 +203,11 @@ const BranchesWarehouses: React.FC = () => {
                                     <button onClick={() => openEditModal(w)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={16} />
                                     </button>
-                                    <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all">
-                                        <Trash2 size={16} />
-                                    </button>
+                                    {w.id !== '1' && (
+                                        <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all">
+                                            <Trash2 size={16} />
+                                        </button>
+                                    )}
                                 </div>
                             </div>
 
@@ -269,7 +271,9 @@ const BranchesWarehouses: React.FC = () => {
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             <button onClick={() => openEditModal(w)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                            <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            {w.id !== '1' && (
+                                                <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
