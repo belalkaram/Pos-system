@@ -767,8 +767,12 @@ export const KV_OWNER: Record<string, { owners: readonly string[]; exceptionReas
   attendance_records: { owners: ['attendance'] },
 };
 
+export function kvPolicyKey(key: string): string {
+  return key.startsWith('bank_reconciliation_') ? 'bank_reconciliation' : key;
+}
+
 function isKvWriteDisabledByTenant(p: TenantPrincipal, key: string): boolean {
-  const entry = KV_OWNER[key];
+  const entry = KV_OWNER[kvPolicyKey(key)];
   if (!entry) return false;
   return entry.owners.every((r) => p.tenant.features.disabledResources.has(r));
 }
@@ -791,7 +795,7 @@ function checkKvAccess(p: TenantPrincipal, key: string, mode: 'read' | 'write'):
   if (FINANCIAL_OP_KV_KEYS.has(key)) {
     return hasGrant(p, FINANCIAL_OP_RESOURCES, READ_OR_WRITE_ACTIONS);
   }
-  const modResources = MODULE_KV_RESOURCES[key];
+  const modResources = MODULE_KV_RESOURCES[kvPolicyKey(key)];
   if (modResources) {
     return hasGrant(p, modResources, actions);
   }
