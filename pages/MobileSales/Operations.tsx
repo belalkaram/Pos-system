@@ -3,6 +3,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
+import { usePermissions } from '../../security/usePermissions';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
 import { buildVehicleOrder, vehicleWarehouseId } from '../../services/mobileSales';
@@ -77,12 +78,19 @@ const Operations: React.FC = () => {
         lines: [{ itemId: '', qty: 1 }]
     });
 
+    const perms = usePermissions();
+    const canCustomerPricing = perms.hasCapability('pos.customer_pricing');
     const pricingCtx = (customerId?: string, priceListId?: string) => ({
         customerId,
         priceListId: priceListId || undefined,
         customerPrices: JSON.parse(localStorage.getItem('customer_prices') || '[]'),
         priceLists,
         customerDiscounts: JSON.parse(localStorage.getItem('customer_discounts') || '[]'),
+        features: {
+            priceLists: perms.hasPage('basic-data.price-lists'),
+            customerPricing: canCustomerPricing && perms.hasPage('customers.pricing'),
+            customerDiscounts: canCustomerPricing && perms.hasPage('customers.discounts'),
+        },
     });
 
     const estimate = (customerId: string | undefined, lines: { itemId: string; qty: number }[], method: 'cash' | 'credit', priceListId?: string) =>

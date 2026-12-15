@@ -107,9 +107,18 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
     "SELECT id, data FROM bridge_records WHERE collection = 'orders' AND id = ANY($1::text[])", [up.map((u) => u.id)]);
   const before = new Map(prev.rows.map((r) => [r.id, financialFingerprint(r.data)]));
   const rejected: RejectedRecord[] = [];
+  const caps = p.tenant.features.capabilities;
   ch.upsert = up.filter((u) => {
+    if (!caps.has('pos.price_list_select') && 'priceListId' in u.data) {
+      const { priceListId: _pl, ...rest } = u.data;
+      u.data = rest;
+    }
+    if (!caps.has('pos.agent_select') && ('agentId' in u.data || 'salesRepId' in u.data)) {
+      const { agentId: _a, salesRepId: _sr, ...rest } = u.data;
+      u.data = rest;
+    }
     if (before.get(u.id) === financialFingerprint(u.data)) return true;
-    const r = checkOrder(u.data, rates);
+    const r = checkOrder(u.data, rates, caps);
     if (r.ok) return true;
     const f = r as Extract<typeof r, { ok: false }>;
     rejected.push({ collection: 'orders', id: u.id, code: f.code, reason: f.reason });
@@ -219,6 +228,15 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
       if (name === 'orders') {
         const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
         rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
+      }
+      if (name === 'purchases' && ch.upsert?.length && !p.tenant.features.capabilities.has('purchases.credit')) {
+        ch.upsert = ch.upsert.filter((u) => {
+          if (u.data.paymentMethod === 'credit') {
+            rejected.push({ collection: 'purchases', id: u.id, code: 'FEATURE_DISABLED', reason: 'الشراء الآجل غير مفعّل لمتجرك' });
+            return false;
+          }
+          return true;
+        });
       }
       if (isTyped(name)) {
         await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });

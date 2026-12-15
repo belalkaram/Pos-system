@@ -13,6 +13,8 @@ export interface WebMe {
   user: { id: string; username: string; displayName: string; isOwner: boolean; mustChangePassword: boolean; roles: string[] };
   tenant: { id: string; name: string; slug: string; vertical: 'supermarket' | 'restaurant' | 'cafe'; posMode: string; status: string };
   modules: string[];
+  disabledPages?: string[];
+  capabilities?: string[];
   permissions: PermissionSet;
 }
 
@@ -33,7 +35,13 @@ export function sessionFromMe(me: WebMe) {
     displayName: me.user.displayName,
     employee: null,
     mustChangePassword: me.user.mustChangePassword,
-    access: { permissions: me.permissions, modules: me.modules, roles: me.user.roles },
+    access: {
+      permissions: me.permissions,
+      modules: me.modules,
+      roles: me.user.roles,
+      disabledPages: me.disabledPages,
+      capabilities: me.capabilities,
+    },
     tenant: me.tenant,
   };
 }

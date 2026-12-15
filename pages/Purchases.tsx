@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useData } from '../context/DataContext';
+import { usePermissions } from '../security/usePermissions';
 import { useLanguage } from '../context/LanguageContext';
 import { Purchase, PurchaseItem } from '../types';
 import { Plus, Trash2, XCircle, Printer } from 'lucide-react';
@@ -15,6 +16,8 @@ const todayISO = () => new Date().toISOString().split('T')[0];
 const Purchases: React.FC = () => {
   const { purchases, addPurchase, deletePurchase, inventory, settings, suppliers, warehouses, menuItems, ensureRetailInventoryItem } = useData();
   const { t, language } = useLanguage();
+  const perms = usePermissions();
+  const canCreditPurchase = perms.hasCapability('purchases.credit');
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
   const [showModal, setShowModal] = useState(false);
@@ -115,7 +118,8 @@ const Purchases: React.FC = () => {
     const e: Record<string, string> = {};
     if (purchaseItems.length === 0) e.items = 'أضف صنفاً واحداً على الأقل';
     if (!effectiveWarehouseId) e.warehouse = 'اختر المخزن أولاً';
-    if (paymentMethod === 'credit' && !supplierId) e.supplier = 'اختر المورد للشراء الآجل';
+    const effectiveMethod = canCreditPurchase ? paymentMethod : 'cash';
+    if (effectiveMethod === 'credit' && !supplierId) e.supplier = 'اختر المورد للشراء الآجل';
     if (!purchaseDate) e.date = 'حدد تاريخ الفاتورة';
     if (dueDate && dueDate < purchaseDate) e.dueDate = 'تاريخ الاستحقاق قبل تاريخ الفاتورة';
     setErrors(e);
@@ -306,9 +310,9 @@ const Purchases: React.FC = () => {
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">طريقة الدفع</label>
-                  <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={paymentMethod} placeholder="اختر طريقة الدفع..." onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
+                  <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={canCreditPurchase ? paymentMethod : 'cash'} placeholder="اختر طريقة الدفع..." onChange={e => setPaymentMethod(e.target.value as 'cash' | 'credit')}>
                     <option value="cash">نقدي (من الخزينة)</option>
-                    <option value="credit">آجل (على المورد)</option>
+                    {canCreditPurchase && <option value="credit">آجل (على المورد)</option>}
                   </Select>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { DataProvider } from './context/DataContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -188,6 +188,9 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
   // desktop: legacy roles (proved equivalent by tests/platform-legacy.test.ts)
   if (access) {
     if (allowedRoles && !perms.canAccessPath(pathname)) {
+      if (perms.isPageDisabledForTenant(pathname)) {
+        return <FeatureDisabledPage homePath={perms.homePath} />;
+      }
       return (perms.homePath === pathname || !perms.canAccessPath(perms.homePath))
         ? <NoAccess />
         : <Navigate to={perms.homePath} replace />;
@@ -203,6 +206,29 @@ const ProtectedRoute = ({ allowedRoles, withData }: ProtectedRouteProps) => {
   return isWeb
     ? <WebSessionGate><DataProvider><Outlet /></DataProvider></WebSessionGate>
     : <DataProvider><Outlet /></DataProvider>;
+};
+
+const FeatureDisabledPage = ({ homePath }: { homePath: string }) => {
+  const { language } = useLanguage();
+  const navigate = useNavigate();
+  const ar = language === 'ar';
+  return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 bg-background text-secondary font-cairo p-6 text-center">
+      <p className="text-textPrimary font-black text-lg">
+        {ar ? 'القسم غير مفعّل لمتجرك' : 'This section is not enabled for your store'}
+      </p>
+      <p className="text-sm max-w-md">
+        {ar ? 'هذا القسم غير متاح حالياً في إعدادات متجرك.' : 'This section is currently unavailable in your store settings.'}
+      </p>
+      <button
+        type="button"
+        onClick={() => navigate(homePath, { replace: true })}
+        className="mt-2 bg-primary text-background px-6 py-2.5 rounded-2xl font-black text-sm hover:opacity-90 transition-all"
+      >
+        {ar ? 'العودة للرئيسية' : 'Back to Home'}
+      </button>
+    </div>
+  );
 };
 
 const NoAccess = () => {

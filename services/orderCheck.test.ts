@@ -55,4 +55,13 @@ describe('server check of a sales invoice', () => {
     const reordered = { ...o, items: o.items.map((l) => ({ quantity: l.quantity, totalItemPrice: l.totalItemPrice, nameAr: (l as any).nameAr, id: (l as any).id })) };
     expect(financialFingerprint(reordered)).toBe(financialFingerprint(o));
   });
+
+  it('rejects credit, split payment, and dine-in table orders when capability is disabled', () => {
+    const onlyCash = new Set<string>([]);
+    expect(checkOrder(honest([line(10, 1)], { paymentMethod: 'credit', customerId: 'c1' }), rates, onlyCash)).toMatchObject({ ok: false, code: 'FEATURE_DISABLED' });
+    expect(checkOrder(honest([line(10, 1)], { paymentMethod: 'split' }), rates, onlyCash)).toMatchObject({ ok: false, code: 'FEATURE_DISABLED' });
+    expect(checkOrder(honest([line(10, 1)], { type: 'dine-in', tableId: 't1' }), rates, onlyCash)).toMatchObject({ ok: false, code: 'FEATURE_DISABLED' });
+    const allCaps = new Set(['pos.credit_sale', 'pos.split_payment', 'pos.table_select']);
+    expect(checkOrder(honest([line(10, 1)], { paymentMethod: 'credit', customerId: 'c1' }), rates, allCaps)).toEqual({ ok: true });
+  });
 });

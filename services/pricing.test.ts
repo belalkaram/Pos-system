@@ -33,4 +33,11 @@ describe('pricing', () => {
     expect(customerDiscountAmount(100, 'c1', [d({ isActive: false })])).toBe(0);
     expect(customerDiscountAmount(100, 'c2', [d({})])).toBe(0);
   });
+  it('ignores price lists, customer pricing, and customer discounts when disabled in features', () => {
+    expect(effectiveBasePrice('m1', 10, ctx({ customerId: 'c1', priceListId: 'pl1', features: { customerPricing: false, priceLists: true } }))).toBe(9);
+    expect(effectiveBasePrice('m1', 10, ctx({ customerId: 'c1', priceListId: 'pl1', features: { customerPricing: false, priceLists: false } }))).toBe(10);
+    expect(effectiveBasePrice('m2', 10, ctx({ priceListId: 'pl1', features: { priceLists: false } }))).toBe(10);
+    const d = { customerId: 'c1', discountType: 'percentage' as const, discountValue: 10, isActive: true };
+    expect(customerDiscountAmount(100, 'c1', [d], false)).toBe(0);
+  });
 });

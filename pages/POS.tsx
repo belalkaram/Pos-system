@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { usePermissions } from '../security/usePermissions';
+import { FeatureLink } from '../components/FeatureLink';
 import { cashTender, pressCashKey, sanitizeCash } from '../services/cashTender';
 import { useDocumentViewer } from '../utils/documentViewer';
 import '../features/pos/pos.css';
@@ -84,7 +85,13 @@ const POS: React.FC = () => {
     const { t, language, setLanguage } = useLanguage();
     const { user, userRole, logout, tenant } = useAuth();
     const perms = usePermissions();
-    const isRetailMode = tenant?.posMode === 'retail' || !perms.canAccessPath('/pos/tables');
+    const canCreditSale = perms.hasCapability('pos.credit_sale');
+    const canSplitPay = perms.hasCapability('pos.split_payment');
+    const canPriceList = perms.hasCapability('pos.price_list_select');
+    const canCustomerPricing = perms.hasCapability('pos.customer_pricing');
+    const canAgentSelect = perms.hasCapability('pos.agent_select');
+    const canTableSelect = perms.hasCapability('pos.table_select');
+    const isRetailMode = tenant?.posMode === 'retail' || !perms.canAccessPath('/pos/tables') || !canTableSelect;
     const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
     const documentOpen = useDocumentViewer(v => !!v.doc);
@@ -141,11 +148,16 @@ const POS: React.FC = () => {
     const selectedAgent = useMemo(() => salesAgents.find(a => a.id === salesRepId), [salesAgents, salesRepId]);
     const pricingCtx = useMemo<PricingContext>(() => ({
         customerId: customerId || undefined,
-        priceListId: priceListId || undefined,
+        priceListId: canPriceList ? (priceListId || undefined) : undefined,
         customerPrices: readList('customer_prices'),
         priceLists: readList<any>('price_lists').filter((l: any) => l.isActive !== false),
         customerDiscounts: readList('customer_discounts'),
-    }), [customerId, priceListId, cart]);
+        features: {
+            priceLists: canPriceList,
+            customerPricing: canCustomerPricing && perms.hasPage('customers.pricing'),
+            customerDiscounts: canCustomerPricing && perms.hasPage('customers.discounts'),
+        },
+    }), [customerId, priceListId, cart, canPriceList, canCustomerPricing, perms]);
     const pricedCart = useMemo(() => repriceCart(cart, pricingCtx), [cart, pricingCtx]);
     const selectedTable = !isRetailMode && orderType === 'dine-in' ? tables.find(tb => tb.id === selectedTableId) : undefined;
     const tabOpen = hasTab(selectedTable);
@@ -154,7 +166,12 @@ const POS: React.FC = () => {
     // what this payment settles: the table's open bill (if any) plus what is in the cart now
     const billLines = useMemo(() => (tabOpen ? mergeLines([...onTable, ...pricedCart]) : pricedCart), [tabOpen, onTable, pricedCart]);
     const itemsGross = billLines.reduce((n, i) => n + lineTotal(i.totalItemPrice, i.quantity), 0);
-    const customerDiscount = customerDiscountAmount(itemsGross, customerId || undefined, pricingCtx.customerDiscounts);
+    const customerDiscount = customerDiscountAmount(
+        itemsGross,
+        customerId || undefined,
+        pricingCtx.customerDiscounts,
+        pricingCtx.features?.customerDiscounts !== false,
+    );
     const promotions = useActivePromotions();
     const promo = useCartPromotions(billLines, promotions);
     // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
@@ -191,6 +208,7 @@ const POS: React.FC = () => {
         if (e.key === 'F1') finalizeOrder('cash');
         else if (e.key === 'F2') finalizeOrder('card');
         else if (e.key === 'F3') {
+            if (!canCreditSale) return;
             if (!customerId) { addToast('اختر العميل أولاً للبيع الآجل', 'error'); return; }
             finalizeOrder('credit');
         }
@@ -744,23 +762,29 @@ const POS: React.FC = () => {
                         <option value="">عميل نقدي</option>
                         {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </Select>
-                    <Select aria-label="قائمة الأسعار" className="pos-field" value={priceListId} onChange={e => setPriceListId(e.target.value)}>
-                        <option value="">السعر العادي</option>
-                        {readList<any>('price_lists').filter(l => l.isActive !== false).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </Select>
+                    {canPriceList && (
+                        <Select aria-label="قائمة الأسعار" className="pos-field" value={priceListId} onChange={e => setPriceListId(e.target.value)}>
+                            <option value="">السعر العادي</option>
+                            {readList<any>('price_lists').filter(l => l.isActive !== false).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                        </Select>
+                    )}
                 </div>
 
-                <div className="pos-row">
-                    <Select aria-label="مندوب المبيعات" className="pos-field" value={salesRepId} onChange={e => setSalesRepId(e.target.value)}>
-                        <option value="">بدون مندوب</option>
-                        {salesAgents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                    </Select>
-                </div>
+                {canAgentSelect && (
+                    <div className="pos-row">
+                        <Select aria-label="مندوب المبيعات" className="pos-field" value={salesRepId} onChange={e => setSalesRepId(e.target.value)}>
+                            <option value="">بدون مندوب</option>
+                            {salesAgents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                        </Select>
+                    </div>
+                )}
 
                 {!isRetailMode && orderType === 'dine-in' && selectedTable && (
                     <div className="pos-row pos-table-actions">
                         <button className="pos-pill" disabled={pricedCart.length === 0} onClick={sendCartToTable}><Send size={15} /> إرسال للمطبخ</button>
-                        <button className="pos-pill" disabled={billLines.length === 0} onClick={openSplit}><SplitSquareHorizontal size={15} /> تقسيم</button>
+                        {canSplitPay && (
+                            <button className="pos-pill" disabled={billLines.length === 0} onClick={openSplit}><SplitSquareHorizontal size={15} /> تقسيم</button>
+                        )}
                         <button className="pos-pill" disabled={!tabOpen && pricedCart.length === 0} onClick={() => setTableModal('merge')}><Combine size={15} /> دمج</button>
                         <button className="pos-pill" disabled={!tabOpen} onClick={() => setTableModal('transfer')}><ArrowLeftRight size={15} /> نقل</button>
                     </div>
@@ -827,7 +851,9 @@ const POS: React.FC = () => {
                 <div className="pos-row">
                     <button className="pos-pay cash" disabled={billLines.length === 0 || tender.shortfall > 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> نقدي F1</button>
                     <button className="pos-pay card" disabled={billLines.length === 0} onClick={() => finalizeOrder('card')}><CreditCard size={18} /> بطاقة</button>
-                    <button className="pos-pay credit" disabled={billLines.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> آجل</button>
+                    {canCreditSale && (
+                        <button className="pos-pay credit" disabled={billLines.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> آجل</button>
+                    )}
                 </div>
             </aside>
 
@@ -999,10 +1025,12 @@ const POS: React.FC = () => {
                         })()}
                     </Modal.Body>
                     <Modal.Footer>
-                        <div className="grid grid-cols-3 gap-2 w-full">
+                        <div className={`grid ${canCreditSale ? 'grid-cols-3' : 'grid-cols-2'} gap-2 w-full`}>
                             <Button fullWidth onClick={() => paySplit('cash')}><Coins size={16} /> دفع نقدي</Button>
                             <Button fullWidth variant="secondary" onClick={() => paySplit('card')}><CreditCard size={16} /> دفع بطاقة</Button>
-                            <Button fullWidth variant="outline" disabled={!customerId} onClick={() => paySplit('credit')}><Banknote size={16} /> آجل</Button>
+                            {canCreditSale && (
+                                <Button fullWidth variant="outline" disabled={!customerId} onClick={() => paySplit('credit')}><Banknote size={16} /> آجل</Button>
+                            )}
                         </div>
                     </Modal.Footer>
                 </Modal>
@@ -1099,11 +1127,9 @@ const POS: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">الرصيد الفعلي بالدرج</label>
                                 <input type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={closeShiftBalance} onChange={e => setCloseShiftBalance(e.target.value)} />
                             </div>
-                            {perms.canAccessPath('/pos/shifts') && (
-                                <button type="button" onClick={() => { setShowCloseShiftModal(false); navigate('/pos/shifts'); }} className="w-full py-2 text-xs font-black text-primary hover:underline">
-                                    عرض تفاصيل وسجل الورديات
-                                </button>
-                            )}
+                            <FeatureLink to="/pos/shifts" onClick={() => setShowCloseShiftModal(false)} className="w-full py-2 text-xs font-black text-primary hover:underline">
+                                عرض تفاصيل وسجل الورديات
+                            </FeatureLink>
                         </div>
                     </Modal.Body>
                     <Modal.Footer>

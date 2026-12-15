@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-15 — F5: سلوك تطبيق المتجر ومعالجة المخاطر الصامتة والقدرات الأساسية
+**لماذا:** إخفاء كل أثر للأقسام المقفولة في تطبيق المتجر، ومنع التسعير/البيع الآجل/الدفع المقسم/المندوب/قائمة الأسعار/الطاولات في الواجهة والسيرفر عند تعطيلها.
+**ما تغيّر:**
+- `services/web/webBridge.ts`: تمرير `disabledPages` و`capabilities` من `/api/me` إلى `AuthSession.access`.
+- `App.tsx`: عرض صفحة عامة «القسم غير مفعّل لمتجرك» عند فتح مسار مقفول للمتجر (دون ذكر الباقة).
+- `components/FeatureLink.tsx`: مكوّن رابط يختفي تماماً عند قفل المسار المستهدف (مستخدم في `pages/POS.tsx`).
+- `services/pricing.ts` و`pages/POS.tsx` و`pages/MobileSales/Operations.tsx` و`pages/Purchases.tsx`: تصفير مصادر التسعير المعطّلة (`priceLists`, `customerPricing`, `customerDiscounts`)، وإخفاء أزرار/حقول القدرات المعطلة (`pos.credit_sale`, `pos.split_payment`, `pos.price_list_select`, `pos.agent_select`, `pos.table_select`, `purchases.credit`).
+- `services/orderCheck.ts` و`server/bridge/service.ts`: رفض فواتير البيع الآجل/المقسّم/الطاولات والمشتريات الآجلة في السيرفر بـ `FEATURE_DISABLED` عند تعطيل القدرة، وتجاهل `priceListId`/`agentId` المعطّلة.
+- اختبارات جديدة في `services/pricing.test.ts` و`services/orderCheck.test.ts` و`tests/feature-analyzer.test.ts`.
+**التحقق (فعلياً):** `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2419 وحدة) · `npm test` (55 ملفاً، 570 ناجح، 1 متخطى).
+
 ## 2026-12-15 — F4: تخزين tenant_features ونقاط الـ API والحماية في السيرفر
 **لماذا:** فرض قرارات قفل الصفحات والقدرات لكل متجر على مستوى قاعدة البيانات والـ API، مع إخلاء الكاش الفوري ومنع الكتابة على الموارد المعطّلة مع بقاء القراءة للأقسام المعتمدة.
 **ما تغيّر:**

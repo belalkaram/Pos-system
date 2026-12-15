@@ -7,12 +7,18 @@ export interface CustomerDiscount {
   customerId: string; discountType: 'percentage' | 'fixed'; discountValue: number;
   minPurchase?: number; maxDiscount?: number; isActive: boolean;
 }
+export interface PricingFeatureFlags {
+  priceLists?: boolean;
+  customerPricing?: boolean;
+  customerDiscounts?: boolean;
+}
 export interface PricingContext {
   customerId?: string;
   priceListId?: string;
   customerPrices: CustomerPrice[];
   priceLists: PriceList[];
   customerDiscounts: CustomerDiscount[];
+  features?: PricingFeatureFlags;
 }
 
 /**
@@ -20,9 +26,15 @@ export interface PricingContext {
  * Precedence: customer special price > price-list item price > price-list percent discount > menu base price.
  */
 export const effectiveBasePrice = (itemId: string, basePrice: number, ctx: PricingContext): number => {
-  const special = ctx.customerId ? ctx.customerPrices.find(p => p.customerId === ctx.customerId && p.itemId === itemId) : undefined;
+  const allowCustomerPricing = ctx.features?.customerPricing !== false;
+  const allowPriceLists = ctx.features?.priceLists !== false;
+  const special = allowCustomerPricing && ctx.customerId
+    ? ctx.customerPrices.find(p => p.customerId === ctx.customerId && p.itemId === itemId)
+    : undefined;
   if (special && special.customPrice >= 0) return special.customPrice;
-  const list = ctx.priceListId ? ctx.priceLists.find(l => l.id === ctx.priceListId && l.isActive) : undefined;
+  const list = allowPriceLists && ctx.priceListId
+    ? ctx.priceLists.find(l => l.id === ctx.priceListId && l.isActive)
+    : undefined;
   if (list) {
     const li = list.items.find(i => i.itemId === itemId);
     if (li && li.customPrice >= 0) return li.customPrice;
@@ -40,8 +52,13 @@ export const repriceCart = (cart: CartItem[], ctx: PricingContext): CartItem[] =
   });
 
 /** Customer allowed-discount for a basket (gross value incl. VAT). Returns 0 when no active rule applies. */
-export const customerDiscountAmount = (itemsGross: number, customerId: string | undefined, discounts: CustomerDiscount[]): number => {
-  if (!customerId || itemsGross <= 0) return 0;
+export const customerDiscountAmount = (
+  itemsGross: number,
+  customerId: string | undefined,
+  discounts: CustomerDiscount[],
+  enabled = true,
+): number => {
+  if (!enabled || !customerId || itemsGross <= 0) return 0;
   let best = 0;
   for (const d of discounts) {
     if (!d.isActive || d.customerId !== customerId) continue;

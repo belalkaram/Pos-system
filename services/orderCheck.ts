@@ -28,7 +28,7 @@ export const financialFingerprint = (o: Record<string, unknown>) => canonical([
   o.items, o.subtotal, o.discount, o.tax, o.serviceCharge, o.total, o.paymentMethod, o.type,
 ]);
 
-export function checkOrder(order: Record<string, unknown>, rates: OrderRates): OrderCheck {
+export function checkOrder(order: Record<string, unknown>, rates: OrderRates, capabilities?: ReadonlySet<string>): OrderCheck {
   if (order.status === 'cancelled') return { ok: true }; // a voided invoice carries no money
   const items = order.items;
   if (!Array.isArray(items) || items.length === 0) return fail('ORDER_EMPTY', 'فاتورة بدون أصناف');
@@ -49,7 +49,20 @@ export function checkOrder(order: Record<string, unknown>, rates: OrderRates): O
   if (toMinor(discount) > toMinor(gross)) return fail('ORDER_DISCOUNT_INVALID', 'الخصم أكبر من قيمة الأصناف');
 
   const method = order.paymentMethod;
-  if (method !== 'cash' && method !== 'card' && method !== 'credit') return fail('ORDER_PAYMENT_INVALID', 'طريقة دفع غير معروفة');
+  if (method !== 'cash' && method !== 'card' && method !== 'credit' && method !== 'split') {
+    return fail('ORDER_PAYMENT_INVALID', 'طريقة دفع غير معروفة');
+  }
+  if (capabilities) {
+    if (method === 'credit' && !capabilities.has('pos.credit_sale')) {
+      return fail('FEATURE_DISABLED', 'البيع الآجل غير مفعّل لمتجرك');
+    }
+    if ((method === 'split' || (Array.isArray(order.splitPayments) && order.splitPayments.length > 0)) && !capabilities.has('pos.split_payment')) {
+      return fail('FEATURE_DISABLED', 'الدفع المقسّم غير مفعّل لمتجرك');
+    }
+    if ((order.type === 'dine-in' || !!order.tableId) && !capabilities.has('pos.table_select')) {
+      return fail('FEATURE_DISABLED', 'اختيار الطاولة غير مفعّل لمتجرك');
+    }
+  }
   if (method === 'credit' && !order.customerId) return fail('ORDER_CREDIT_NO_CUSTOMER', 'البيع الآجل يحتاج عميلاً');
 
   const t = calculateTotals({

@@ -136,4 +136,20 @@ describe('effectiveFeatures & analyzeFeatureChange (F3)', () => {
     expect(a.reenableSuggestions.map((s) => s.key)).toContain('module:sales-team');
     expect(a.reenableSuggestions.map((s) => s.key)).toContain('cap:pos.agent_select');
   });
+
+  it('hides disabled pages and empty modules/groups from buildNavigation', () => {
+    const eff = effectiveFeatures(tenant({
+      featureOverrides: {
+        'page:hr.employees': false,
+        'page:basic-data.suppliers': false,
+      },
+    }));
+    const owner = compilePermissions([ROLE_TEMPLATES.owner]);
+    const nav = buildNavigation({ permissions: owner, modules: eff.modules, disabledPages: eff.disabledPages, capabilities: eff.capabilities });
+    const paths = nav.flatMap((g) => g.modules.flatMap((m) => m.pages.map((p) => p.path)));
+    expect(paths).not.toContain('/basic-data/suppliers');
+    expect(paths).not.toContain('/hr/employees');
+    expect(paths).not.toContain('/hr/payroll'); // cascaded from hr.employees
+    expect(nav.some((g) => g.id === 'hr')).toBe(false); // empty group dropped
+  });
 });
