@@ -6,6 +6,7 @@ import { LedgerState } from './accounting/ledger';
 import { PeriodLock } from './accounting/periods';
 import { CancelledDoc } from './business';
 import { Counters } from './numbering';
+import { getActiveDeviceTenant, loadDeviceCounters, mergeCountersMax, saveDeviceCounters } from './device';
 
 export const KEYS = {
   accounts: 'chart_of_accounts',
@@ -71,7 +72,12 @@ export const saveLedger = (l: LedgerState) => {
   write(KEYS.lock, l.lock);
   notifyLedgerChanged();
 };
-export const loadCounters = (): Counters => read<Counters>(KEYS.counters, {});
-export const saveCounters = (c: Counters) => write(KEYS.counters, c);
+export const loadCounters = (): Counters =>
+  mergeCountersMax(read<Counters>(KEYS.counters, {}), loadDeviceCounters(getActiveDeviceTenant()));
+export const saveCounters = (c: Counters) => {
+  const merged = mergeCountersMax(loadCounters(), c);
+  write(KEYS.counters, merged);
+  saveDeviceCounters(merged, getActiveDeviceTenant());
+};
 export const loadCancelled = (): CancelledDoc[] => read<CancelledDoc[]>(KEYS.cancelled, []);
 export const saveCancelled = (c: CancelledDoc[]) => write(KEYS.cancelled, c);

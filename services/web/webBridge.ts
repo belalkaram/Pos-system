@@ -12,6 +12,7 @@ import { allocateNumber } from '../numbering';
 import { loadCounters, saveCounters } from '../store';
 import {
   DEVICE_CODES_KEY,
+  DEVICE_COUNTERS_KEY,
   DEVICE_ID_KEY,
   DUPLICATE_PRINTED_ORDERS_KEY,
   getActiveDeviceCode,
@@ -62,7 +63,7 @@ export function sessionFromMe(me: WebMe) {
 /** localStorage keys that are per-device UI preferences, never business data. */
 const DEVICE_KEYS = new Set([
   'app-theme', 'sidebarCollapsed', 'language', 'app_language', 'web_last_store', 'design-mode', 'pos_encryption_key',
-  DEVICE_ID_KEY, DEVICE_CODES_KEY, DUPLICATE_PRINTED_ORDERS_KEY,
+  DEVICE_ID_KEY, DEVICE_CODES_KEY, DEVICE_COUNTERS_KEY, DUPLICATE_PRINTED_ORDERS_KEY,
 ]);
 
 /** Business data must not survive between sessions / tenants on a shared browser: the server is the source. */
@@ -255,15 +256,14 @@ export function createWebBridge(): WebBridge {
       const m = await api<WebMe>('GET', '/api/me', undefined, { expectSession: false });
       setExpectedSession(`${m.tenant.id}:${m.user.id}`);
       setActiveDeviceTenant(m.tenant.id);
-      if (!getDeviceCodeForTenant(m.tenant.id)) {
-        try {
-          const reg = await api<{ data: { code: string; deviceId: string } }>('POST', '/api/bridge/device', {
-            deviceId: getOrCreateDeviceId(),
-          });
-          if (reg?.data?.code) setDeviceCodeForTenant(m.tenant.id, reg.data.code);
-        } catch (regErr) {
-          console.warn('bridge: device registration skipped', regErr);
-        }
+      // Re-register on every online /api/me so a server DB restore or cleared pos_devices is detected immediately.
+      try {
+        const reg = await api<{ data: { code: string; deviceId: string } }>('POST', '/api/bridge/device', {
+          deviceId: getOrCreateDeviceId(),
+        });
+        if (reg?.data?.code) setDeviceCodeForTenant(m.tenant.id, reg.data.code);
+      } catch (regErr) {
+        console.warn('bridge: device registration skipped', regErr);
       }
       lastFeaturesVersion = m.featuresVersion ?? null;
       lastLogin = { tenant: m.tenant.slug, username: m.user.username }; // lets a password change sign in again after a reload

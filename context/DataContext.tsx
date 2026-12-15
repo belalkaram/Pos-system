@@ -1,7 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useMemo } from 'react';
 import { isVehicleWarehouse } from '../services/mobileSales';
-import { getActiveDeviceCode } from '../services/device';
+import { getActiveDeviceCode, maxSeqFromDocs, mergeCountersMax } from '../services/device';
 import { isWebRuntime } from '../services/web/runtime';
 import { MenuItem, Order, InventoryItem, Employee, AppSettings, AttendanceRecord, Loan, Purchase, Warehouse, Customer, Supplier, TreasuryTransaction, StockMovement, Notification, Category, Table, CartItem, Shift } from '../types';
 import {
@@ -641,11 +641,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // ==================== BUSINESS ACTIONS (delegate to pure, tested services/) ====================
   // Latest slices are mirrored in a ref so two actions in the same tick see each other's result.
   const bizRef = useRef<BusinessState | null>(null);
-  const snapshot = (): BusinessState => ({
-    inventory, stockMovements, treasury, customers, suppliers,
-    orders: orders as SaleOrder[], purchases: purchases as PurchaseDoc[],
-    counters: loadCounters(), ledger: loadLedger(), cancelled: loadCancelled(),
-  });
+  const snapshot = (): BusinessState => {
+    const ledger = loadLedger();
+    const docMax = maxSeqFromDocs({ orders, purchases, entries: ledger.entries }, getActiveDeviceCode());
+    return {
+      inventory, stockMovements, treasury, customers, suppliers,
+      orders: orders as SaleOrder[], purchases: purchases as PurchaseDoc[],
+      counters: mergeCountersMax(loadCounters(), docMax), ledger, cancelled: loadCancelled(),
+    };
+  };
   const currentBiz = (): BusinessState => bizRef.current ?? snapshot();
   // Reset the mirror after every render: React state is the source of truth between actions.
   bizRef.current = null;
