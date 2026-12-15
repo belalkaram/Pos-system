@@ -1,5 +1,5 @@
 // Per-device identity & persistent server-assigned device code (J1).
-import { isWebRuntime } from './web/runtime';
+// Zero runtime imports to avoid circular initialization with services/web/runtime.ts -> webBridge.ts.
 
 export const DESKTOP_DEVICE_CODE = '00';
 export const DEVICE_ID_KEY = 'pos_device_id';
@@ -60,6 +60,7 @@ export function setDeviceCodeForTenant(tenantId: string, code: string): void {
 
 /** Active device code for document numbering: '00' on desktop, server-assigned '01'/'02'... on web. */
 export function getActiveDeviceCode(): string | undefined {
-  if (!isWebRuntime()) return DESKTOP_DEVICE_CODE;
+  const isWeb = typeof window !== 'undefined' && Boolean((window as any).ipcRenderer?.isWeb);
+  if (!isWeb) return DESKTOP_DEVICE_CODE;
   return getDeviceCodeForTenant(activeTenantId);
 }
