@@ -78,6 +78,17 @@ const CommandMenu = ({ isOpen, onClose, hubs }: { isOpen: boolean; onClose: () =
           searchEn: `${hub.labelEn} ${tab.labelEn} ${tab.page.labelEn}`,
           icon,
         });
+        for (const ep of tab.extraPages ?? []) {
+          const epIcon = (ep.page.icon && SIDEBAR_ICONS[ep.page.icon]) || hubIcon;
+          routes.push({
+            path: ep.path,
+            displayAr: hub.showTabs ? `${hub.labelAr} ← ${ep.labelAr}` : ep.page.labelAr,
+            displayEn: hub.showTabs ? `${hub.labelEn} → ${ep.labelEn}` : ep.page.labelEn,
+            searchAr: `${hub.labelAr} ${ep.labelAr} ${ep.page.labelAr}`,
+            searchEn: `${hub.labelEn} ${ep.labelEn} ${ep.page.labelEn}`,
+            icon: epIcon,
+          });
+        }
       }
     }
     if (canAccessPath('/presentation')) {

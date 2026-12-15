@@ -44,9 +44,12 @@ describe('H1 hubs engine', () => {
     const seen = new Map<string, string>();
     for (const hub of HUBS) {
       for (const tab of hub.tabs) {
-        hubTabPageIds.push(tab.pageId);
-        expect(seen.has(tab.pageId), `Duplicate pageId ${tab.pageId} in ${hub.id} and ${seen.get(tab.pageId)}`).toBe(false);
-        seen.set(tab.pageId, hub.id);
+        const ids = tab.mergedWith ? [tab.pageId, tab.mergedWith.pageId] : [tab.pageId];
+        for (const pid of ids) {
+          hubTabPageIds.push(pid);
+          expect(seen.has(pid), `Duplicate pageId ${pid} in ${hub.id} and ${seen.get(pid)}`).toBe(false);
+          seen.set(pid, hub.id);
+        }
       }
     }
 
@@ -69,7 +72,7 @@ describe('H1 hubs engine', () => {
           const hubs = buildHubs(ctx);
           const nav = buildNavigation(ctx);
 
-          const hubPageIds = new Set(hubs.flatMap((h) => h.tabs.map((t) => t.pageId)));
+          const hubPageIds = new Set(hubs.flatMap((h) => h.tabs.flatMap((t) => t.coveredPageIds)));
           const navPageIds = new Set(
             nav
               .flatMap((g) => g.modules.flatMap((m) => m.pages.map((p) => p.id)))

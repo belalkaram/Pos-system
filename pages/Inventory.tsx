@@ -1,17 +1,52 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
-import { Plus, XCircle, Trash2, Edit, Warehouse as WarehouseIcon, ArrowRightLeft, Search, Filter, Archive } from 'lucide-react';
+import { usePermissions } from '../security/usePermissions';
+import { Plus, XCircle, Trash2, Edit, Warehouse as WarehouseIcon, ArrowRightLeft, Search, Filter, Archive, AlertTriangle, Package } from 'lucide-react';
 import { InventoryItem } from '../types';
 import { EmptyState, Button, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/fields';
 import { confirmDialog } from '../store/dialogStore';
 import { showAlert } from '../store/toastStore';
+import { computeStockShortage, effectiveMinStock, getItemQuantity } from '../services/inventoryShortage';
 
-const Inventory: React.FC = () => {
+export interface InventoryProps {
+    initialView?: 'balances' | 'shortage';
+}
+
+const Inventory: React.FC<InventoryProps> = ({ initialView = 'balances' }) => {
     const { inventory, addInventoryItem, editInventoryItem, deleteInventoryItem, settings, warehouses, transferStock } = useData();
     const { t, language } = useLanguage();
+    const navigate = useNavigate();
+    const perms = usePermissions();
+
+    const canViewBalances = perms.canAccessPath('/inventory/balances');
+    const canViewShortage = perms.canAccessPath('/inventory/shortage');
+    const canCreate = canViewBalances && perms.can('stock_balances', 'create');
+    const canEdit = canViewBalances && perms.can('stock_balances', 'update');
+    const canDelete = canViewBalances && perms.can('stock_balances', 'delete');
+    const canSeeCost = canViewBalances && perms.fieldAccess('stock_balances', 'costPrice') !== 'hidden';
+
+    const resolvedInitialMode: 'balances' | 'shortage' =
+        !canViewBalances && canViewShortage
+            ? 'shortage'
+            : canViewBalances && !canViewShortage
+                ? 'balances'
+                : initialView;
+
+    const [viewMode, setViewMode] = useState<'balances' | 'shortage'>(resolvedInitialMode);
+
+    useEffect(() => {
+        if (!canViewBalances && canViewShortage) {
+            setViewMode('shortage');
+        } else if (canViewBalances && !canViewShortage) {
+            setViewMode('balances');
+        } else {
+            setViewMode(initialView);
+        }
+    }, [initialView, canViewBalances, canViewShortage]);
 
     const [showModal, setShowModal] = useState(false);
     const [showTransferModal, setShowTransferModal] = useState(false);
@@ -32,6 +67,21 @@ const Inventory: React.FC = () => {
             return matchesSearch;
         });
     }, [inventory, searchQuery]);
+
+    const shortageSummary = useMemo(
+        () => computeStockShortage(filteredInventory, warehouseFilter),
+        [filteredInventory, warehouseFilter],
+    );
+    const allShortageSummary = useMemo(
+        () => computeStockShortage(inventory, warehouseFilter),
+        [inventory, warehouseFilter],
+    );
+
+    const handleSwitchMode = (next: 'balances' | 'shortage') => {
+        if (next === viewMode) return;
+        setViewMode(next);
+        navigate(next === 'shortage' ? '/inventory/shortage' : '/inventory/balances');
+    };
 
     const handleOpenAdd = () => {
         setFormItem({ nameEn: '', nameAr: '', unit: 'kg', minLevel: 5, costPerUnit: 0, warehouseQuantities: {} });
@@ -91,22 +141,51 @@ const Inventory: React.FC = () => {
         resetTransferModal();
     };
 
-    const getTotalQuantity = (item: InventoryItem) => Object.values(item.warehouseQuantities).reduce((a, b) => a + b, 0);
-
     return (
         <div className="space-y-4 font-cairo">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('inventory')}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة المواد الخام والكميات المتوفرة' : 'Manage raw materials and available quantities'}</p>
+                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">
+                        {viewMode === 'shortage'
+                            ? (language === 'ar' ? 'نواقص المخزون' : 'Stock Shortage')
+                            : t('inventory')}
+                    </h2>
+                    <p className="text-secondary text-xs mt-1 font-bold">
+                        {viewMode === 'shortage'
+                            ? (language === 'ar' ? 'الأصناف التي تحتاج إعادة طلب' : 'Items that need reordering')
+                            : (language === 'ar' ? 'إدارة المواد الخام والكميات المتوفرة' : 'Manage raw materials and available quantities')}
+                    </p>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                    <Button variant="secondary" onClick={() => setShowTransferModal(true)} className="gap-3">
-                        <ArrowRightLeft size={18} className="text-accentBlue" /> {language === 'ar' ? 'نقل مخزون' : 'Transfer Stock'}
-                    </Button>
-                    <Button onClick={handleOpenAdd} className="gap-3">
-                        <Plus size={20} /> {language === 'ar' ? 'إضافة مادة' : 'Add Material'}
-                    </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                    {canViewBalances && canViewShortage && (
+                        <div className="flex items-center gap-1 bg-surface p-1 rounded-2xl border border-cardAccent">
+                            <button
+                                type="button"
+                                onClick={() => handleSwitchMode('balances')}
+                                className={`px-4 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap ${viewMode === 'balances' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
+                            >
+                                {language === 'ar' ? `الأرصدة (${inventory.length})` : `Balances (${inventory.length})`}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleSwitchMode('shortage')}
+                                className={`px-4 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5 ${viewMode === 'shortage' ? 'bg-red-500 text-white' : 'text-secondary hover:text-textPrimary'}`}
+                            >
+                                <AlertTriangle size={14} />
+                                {language === 'ar' ? `النواقص (${allShortageSummary.items.length})` : `Shortage (${allShortageSummary.items.length})`}
+                            </button>
+                        </div>
+                    )}
+                    {viewMode === 'balances' && canEdit && (
+                        <Button variant="secondary" onClick={() => setShowTransferModal(true)} className="gap-3">
+                            <ArrowRightLeft size={18} className="text-accentBlue" /> {language === 'ar' ? 'نقل مخزون' : 'Transfer Stock'}
+                        </Button>
+                    )}
+                    {viewMode === 'balances' && canCreate && (
+                        <Button onClick={handleOpenAdd} className="gap-3">
+                            <Plus size={20} /> {language === 'ar' ? 'إضافة مادة' : 'Add Material'}
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -141,9 +220,79 @@ const Inventory: React.FC = () => {
                 </div>
             </div>
 
+            {viewMode === 'shortage' ? (
+                <div className="space-y-4 pb-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                            <div className="flex items-center gap-4">
+                                <div className="w-11 h-11 bg-primary/10 rounded-2xl flex items-center justify-center"><Package className="text-primary" size={24} /></div>
+                                <div>
+                                    <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الأصناف' : 'Total Items'}</p>
+                                    <p className="text-xl font-black text-textPrimary">{allShortageSummary.totalItems}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                            <div className="flex items-center gap-4">
+                                <div className="w-11 h-11 bg-yellow-500/10 rounded-2xl flex items-center justify-center"><AlertTriangle className="text-yellow-500" size={24} /></div>
+                                <div>
+                                    <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'مخزون منخفض' : 'Low Stock'}</p>
+                                    <p className="text-xl font-black text-yellow-500">{allShortageSummary.lowStock.length}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
+                            <div className="flex items-center gap-4">
+                                <div className="w-11 h-11 bg-red-500/10 rounded-2xl flex items-center justify-center"><AlertTriangle className="text-red-500" size={24} /></div>
+                                <div>
+                                    <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'نفذ من المخزون' : 'Out of Stock'}</p>
+                                    <p className="text-xl font-black text-red-500">{allShortageSummary.outOfStock.length}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {shortageSummary.outOfStock.length > 0 && (
+                        <div className="bg-red-500/5 border border-red-500/20 rounded-3xl p-4">
+                            <h3 className="font-black text-red-500 mb-4 flex items-center gap-2"><AlertTriangle size={20} />{language === 'ar' ? 'نفذ من المخزون' : 'Out of Stock'}</h3>
+                            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+                                {shortageSummary.outOfStock.map(({ item, quantity }) => (
+                                    <div key={item.id} className="bg-surface p-4 rounded-2xl border border-red-500/20">
+                                        <p className="font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</p>
+                                        <p className="text-red-500 text-sm font-bold">
+                                            {quantity < 0 ? `${quantity} ${item.unit}` : (language === 'ar' ? 'نفذ' : 'Out of stock')}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {shortageSummary.lowStock.length > 0 && (
+                        <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-3xl p-4">
+                            <h3 className="font-black text-yellow-500 mb-4 flex items-center gap-2"><AlertTriangle size={20} />{language === 'ar' ? 'مخزون منخفض' : 'Low Stock'}</h3>
+                            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+                                {shortageSummary.lowStock.map(({ item, quantity }) => (
+                                    <div key={item.id} className="bg-surface p-4 rounded-2xl border border-yellow-500/20">
+                                        <p className="font-black text-textPrimary">{language === 'ar' ? item.nameAr : item.nameEn}</p>
+                                        <p className="text-yellow-500 text-sm font-bold">{language === 'ar' ? 'المتبقي:' : 'Remaining:'} {quantity} {item.unit}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {shortageSummary.items.length === 0 && (
+                        <div className="text-center py-10">
+                            <Package size={64} className="mx-auto text-accentGreen/30 mb-4" />
+                            <p className="text-accentGreen font-bold text-xl">{language === 'ar' ? 'جميع الأصناف متوفرة ✓' : 'All items in stock ✓'}</p>
+                        </div>
+                    )}
+                </div>
+            ) : (
             <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl">
                 {filteredInventory.length === 0 ? (
-                    <EmptyState icon={Archive} title={language === 'ar' ? 'لا توجد مواد خام' : 'No raw materials'} description={language === 'ar' ? 'ابدأ بإضافة أول مادة خام لتتبع مخزونك بدقة' : 'Start by adding your first raw material to track inventory'} actionLabel={language === 'ar' ? 'إضافة الآن' : 'Add Now'} onAction={handleOpenAdd} />
+                    <EmptyState icon={Archive} title={language === 'ar' ? 'لا توجد مواد خام' : 'No raw materials'} description={language === 'ar' ? 'ابدأ بإضافة أول مادة خام لتتبع مخزونك بدقة' : 'Start by adding your first raw material to track inventory'} actionLabel={canCreate ? (language === 'ar' ? 'إضافة الآن' : 'Add Now') : undefined} onAction={canCreate ? handleOpenAdd : undefined} />
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-right">
@@ -152,16 +301,15 @@ const Inventory: React.FC = () => {
                                     <th className="px-5 py-3 font-black">{language === 'ar' ? 'اسم المادة' : 'Material Name'}</th>
                                     <th className="px-5 py-3 font-black text-center">{warehouseFilter === 'all' ? (language === 'ar' ? 'الكمية الإجمالية' : 'Total Qty') : (language === 'ar' ? 'كمية المخزن' : 'Warehouse Qty')}</th>
                                     <th className="px-5 py-3 font-black">{language === 'ar' ? 'حد التنبيه' : 'Low Stock Alert'}</th>
-                                    <th className="px-5 py-3 font-black">{language === 'ar' ? 'التكلفة' : 'Cost'}</th>
-                                    <th className="px-5 py-3 font-black text-left">{language === 'ar' ? 'إجراء' : 'Action'}</th>
+                                    {canSeeCost && <th className="px-5 py-3 font-black">{language === 'ar' ? 'التكلفة' : 'Cost'}</th>}
+                                    {(canEdit || canDelete) && <th className="px-5 py-3 font-black text-left">{language === 'ar' ? 'إجراء' : 'Action'}</th>}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-cardAccent">
                                 {filteredInventory.map(item => {
-                                    const displayQty = warehouseFilter === 'all'
-                                        ? getTotalQuantity(item)
-                                        : (item.warehouseQuantities?.[warehouseFilter] ?? 0);
-                                    const isCritical = displayQty <= item.minLevel;
+                                    const displayQty = getItemQuantity(item, warehouseFilter);
+                                    const minStock = effectiveMinStock(item);
+                                    const isCritical = displayQty <= minStock;
                                     return (
                                         <tr key={item.id} className="hover:bg-background/40 transition-colors group">
                                             <td className="px-5 py-3">
@@ -179,14 +327,16 @@ const Inventory: React.FC = () => {
                                                     {displayQty} {item.unit}
                                                 </span>
                                             </td>
-                                            <td className="px-5 py-3 text-secondary font-bold">{item.minLevel} {item.unit}</td>
-                                            <td className="px-5 py-3 font-black text-textPrimary">{item.costPerUnit} {currency}</td>
-                                            <td className="px-5 py-3">
-                                                <div className="flex gap-2 justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                                    <button onClick={(e) => handleOpenEdit(e, item)} className="p-3 bg-surface border border-cardAccent text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all"><Edit size={16} /></button>
-                                                    <button onClick={(e) => handleDelete(e, item.id)} className="p-3 bg-surface border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
-                                                </div>
-                                            </td>
+                                            <td className="px-5 py-3 text-secondary font-bold">{minStock} {item.unit}</td>
+                                            {canSeeCost && <td className="px-5 py-3 font-black text-textPrimary">{item.costPerUnit} {currency}</td>}
+                                            {(canEdit || canDelete) && (
+                                                <td className="px-5 py-3">
+                                                    <div className="flex gap-2 justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                                                        {canEdit && <button onClick={(e) => handleOpenEdit(e, item)} className="p-3 bg-surface border border-cardAccent text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all"><Edit size={16} /></button>}
+                                                        {canDelete && <button onClick={(e) => handleDelete(e, item.id)} className="p-3 bg-surface border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>}
+                                                    </div>
+                                                </td>
+                                            )}
                                         </tr>
                                     )
                                 })}
@@ -195,6 +345,7 @@ const Inventory: React.FC = () => {
                     </div>
                 )}
             </div>
+            )}
 
             {showModal && (
                 <Modal isOpen={showModal} onClose={() => setShowModal(false)}>

@@ -127,7 +127,9 @@ describe('feature registry invariants (F1)', () => {
       it(`sidebar equivalence for ${role} (${isWeb ? 'web' : 'desktop'}): identical path set`, () => {
         const ctx = legacyAccessContext(role);
         const hubs = buildHubs(ctx, { isWeb });
-        const actualPaths = hubs.flatMap((h) => h.tabs.map((t) => t.path));
+        const actualPaths = hubs.flatMap((h) =>
+          h.tabs.flatMap((t) => [t.path, ...(t.extraPages?.map((ep) => ep.path) ?? [])]),
+        );
         if (canAccessPath(ctx, '/presentation')) actualPaths.push('/presentation');
         expect(new Set(actualPaths)).toEqual(new Set(legacyExpectedFor(role, isWeb)));
       });

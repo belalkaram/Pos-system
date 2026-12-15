@@ -20,6 +20,13 @@ export interface HubTabDef {
   pageId: string;
   labelAr: string;
   labelEn: string;
+  mergedWith?: {
+    pageId: string;
+    combinedLabelAr?: string;
+    combinedLabelEn?: string;
+    soloLabelAr: string;
+    soloLabelEn: string;
+  };
 }
 
 export interface HubDef {
@@ -157,8 +164,16 @@ export const HUBS: readonly HubDef[] = [
     section: 'commerce',
     order: 60,
     tabs: [
-      { pageId: 'inventory.balances', labelAr: 'الأرصدة', labelEn: 'Balances' },
-      { pageId: 'inventory.shortage', labelAr: 'النواقص', labelEn: 'Shortage' },
+      {
+        pageId: 'inventory.balances',
+        labelAr: 'الأرصدة',
+        labelEn: 'Balances',
+        mergedWith: {
+          pageId: 'inventory.shortage',
+          soloLabelAr: 'النواقص',
+          soloLabelEn: 'Shortage',
+        },
+      },
       { pageId: 'expiry.dates', labelAr: 'الصلاحية', labelEn: 'Expiry' },
       { pageId: 'inventory.movement', labelAr: 'الحركة', labelEn: 'Movement' },
       { pageId: 'inventory.orders', labelAr: 'الأذونات', labelEn: 'Vouchers' },
@@ -292,16 +307,30 @@ export const HUBS: readonly HubDef[] = [
 export const HUB_BY_ID: ReadonlyMap<string, HubDef> = new Map(HUBS.map((h) => [h.id, h]));
 
 export const HUB_BY_PAGE_ID: ReadonlyMap<string, HubDef> = new Map(
-  HUBS.flatMap((h) => h.tabs.map((t) => [t.pageId, h] as const)),
+  HUBS.flatMap((h) =>
+    h.tabs.flatMap((t) => {
+      const entries: Array<[string, HubDef]> = [[t.pageId, h]];
+      if (t.mergedWith) entries.push([t.mergedWith.pageId, h]);
+      return entries;
+    }),
+  ),
 );
 
 export interface BuiltHubTab {
   pageId: string;
+  coveredPageIds: string[];
   path: string;
   resource: string | null;
   labelAr: string;
   labelEn: string;
   page: PageDef & { moduleId: string };
+  extraPages?: Array<{
+    pageId: string;
+    path: string;
+    labelAr: string;
+    labelEn: string;
+    page: PageDef & { moduleId: string };
+  }>;
 }
 
 export interface BuiltHub {
@@ -319,6 +348,7 @@ export interface BuiltHub {
 function toBuiltTab(tab: HubTabDef, page: PageDef & { moduleId: string }): BuiltHubTab {
   return {
     pageId: tab.pageId,
+    coveredPageIds: [tab.pageId],
     path: page.path,
     resource: page.resource,
     labelAr: tab.labelAr,
@@ -352,10 +382,44 @@ export function buildHubs(
     const visibleTabs: BuiltHubTab[] = [];
     for (const tab of hub.tabs) {
       const pg = PAGE_BY_ID.get(tab.pageId);
-      if (!pg) continue;
-      if (opts?.isWeb === false && pg.webOnly) continue;
-      if (!canAccessPath(ctx, pg.path)) continue;
-      visibleTabs.push(toBuiltTab(tab, pg));
+      const canPrimary = Boolean(pg && (opts?.isWeb !== false || !pg.webOnly) && canAccessPath(ctx, pg.path));
+      const secPg = tab.mergedWith ? PAGE_BY_ID.get(tab.mergedWith.pageId) : undefined;
+      const canSecondary = Boolean(secPg && (opts?.isWeb !== false || !secPg.webOnly) && canAccessPath(ctx, secPg.path));
+
+      if (!canPrimary && !canSecondary) continue;
+
+      if (canPrimary && canSecondary && pg && secPg && tab.mergedWith) {
+        visibleTabs.push({
+          pageId: tab.pageId,
+          coveredPageIds: [pg.id, secPg.id],
+          path: pg.path,
+          resource: pg.resource,
+          labelAr: tab.mergedWith.combinedLabelAr ?? tab.labelAr,
+          labelEn: tab.mergedWith.combinedLabelEn ?? tab.labelEn,
+          page: pg,
+          extraPages: [
+            {
+              pageId: secPg.id,
+              path: secPg.path,
+              labelAr: tab.mergedWith.soloLabelAr,
+              labelEn: tab.mergedWith.soloLabelEn,
+              page: secPg,
+            },
+          ],
+        });
+      } else if (canPrimary && pg) {
+        visibleTabs.push(toBuiltTab(tab, pg));
+      } else if (canSecondary && secPg && tab.mergedWith) {
+        visibleTabs.push({
+          pageId: secPg.id,
+          coveredPageIds: [secPg.id],
+          path: secPg.path,
+          resource: secPg.resource,
+          labelAr: tab.mergedWith.soloLabelAr,
+          labelEn: tab.mergedWith.soloLabelEn,
+          page: secPg,
+        });
+      }
     }
     tabsByHubId.set(hub.id, visibleTabs);
   }
@@ -400,7 +464,7 @@ export function findHubForPath(pathname: string, hubs?: readonly BuiltHub[]): Bu
   const mappedHiddenHubId = HIDDEN_PAGE_HUB_MAP.get(targetId);
   if (hubs) {
     if (mappedHiddenHubId) return hubs.find((h) => h.id === mappedHiddenHubId);
-    return hubs.find((h) => h.tabs.some((t) => t.pageId === targetId));
+    return hubs.find((h) => h.tabs.some((t) => t.coveredPageIds.includes(targetId)));
   }
   const def = mappedHiddenHubId ? HUB_BY_ID.get(mappedHiddenHubId) : HUB_BY_PAGE_ID.get(targetId);
   if (!def) return undefined;

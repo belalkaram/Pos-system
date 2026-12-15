@@ -86,7 +86,7 @@ export const HubTabs: React.FC<HubTabsProps> = ({ hub, icons }) => {
         >
           {hub.tabs.map((tab, index) => {
             const Icon = tab.page.icon && icons ? icons[tab.page.icon] : undefined;
-            const isTabActive = tab.pageId === activePageId;
+            const isTabActive = activePageId !== null && tab.coveredPageIds.includes(activePageId);
             return (
               <Link
                 key={tab.pageId}
