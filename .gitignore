@@ -48,3 +48,7 @@ dist-server
 
 # Local development data (database, generated dev secrets)
 .data/
+
+# Playwright artifacts
+test-results/
+playwright-report/

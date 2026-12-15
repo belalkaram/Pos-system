@@ -13,6 +13,7 @@
     "build:web": "vite build",
     "preview:web": "vite preview --host 0.0.0.0 --port 4173",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "verify:i18n": "node scripts/verify-i18n.mjs",
     "verify:i18n:strict": "node scripts/verify-i18n.mjs --strict",
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.0",
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
     "@types/react": "^18.2.0",
