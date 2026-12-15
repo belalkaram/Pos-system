@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-15 — الخطوات 1–3 من المسارين G وH (H-6، G0، H1)
+**لماذا:** معالجة ملاحظتي H-6 بعد إكمال الترجمة (`405e8c3`)، وتجهيز بنية الإطلاق الآمن للموديولات الجديدة (`G0`)، وبناء محرك المداخل الموحد (`H1`) دون أي تعديل على الواجهة أو الموارد.
+**ما تغيّر:**
+- **الخطوة 1 — H-6** (`e1e1f8e`, `6ccb3c0`): إصلاح أسبقية المعاملات في عنوان التقرير المطبوع داخل `pages/Reports.tsx` مع اختبار وفحص استاتيكي `tests/reports-title.test.ts`؛ وإضافة `kvPolicyKey` في `server/bridge/service.ts` لربط مفاتيح `bank_reconciliation_*` بسياسة `bank_reconciliation` مع اختبارات PGlite في `server/bridge/reconciliation-kv.test.ts`.
+- **الخطوة 2 — G0** (`92cce73`): إخراج الموديولات `planned` من شجرة وعدادات `pages/platform/TenantFeaturesPanel.tsx` إلى قسم مطوي أسفل اللوحة بلا مفاتيح وإضافة شارة `rollout`، ومنع تفعيل `planned` في `PUT /api/platform/tenants/:id/modules` (`server/platform/tenants.ts`)، وإنشاء `server/db/migrations/rollout.ts` (`rolloutModuleMigrationSql`, `grantSystemRolesSql`) مع اختبار بوابة الخروج `server/platform/g0-rollout.test.ts`.
+- **الخطوة 3 — H1** (`9425d0e`): إنشاء `core/modules/hubs.ts` (`HUBS` لـ 19 مدخلاً، `buildHubs`، `findHubForPath`، `soloFallback`) مع اختبارات التغطية والتكافؤ وحساب أعداد H-1 في `tests/feature-hubs.test.ts`.
+**التحقق (فعلياً):** `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2422 وحدة) · `npx vitest run --maxWorkers=2` (62 ملفاً، 602 اختبار ناجح، 1 متخطى).
+
 ## 2026-12-15 — خطة المسار H: تبسيط السايد بار (توثيق فقط)
 **لماذا:** السايد بار يعرض 64–68 صفحة لصاحب المتجر.
 - `docs/UPCOMING_MODULES_PLAN.md`: إضافة خريطة الدمج (19 مدخلاً)، وما لا يُدمج، والمراحل H1–H3، وترتيب تنفيذ موحّد مع المسار G. القرار D-16 (مقترح). لا تغيير في الكود ولم تُشغَّل اختبارات.
