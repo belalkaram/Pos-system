@@ -277,22 +277,35 @@ const Layout: React.FC = () => {
           ${isCollapsed ? 'w-20' : 'w-60'}`}
       >
         {/* Header */}
-        <div className={`h-20 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between px-6'}`}>
-          <div className="flex items-center gap-3">
+        <div className={`min-h-20 py-3 flex ${isCollapsed ? 'flex-col items-center justify-center gap-2 px-2' : 'items-center justify-between gap-2 px-4'}`}>
+          <div className={`flex items-center gap-2.5 ${isCollapsed ? 'justify-center' : 'flex-1 min-w-0'}`}>
             <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white font-black text-xl shadow-lg glow-primary shrink-0">
               {language === 'ar' ? 'م' : 'S'}
             </div>
+            {!isCollapsed && (() => {
+              const storeName = (language === 'ar' ? settings.restaurantNameAr : settings.restaurantNameEn) || settings.restaurantNameAr || '';
+              const nameSizeCls = storeName.length > 22 ? 'text-xs' : storeName.length > 14 ? 'text-sm' : 'text-base';
+              return (
+                <h1 className={`font-black ${nameSizeCls} text-textPrimary leading-snug break-words min-w-0`}>
+                  {storeName}
+                </h1>
+              );
+            })()}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => setIsCollapsed(!isCollapsed)}
+              aria-label={isCollapsed ? (language === 'ar' ? 'توسيع القائمة الجانبية' : 'Expand sidebar') : (language === 'ar' ? 'طي القائمة الجانبية' : 'Collapse sidebar')}
+              className="hidden md:flex p-1.5 text-secondary bg-background rounded-xl border border-cardAccent hover:text-primary transition-colors"
+            >
+              {isCollapsed ? <PanelLeft size={18} /> : <PanelLeftClose size={18} />}
+            </button>
             {!isCollapsed && (
-              <h1 className="font-black text-lg text-textPrimary leading-tight truncate max-w-[140px]">
-                {language === 'ar' ? settings.restaurantNameAr : settings.restaurantNameEn}
-              </h1>
+              <button className="md:hidden p-1 text-secondary hover:text-textPrimary" onClick={() => setIsSidebarOpen(false)}>
+                <X size={22} />
+              </button>
             )}
           </div>
-          {!isCollapsed && (
-            <button className="md:hidden text-secondary" onClick={() => setIsSidebarOpen(false)}>
-              <X size={24} />
-            </button>
-          )}
         </div>
 
         {/* Navigation */}
@@ -381,12 +394,6 @@ const Layout: React.FC = () => {
           <div className="flex items-center gap-4 flex-1">
             <button className="md:hidden p-2 text-textPrimary bg-background rounded-xl border border-cardAccent" onClick={() => setIsSidebarOpen(true)}>
               <MenuIcon size={24} />
-            </button>
-            <button
-              onClick={() => setIsCollapsed(!isCollapsed)}
-              className="hidden md:flex p-2 text-secondary bg-background rounded-xl border border-cardAccent hover:text-primary transition-colors"
-            >
-              {isCollapsed ? <PanelLeft size={20} /> : <PanelLeftClose size={20} />}
             </button>
             <div className="flex items-center gap-4">
               <h2 className="text-lg font-black text-textPrimary truncate max-w-[200px] md:max-w-none">{getPageTitle()}</h2>
