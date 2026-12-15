@@ -208,6 +208,126 @@ function parseSync(body: unknown): SyncBody {
   return out;
 }
 
+const isDocumentTreasuryTx = (d: Record<string, unknown>): boolean =>
+  Boolean(d.referenceId) || /^(TX-S-|TX-R-|TX-P-|TX-PR-|SAL-|LOAN-|AST-|SETTLE-|COMM-|TR-)/.test(String(d.id ?? ''));
+
+async function screenCollectionByFeature(q: Queryable, p: TenantPrincipal, name: string, ch: CollectionChange): Promise<RejectedRecord[]> {
+  const disabled = p.tenant.features.disabledResources;
+  const rejected: RejectedRecord[] = [];
+  const reject = (id: string, reason: string) => {
+    rejected.push({ collection: name, id, code: 'FEATURE_DISABLED', reason });
+  };
+
+  if ((name === 'customers' && disabled.has('customers')) || (name === 'suppliers' && disabled.has('suppliers'))) {
+    const existing = new Map((await readAll(q, name)).map((r) => [String(r.id), r.data]));
+    for (const delId of ch.delete ?? []) reject(delId, 'حذف السجلات غير مفعّل لمتجرك');
+    ch.delete = [];
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      const old = existing.get(u.id);
+      if (!old) {
+        reject(u.id, 'إضافة سجلات جديدة غير مفعّلة لمتجرك');
+        return false;
+      }
+      const keys = new Set([...Object.keys(old), ...Object.keys(u.data)]);
+      for (const k of keys) {
+        if (k === 'balance' || k === 'updatedAt') continue;
+        if (!(k in u.data) && (old[k] === null || old[k] === undefined || old[k] === '' || old[k] === 0)) continue;
+        if (JSON.stringify(old[k] ?? null) !== JSON.stringify(u.data[k] ?? null)) {
+          reject(u.id, 'تعديل البيانات الأساسية غير مفعّل لمتجرك');
+          return false;
+        }
+      }
+      return true;
+    });
+    return rejected;
+  }
+
+  if (name === 'treasury' && disabled.has('cash')) {
+    for (const delId of ch.delete ?? []) reject(delId, 'حذف حركات الخزينة غير مفعّل لمتجرك');
+    ch.delete = [];
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      if (isDocumentTreasuryTx(u.data)) return true;
+      reject(u.id, 'تسجيل حركات الخزينة اليدوية غير مفعّل لمتجرك');
+      return false;
+    });
+    return rejected;
+  }
+
+  if (name === 'warehouses' && disabled.has('vehicles')) {
+    ch.delete = (ch.delete ?? []).filter((id) => {
+      if (!id.startsWith('VEH-')) return true;
+      reject(id, 'سيارات التوزيع غير مفعّلة لمتجرك');
+      return false;
+    });
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      if (!u.id.startsWith('VEH-')) return true;
+      reject(u.id, 'سيارات التوزيع غير مفعّلة لمتجرك');
+      return false;
+    });
+    return rejected;
+  }
+
+  if (name === 'loans' && disabled.has('loans')) {
+    const { rows } = await q.query<{ id: string; data: Record<string, unknown> }>(
+      "SELECT id, data FROM bridge_records WHERE collection = 'loans'",
+    );
+    const existing = new Map(rows.map((r) => [r.id, r.data]));
+    for (const delId of ch.delete ?? []) reject(delId, 'حذف السلف غير مفعّل لمتجرك');
+    ch.delete = [];
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      const old = existing.get(u.id);
+      if (!old) { reject(u.id, 'إضافة سلف جديدة غير مفعّلة لمتجرك'); return false; }
+      const keys = new Set([...Object.keys(old), ...Object.keys(u.data)]);
+      for (const k of keys) {
+        if (k === 'paidAmount' || k === 'status' || k === 'remainingAmount' || k === 'updatedAt') continue;
+        if (JSON.stringify(old[k] ?? null) !== JSON.stringify(u.data[k] ?? null)) {
+          reject(u.id, 'تعديل السلف غير مفعّل لمتجرك');
+          return false;
+        }
+      }
+      return true;
+    });
+    return rejected;
+  }
+
+  if (name === 'tables' && disabled.has('tables')) {
+    const { rows } = await q.query<{ id: string; data: Record<string, unknown> }>(
+      "SELECT id, data FROM bridge_records WHERE collection = 'tables'",
+    );
+    const existing = new Map(rows.map((r) => [r.id, r.data]));
+    for (const delId of ch.delete ?? []) reject(delId, 'إدارة الطاولات غير مفعّلة لمتجرك');
+    ch.delete = [];
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      const old = existing.get(u.id);
+      if (old && (old.status === 'occupied' || Array.isArray(old.tab) || Boolean(old.currentOrderId))) return true;
+      reject(u.id, 'إدارة الطاولات غير مفعّلة لمتجرك');
+      return false;
+    });
+    return rejected;
+  }
+
+  if (name === 'purchases' && disabled.has('purchase_invoices')) {
+    const { rows } = await q.query<{ id: string }>("SELECT id FROM bridge_records WHERE collection = 'purchases'");
+    const existing = new Set(rows.map((r) => r.id));
+    for (const delId of ch.delete ?? []) reject(delId, 'حذف فواتير المشتريات غير مفعّل لمتجرك');
+    ch.delete = [];
+    ch.upsert = (ch.upsert ?? []).filter((u) => {
+      if (existing.has(u.id)) return true;
+      reject(u.id, 'فواتير المشتريات غير مفعّلة لمتجرك');
+      return false;
+    });
+    return rejected;
+  }
+
+  if (name === 'shiftHistory' && disabled.has('shifts')) {
+    for (const delId of ch.delete ?? []) reject(delId, 'حذف سجل الورديات غير مفعّل لمتجرك');
+    ch.delete = [];
+    return rejected;
+  }
+
+  return rejected;
+}
+
 /**
  * Apply a client diff in ONE transaction. Collections / values the user may not write are skipped and
  * reported in `denied` (never a partial write inside a collection).
@@ -229,6 +349,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
         rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
       }
+      rejected.push(...await screenCollectionByFeature(q, p, name, ch));
       if (name === 'purchases' && ch.upsert?.length && !p.tenant.features.capabilities.has('purchases.credit')) {
         ch.upsert = ch.upsert.filter((u) => {
           if (u.data.paymentMethod === 'credit') {
@@ -341,7 +462,7 @@ const FINANCIAL_OP_RESOURCES = [
   'vehicles', 'vehicle_inventory', 'mobile_operations', 'mobile_routes', 'settlements', 'mobile_sales',
 ] as const;
 
-const MODULE_KV_RESOURCES: Record<string, readonly string[]> = {
+export const MODULE_KV_RESOURCES: Record<string, readonly string[]> = {
   checks: ['treasury', 'checks', 'cash', 'supplier_payments', 'customer_receipts'],
   banks_list: ['treasury', 'banks', 'cash', 'reconciliation', 'bank_statements', 'checks', 'transfers'],
   installments: ['treasury', 'installments', 'cash'],
@@ -376,21 +497,46 @@ function hasGrant(p: TenantPrincipal, resources: readonly string[], actions: rea
   return resources.some((res) => actions.some((act) => can(p.permissions, res, act)));
 }
 
-const KV_WRITE_RESOURCE_MAP: Record<string, readonly string[]> = {
-  chart_of_accounts: ['chart_of_accounts'],
-  chart_of_accounts_legacy: ['chart_of_accounts'],
-  cost_centers: ['cost_centers'],
-  fixed_assets: ['fixed_assets'],
-  payroll_records: ['payroll'],
-  employee_loans: ['loans'],
-  attendance_records: ['attendance'],
+export const KV_OWNER: Record<string, { owners: readonly string[]; exceptionReason?: string }> = {
+  checks: { owners: ['checks', 'supplier_payments'], exceptionReason: '§5.14 #8: مدفوعات الموردين بالشيك تكتب في checks حتى لو صفحة الشيكات مقفولة' },
+  banks_list: { owners: ['banks'] },
+  installments: { owners: ['installments'] },
+  internal_transfers: { owners: ['transfers'] },
+  bank_reconciliation: { owners: ['reconciliation'] },
+  bom_recipes: { owners: ['bom'] },
+  manufacturing_orders: { owners: ['manufacturing_orders'] },
+  stock_orders: { owners: ['stock_orders'] },
+  price_lists: { owners: ['price_lists'] },
+  customer_prices: { owners: ['customer_pricing'] },
+  customer_discounts: { owners: ['customer_discounts'] },
+  supplier_earned_discounts: { owners: ['supplier_discounts'] },
+  sales_agents_list: { owners: ['agents'] },
+  sales_targets: { owners: ['agent_targets'] },
+  sales_commissions_paid: { owners: ['commissions'] },
+  mobile_sales_vehicles: { owners: ['vehicles'] },
+  mobile_sales_operations: { owners: ['mobile_operations'] },
+  mobile_sales_settlements: { owners: ['settlements'] },
+  vehicle_settlements: { owners: ['settlements'] },
+  sales_routes: { owners: ['mobile_routes'] },
+  sales_returns: { owners: ['sales_returns'] },
+  purchase_returns: { owners: ['purchase_returns'] },
+  active_shift: { owners: ['pos'] },
+  pos_held_orders: { owners: ['pos'] },
+  'smart-pos-cart-storage-v2': { owners: ['pos'] },
+  chart_of_accounts: { owners: ['chart_of_accounts'] },
+  chart_of_accounts_legacy: { owners: ['chart_of_accounts'] },
+  accounting_lock: { owners: ['accounting_periods', 'system_settings'] },
+  cost_centers: { owners: ['cost_centers'] },
+  fixed_assets: { owners: ['fixed_assets'] },
+  payroll_records: { owners: ['payroll'] },
+  employee_loans: { owners: ['loans'] },
+  attendance_records: { owners: ['attendance'] },
 };
 
 function isKvWriteDisabledByTenant(p: TenantPrincipal, key: string): boolean {
-  const mapped = KV_WRITE_RESOURCE_MAP[key] ?? MODULE_KV_RESOURCES[key];
-  if (!mapped) return false;
-  const known = mapped.filter((r) => RESOURCE_MODULE.has(r));
-  return known.length > 0 && known.every((r) => p.tenant.features.disabledResources.has(r));
+  const entry = KV_OWNER[key];
+  if (!entry) return false;
+  return entry.owners.every((r) => p.tenant.features.disabledResources.has(r));
 }
 
 function checkKvAccess(p: TenantPrincipal, key: string, mode: 'read' | 'write'): boolean {
@@ -497,6 +643,7 @@ const MERGEABLE_ARRAY_KV = new Set(['journal_entries', 'deleted_invoices']);
 export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
   requireAnyGrant(p);
   if (!KV_KEY.test(key)) throw bad('مفتاح غير صالح');
+  if (isKvWriteDisabledByTenant(p, key)) throw new AppError(403, 'FEATURE_DISABLED', 'هذا القسم غير مفعّل لمتجرك');
   if (!canWriteKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
   if (typeof value !== 'string') throw bad('القيمة يجب أن تكون نصاً');
   if (value.length > MAX_KV_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', 'القيمة أكبر من المسموح');
@@ -521,6 +668,7 @@ export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
 export async function kvRemove(p: TenantPrincipal, key: string) {
   requireAnyGrant(p);
   if (!KV_KEY.test(key)) throw bad('مفتاح غير صالح');
+  if (isKvWriteDisabledByTenant(p, key)) throw new AppError(403, 'FEATURE_DISABLED', 'هذا القسم غير مفعّل لمتجرك');
   if (!canWriteKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
   await p.db.query('DELETE FROM bridge_kv WHERE key = $1', [key]);
 }

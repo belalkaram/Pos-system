@@ -1,6 +1,7 @@
-// Feature visibility server & API enforcement (F4).
+// Feature visibility server & API enforcement (F4) + Round 1 Review fixes.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, startHarness, type Client, type Harness } from '../testing/harness';
+import { KV_OWNER, MODULE_KV_RESOURCES } from '../bridge/service';
 
 const PW = 'Owner-Pass-2026';
 
@@ -124,8 +125,102 @@ describe('tenant feature visibility on pglite (F4)', () => {
     const createB = await ownerB.request('POST', '/api/data/customers', { name: 'عميل مسموح' });
     expect(createB.status).toBe(201);
 
-    // KV write on disabled resource (price_lists) is denied
+    // KV write on disabled resource (price_lists) is denied with FEATURE_DISABLED
     const kvA = await ownerA.request('PUT', '/api/bridge/kv/price_lists', { value: '[]' });
     expect(kvA.status).toBe(403);
+    expect(kvA.body.error.code).toBe('FEATURE_DISABLED');
+  });
+
+  it('R1-1 & R1-2: blocks record-level bridge sync for disabled customers/suppliers/manual treasury while allowing balance & doc writes, and blocks all 15 KV keys with FEATURE_DISABLED', async () => {
+    // Every key in MODULE_KV_RESOURCES must have an explicit KV_OWNER entry
+    for (const k of Object.keys(MODULE_KV_RESOURCES)) {
+      expect(KV_OWNER[k], `missing KV_OWNER for ${k}`).toBeDefined();
+    }
+
+    // Seed an existing customer and supplier on tenantB first, then disable their pages
+    const seedB = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        customers: { upsert: [{ id: 'c-1', seq: 1, data: { id: 'c-1', name: 'عميل قديم', phone: '0500000000', balance: 0 } }] },
+        suppliers: { upsert: [{ id: 's-1', seq: 1, data: { id: 's-1', name: 'مورد قديم', phone: '0501111111', balance: 0 } }] },
+      },
+    });
+    expect(seedB.status).toBe(200);
+
+    const disableB = await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [
+        { key: 'page:basic-data.customers', enabled: false },
+        { key: 'page:basic-data.suppliers', enabled: false },
+        { key: 'page:treasury.cash', enabled: false },
+        { key: 'page:basic-data.banks', enabled: false },
+        { key: 'page:customers.pricing', enabled: false },
+        { key: 'page:suppliers.discounts', enabled: false },
+        { key: 'page:inventory.orders', enabled: false },
+        { key: 'page:manufacturing.orders', enabled: false },
+        { key: 'page:sales-team.targets', enabled: false },
+        { key: 'page:sales-team.commissions', enabled: false },
+        { key: 'page:mobile-sales.routes', enabled: false },
+        { key: 'page:mobile-sales.settlements', enabled: false },
+        { key: 'page:treasury.installments', enabled: false },
+        { key: 'page:treasury.transfers', enabled: false },
+        { key: 'page:treasury.reconciliation', enabled: false },
+        { key: 'page:treasury.checks', enabled: false },
+        { key: 'page:invoices.sales-returns', enabled: false },
+        { key: 'page:invoices.purchase-returns', enabled: false },
+      ],
+      acceptCascades: true,
+    });
+    expect(disableB.status).toBe(200);
+
+    // 1. New customer, new supplier, manual treasury -> rejected with FEATURE_DISABLED
+    const badSync = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        customers: { upsert: [{ id: 'c-new', seq: 2, data: { id: 'c-new', name: 'عميل جديد', balance: 0 } }] },
+        suppliers: { upsert: [{ id: 's-new', seq: 2, data: { id: 's-new', name: 'مورد جديد', balance: 0 } }] },
+        treasury: { upsert: [{ id: 'tx-manual', seq: 1, data: { id: 'tx-manual', type: 'expense', amount: 50, category: 'other' } }] },
+      },
+    });
+    expect(badSync.body.rejected.map((r: any) => [r.collection, r.id, r.code])).toEqual(expect.arrayContaining([
+      ['customers', 'c-new', 'FEATURE_DISABLED'],
+      ['suppliers', 's-new', 'FEATURE_DISABLED'],
+      ['treasury', 'tx-manual', 'FEATURE_DISABLED'],
+    ]));
+
+    // 2. Balance-only update on existing customer/supplier + document-backed treasury -> allowed
+    const okSync = await ownerB.request('POST', '/api/bridge/sync', {
+      collections: {
+        customers: { upsert: [{ id: 'c-1', seq: 3, data: { id: 'c-1', name: 'عميل قديم', phone: '0500000000', balance: 120 } }] },
+        suppliers: { upsert: [{ id: 's-1', seq: 3, data: { id: 's-1', name: 'مورد قديم', phone: '0501111111', balance: 80 } }] },
+        treasury: { upsert: [{ id: 'TX-S-o1', seq: 2, data: { id: 'TX-S-o1', type: 'income', amount: 120, category: 'sales', referenceId: 'o1' } }] },
+      },
+    });
+    expect(okSync.status).toBe(200);
+    expect(okSync.body.rejected).toEqual([]);
+
+    // 3. KV keys for disabled pages return 403 FEATURE_DISABLED (except checks when suppliers.payments is active)
+    for (const k of [
+      'banks_list', 'customer_prices', 'supplier_earned_discounts', 'stock_orders',
+      'sales_targets', 'sales_commissions_paid', 'sales_routes', 'vehicle_settlements',
+      'installments', 'internal_transfers', 'bank_reconciliation', 'sales_returns', 'purchase_returns',
+    ]) {
+      const res = await ownerB.request('PUT', `/api/bridge/kv/${k}`, { value: '[]' });
+      expect(res.status, k).toBe(403);
+      expect(res.body.error.code, k).toBe('FEATURE_DISABLED');
+    }
+    // checks is allowed while suppliers.payments is active (§5.14 #8)
+    await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [{ key: 'page:basic-data.suppliers', enabled: null }, { key: 'module:suppliers', enabled: null }],
+      acceptCascades: true,
+    });
+    const chk = await ownerB.request('PUT', '/api/bridge/kv/checks', { value: '[]' });
+    expect(chk.status).toBe(200);
+
+    // checks is blocked once suppliers.payments is also disabled
+    await root.request('PUT', `/api/platform/tenants/${tenantB}/features`, {
+      changes: [{ key: 'page:suppliers.payments', enabled: false }],
+      acceptCascades: true,
+    });
+    const chkBlocked = await ownerB.request('PUT', '/api/bridge/kv/checks', { value: '[]' });
+    expect(chkBlocked.status).toBe(403);
+    expect(chkBlocked.body.error.code).toBe('FEATURE_DISABLED');
   });
 });
