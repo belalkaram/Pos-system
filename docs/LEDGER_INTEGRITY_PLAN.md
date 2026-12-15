@@ -44,6 +44,32 @@
 ### J4 — حصر بقية قوائم kv ⬜
 جدول بكل مفتاح: هل يكتبه أكثر من جهاز؟ هل يضيع شيء؟ وما يحمل مالاً (`employee_loans`, `installments`, `payroll_records`, `stock_orders`…) يُحفظ سجلاً سجلاً. الجدول أولاً للمراجعة.
 
+## 2ب) تصميم J2 وR5-2 (مكتوب قبل الكود)
+
+### 1. جدول `journal_entries` (Migration `0009_journal_entries_table`)
+- **الأعمدة:** `id TEXT PRIMARY KEY`, `entry_number TEXT NOT NULL`, `entry_date TEXT NOT NULL`, `description TEXT NOT NULL`, `status TEXT NOT NULL`, `source_type TEXT`, `source_id TEXT`, `party_type TEXT`, `party_id TEXT`, `lines JSONB NOT NULL`, `needs_review BOOLEAN NOT NULL DEFAULT false`, `review_reason TEXT`, `created_at TEXT NOT NULL`, `rev BIGINT NOT NULL DEFAULT nextval('bridge_rev')`, `client_id TEXT`, `updated_by UUID`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`.
+- **الفهارس:** `journal_entries_date_idx ON (entry_date)`, `journal_entries_source_idx ON (source_type, source_id)`, `journal_entries_rev_idx ON (rev)`.
+- **ترحيل البيانات القديمة:** ينقل `0009` الموجود في `bridge_kv WHERE key = 'journal_entries'`، ويتحقق داخل نفس الـ migration (`DO $$ ... $$`) من تطابق العدد ومجموع المدين ومجموع الدائن (بالهللة) قبل الحفظ، وتبقى قيمة `bridge_kv` كنسخة قراءة فقط دون حذفها.
+- **قواعد السيرفر في `POST /api/bridge/sync`:**
+  - يقبل `journalEntries?: JournalEntry[]` في نفس معاملة `p.db.tx(...)` مع المستندات (`orders`/`purchases`/...).
+  - يفحص التوازن بالهللة (`sum(debit) === sum(credit) && sum(debit) > 0`).
+  - يمنع تعديل مبالغ/سطور قيد مرحَّل أو معرّف موجود بمحتوى مختلف (وإعادة إرسال نفس القيد مقبولة idempotent).
+  - إذا رُفض مستند (مثل طلب)، تُستبعد قيوده المرتبطة (`sourceId === rejected.id`) في نفس المعاملة.
+  - إذا كان تاريخ القيد <= `closedThrough` في `accounting_lock`: لا يُرفض البيع، بل يُحفظ القيد بـ `needs_review = true` و`review_reason = 'period_closed'` ليظهر للمحاسب في «قيود تحتاج مراجعة».
+  - `GET /api/bridge/kv` و`GET /api/bridge/changes` يقرآن القيود من جدول `journal_entries`، و`PUT /api/bridge/kv/journal_entries` يدرج غير الموجود فقط بنفس الفحوص.
+
+### 2. شكل الطابور المحلي الدائم (`pos_pending_outbox`)
+- يُحفظ في `localStorage` تحت المفتاح `pos_pending_outbox` (ضمن `LOCAL_ONLY_KEYS` و`DEVICE_KEYS`، فلا يُمسح عند تسجيل الخروج ولا يُزامن كـ KV):
+  ```ts
+  Record<tenantId, OutboxBatch[]>
+  // OutboxBatch:
+  { id: string; tenantId: string; createdAt: string; collections: Record<string, CollectionChange>; values: Record<string, unknown>; journalEntries: JournalEntry[] }
+  ```
+- **الكتابة والحذف:** تُكتب الدفعة في الطابور **فوراً قبل** إرجاع نجاح البيع/إظهار الإيصال، ولا تُحذف إلا بعد تأكيد السيرفر (`200 OK`). عند استعادة الصفحة (`init`) أو عودة الشبكة (`online`) تُرسل الدفعات المعلّقة بالترتيب.
+- **رفض الدفعة:** تُحذف الدفعة المرفوضة من الطابور بعد تسجيل المرفوضات، ويُستبدل `journal_entries` المحلي بحالة السيرفر (بلا دمج) حتى لا يعود القيد المرفوض، مع إظهار تنبيه للمستخدم.
+- **انتهاء الجلسة (`401`/`403`):** يتوقف تصريف الطابور مؤقتاً دون حذف أي دفعة، ويُستأنف تلقائياً بعد إعادة تسجيل الدخول لنفس المتجر.
+- **تبديل المتجر:** كل دفعة موسومة بـ `tenantId`؛ المتجر الآخر لا يرى ولا يرسل طابور متجر غيره، ويظهر تحذير قبل `logout()` إذا وُجدت دفعات معلّقة للمتجر الحالي.
+
 ## 3) رد المنفّذ
 | المرحلة | الحالة | commits | الاختبار | التجربة الحية | ملاحظات |
 |---|---|---|---|---|---|

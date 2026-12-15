@@ -12,6 +12,7 @@ import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
+import { applyJournalEntriesTx, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
 } from '../../services/treasuryPrefixes';
@@ -256,6 +257,7 @@ export interface CollectionChange {
 export interface SyncBody {
   collections?: Record<string, CollectionChange>;
   values?: Record<string, unknown>;
+  journalEntries?: Record<string, unknown>[];
 }
 
 function validId(id: unknown): id is string {
@@ -297,6 +299,17 @@ function parseSync(body: unknown): SyncBody {
       if (!Object.prototype.hasOwnProperty.call(BRIDGE_VALUES, k)) throw bad(`قيمة غير معروفة: ${k}`);
       if (JSON.stringify(v ?? null).length > MAX_RECORD_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', `القيمة ${k} أكبر من المسموح`);
       out.values[k] = k === 'settings' ? stripSecrets(v) : v;
+    }
+  }
+  if (b.journalEntries !== undefined) {
+    if (!Array.isArray(b.journalEntries)) throw bad('صيغة القيود المحاسبية غير صالحة');
+    if (b.journalEntries.length > 500) throw bad('عدد القيود في الدفعة يتجاوز المسموح');
+    out.journalEntries = [];
+    for (const item of b.journalEntries) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw bad('قيد محاسبي غير صالح');
+      const je = item as Record<string, unknown>;
+      if (!validId(je.id)) throw bad('معرّف القيد غير صالح');
+      out.journalEntries.push(je);
     }
   }
   return out;
@@ -670,6 +683,26 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
              updated_by = EXCLUDED.updated_by, updated_at = now()`,
           [storedKey(p, k), JSON.stringify(v ?? null), clientId, p.userId]);
       }
+      // J2: persist new or changed journal entries atomically in the same transaction as their source documents
+      if (parsed.journalEntries?.length) {
+        if (!canWriteKv(p, 'journal_entries')) {
+          denied.push('journal_entries');
+          if (hasGrant(p, FINANCIAL_OP_RESOURCES, READ_OR_WRITE_ACTIONS)) {
+            rejected.push({
+              collection: 'journal_entries',
+              id: String(parsed.journalEntries[0].id ?? '*'),
+              code: 'FEATURE_DISABLED',
+              reason: 'هذا القسم غير مفعّل لمتجرك',
+            });
+          }
+        } else {
+          const rejectedDocIds = new Set(rejected.filter((r) => r.collection !== 'journal_entries').map((r) => r.id));
+          const closedThrough = await readClosedThrough(q, parsed.values?.accounting_lock);
+          const jeRes = await applyJournalEntriesTx(q, p, parsed.journalEntries, { closedThrough, rejectedDocIds, clientId });
+          rejected.push(...jeRes.rejected);
+          if (jeRes.upserted > 0) summary.journal_entries = { upserted: jeRes.upserted, deleted: 0 };
+        }
+      }
       // audit what matters without logging every sale twice: deletions, staff and settings changes
       const notable = Object.fromEntries(Object.entries(summary).filter(([n, s]) => s.deleted > 0 || n === 'employees'));
       if (Object.keys(notable).length || parsed.values?.settings !== undefined && access.write.has('settings')) {
@@ -739,7 +772,10 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
   for (const r of kvRows.rows) {
     if (canReadKv(p, r.key)) kv[r.key] = r.value;
   }
-  return { rev, collections, values, kv, featuresVersion: featuresVersionFor(p) };
+  const journalEntries = canReadKv(p, 'journal_entries')
+    ? await readJournalEntriesSince(p.db, since, clientId)
+    : [];
+  return { rev, collections, values, kv, journalEntries, featuresVersion: featuresVersionFor(p) };
 }
 
 // ---------------- kv (localStorage-backed modules: accounting ledger, counters, page settings ...) ----------------
@@ -890,6 +926,12 @@ export async function kvAll(p: TenantPrincipal) {
   for (const x of r.rows) {
     if (canReadKv(p, x.key)) out[x.key] = x.value;
   }
+  if (canReadKv(p, 'journal_entries')) {
+    const tblEntries = await readAllJournalEntries(p.db);
+    if (tblEntries.length > 0) {
+      out.journal_entries = JSON.stringify(tblEntries);
+    }
+  }
   return out;
 }
 
@@ -952,6 +994,24 @@ export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
   if (isKvWriteDisabledByTenant(p, key)) throw new AppError(403, 'FEATURE_DISABLED', 'هذا القسم غير مفعّل لمتجرك');
   if (!canWriteKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
   if (typeof value !== 'string') throw bad('القيمة يجب أن تكون نصاً');
+  if (key === 'journal_entries') {
+    let parsedArr: unknown;
+    try { parsedArr = JSON.parse(value); } catch { throw bad('صيغة القيود غير صالحة'); }
+    if (!Array.isArray(parsedArr)) throw bad('صيغة القيود غير صالحة');
+    const structuredEntries = parsedArr.filter(
+      (x): x is Record<string, unknown> =>
+        !!x && typeof x === 'object' && !Array.isArray(x) &&
+        typeof (x as any).id === 'string' && validId((x as any).id) &&
+        Array.isArray((x as any).lines) && (x as any).lines.length > 0,
+    );
+    if (structuredEntries.length > 0) {
+      await p.db.tx(async (q) => {
+        const closedThrough = await readClosedThrough(q);
+        await applyJournalEntriesTx(q, p, structuredEntries, { closedThrough, insertOnly: true, clientId: null });
+      });
+      return;
+    }
+  }
   if (value.length > MAX_KV_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', 'القيمة أكبر من المسموح');
   await p.db.tx(async (q) => {
     let finalValue = value;

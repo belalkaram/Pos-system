@@ -21,6 +21,8 @@ import { DocumentViewer } from './DocumentViewer';
 import { HubTabs } from './HubTabs';
 import { usePermissions } from '../security/usePermissions';
 import { isWebRuntime } from '../services/web/runtime';
+import { getPendingOutboxCount, subscribeOutbox } from '../services/web/outbox';
+import { confirmDialog } from '../store/dialogStore';
 import { PAGE_BY_ID, findPage } from '../core/modules/registry';
 import { HUB_SECTIONS, buildHubs, findHubForPath, type BuiltHub, type HubSectionId } from '../core/modules/hubs';
 
@@ -249,6 +251,32 @@ const Layout: React.FC = () => {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [pendingOutboxCount, setPendingOutboxCount] = useState(() => (isWebRuntime() ? getPendingOutboxCount() : 0));
+
+  useEffect(() => {
+    if (!isWebRuntime()) return;
+    const syncCount = () => setPendingOutboxCount(getPendingOutboxCount());
+    syncCount();
+    const unsub = subscribeOutbox(syncCount);
+    window.addEventListener('storage', syncCount);
+    return () => {
+      unsub();
+      window.removeEventListener('storage', syncCount);
+    };
+  }, []);
+
+  const handleLogoutClick = async () => {
+    const count = isWebRuntime() ? getPendingOutboxCount() : 0;
+    if (count > 0) {
+      const ok = await confirmDialog(
+        language === 'ar'
+          ? `توجد ${count} دفعة مبيعات معلّقة لم تُرسل للخادم بعد. هل تريد تسجيل الخروج؟ (ستبقى محفوظة لهذا المتجر عند العودة)`
+          : `${count} pending operation(s) have not synced yet. Sign out anyway? (They stay saved for this store)`,
+      );
+      if (!ok) return;
+    }
+    logout();
+  };
   const [isCollapsed, setIsCollapsed] = useState(() => {
     const saved = localStorage.getItem('sidebarCollapsed');
     return saved === 'true';
@@ -409,7 +437,7 @@ const Layout: React.FC = () => {
             </NavLink>
           )}
           <button
-            onClick={logout}
+            onClick={handleLogoutClick}
             className={`flex items-center justify-center gap-3 px-4 py-2.5 w-full bg-surface text-red-500 hover:bg-red-500/10 rounded-2xl transition-all text-sm font-black border border-cardAccent ${isCollapsed ? 'px-0 w-12 h-12' : ''}`}
           >
             <LogOut size={18} />
@@ -427,6 +455,14 @@ const Layout: React.FC = () => {
             </button>
             <div className="flex items-center gap-4">
               <h2 className="text-lg font-black text-textPrimary truncate max-w-[200px] md:max-w-none">{getPageTitle()}</h2>
+              {pendingOutboxCount > 0 && (
+                <span
+                  data-testid="pending-outbox-badge"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black whitespace-nowrap"
+                >
+                  {pendingOutboxCount} {language === 'ar' ? 'مبيعات معلّقة' : 'pending sync'}
+                </span>
+              )}
               <button
                 onClick={() => setIsCommandOpen(true)}
                 className="hidden md:flex items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"

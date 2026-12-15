@@ -23,6 +23,8 @@ export interface JournalEntry {
   sourceId?: string;
   reversalOf?: string;
   isClosing?: boolean;
+  needsReview?: boolean;
+  reviewReason?: string;
 }
 
 export class JournalError extends Error {}

@@ -83,7 +83,9 @@ const JournalEntries: React.FC = () => {
             .filter(e => {
                 const matchesSearch = e.entryNumber.toLowerCase().includes(q) ||
                     e.description.toLowerCase().includes(q);
-                const matchesFilter = filterStatus === 'all' || e.status === filterStatus;
+                const matchesFilter =
+                    filterStatus === 'all' ||
+                    (filterStatus === 'needs_review' ? Boolean(e.needsReview) : e.status === filterStatus);
                 return matchesSearch && matchesFilter;
             })
             .slice()
@@ -368,6 +370,7 @@ const JournalEntries: React.FC = () => {
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="draft">{language === 'ar' ? 'مسودة' : 'Draft'}</option>
                         <option value="posted">{language === 'ar' ? 'مرحّل' : 'Posted'}</option>
+                        <option value="needs_review">{language === 'ar' ? 'تحتاج مراجعة' : 'Needs Review'}</option>
                     </Select>
 
                     <button onClick={openClosePeriodModal} className="flex items-center gap-2 bg-surface border border-cardAccent text-textPrimary hover:border-primary px-6 py-2.5 rounded-2xl font-black text-sm transition-colors">
@@ -474,6 +477,13 @@ const JournalEntries: React.FC = () => {
                                                 <span className={`px-3 py-1 rounded-lg text-xs font-black ${entry.status === 'posted' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-secondary/10 text-secondary'}`}>
                                                     {entry.status === 'posted' ? (language === 'ar' ? 'مرحّل' : 'Posted') : (language === 'ar' ? 'مسودة' : 'Draft')}
                                                 </span>
+                                                {entry.needsReview && (
+                                                    <div className="mt-1">
+                                                        <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 text-[10px] font-black">
+                                                            {language === 'ar' ? 'تحتاج مراجعة' : 'Needs Review'}
+                                                        </span>
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="p-3" onClick={(ev) => ev.stopPropagation()}>
                                                 <div className="flex justify-center gap-2">

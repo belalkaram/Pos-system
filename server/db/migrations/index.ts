@@ -596,4 +596,104 @@ CREATE TABLE pos_devices (
 );
 `,
   },
+  {
+    // J2: store journal entries in a dedicated table rather than a single 2MB bridge_kv row, keeping bridge_kv read-only.
+    id: '0009_journal_entries_table',
+    sql: `
+CREATE TABLE journal_entries (
+  id TEXT PRIMARY KEY,
+  entry_number TEXT NOT NULL,
+  entry_date TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  source_type TEXT,
+  source_id TEXT,
+  party_type TEXT,
+  party_id TEXT,
+  lines JSONB NOT NULL DEFAULT '[]'::jsonb,
+  reversal_of TEXT,
+  is_closing BOOLEAN NOT NULL DEFAULT false,
+  needs_review BOOLEAN NOT NULL DEFAULT false,
+  review_reason TEXT,
+  created_at TEXT NOT NULL,
+  rev BIGINT NOT NULL DEFAULT nextval('bridge_rev'),
+  client_id TEXT,
+  updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX journal_entries_date_idx ON journal_entries (entry_date);
+CREATE INDEX journal_entries_source_idx ON journal_entries (source_type, source_id);
+CREATE INDEX journal_entries_rev_idx ON journal_entries (rev);
+
+DO $$
+DECLARE
+  raw_val TEXT;
+  arr JSONB;
+  src_count INT := 0;
+  dst_count INT := 0;
+  src_debit BIGINT := 0;
+  dst_debit BIGINT := 0;
+  src_credit BIGINT := 0;
+  dst_credit BIGINT := 0;
+BEGIN
+  SELECT value INTO raw_val FROM bridge_kv WHERE key = 'journal_entries';
+  IF raw_val IS NOT NULL AND btrim(raw_val) <> '' THEN
+    arr := raw_val::jsonb;
+    IF jsonb_typeof(arr) = 'array' AND jsonb_array_length(arr) > 0 THEN
+      SELECT count(*),
+        COALESCE(SUM(ROUND(COALESCE((l->>'debit')::numeric, 0) * 100)::bigint), 0),
+        COALESCE(SUM(ROUND(COALESCE((l->>'credit')::numeric, 0) * 100)::bigint), 0)
+      INTO src_count, src_debit, src_credit
+      FROM (
+        SELECT elem, jsonb_array_elements(COALESCE(elem->'lines', '[]'::jsonb)) AS l
+        FROM jsonb_array_elements(arr) AS elem
+        WHERE COALESCE(elem->>'id', '') <> ''
+      ) s;
+
+      SELECT count(*) INTO src_count
+      FROM jsonb_array_elements(arr) AS elem
+      WHERE COALESCE(elem->>'id', '') <> '';
+
+      INSERT INTO journal_entries (
+        id, entry_number, entry_date, description, status,
+        source_type, source_id, party_type, party_id, lines,
+        reversal_of, is_closing, needs_review, review_reason, created_at
+      )
+      SELECT
+        elem->>'id',
+        COALESCE(NULLIF(elem->>'entryNumber', ''), elem->>'id'),
+        COALESCE(NULLIF(elem->>'date', ''), LEFT(COALESCE(elem->>'createdAt', now()::text), 10)),
+        COALESCE(elem->>'description', ''),
+        COALESCE(NULLIF(elem->>'status', ''), 'posted'),
+        elem->>'sourceType',
+        elem->>'sourceId',
+        elem->>'partyType',
+        elem->>'partyId',
+        COALESCE(elem->'lines', '[]'::jsonb),
+        elem->>'reversalOf',
+        COALESCE((elem->>'isClosing')::boolean, false),
+        COALESCE((elem->>'needsReview')::boolean, false),
+        elem->>'reviewReason',
+        COALESCE(NULLIF(elem->>'createdAt', ''), now()::text)
+      FROM jsonb_array_elements(arr) AS elem
+      WHERE COALESCE(elem->>'id', '') <> ''
+      ON CONFLICT (id) DO NOTHING;
+
+      SELECT count(*) INTO dst_count FROM journal_entries;
+      SELECT
+        COALESCE(SUM(ROUND(COALESCE((l->>'debit')::numeric, 0) * 100)::bigint), 0),
+        COALESCE(SUM(ROUND(COALESCE((l->>'credit')::numeric, 0) * 100)::bigint), 0)
+      INTO dst_debit, dst_credit
+      FROM journal_entries je,
+      LATERAL jsonb_array_elements(je.lines) AS l;
+
+      IF dst_count <> src_count OR dst_debit <> src_debit OR dst_credit <> src_credit THEN
+        RAISE EXCEPTION 'journal_entries migration mismatch: src=(%,%,%) dst=(%,%,%)',
+          src_count, src_debit, src_credit, dst_count, dst_debit, dst_credit;
+      END IF;
+    END IF;
+  END IF;
+END $$;
+`,
+  },
 ];
