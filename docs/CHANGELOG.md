@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 — معالجة ملاحظات المراجعة (الجولة 1: R1-1 إلى R1-17)
+**لماذا:** إغلاق الفجوات الحرجة والمهمة وتحسينات الجولة 1 من `docs/reviews/FEATURE_VISIBILITY_REVIEW.md` قبل التشغيل الحي.
+**ما تغيّر:**
+- **R1-1, R1-2** (`3771495`): فرض الحماية على مستوى السجل في `server/bridge/service.ts` (`screenCollectionByFeature`)، وخريطة `KV_OWNER` الصريحة لكل مفاتيح `kv` مع كود `403 FEATURE_DISABLED`.
+- **R1-3..R1-6** (`1f8966d`): حفظ `salesRepId`/`salesRepName`/`priceListId` للفواتير القديمة، السماح بإلغاء المشتريات والطلبات الآجلة القديمة واستكمال الطاولات المفتوحة، التراجع الذري (`FeatureRollbackError`) لمعاملة `sync` عند `FEATURE_DISABLED`، ومنع `DataContext` للقدرات المقفولة، وتمرير `PUT /tenants/:id/modules` على `acceptCascades`.
+- **R1-7..R1-10, R1-13** (`994ee9f`): إضافة `reason` لجدول `tenant_modules` (`0003_tenant_modules_reason`) وتتبّع الاقتراحات العابرة، حفظ الصلاحيات المخفية في `updateRole`، قفل `posPromotions` وربط `pos.table_select` بـ `page:tables.hall`، إضافة تحذيرات §5 الخمسة، وحذف `evictTenant` من `setTenantFeatures`.
+- **R1-11, R1-12, R1-14..R1-17** (`d93648c`): إخفاء حقل مركز التكلفة والبنوك عند قفل صفحاتها، تصفية أزرار `Employees.tsx`، إضافة `featuresVersion` لتحديث جلسة المتصفح لحظياً، تحسين مسودة وشارات وأيقونات `TenantFeaturesPanel.tsx`، وتحديث التوثيق.
+**التحقق (فعلياً):** `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2421 وحدة) · `npm test` (55 ملفاً، 575 ناجح، 1 متخطى).
+
 ## 2026-12-15 — مراجعة الجولة 1 للمسار F (توثيق فقط)
 **لماذا:** تدقيق F1–F6 مقابل الخطة وقرارات المالك قبل التشغيل الحي.
 - إضافة `docs/reviews/FEATURE_VISIBILITY_REVIEW.md`: 17 ملاحظة (6 حرجة، 7 مهمة، 4 تحسينات) بالدليل والإصلاح المطلوب، وقسم لرد المنفّذ.
