@@ -549,4 +549,18 @@ CREATE TABLE batches (
 CREATE INDEX batches_expiry_idx ON batches (expires_on) WHERE deleted_at IS NULL;
 `,
   },
+  {
+    // F1: split shared financial_statements grant into three independent page resources without losing any role permissions.
+    id: '0007_split_financial_statements',
+    sql: `
+INSERT INTO role_grants (role_id, resource, action, scope)
+SELECT rg.role_id, r.resource, rg.action, rg.scope
+FROM role_grants rg
+CROSS JOIN (VALUES ('trial_balance'), ('balance_sheet'), ('income_statement')) AS r(resource)
+WHERE rg.resource = 'financial_statements'
+ON CONFLICT (role_id, resource, action) DO NOTHING;
+
+DELETE FROM role_grants WHERE resource = 'financial_statements';
+`,
+  },
 ];

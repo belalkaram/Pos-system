@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assertSafeIdentifier, hubDbName, normalizePrefix, quoteIdent, SLUG, tenantDbName } from './identifiers';
 import { pgliteCluster } from './cluster';
 import { migrate, MigrationChecksumError } from './migrate';
+import { TENANT_MIGRATIONS } from './migrations';
 import { Topology } from './topology';
 
 describe('identifiers', () => {
@@ -42,6 +43,45 @@ describe('migration runner', () => {
       const c = await db.query("SELECT to_regclass('c') AS t");
       expect(c.rows[0]).toEqual({ t: null });
       await expect(migrate(db, 'tenant', [set[1], set[0]])).rejects.toThrow(/ordered/);
+    } finally {
+      await cluster.dispose();
+    }
+  });
+
+  it('0007_split_financial_statements splits role_grants without losing permissions or failing on conflicts', async () => {
+    const cluster = await pgliteCluster();
+    try {
+      await cluster.createDatabase('m_split');
+      const db = cluster.connect('m_split');
+      const before = TENANT_MIGRATIONS.slice(0, -1);
+      await migrate(db, 'tenant', before);
+
+      const { rows: [role] } = await db.query<{ id: string }>(
+        `INSERT INTO roles (slug, name_ar, name_en) VALUES ('acc', 'محاسب', 'Accountant') RETURNING id`,
+      );
+      await db.query(
+        `INSERT INTO role_grants (role_id, resource, action, scope) VALUES
+          ($1, 'financial_statements', 'view', 'branch'),
+          ($1, 'financial_statements', 'export', 'all'),
+          ($1, 'trial_balance', 'view', 'own')`,
+        [role.id],
+      );
+
+      const res = await migrate(db, 'tenant', TENANT_MIGRATIONS);
+      expect(res.applied).toEqual(['0007_split_financial_statements']);
+
+      const { rows } = await db.query<{ resource: string; action: string; scope: string }>(
+        `SELECT resource, action, scope FROM role_grants WHERE role_id = $1 ORDER BY resource, action`,
+        [role.id],
+      );
+      expect(rows).toEqual([
+        { resource: 'balance_sheet', action: 'export', scope: 'all' },
+        { resource: 'balance_sheet', action: 'view', scope: 'branch' },
+        { resource: 'income_statement', action: 'export', scope: 'all' },
+        { resource: 'income_statement', action: 'view', scope: 'branch' },
+        { resource: 'trial_balance', action: 'export', scope: 'all' },
+        { resource: 'trial_balance', action: 'view', scope: 'own' },
+      ]);
     } finally {
       await cluster.dispose();
     }

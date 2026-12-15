@@ -20,16 +20,28 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { DocumentViewer } from './DocumentViewer';
 import { usePermissions } from '../security/usePermissions';
 import { isWebRuntime } from '../services/web/runtime';
+import { MODULE_BY_ID, findPage, type NavGroupId } from '../core/modules/registry';
+import type { NavGroup } from '../core/modules/navigation';
 
-// تعريف هيكل القائمة الجانبية - 13 قسم رئيسي
-interface SubMenuItem {
+export const SIDEBAR_ICONS: Record<string, any> = {
+  LayoutDashboard, ShoppingCart, Archive, Users, Settings,
+  FileText, BarChart3, UtensilsCrossed, Truck, Landmark, Wallet,
+  Warehouse, Bell, Grid, InfoIcon, ChefHat, LayoutGrid, History,
+  BookOpen, Factory, UserCheck, Receipt, Building2, Calculator,
+  Car, CreditCard, Package, ClipboardList, Target, TrendingUp,
+  Banknote, FileSpreadsheet, UserCog, Clock, DollarSign, Route,
+  BarChart, Database, Shield, HardDrive, Trash,
+};
+
+export interface SubMenuItem {
   path: string;
   labelAr: string;
   labelEn: string;
   icon: any;
+  order?: number;
 }
 
-interface MenuItem {
+export interface MenuItem {
   id: string;
   labelAr: string;
   labelEn: string;
@@ -38,284 +50,110 @@ interface MenuItem {
   subItems?: SubMenuItem[];
 }
 
-interface MenuGroup {
+export interface MenuGroup {
   id: string;
   labelAr?: string;
   labelEn?: string;
   items: MenuItem[];
 }
 
-// تقسيم القوائم إلى مجموعات منطقية
-const MENU_GROUPS: MenuGroup[] = [
-  // المجموعة 1: لوحة التحكم
-  {
-    id: 'main',
-    items: [
-      {
-        id: 'dashboard',
-        labelAr: 'لوحة التحكم',
-        labelEn: 'Dashboard',
-        icon: LayoutDashboard,
-        path: '/'
-      },
-      {
-        id: 'presentation',
-        labelAr: 'عن النظام',
-        labelEn: 'About System',
-        icon: InfoIcon,
-        path: '/presentation'
-      },
-    ]
-  },
-  // المجموعة 2: البيانات الأساسية
-  {
-    id: 'basic',
-    labelAr: 'التأسيس والإعداد',
-    labelEn: 'Setup & Master Data',
-    items: [
-      {
-        id: 'basic-data',
-        labelAr: 'البيانات الأساسية',
-        labelEn: 'Basic Data',
-        icon: Database,
-        subItems: [
-          { path: '/basic-data/customers', labelAr: 'دليل العملاء', labelEn: 'Customers Directory', icon: Users },
-          { path: '/basic-data/suppliers', labelAr: 'دليل الموردين', labelEn: 'Suppliers Directory', icon: Truck },
-          { path: '/basic-data/branches', labelAr: 'الفروع والمخازن', labelEn: 'Branches & Warehouses', icon: Building2 },
-          { path: '/basic-data/categories', labelAr: 'أقسام وفئات الأصناف', labelEn: 'Categories', icon: Grid },
-          { path: '/basic-data/items', labelAr: 'قائمة الأصناف', labelEn: 'Items List', icon: Package },
-          { path: '/basic-data/price-lists', labelAr: 'قوائم الأسعار', labelEn: 'Price Lists', icon: FileText },
-          { path: '/basic-data/banks', labelAr: 'الحسابات البنكية', labelEn: 'Bank Accounts', icon: Landmark },
-          { path: '/basic-data/agents', labelAr: 'مندوبو المبيعات', labelEn: 'Sales Agents', icon: UserCheck },
-        ]
-      },
-    ]
-  },
-  // المجموعة 3: العمليات التجارية
-  {
-    id: 'operations',
-    labelAr: 'العمليات التجارية',
-    labelEn: 'Business Operations',
-    items: [
-      {
-        id: 'customers',
-        labelAr: 'إدارة العملاء',
-        labelEn: 'Customers',
-        icon: Wallet,
-        subItems: [
-          { path: '/customers/receipts', labelAr: 'تحصيلات العملاء', labelEn: 'Customer Collections', icon: Receipt },
-          { path: '/customers/accounts', labelAr: 'كشف حساب العملاء', labelEn: 'Customer Statements', icon: FileSpreadsheet },
-          { path: '/customers/pricing', labelAr: 'أسعار خاصة للعملاء', labelEn: 'Customer Pricing', icon: DollarSign },
-          { path: '/customers/discounts', labelAr: 'خصومات العملاء', labelEn: 'Customer Discounts', icon: TrendingUp },
-        ]
-      },
-      {
-        id: 'suppliers',
-        labelAr: 'إدارة الموردين',
-        labelEn: 'Suppliers',
-        icon: Truck,
-        subItems: [
-          { path: '/suppliers/payments', labelAr: 'مدفوعات الموردين', labelEn: 'Supplier Payments', icon: CreditCard },
-          { path: '/suppliers/accounts', labelAr: 'كشف حساب الموردين', labelEn: 'Supplier Statements', icon: FileSpreadsheet },
-          { path: '/suppliers/discounts', labelAr: 'خصومات الموردين', labelEn: 'Supplier Discounts', icon: TrendingUp },
-        ]
-      },
-      {
-        id: 'invoices',
-        labelAr: 'الفواتير',
-        labelEn: 'Invoices',
-        icon: Receipt,
-        subItems: [
-          { path: '/invoices/sales', labelAr: 'فواتير المبيعات', labelEn: 'Sales Invoices', icon: BarChart3 },
-          { path: '/invoices/purchases', labelAr: 'فواتير المشتريات', labelEn: 'Purchase Invoices', icon: ClipboardList },
-          { path: '/invoices/sales-returns', labelAr: 'مرتجعات المبيعات', labelEn: 'Sales Returns', icon: Trash },
-          { path: '/invoices/purchase-returns', labelAr: 'مرتجعات المشتريات', labelEn: 'Purchase Returns', icon: Trash },
-          { path: '/invoices/reports', labelAr: 'تقارير الفواتير', labelEn: 'Invoice Reports', icon: FileText },
-          { path: '/invoices/deleted', labelAr: 'الفواتير المحذوفة', labelEn: 'Deleted Invoices', icon: Trash },
-        ]
-      },
-    ]
-  },
-  // المجموعة 4: المخزون والتصنيع
-  {
-    id: 'inventory-manufacturing',
-    labelAr: 'المخزون والتصنيع',
-    labelEn: 'Inventory & Manufacturing',
-    items: [
-      {
-        id: 'inventory',
-        labelAr: 'المخزون',
-        labelEn: 'Inventory',
-        icon: Archive,
-        subItems: [
-          { path: '/inventory/balances', labelAr: 'أرصدة المخزون', labelEn: 'Stock Balances', icon: Package },
-          { path: '/inventory/movement', labelAr: 'حركة المخزون', labelEn: 'Stock Movement', icon: TrendingUp },
-          { path: '/inventory/orders', labelAr: 'أذونات الصرف والإضافة', labelEn: 'Stock Vouchers', icon: ClipboardList },
-          { path: '/inventory/count', labelAr: 'جرد المخزون', labelEn: 'Stock Count', icon: Calculator },
-          { path: '/inventory/shortage', labelAr: 'نواقص المخزون', labelEn: 'Stock Shortage', icon: Bell },
-          { path: '/inventory/barcode', labelAr: 'طباعة الباركود', labelEn: 'Print Barcode', icon: Grid },
-          { path: '/inventory/profits', labelAr: 'أرباح الأصناف', labelEn: 'Item Profits', icon: DollarSign },
-          { path: '/inventory/expiry', labelAr: 'تواريخ الصلاحية', labelEn: 'Expiry Dates', icon: Bell },
-        ]
-      },
-      {
-        id: 'manufacturing',
-        labelAr: 'التصنيع والوصفات',
-        labelEn: 'Manufacturing & Recipes',
-        icon: Factory,
-        subItems: [
-          { path: '/manufacturing/bom', labelAr: 'مكونات التصنيع والوصفات', labelEn: 'Recipes & Materials', icon: ClipboardList },
-          { path: '/manufacturing/orders', labelAr: 'أوامر الإنتاج والتصنيع', labelEn: 'Production Orders', icon: Settings },
-          { path: '/manufacturing/movement', labelAr: 'حركة خامات التصنيع', labelEn: 'Production Stock', icon: TrendingUp },
-        ]
-      },
-    ]
-  },
-  // المجموعة 5: المبيعات
-  {
-    id: 'sales',
-    labelAr: 'المبيعات',
-    labelEn: 'Sales',
-    items: [
-      {
-        id: 'sales-team',
-        labelAr: 'فريق المبيعات',
-        labelEn: 'Sales Team',
-        icon: Target,
-        subItems: [
-          { path: '/sales-team/dashboard', labelAr: 'متابعة المبيعات', labelEn: 'Sales Overview', icon: LayoutDashboard },
-          { path: '/sales-team/targets', labelAr: 'أهداف المندوبين', labelEn: 'Agent Targets', icon: Target },
-          { path: '/sales-team/commissions', labelAr: 'العمولات والأداء', labelEn: 'Performance & Commissions', icon: DollarSign },
-        ]
-      },
-      {
-        id: 'mobile-sales',
-        labelAr: 'المبيعات المتنقلة',
-        labelEn: 'Mobile Sales',
-        icon: Car,
-        subItems: [
-          { path: '/mobile-sales/vehicles', labelAr: 'سيارات التوزيع', labelEn: 'Delivery Vehicles', icon: Car },
-          { path: '/mobile-sales/inventory', labelAr: 'مخزون السيارات', labelEn: 'Vehicle Stock', icon: Package },
-          { path: '/mobile-sales/operations', labelAr: 'زيارات المندوبين', labelEn: 'Field Visits & Sales', icon: ClipboardList },
-          { path: '/mobile-sales/routes', labelAr: 'خطوط السير', labelEn: 'Sales Routes', icon: Route },
-          { path: '/mobile-sales/settlements', labelAr: 'تسويات العهدة', labelEn: 'Settlements & Reports', icon: FileSpreadsheet },
-        ]
-      },
-      {
-        id: 'pos',
-        labelAr: 'نقطة البيع والكاشير',
-        labelEn: 'Point of Sale',
-        icon: ShoppingCart,
-        subItems: [
-          { path: '/pos', labelAr: 'شاشة الكاشير', labelEn: 'Cashier Screen', icon: ShoppingCart },
-          { path: '/pos/kitchen', labelAr: 'شاشة طلبات المطبخ', labelEn: 'Kitchen Orders', icon: ChefHat },
-          { path: '/pos/tables', labelAr: 'الطاولات والصالة', labelEn: 'Tables & Hall', icon: LayoutGrid },
-          { path: '/pos/shifts', labelAr: 'الورديات وتقفيل الكاشير', labelEn: 'Cashier Shifts', icon: History },
-          { path: '/pos/reports', labelAr: 'تقارير الكاشير', labelEn: 'POS Reports', icon: BarChart },
-          { path: '/pos/promotions', labelAr: 'العروض والخصومات', labelEn: 'Promotions', icon: TrendingUp },
-        ]
-      },
-    ]
-  },
-  // المجموعة 6: المالية
-  {
-    id: 'finance',
-    labelAr: 'المالية',
-    labelEn: 'Finance',
-    items: [
-      {
-        id: 'treasury',
-        labelAr: 'الخزينة والبنوك',
-        labelEn: 'Treasury & Banks',
-        icon: Landmark,
-        subItems: [
-          { path: '/treasury/cash', labelAr: 'الخزينة والنقدية', labelEn: 'Cash Management', icon: Banknote },
-          { path: '/treasury/daily', labelAr: 'حركة الخزينة اليومية', labelEn: 'Daily Cashbook', icon: FileText },
-          { path: '/treasury/monthly-profits', labelAr: 'الأرباح الشهرية', labelEn: 'Monthly Profits', icon: BarChart },
-          { path: '/treasury/installments', labelAr: 'الأقساط والتحصيل', labelEn: 'Installments', icon: CreditCard },
-          { path: '/treasury/transfers', labelAr: 'تحويلات بين الخزائن', labelEn: 'Internal Transfers', icon: TrendingUp },
-          { path: '/treasury/bank-statements', labelAr: 'كشوف حساب البنوك', labelEn: 'Bank Statements', icon: FileSpreadsheet },
-          { path: '/treasury/reconciliation', labelAr: 'مطابقة الحسابات البنكية', labelEn: 'Bank Reconciliation', icon: Calculator },
-          { path: '/treasury/checks', labelAr: 'الشيكات والأوراق المالية', labelEn: 'Check Management', icon: CreditCard },
-        ]
-      },
-      {
-        id: 'accounting',
-        labelAr: 'الحسابات العامة',
-        labelEn: 'Accounting',
-        icon: Calculator,
-        subItems: [
-          { path: '/accounting/chart', labelAr: 'دليل الحسابات', labelEn: 'Chart of Accounts', icon: ClipboardList },
-          { path: '/accounting/journal', labelAr: 'القيود المحاسبية', labelEn: 'Journal Entries', icon: FileText },
-          { path: '/accounting/ledger', labelAr: 'دفتر الأستاذ العام', labelEn: 'General Ledger', icon: BookOpen },
-          { path: '/accounting/cost-centers', labelAr: 'مراكز التكلفة', labelEn: 'Cost Centers', icon: Target },
-          { path: '/accounting/fixed-assets', labelAr: 'الأصول الثابتة', labelEn: 'Fixed Assets', icon: Building2 },
-          { path: '/accounting/trial-balance', labelAr: 'ميزان المراجعة', labelEn: 'Trial Balance', icon: BarChart },
-          { path: '/accounting/balance-sheet', labelAr: 'الميزانية العمومية', labelEn: 'Balance Sheet', icon: FileSpreadsheet },
-          { path: '/accounting/income-statement', labelAr: 'قائمة الدخل والأرباح', labelEn: 'Income Statement', icon: TrendingUp },
-        ]
-      },
-    ]
-  },
-  // المجموعة 7: الموارد البشرية
-  {
-    id: 'hr-group',
-    labelAr: 'شؤون العاملين',
-    labelEn: 'Staff & HR',
-    items: [
-      {
-        id: 'hr',
-        labelAr: 'الموارد البشرية',
-        labelEn: 'Human Resources',
-        icon: Users,
-        subItems: [
-          { path: '/hr/employees', labelAr: 'شؤون الموظفين', labelEn: 'Employees', icon: UserCog },
-          { path: '/hr/attendance', labelAr: 'الحضور والانصراف', labelEn: 'Attendance', icon: Clock },
-          { path: '/hr/payroll', labelAr: 'الرواتب والأجور', labelEn: 'Payroll', icon: DollarSign },
-          { path: '/hr/loans', labelAr: 'سلف الموظفين', labelEn: 'Loans & Advances', icon: CreditCard },
-        ]
-      },
-    ]
-  },
-  // المجموعة 8: الإعدادات
-  {
-    id: 'settings-group',
-    labelAr: 'النظام',
-    labelEn: 'System',
-    items: [
-      {
-        id: 'settings',
-        labelAr: 'الإعدادات',
-        labelEn: 'Settings',
-        icon: Settings,
-        subItems: [
-          { path: '/settings/users', labelAr: 'المستخدمون والصلاحيات', labelEn: 'Users & Permissions', icon: Shield },
-          { path: '/settings/system', labelAr: 'إعدادات المنشأة والنظام', labelEn: 'System Settings', icon: Settings },
-          { path: '/settings/import', labelAr: 'استيراد البيانات', labelEn: 'Import Data', icon: Database },
-          { path: '/settings/audit', labelAr: 'سجل النشاط والمراجعة', labelEn: 'Activity Log', icon: FileText },
-          { path: '/settings/backup', labelAr: 'النسخ الاحتياطي والاستعادة', labelEn: 'Backup & Restore', icon: HardDrive },
-        ]
-      },
-    ]
-  },
-];
-
-// تحويل المجموعات إلى قائمة مسطحة للتوافق مع الكود القديم
-const MENU_STRUCTURE: MenuItem[] = MENU_GROUPS.flatMap(group => group.items);
-
 const WEB_ONLY_PATHS = new Set(['/inventory/expiry', '/pos/promotions']);
 
-/** Keep only entries the user may open (permission engine + tenant modules); drop empty menus/groups. */
-function filterMenuGroups(groups: MenuGroup[], allow: (path: string) => boolean): MenuGroup[] {
-  const isAllowed = (path: string) => (isWebRuntime() || !WEB_ONLY_PATHS.has(path)) && allow(path);
-  return groups
-    .map(g => ({
-      ...g,
-      items: g.items
-        .map(m => (m.subItems ? { ...m, subItems: m.subItems.filter(s => isAllowed(s.path)) } : m))
-        .filter(m => (m.subItems ? m.subItems.length > 0 : !m.path || isAllowed(m.path))),
-    }))
-    .filter(g => g.items.length > 0);
+const GROUP_DISPLAY_LABELS: Partial<Record<NavGroupId, { id: string; labelAr: string; labelEn: string }>> = {
+  basicData: { id: 'basic', labelAr: 'التأسيس والإعداد', labelEn: 'Setup & Master Data' },
+  inventory: { id: 'inventory-manufacturing', labelAr: 'المخزون والتصنيع', labelEn: 'Inventory & Manufacturing' },
+  hr: { id: 'hr-group', labelAr: 'شؤون العاملين', labelEn: 'Staff & HR' },
+  system: { id: 'settings-group', labelAr: 'النظام', labelEn: 'System' },
+};
+
+function iconFor(name?: string, fallback: any = FileText) {
+  return (name && SIDEBAR_ICONS[name]) || fallback;
+}
+
+/** Build the sidebar tree from registry-generated NavGroup[], preserving visual grouping and web-only filters. */
+export function buildSidebarGroups(navigation: NavGroup[], opts: { isWeb?: boolean } = {}): MenuGroup[] {
+  const isWeb = opts.isWeb ?? isWebRuntime();
+  const out: MenuGroup[] = [];
+
+  for (const g of navigation) {
+    if (g.id === 'overview') {
+      const items: MenuItem[] = [];
+      for (const m of g.modules) {
+        const mod = MODULE_BY_ID.get(m.id);
+        for (const pg of m.pages) {
+          if (!isWeb && WEB_ONLY_PATHS.has(pg.path)) continue;
+          items.push({
+            id: pg.path === '/' ? 'dashboard' : pg.id.split('.').pop() || pg.id,
+            labelAr: pg.labelAr,
+            labelEn: pg.labelEn,
+            icon: iconFor(pg.icon, iconFor(mod?.icon, LayoutDashboard)),
+            path: pg.path,
+          });
+        }
+      }
+      if (items.length) out.push({ id: 'main', items });
+      continue;
+    }
+
+    const itemsById = new Map<string, MenuItem>();
+    const itemOrder: string[] = [];
+    const ensureParent = (modId: string): MenuItem | null => {
+      const existing = itemsById.get(modId);
+      if (existing) return existing;
+      const mod = MODULE_BY_ID.get(modId);
+      if (!mod) return null;
+      const item: MenuItem = {
+        id: mod.id,
+        labelAr: mod.labelAr,
+        labelEn: mod.labelEn,
+        icon: iconFor(mod.icon, Archive),
+        subItems: [],
+      };
+      itemsById.set(modId, item);
+      itemOrder.push(modId);
+      return item;
+    };
+
+    for (const m of g.modules) {
+      const mod = MODULE_BY_ID.get(m.id);
+      const targetId = mod?.sidebarParent ?? m.id;
+      const parent = ensureParent(targetId);
+      if (!parent) continue;
+      for (const pg of m.pages) {
+        if (!isWeb && WEB_ONLY_PATHS.has(pg.path)) continue;
+        parent.subItems!.push({
+          path: pg.path,
+          labelAr: pg.labelAr,
+          labelEn: pg.labelEn,
+          icon: iconFor(pg.icon, FileText),
+          order: pg.sidebarOrder,
+        });
+      }
+    }
+
+    const items: MenuItem[] = [];
+    for (const id of itemOrder) {
+      const item = itemsById.get(id)!;
+      if (!item.subItems?.length) continue;
+      if (item.subItems.some((s) => s.order !== undefined)) {
+        item.subItems.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+      }
+      item.subItems = item.subItems.map(({ order: _o, ...rest }) => rest);
+      items.push(item);
+    }
+
+    if (items.length) {
+      const display = GROUP_DISPLAY_LABELS[g.id];
+      out.push({
+        id: display?.id ?? g.id,
+        labelAr: display?.labelAr ?? g.labelAr,
+        labelEn: display?.labelEn ?? g.labelEn,
+        items,
+      });
+    }
+  }
+
+  return out;
 }
 
 const normalizeArabic = (s: string): string =>
@@ -336,12 +174,12 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { canAccessPath } = usePermissions();
+  const { navigation } = usePermissions();
 
-  // جمع كل المسارات المسموح بها من الهيكل
+  // جمع كل المسارات المسموح بها من السجل
   const allRoutes = useMemo(() => {
     const routes: { label: string; en: string; path: string; icon: any }[] = [];
-    filterMenuGroups(MENU_GROUPS, canAccessPath).flatMap(g => g.items).forEach(menu => {
+    buildSidebarGroups(navigation).flatMap(g => g.items).forEach(menu => {
       if (menu.subItems) {
         menu.subItems.forEach(sub => {
           routes.push({
@@ -361,7 +199,7 @@ const CommandMenu = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void
       }
     });
     return routes;
-  }, [canAccessPath]);
+  }, [navigation]);
 
   const filtered = useMemo(() => {
     const q = normalizeArabic(search);
@@ -576,8 +414,9 @@ const Layout: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  const { canAccessPath } = usePermissions();
-  const visibleGroups = useMemo(() => filterMenuGroups(MENU_GROUPS, canAccessPath), [canAccessPath]);
+  const { navigation } = usePermissions();
+  const visibleGroups = useMemo(() => buildSidebarGroups(navigation), [navigation]);
+  const visibleItems = useMemo(() => visibleGroups.flatMap(g => g.items), [visibleGroups]);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
@@ -587,7 +426,7 @@ const Layout: React.FC = () => {
   });
   const [expandedMenus, setExpandedMenus] = useState<string[]>(() => {
     // فتح القائمة الحالية تلقائياً
-    const currentMenu = MENU_STRUCTURE.find(menu =>
+    const currentMenu = visibleItems.find(menu =>
       menu.subItems?.some(sub => location.pathname.startsWith(sub.path))
     );
     return currentMenu ? [currentMenu.id] : [];
@@ -610,13 +449,13 @@ const Layout: React.FC = () => {
 
   // فتح القائمة عند تغيير المسار
   useEffect(() => {
-    const currentMenu = MENU_STRUCTURE.find(menu =>
+    const currentMenu = visibleItems.find(menu =>
       menu.subItems?.some(sub => location.pathname.startsWith(sub.path))
     );
     if (currentMenu && !expandedMenus.includes(currentMenu.id)) {
       setExpandedMenus(prev => [...prev, currentMenu.id]);
     }
-  }, [location.pathname]);
+  }, [location.pathname, visibleItems]);
 
   const toggleMenu = (menuId: string) => {
     setExpandedMenus(prev =>
@@ -632,26 +471,8 @@ const Layout: React.FC = () => {
   };
 
   const getPageTitle = () => {
-    // longest matching sidebar entry ("/pos/kitchen" beats "/pos")
-    const p = location.pathname;
-    const best = MENU_STRUCTURE.flatMap(m => m.subItems ?? [])
-      .filter(s => p === s.path || p.startsWith(s.path + '/'))
-      .sort((a, b) => b.path.length - a.path.length)[0];
-    if (best) return language === 'ar' ? best.labelAr : best.labelEn;
-    for (const menu of MENU_STRUCTURE) {
-      if (menu.path && location.pathname === menu.path) {
-        return language === 'ar' ? menu.labelAr : menu.labelEn;
-      }
-    }
-    // routes that have no sidebar entry of their own
-    const extra: Record<string, [string, string]> = {
-      '/settings': ['الإعدادات', 'Settings'], '/treasury': ['الخزينة', 'Treasury'], '/reports': ['التقارير', 'Reports'],
-      '/inventory': ['المخزون', 'Inventory'], '/warehouses': ['المخازن', 'Warehouses'], '/sales': ['المبيعات', 'Sales'],
-      '/purchases': ['المشتريات', 'Purchases'], '/employees': ['شؤون الموظفين', 'Employees'], '/menu': ['قائمة الأصناف', 'Items List'],
-      '/kitchen': ['شاشة طلبات المطبخ', 'Kitchen Orders'], '/tables': ['الطاولات والصالة', 'Tables & Hall'],
-    };
-    const t = extra[location.pathname];
-    if (t) return language === 'ar' ? t[0] : t[1];
+    const pg = findPage(location.pathname);
+    if (pg) return language === 'ar' ? pg.labelAr : pg.labelEn;
     return language === 'ar' ? 'لوحة التحكم' : 'Dashboard';
   };
 

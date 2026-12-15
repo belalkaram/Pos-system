@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 — F1: السجل كمصدر وحيد للسايد بار والصفحات والقدرات وفصل القوائم المالية
+**لماذا:** توحيد مصدر الحقيقة للسايد بار والصفحات والقدرات في `core/modules/registry.ts` (قرار D-14 / المسار F1)، وإعطاء كل صفحة غير alias resource مستقلاً تمهيداً للتحكم لكل متجر.
+**ما تغيّر:**
+- `core/modules/registry.ts`: إضافة `id` و`icon` و`aliasOf` و`lock` و`sidebarOrder` لكل صفحة، و`icon`/`sidebarParent`/`flatInSidebar` للموديولات، وتعريف `CAPABILITIES` (دفعة §10.1)، وتصدير `PAGE_BY_ID` و`CAPABILITY_BY_ID`.
+- فصل `financial_statements` إلى 3 resources مستقلة (`trial_balance`, `balance_sheet`, `income_statement`) في `registry.ts` و`core/roles/templates.ts` و`server/bridge/service.ts`، مع migration `0007_split_financial_statements` في `server/db/migrations/index.ts` لترحيل `role_grants` دون فقدان أي صلاحية.
+- `components/Layout.tsx`: حذف `MENU_GROUPS` اليدوية وتوليد السايد بار و`CommandMenu` وعناوين الصفحات من السجل عبر `buildSidebarGroups` و`SIDEBAR_ICONS`.
+- اختبارات جديدة: `tests/feature-registry.test.ts` (تكافؤ السايد بار للأدوار الخمسة، تفرد الـ resources، مستويات القفل، القدرات) + اختبار ترحيل `0007_split_financial_statements` في `server/db/db.test.ts`.
+**التحقق (فعلياً):** `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2417 وحدة) · `npm test` (52 ملفاً، 550 ناجح، 1 متخطى).
+
 ## 2026-12-15 — اعتماد قرارات المالك لخطة التحكم في الأقسام (توثيق فقط)
 **لماذا:** حسم أسئلة §13 في `FEATURE_VISIBILITY_PLAN.md` قبل بدء التنفيذ.
 - تسجيل القرارات السبعة في §13 وفي D-14 (أصبح معتمداً)، وإغلاق F0 ✅ في `ROADMAP.md`.

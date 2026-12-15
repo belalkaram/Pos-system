@@ -302,7 +302,7 @@ const HR_KV_KEYS = new Set(['payroll_records', 'employee_loans', 'attendance_rec
 const FINANCIAL_OP_KV_KEYS = new Set(['journal_entries', 'journal_entries_legacy', 'invoice_counters', 'deleted_invoices']);
 
 const ACCOUNTING_RESOURCES = [
-  'chart_of_accounts', 'journal_entries', 'general_ledger', 'cost_centers', 'fixed_assets', 'financial_statements', 'accounting_periods', 'accounting',
+  'chart_of_accounts', 'journal_entries', 'general_ledger', 'cost_centers', 'fixed_assets', 'trial_balance', 'balance_sheet', 'income_statement', 'accounting_periods', 'accounting',
 ] as const;
 const SETTINGS_RESOURCES = ['system_settings', 'settings'] as const;
 const HR_RESOURCES = ['employees', 'attendance', 'payroll', 'loans', 'hr'] as const;

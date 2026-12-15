@@ -24,7 +24,7 @@ const HIDE_COSTS: FieldRule[] = [
 ];
 
 const FINANCE = ['cash', 'daily_journal', 'monthly_profits', 'installments', 'transfers', 'bank_statements', 'reconciliation', 'checks', 'treasury',
-  'chart_of_accounts', 'journal_entries', 'general_ledger', 'cost_centers', 'fixed_assets', 'financial_statements', 'accounting_periods'];
+  'chart_of_accounts', 'journal_entries', 'general_ledger', 'cost_centers', 'fixed_assets', 'trial_balance', 'balance_sheet', 'income_statement', 'accounting_periods'];
 const INVENTORY = ['stock_balances', 'stock_movements', 'stock_orders', 'stock_counts', 'stock_shortage', 'barcodes', 'item_profits', 'warehouses'];
 const MASTER = ['customers', 'suppliers', 'categories', 'items', 'price_lists'];
 
