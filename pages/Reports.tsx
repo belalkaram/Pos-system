@@ -29,6 +29,9 @@ const netOrderTotal = (o: OrderWithRefund): number =>
 const netOrderQty = (o: OrderWithRefund): number =>
   (o.items || []).reduce((iq, i) => iq + Math.max(0, i.quantity - (o.returnedQty?.[i.id] ?? 0)), 0);
 
+export const resolveReportTitle = (name: string | undefined, ar: boolean): string =>
+  name || (ar ? 'تقرير' : 'Report');
+
 const netPurchaseTotal = (p: PurchaseWithStatus): number =>
   fromMinor(Math.max(0, toMinor(p.totalAmount || 0) - toMinor(p.refunded ?? 0)));
 
@@ -152,7 +155,7 @@ const Reports: React.FC = () => {
     const filteredPurchases = filterByDate(activePurchases, 'date');
     const filteredTreasury = filterByDate(treasury, 'date');
 
-    const reportName = reportTypes.find(r => r.id === selectedReport)?.name || ar ? 'تقرير' : 'Report';
+    const reportName = resolveReportTitle(reportTypes.find(r => r.id === selectedReport)?.name, ar);
     const periodSubtitle = ar ? `الفترة: ${dateRange.start} - ${dateRange.end}` : `Period: ${dateRange.start} - ${dateRange.end}`;
 
     if (selectedReport === 'sales') {
