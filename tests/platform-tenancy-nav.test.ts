@@ -120,7 +120,7 @@ describe('legacy equivalence (new engine == security/routeGuard for the 5 built-
   const appRoutes = (() => {
     // tenant routes only: /super-admin children are relative to /super-admin (platform module)
     const src = fs.readFileSync(path.join(__dirname, '..', 'App.tsx'), 'utf8').split('Super Admin Routes')[0];
-    const nested = [...src.matchAll(/<Route path="([^"*]+)"/g)].map((m) => m[1]).filter((p) => p !== '/login');
+    const nested = [...src.matchAll(/<Route path="([^"*]+)"/g)].map((m) => m[1]).filter((p) => p !== '/login' && p !== '/login/demo'); // public sign-in pages (demo one is dev-only)
     return nested.map((p) => (p.startsWith('/') ? p : '/' + p));
   })();
   const paths = [...new Set(['/', ...PATH_GROUPS.map(([p]) => p), ...ALL_PAGES.map((p) => p.path), ...appRoutes])];

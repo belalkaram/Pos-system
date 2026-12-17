@@ -1,6 +1,56 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+// Dev server only (never in the build, never on the network): the login page at #/login/demo reads the local
+// demo accounts from .data/dev.env (written by npm run dev:local, git-ignored).
+const demoAccountsPlugin = (): Plugin => ({
+  name: 'dev-demo-accounts',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/__dev/demo-accounts.json', async (req, res) => {
+      const addr = req.socket.remoteAddress ?? '';
+      const local = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+      if (!local) { res.statusCode = 403; res.end(); return; }
+      // loaded through Vite (TypeScript source): the config file itself is bundled as CommonJS and cannot import it
+      const { DEMO_DATASETS, DEMO_OWNER_USERNAME, DEMO_STORES } = await server.ssrLoadModule('/server/demo/demoData.ts');
+      const env: Record<string, string> = {};
+      try {
+        const text = readFileSync(fileURLToPath(new URL('.data/dev.env', import.meta.url)), 'utf8');
+        for (const line of text.split(/\r?\n/)) {
+          const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+          if (m) env[m[1]] = m[2];
+        }
+      } catch {
+        res.statusCode = 503;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ error: 'run npm run dev:local first (no .data/dev.env yet)' }));
+        return;
+      }
+      const body = {
+        superAdmin: { email: env.PLATFORM_ADMIN_EMAIL ?? '', password: env.PLATFORM_ADMIN_PASSWORD ?? '' },
+        stores: DEMO_STORES.map((s) => {
+          const ds = DEMO_DATASETS[s.vertical];
+          return {
+            ...s, username: DEMO_OWNER_USERNAME, password: env.DEMO_OWNER_PASSWORD ?? '',
+            sample: {
+              categories: ds.categories.length,
+              items: ds.menuItems.length + ds.products.length,
+              inventory: ds.inventory.length,
+              customers: ds.customers.length,
+              suppliers: ds.suppliers.length,
+              tables: ds.tables.length,
+            },
+          };
+        }),
+      };
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.setHeader('cache-control', 'no-store');
+      res.end(JSON.stringify(body));
+    });
+  },
+});
 
 // Production-only CSP (dev needs HMR inline scripts / websockets).
 // 'unsafe-inline' for scripts is required by the print popup windows (utils/printService.ts).
@@ -45,7 +95,7 @@ export default defineConfig(() => {
         },
       },
     },
-    plugins: [react(), cspPlugin()],
+    plugins: [react(), cspPlugin(), demoAccountsPlugin()],
     build: {
       rollupOptions: {
         output: {

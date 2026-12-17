@@ -58,9 +58,15 @@ async function main() {
         const vertical = arg('vertical') as Vertical; const slug = arg('slug'); const name = arg('name') ?? slug; const password = process.env.DEMO_OWNER_PASSWORD;
         if (!VERTICAL_IDS.includes(vertical) || !slug || !password) throw new Error('usage: ensure-tenant --vertical <supermarket|restaurant|cafe> --slug <slug> [--name <name>]  (DEMO_OWNER_PASSWORD env)');
         await bootstrapPlatform(topo);
-        const known = await topo.directory().query('SELECT 1 FROM tenant_directory WHERE slug = $1', [slug]);
-        if (known.rows.length) { console.log(`tenant ${slug} exists - unchanged`); break; }
-        const r = await createTenant(topo, { vertical, slug, name: name!, planId: 'pro', status: 'active', owner: { username: 'owner', displayName: 'المالك', password } }, 'cli:dev');
+        // demo owners do not have to change the password: the dev login page shows it, and changing it would break that page
+        const known = await topo.directory().query<{ tenant_id: string }>('SELECT tenant_id FROM tenant_directory WHERE slug = $1', [slug]);
+        if (known.rows.length) {
+          const db = await topo.tenant(known.rows[0].tenant_id, vertical);
+          await db.query(`UPDATE users SET must_change_password = false WHERE lower(username) = 'owner' AND must_change_password`);
+          console.log(`tenant ${slug} exists - unchanged (demo owner: no forced password change)`);
+          break;
+        }
+        const r = await createTenant(topo, { vertical, slug, name: name!, planId: 'pro', status: 'active', owner: { username: 'owner', displayName: 'المالك', password, mustChangePassword: false } }, 'cli:dev');
         console.log(`created tenant ${slug}`, r.dbName);
         break;
       }

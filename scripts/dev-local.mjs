@@ -143,12 +143,28 @@ process.on('SIGTERM', shutdown);
 run('api', '35', [TSX, 'watch', 'server/index.ts']);
 run('web', '32', [VITE, '--port', String(WEB_PORT), '--strictPort']);
 
+// sample data for the demo stores, once the API answers (idempotent: re-runs only add what is missing)
+(async () => {
+  for (let i = 0; i < 120 && !stopping; i++) {
+    try { if ((await fetch(`http://127.0.0.1:${API_PORT}/api/health`)).ok) break; } catch { /* API still starting */ }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  if (stopping) return;
+  const seed = spawn(node, ['--import', 'tsx', 'scripts/seed-demo-data.ts'], {
+    cwd: root, env: { ...childEnv, WEB_ORIGIN: `http://localhost:${WEB_PORT}` }, stdio: 'inherit',
+  });
+  seed.on('exit', (code) => say(code === 0
+    ? `demo data ready - sign in at http://localhost:${WEB_PORT}/#/login/demo`
+    : `demo data seeding failed (exit ${code}); the stores still work - fix the error above and restart npm run dev:local`));
+})();
+
 console.log(`
 \x1b[1mSmart ERP - local development\x1b[0m
   Web app ............ http://localhost:${WEB_PORT}
   Super Admin ........ http://localhost:${WEB_PORT}/#/platform   (${env.PLATFORM_ADMIN_EMAIL})
   Demo stores ........ demo-restaurant · demo-market · demo-cafe   (username: owner)
+  Demo login page .... http://localhost:${WEB_PORT}/#/login/demo   (all demo accounts + passwords, dev only)
   Database ........... ${mode === 'postgres' ? `PostgreSQL on localhost:${PG_PORT} (.data/pg)` : 'embedded PGlite (.data/pglite)'}
   Passwords .......... in .data/dev.env (PLATFORM_ADMIN_PASSWORD, DEMO_OWNER_PASSWORD) - local only, git-ignored
-${firstRun ? '  First run: the owners must change the demo password at first login.\n' : ''}  Ctrl+C stops everything.
+  Ctrl+C stops everything.
 `);
