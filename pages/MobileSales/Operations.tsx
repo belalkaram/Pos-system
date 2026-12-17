@@ -36,6 +36,7 @@ interface SalesOperation {
 }
 
 const Operations: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { customers, settings, menuItems, addVehicleSale, updateOrderStatus, nextOrderNumber } = useData();
     const { addToast } = useToastStore();
     const { language } = useLanguage();
@@ -219,7 +220,7 @@ const Operations: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'عملية جديدة' : 'New'}</button>
+                    {allowed('mobile_operations', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'عملية جديدة' : 'New'}</button>}
                     <div className="relative">
                         <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
                         <input
@@ -350,30 +351,30 @@ const Operations: React.FC = () => {
                                         <div className="flex justify-center gap-2">
                                             {op.status === 'pending' && (
                                                 <>
-                                                    <button
+                                                    {allowed('mobile_operations', 'update') && <button
                                                         onClick={() => updateStatus(op.id, 'delivered')}
                                                         className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all"
                                                         title={language === 'ar' ? 'تم التسليم' : 'Delivered'}
                                                     >
                                                         <CheckCircle size={14} />
-                                                    </button>
-                                                    <button
+                                                    </button>}
+                                                    {allowed('mobile_operations', 'void') && <button
                                                         onClick={() => updateStatus(op.id, 'cancelled')}
                                                         className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"
                                                         title={language === 'ar' ? 'إلغاء' : 'Cancel'}
                                                     >
                                                         <XCircle size={14} />
-                                                    </button>
+                                                    </button>}
                                                 </>
                                             )}
                                             {op.status === 'delivered' && (
-                                                <button
+                                                (allowed('mobile_operations', 'void') && <button
                                                     onClick={() => updateStatus(op.id, 'cancelled')}
                                                     className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"
                                                     title={language === 'ar' ? 'إلغاء العملية المسلمة' : 'Cancel delivered operation'}
                                                 >
                                                     <XCircle size={14} />
-                                                </button>
+                                                </button>)
                                             )}
                                         </div>
                                     </td>

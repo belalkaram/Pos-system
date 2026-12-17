@@ -1,6 +1,7 @@
 // المبيعات المتنقلة - السيارات
 // تعريف وإدارة مركبات التوصيل
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -25,6 +26,7 @@ interface Vehicle {
 }
 
 const Vehicles: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { inventory, warehouses, addWarehouse, updateWarehouse, deleteWarehouse } = useData();
     const { addToast } = useToastStore();
@@ -180,10 +182,10 @@ const Vehicles: React.FC = () => {
                         </button>
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('vehicles', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'إضافة سيارة' : 'Add Vehicle'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -240,12 +242,12 @@ const Vehicles: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button onClick={() => openEditModal(vehicle)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all">
+                                    {allowed('vehicles', 'update') && <button onClick={() => openEditModal(vehicle)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={16} />
-                                    </button>
-                                    <button onClick={() => handleDelete(vehicle.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all">
+                                    </button>}
+                                    {allowed('vehicles', 'delete') && <button onClick={() => handleDelete(vehicle.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all">
                                         <Trash2 size={16} />
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 
@@ -308,8 +310,8 @@ const Vehicles: React.FC = () => {
                                     </td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEditModal(vehicle)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                            <button onClick={() => handleDelete(vehicle.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            {allowed('vehicles', 'update') && <button onClick={() => openEditModal(vehicle)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                            {allowed('vehicles', 'delete') && <button onClick={() => handleDelete(vehicle.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                         </div>
                                     </td>
                                 </tr>

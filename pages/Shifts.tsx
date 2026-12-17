@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { usePermissions } from '../security/usePermissions';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +16,7 @@ import { printShiftZReport } from '../utils/printService';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 
 const Shifts: React.FC = () => {
+    const { can: allowed } = usePermissions();
   const { activeShift, shiftHistory, openShift, closeShift, orders, treasury, settings } = useData();
   const { language } = useLanguage();
   const ar = language === 'ar';
@@ -93,13 +95,13 @@ const Shifts: React.FC = () => {
           <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'فتح وإغلاق الورديات ومراجعة أداء الكاشيرات ومطابقة النقدية' : 'Open/close shifts, review cashier performance and drawer reconciliation'}</p>
         </div>
         {!activeShift ? (
-          <Button onClick={() => setShowOpenModal(true)} className="gap-2">
+          (allowed('shifts', 'create') && <Button onClick={() => setShowOpenModal(true)} className="gap-2">
             <DoorOpen size={18} /> {language === 'ar' ? 'فتح وردية جديدة' : 'Open Shift'}
-          </Button>
+          </Button>)
         ) : (
-          <Button variant="danger" onClick={handleOpenCloseModal} className="gap-2">
+          (allowed('shifts', 'create') && <Button variant="danger" onClick={handleOpenCloseModal} className="gap-2">
             <DoorClosed size={18} /> {language === 'ar' ? 'إغلاق الوردية الحالية' : 'Close Current Shift'}
-          </Button>
+          </Button>)
         )}
       </div>
 
@@ -238,13 +240,13 @@ const Shifts: React.FC = () => {
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <button
+                        {allowed('shifts', 'print') && <button
                           onClick={() => printShiftZReport({ shift, settings, currency, language })}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-background border border-cardAccent text-xs font-black text-primary hover:bg-primary hover:text-white transition-all whitespace-nowrap"
                           title={language === 'ar' ? 'طباعة تقرير Z' : 'Print Z-Report'}
                         >
                           <Printer size={14} /> {language === 'ar' ? 'تقرير Z' : 'Z-Report'}
-                        </button>
+                        </button>}
                       </td>
                     </tr>
                   );

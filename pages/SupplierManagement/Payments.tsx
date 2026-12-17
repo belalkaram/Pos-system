@@ -1,6 +1,7 @@
 // إدارة الموردين - مدفوعات الموردين
 // صفحة كاملة لتسجيل سندات الصرف للموردين
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -15,6 +16,7 @@ import { Select, DateInput } from '../../components/ui/fields';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const SupplierPayments: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { suppliers, addTransaction, setCheckStatus, treasury, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -180,13 +182,13 @@ const SupplierPayments: React.FC = () => {
                         />
                     </div>
 
-                    <button
+                    {allowed('supplier_payments', 'create') && <button
                         onClick={() => setShowModal(true)}
                         className="flex items-center gap-2 bg-red-500 text-white px-6 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm shadow-lg"
                     >
                         <Plus size={20} />
                         {language === 'ar' ? 'سند صرف جديد' : 'New Payment'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -290,12 +292,12 @@ const SupplierPayments: React.FC = () => {
                                         </span>
                                     </td>
                                     <td className="p-3 text-center">
-                                        <button
+                                        {allowed('supplier_payments', 'print') && <button
                                             onClick={() => handlePrintPayment(p)}
                                             className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"
                                         >
                                             <Printer size={16} />
-                                        </button>
+                                        </button>}
                                     </td>
                                 </tr>
                             ))

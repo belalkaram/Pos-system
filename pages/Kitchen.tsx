@@ -1,4 +1,5 @@
 
+import { usePermissions } from '../security/usePermissions';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -38,6 +39,7 @@ const KitchenTicket = React.memo(({
     /** shown instead of the invoice number (rounds sent from an open table bill have none yet) */
     label?: string,
 }) => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const ar = language === 'ar';
     const [elapsed, setElapsed] = useState(0);
@@ -122,13 +124,13 @@ const KitchenTicket = React.memo(({
 
             <div className="p-2 bg-background/80 border-t border-cardAccent">
                 {order.status === 'pending' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'preparing')} className="w-full py-2 bg-blue-600 text-white rounded-lg font-black text-xs hover:bg-blue-700 transition-all">{ar ? 'بدء التحضير' : 'Start Preparing'}</button>
+                    (allowed('kitchen', 'update') && <button onClick={() => onUpdateStatus(order.id, 'preparing')} className="w-full py-2 bg-blue-600 text-white rounded-lg font-black text-xs hover:bg-blue-700 transition-all">{ar ? 'بدء التحضير' : 'Start Preparing'}</button>)
                 )}
                 {order.status === 'preparing' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'ready')} className="w-full py-2 bg-accentGreen text-white rounded-lg font-black text-xs hover:bg-accentGreen/90 transition-all">{ar ? 'جاهز' : 'Ready'}</button>
+                    (allowed('kitchen', 'update') && <button onClick={() => onUpdateStatus(order.id, 'ready')} className="w-full py-2 bg-accentGreen text-white rounded-lg font-black text-xs hover:bg-accentGreen/90 transition-all">{ar ? 'جاهز' : 'Ready'}</button>)
                 )}
                 {order.status === 'ready' && (
-                    <button onClick={() => onUpdateStatus(order.id, 'completed')} className="w-full py-2 bg-emerald-500 text-white rounded-lg font-black text-xs hover:bg-emerald-600 transition-all">{ar ? 'إتمام' : 'Complete'}</button>
+                    (allowed('kitchen', 'update') && <button onClick={() => onUpdateStatus(order.id, 'completed')} className="w-full py-2 bg-emerald-500 text-white rounded-lg font-black text-xs hover:bg-emerald-600 transition-all">{ar ? 'إتمام' : 'Complete'}</button>)
                 )}
             </div>
         </div>
@@ -136,6 +138,7 @@ const KitchenTicket = React.memo(({
 });
 
 const Kitchen: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { orders, updateOrderStatus, tables, updateTable, recallLastOrder, lastCompletedOrderId, categories } = useData();
     const { language } = useLanguage();
     const ar = language === 'ar';
@@ -222,9 +225,9 @@ const Kitchen: React.FC = () => {
 
                 <div className="flex gap-2">
                     {lastCompletedOrderId && (
-                        <button onClick={recallLastOrder} className="flex items-center gap-1.5 bg-purple-600/20 text-purple-400 border border-purple-600/30 px-3 py-1.5 rounded-xl font-black text-xs hover:bg-purple-600 hover:text-white transition-all">
+                        (allowed('kitchen', 'update') && <button onClick={recallLastOrder} className="flex items-center gap-1.5 bg-purple-600/20 text-purple-400 border border-purple-600/30 px-3 py-1.5 rounded-xl font-black text-xs hover:bg-purple-600 hover:text-white transition-all">
                             <RotateCcw size={14} /> {ar ? 'تراجع' : 'Recall'}
-                        </button>
+                        </button>)
                     )}
                     <button onClick={() => setIsCompact(!isCompact)} aria-pressed={isCompact} className="flex items-center gap-1.5 bg-background border border-cardAccent px-3 py-1.5 rounded-xl font-black text-xs text-secondary hover:text-textPrimary transition-all">
                         {isCompact ? <Maximize2 size={14} /> : <Minimize2 size={14} />} {isCompact ? (ar ? 'عرض موسّع' : 'Expanded') : (ar ? 'عرض مضغوط' : 'Compact')}

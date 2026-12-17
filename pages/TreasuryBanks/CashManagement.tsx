@@ -1,6 +1,7 @@
 // الخزينة والبنوك - إدارة النقدية
 // Cash Management
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -28,6 +29,7 @@ interface CashTransaction {
 }
 
 const CashManagement: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { settings, treasury, addTransaction } = useData();
     const { language } = useLanguage();
     const ledger = useLedger();
@@ -160,10 +162,10 @@ const CashManagement: React.FC = () => {
                         <option value="out">{language === 'ar' ? 'صادر' : 'Out'}</option>
                     </Select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('cash', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'حركة جديدة' : 'New Transaction'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 

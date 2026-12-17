@@ -30,6 +30,7 @@ interface BankOption {
 }
 
 const CheckManagement: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings, customers, suppliers, setCheckStatus } = useData();
     const { addToast } = useToastStore();
@@ -167,7 +168,7 @@ const CheckManagement: React.FC = () => {
                         <option value="received">{language === 'ar' ? 'واردة' : 'Received'}</option>
                         <option value="issued">{language === 'ar' ? 'صادرة' : 'Issued'}</option>
                     </Select>
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'شيك جديد' : 'New Check'}</button>
+                    {allowed('checks', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'شيك جديد' : 'New Check'}</button>}
                 </div>
             </div>
 
@@ -205,7 +206,7 @@ const CheckManagement: React.FC = () => {
                                     <td className="p-3 text-secondary">{formatDueDate(c.dueDate)}</td>
                                     <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${c.type === 'received' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{c.type === 'received' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
                                     <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${c.status === 'collected' ? 'bg-accentGreen/10 text-accentGreen' : c.status === 'bounced' ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary'}`}>{c.status === 'collected' ? (language === 'ar' ? 'محصل' : 'Collected') : c.status === 'bounced' ? (language === 'ar' ? 'مرتد' : 'Bounced') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
-                                    <td className="p-3 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center">{!isJournalled(c.id) && <button onClick={() => post(c, 'pending')} className="px-2 bg-primary/10 text-primary rounded-lg text-xs font-black">{language === 'ar' ? 'سجّل في الحسابات' : 'Record'}</button>}<button title={language === 'ar' ? 'تحصيل / صرف' : 'Collect / Clear'} onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title={language === 'ar' ? 'مرتد' : 'Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title={language === 'ar' ? 'ارتداد الشيك' : 'Mark Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
+                                    <td className="p-3 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center">{!isJournalled(c.id) && allowed('checks', 'create') && <button onClick={() => post(c, 'pending')} className="px-2 bg-primary/10 text-primary rounded-lg text-xs font-black">{language === 'ar' ? 'سجّل في الحسابات' : 'Record'}</button>}{allowed('checks', 'approve') && <button title={language === 'ar' ? 'تحصيل / صرف' : 'Collect / Clear'} onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button>}{allowed('checks', 'void') && <button title={language === 'ar' ? 'مرتد' : 'Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</div>}{c.status === 'collected' && allowed('checks', 'void') && <button title={language === 'ar' ? 'ارتداد الشيك' : 'Mark Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
                                 </tr>
                             ))}
                     </tbody>

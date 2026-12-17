@@ -1,6 +1,7 @@
 // الموارد البشرية - المرتبات
 // إعداد وإدارة مرتبات الموظفين
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -30,6 +31,7 @@ interface PayrollRecord {
 }
 
 const Payroll: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { employees, attendance, settings, postHrCash } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -286,15 +288,15 @@ const Payroll: React.FC = () => {
                         <option value="bank">{language === 'ar' ? 'تحويل بنكي (WPS)' : 'Bank Transfer (WPS)'}</option>
                     </Select>
 
-                    <button onClick={generatePayroll} className="flex items-center gap-2 bg-accentBlue text-white px-5 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm">
+                    {allowed('payroll', 'create') && <button onClick={generatePayroll} className="flex items-center gap-2 bg-accentBlue text-white px-5 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm">
                         <Calculator size={18} />
                         {language === 'ar' ? 'إعداد المرتبات' : 'Generate'}
-                    </button>
+                    </button>}
 
-                    <button onClick={() => void payAll()} className="flex items-center gap-2 bg-accentGreen text-white px-5 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm">
+                    {allowed('payroll', 'approve') && <button onClick={() => void payAll()} className="flex items-center gap-2 bg-accentGreen text-white px-5 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm">
                         <Wallet size={18} />
                         {language === 'ar' ? 'صرف الكل' : 'Pay All'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -442,7 +444,7 @@ const Payroll: React.FC = () => {
                                     </td>
                                     <td className="p-3 text-center">
                                         {record.status === 'pending' ? (
-                                            <button
+                                            (allowed('payroll', 'approve') && <button
                                                 onClick={() => void markAsPaid(record.id)}
                                                 disabled={record.netSalary < 0}
                                                 className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${record.netSalary < 0
@@ -451,7 +453,7 @@ const Payroll: React.FC = () => {
                                                     }`}
                                             >
                                                 {language === 'ar' ? 'صرف' : 'Pay'}
-                                            </button>
+                                            </button>)
                                         ) : (
                                             <span className="text-xs text-secondary">{record.paidDate}</span>
                                         )}

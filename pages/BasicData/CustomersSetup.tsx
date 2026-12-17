@@ -1,6 +1,7 @@
 // البيانات الأساسية - تعريف العملاء
 // صفحة كاملة مع CRUD operations
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -13,6 +14,7 @@ import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 
 const CustomersSetup: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { customers, addCustomer, updateCustomer, deleteCustomer, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -150,13 +152,13 @@ const CustomersSetup: React.FC = () => {
                     </div>
 
                     {/* Add Button */}
-                    <button
+                    {allowed('customers', 'create') && <button
                         onClick={() => setShowModal(true)}
                         className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm"
                     >
                         <UserPlus size={20} />
                         {language === 'ar' ? 'إضافة عميل' : 'Add Customer'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -219,18 +221,18 @@ const CustomersSetup: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button
+                                    {allowed('customers', 'update') && <button
                                         onClick={() => openEditModal(c)}
                                         className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all"
                                     >
                                         <Edit3 size={16} />
-                                    </button>
-                                    <button
+                                    </button>}
+                                    {allowed('customers', 'delete') && <button
                                         onClick={() => handleDelete(c.id)}
                                         className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"
                                     >
                                         <Trash2 size={16} />
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 
@@ -317,18 +319,18 @@ const CustomersSetup: React.FC = () => {
                                     </td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
-                                            <button
+                                            {allowed('customers', 'update') && <button
                                                 onClick={() => openEditModal(c)}
                                                 className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"
                                             >
                                                 <Edit3 size={14} />
-                                            </button>
-                                            <button
+                                            </button>}
+                                            {allowed('customers', 'delete') && <button
                                                 onClick={() => handleDelete(c.id)}
                                                 className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"
                                             >
                                                 <Trash2 size={14} />
-                                            </button>
+                                            </button>}
                                         </div>
                                     </td>
                                 </tr>

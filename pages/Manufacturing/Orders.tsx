@@ -1,6 +1,7 @@
 // التصنيع - أوامر التصنيع
 // إدارة أوامر الإنتاج والتصنيع
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -26,6 +27,7 @@ interface ManufacturingOrder {
 }
 
 const ManufacturingOrders: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { menuItems, completeProduction } = useData();
     const { language } = useLanguage();
 
@@ -200,10 +202,10 @@ const ManufacturingOrders: React.FC = () => {
                         <option value="completed">{language === 'ar' ? 'مكتمل' : 'Completed'}</option>
                     </Select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('manufacturing_orders', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'أمر جديد' : 'New Order'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -291,18 +293,18 @@ const ManufacturingOrders: React.FC = () => {
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             {order.status === 'pending' && (
-                                                <button onClick={() => updateStatus(order.id, 'in_progress')} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all" title={language === 'ar' ? 'بدء التنفيذ' : 'Start'}>
+                                                (allowed('manufacturing_orders', 'update') && <button onClick={() => updateStatus(order.id, 'in_progress')} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all" title={language === 'ar' ? 'بدء التنفيذ' : 'Start'}>
                                                     <Play size={14} />
-                                                </button>
+                                                </button>)
                                             )}
                                             {order.status === 'in_progress' && (
-                                                <button onClick={() => updateStatus(order.id, 'completed')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all" title={language === 'ar' ? 'إكمال' : 'Complete'}>
+                                                (allowed('manufacturing_orders', 'approve') && <button onClick={() => updateStatus(order.id, 'completed')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all" title={language === 'ar' ? 'إكمال' : 'Complete'}>
                                                     <CheckCircle size={14} />
-                                                </button>
+                                                </button>)
                                             )}
-                                            <button onClick={() => handleDelete(order.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all" title={order.status === 'completed' ? (language === 'ar' ? 'غير مسموح بحذف أمر مكتمل' : 'Cannot delete completed order') : (language === 'ar' ? 'حذف' : 'Delete')}>
+                                            {allowed('manufacturing_orders', 'void') && <button onClick={() => handleDelete(order.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all" title={order.status === 'completed' ? (language === 'ar' ? 'غير مسموح بحذف أمر مكتمل' : 'Cannot delete completed order') : (language === 'ar' ? 'حذف' : 'Delete')}>
                                                 <Trash2 size={14} />
-                                            </button>
+                                            </button>}
                                         </div>
                                     </td>
                                 </tr>

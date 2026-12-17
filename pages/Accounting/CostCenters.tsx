@@ -1,6 +1,7 @@
 // المحاسبة - مراكز التكلفة
 // إدارة وتتبع مراكز التكلفة
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -27,6 +28,7 @@ interface CostCenter {
 }
 
 const CostCenters: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings, warehouses } = useData();
     const ledger = useLedger();
@@ -202,10 +204,10 @@ const CostCenters: React.FC = () => {
                         />
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('cost_centers', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'مركز جديد' : 'New Center'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -274,12 +276,12 @@ const CostCenters: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button onClick={() => openEditModal(center)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
+                                    {allowed('cost_centers', 'update') && <button onClick={() => openEditModal(center)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={14} />
-                                    </button>
-                                    <button onClick={() => handleDelete(center.id)} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                    </button>}
+                                    {allowed('cost_centers', 'delete') && <button onClick={() => handleDelete(center.id)} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                         <Trash2 size={14} />
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 

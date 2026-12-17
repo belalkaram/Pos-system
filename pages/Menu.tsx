@@ -1,4 +1,5 @@
 
+import { usePermissions } from '../security/usePermissions';
 import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -19,6 +20,7 @@ import { Select } from '../components/ui/fields';
 import { useAuth } from '../context/AuthContext';
 
 const Menu: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem, categories, addCategory, settings, inventory } = useData();
     const { t, language } = useLanguage();
     const { addToast } = useToastStore();
@@ -257,12 +259,12 @@ const Menu: React.FC = () => {
                             <List size={18} />
                         </button>
                     </div>
-                    <button onClick={() => setShowImportModal(true)} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-3.5 rounded-2xl hover:text-textPrimary transition-all font-black text-sm">
+                    {allowed('items', 'create') && <button onClick={() => setShowImportModal(true)} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-3.5 rounded-2xl hover:text-textPrimary transition-all font-black text-sm">
                         <FileSpreadsheet size={20} className="text-accentGreen" /> {language === 'ar' ? 'استيراد ودمج ذكي' : 'Smart Import & Merge'}
-                    </button>
-                    <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm shadow-xl">
+                    </button>}
+                    {allowed('items', 'create') && <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm shadow-xl">
                         <Plus size={20} /> {t('addItem')}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -310,8 +312,8 @@ const Menu: React.FC = () => {
                         icon={UtensilsCrossed}
                         title={language === 'ar' ? 'لا توجد أصناف بعد' : 'No menu items yet'}
                         description={language === 'ar' ? 'ابدأ بإضافة أول صنف أو استيراد القائمة من ملف إكسيل' : 'Add your first item or import from Excel'}
-                        actionLabel={t('addItem')}
-                        onAction={handleOpenAdd}
+                        actionLabel={allowed('items', 'create') ? t('addItem') : undefined}
+                        onAction={allowed('items', 'create') ? handleOpenAdd : undefined}
                     />
                 </div>
                 );
@@ -329,8 +331,8 @@ const Menu: React.FC = () => {
                                                 <UtensilsCrossed size={20} className="text-primary" />
                                             </div>
                                             <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                                <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-primary rounded-xl transition-all"><Edit3 size={16} /></button>
-                                                <button onClick={() => void handleDeleteItem(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-red-500 rounded-xl transition-all"><Trash2 size={16} /></button>
+                                                {allowed('items', 'update') && <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-primary rounded-xl transition-all"><Edit3 size={16} /></button>}
+                                                {allowed('items', 'delete') && <button onClick={() => void handleDeleteItem(item)} className="p-2.5 bg-background border border-cardAccent text-secondary hover:text-red-500 rounded-xl transition-all"><Trash2 size={16} /></button>}
                                             </div>
                                         </div>
                                         <div className="relative z-10">
@@ -340,7 +342,7 @@ const Menu: React.FC = () => {
                                                     {category ? (language === 'ar' ? category.nameAr : category.nameEn) : 'بدون قسم'}
                                                 </span>
                                                 <button
-                                                    type="button"
+                                                    type="button" disabled={!allowed('items', 'update')}
                                                     onClick={() => updateMenuItem({ ...item, available: !item.available })}
                                                     className={`px-2 py-1 rounded-md text-xs font-black border ${item.available ? 'bg-accentGreen/10 text-accentGreen border-accentGreen/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}
                                                 >
@@ -397,7 +399,7 @@ const Menu: React.FC = () => {
                                                 </td>
                                                 <td className="p-3">
                                                     <button
-                                                        type="button"
+                                                        type="button" disabled={!allowed('items', 'update')}
                                                         onClick={() => updateMenuItem({ ...item, available: !item.available })}
                                                         className={`px-2 py-1 rounded-lg text-xs font-black border ${item.available ? 'bg-accentGreen/10 text-accentGreen border-accentGreen/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}
                                                     >
@@ -416,8 +418,8 @@ const Menu: React.FC = () => {
                                                 </td>
                                                 <td className="p-3">
                                                     <div className="flex justify-center gap-2">
-                                                        <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
-                                                        <button onClick={() => void handleDeleteItem(item)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                        {allowed('items', 'update') && <button onClick={() => handleOpenEdit(item)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                                        {allowed('items', 'delete') && <button onClick={() => void handleDeleteItem(item)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -682,7 +684,7 @@ const Menu: React.FC = () => {
                             </div>
                         )}
 
-                        <button onClick={() => {
+                        {allowed('categories', 'create') && <button onClick={() => {
                             const name = formData.nameAr.trim();
                             if (!name) { addToast(language === 'ar' ? 'اكتب اسم الصنف' : 'Enter item name', 'error'); setActiveTab('info'); return; }
                             if (!(Number(formData.basePrice) >= 0)) { addToast(language === 'ar' ? 'السعر غير صحيح' : 'Invalid price', 'error'); setActiveTab('info'); return; }
@@ -705,7 +707,7 @@ const Menu: React.FC = () => {
                             setShowModal(false);
                         }} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-6 hover:scale-[1.02] transition-all">
                             {t('save')}
-                        </button>
+                        </button>}
                     </div>
                 </div>
             )}

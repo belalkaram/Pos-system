@@ -1,4 +1,5 @@
 // الإعدادات - استيراد البيانات
+import { usePermissions } from '../../security/usePermissions';
 import React, { useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -42,6 +43,7 @@ const findCol = (headers: string[], aliases: { nameAr: string[]; en: string[] },
 };
 
 const ImportData: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const ar = language === 'ar';
     const { categories, warehouses, settings, addMenuItem, addInventoryItem, addCustomer, addSupplier } = useData();
@@ -279,7 +281,7 @@ const ImportData: React.FC = () => {
                 ))}
             </div>
 
-            <div
+            {allowed('data_import', 'create') && <div
                 onClick={() => fileRef.current?.click()}
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
@@ -290,7 +292,7 @@ const ImportData: React.FC = () => {
                 {dragging ? <FileSpreadsheet size={48} className="mx-auto text-primary mb-4" /> : <Upload size={48} className="mx-auto text-secondary/50 mb-4" />}
                 <p className="text-textPrimary font-bold text-lg mb-2">{ar ? 'اضغط لاختيار ملف أو اسحبه وأفلته هنا' : 'Click to select or drag & drop file here'}</p>
                 <p className="text-secondary text-sm">{ar ? 'الملفات المدعومة: .xlsx, .csv (الهدف المختار: ' + (TARGETS.find(x => x.id === target)?.nameAr ?? '') + ')' : 'Supported: .xlsx, .csv (' + (TARGETS.find(x => x.id === target)?.nameEn ?? '') + ')'}</p>
-            </div>
+            </div>}
 
             {importing && (
                 <div className="bg-primary/10 p-4 rounded-2xl flex items-center gap-4">

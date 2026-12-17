@@ -1,4 +1,5 @@
 
+import { usePermissions } from '../security/usePermissions';
 import React, { useState } from 'react';
 import { saveEmployeeCredentials } from '../security/authClient';
 import { isWebRuntime } from '../services/web/runtime';
@@ -27,6 +28,7 @@ const EMPLOYEE_ROLES = [
 ];
 
 const Employees: React.FC = () => {
+    const { can: allowed } = usePermissions();
   const { employees, addEmployee, updateEmployee, deleteEmployee, settings } = useData();
   const { t, language } = useLanguage();
   const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -143,12 +145,12 @@ const Employees: React.FC = () => {
             </button>
           </div>
 
-          <button
+          {allowed('employees', 'create') && <button
             onClick={handleOpenAdd}
             className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm"
           >
             <UserPlus size={18} /> {t('add')}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -158,8 +160,8 @@ const Employees: React.FC = () => {
               icon={UserPlus}
               title={language === 'ar' ? 'لا يوجد موظفون بعد' : 'No employees yet'}
               description={language === 'ar' ? 'أضف أول موظف لإدارة الصلاحيات والرواتب والحضور' : 'Add your first employee to manage roles, payroll, and attendance'}
-              actionLabel={t('add')}
-              onAction={handleOpenAdd}
+              actionLabel={allowed('employees', 'create') ? t('add') : undefined}
+              onAction={allowed('employees', 'create') ? handleOpenAdd : undefined}
             />
           </div>
         )}
@@ -204,8 +206,8 @@ const Employees: React.FC = () => {
                     <span className="text-textPrimary font-black text-lg">{emp.baseSalary.toLocaleString()} <span className="text-xs text-secondary">{currency}</span></span>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => handleOpenEdit(emp)} className="p-3 bg-background border border-cardAccent text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all shadow-sm"><Edit3 size={16} /></button>
-                    <button onClick={() => deleteEmployee(emp.id)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm"><Trash2 size={16} /></button>
+                    {allowed('employees', 'update') && <button onClick={() => handleOpenEdit(emp)} className="p-3 bg-background border border-cardAccent text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all shadow-sm"><Edit3 size={16} /></button>}
+                    {allowed('employees', 'delete') && <button onClick={() => deleteEmployee(emp.id)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm"><Trash2 size={16} /></button>}
                   </div>
                 </div>
               </div>
@@ -272,8 +274,8 @@ const Employees: React.FC = () => {
                       </td>
                       <td className="p-3">
                         <div className="flex justify-center gap-2">
-                          <button onClick={() => handleOpenEdit(emp)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>
-                          <button onClick={() => deleteEmployee(emp.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                          {allowed('employees', 'update') && <button onClick={() => handleOpenEdit(emp)} className="p-2.5 bg-background border border-cardAccent text-accentBlue rounded-lg hover:bg-accentBlue hover:text-white transition-all"><Edit3 size={14} /></button>}
+                          {allowed('employees', 'delete') && <button onClick={() => deleteEmployee(emp.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                         </div>
                       </td>
                     </tr>

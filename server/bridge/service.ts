@@ -11,6 +11,7 @@ import type { TenantPrincipal } from '../auth/service';
 import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
+import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite } from '../../core/bridge/actionRules';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
 import { applyJournalEntriesTx, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import {
@@ -367,6 +368,27 @@ async function resolveValidTreasuryRefs(
   return valid;
 }
 
+/** Drops the changes the user's role does not allow (create / edit / delete / void) and reports them. */
+async function screenCollectionByAction(q: Queryable, p: TenantPrincipal, name: string, ch: CollectionChange): Promise<RejectedRecord[]> {
+  const rule = COLLECTION_RULES[name];
+  if (!rule || p.permissions.superuser) return [];
+  const ids = [...(ch.upsert ?? []).map((u) => u.id), ...(ch.delete ?? [])];
+  if (!ids.length) return [];
+  const rows = isTyped(name)
+    ? (await readAll(q, name)).filter((r) => ids.includes(r.id))
+    : (await q.query<{ id: string; data: Record<string, unknown> }>(
+        'SELECT id, data FROM bridge_records WHERE collection = $1 AND id = ANY($2::text[])', [name, ids])).rows;
+  const before = new Map(rows.map((r) => [r.id, r.data as Record<string, unknown>]));
+  const rejected: RejectedRecord[] = [];
+  const keep = (id: string, reason: string | null) => {
+    if (reason) rejected.push({ collection: name, id, code: 'FORBIDDEN', reason });
+    return !reason;
+  };
+  ch.upsert = (ch.upsert ?? []).filter((u) => keep(u.id, denyChange(p.permissions, rule, before.has(u.id) ? 'update' : 'create', before.get(u.id), u.data)));
+  ch.delete = (ch.delete ?? []).filter((id) => keep(id, denyChange(p.permissions, rule, 'delete')));
+  return rejected;
+}
+
 async function screenCollectionByFeature(
   q: Queryable,
   p: TenantPrincipal,
@@ -619,6 +641,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           continue;
         }
         stampBranch(p, name, ch);
+        rejected.push(...await screenCollectionByAction(q, p, name, ch));
         if (name === 'orders') {
           const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
           rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
@@ -988,6 +1011,10 @@ function mergeKvCounters(existingRaw: string, incomingRaw: string): string {
 
 const MERGEABLE_ARRAY_KV = new Set(['journal_entries', 'deleted_invoices']);
 
+const parseList = (raw: string | undefined): unknown => {
+  try { return raw ? JSON.parse(raw) : []; } catch { return []; }
+};
+
 export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
   requireAnyGrant(p);
   if (!KV_KEY.test(key)) throw bad('مفتاح غير صالح');
@@ -1013,7 +1040,13 @@ export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
     }
   }
   if (value.length > MAX_KV_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', 'القيمة أكبر من المسموح');
+  const rule = KV_RULES[key];
   await p.db.tx(async (q) => {
+    if (rule && !p.permissions.superuser) {
+      const cur = await q.query<{ value: string }>('SELECT value FROM bridge_kv WHERE key = $1 FOR UPDATE', [key]);
+      const reason = denyListWrite(p.permissions, rule, parseList(cur.rows[0]?.value), parseList(value));
+      if (reason) throw new AppError(403, 'FORBIDDEN', reason);
+    }
     let finalValue = value;
     if (MERGEABLE_ARRAY_KV.has(key) || key === 'invoice_counters') {
       const cur = await q.query<{ value: string }>('SELECT value FROM bridge_kv WHERE key = $1 FOR UPDATE', [key]);
@@ -1036,5 +1069,11 @@ export async function kvRemove(p: TenantPrincipal, key: string) {
   if (!KV_KEY.test(key)) throw bad('مفتاح غير صالح');
   if (isKvWriteDisabledByTenant(p, key)) throw new AppError(403, 'FEATURE_DISABLED', 'هذا القسم غير مفعّل لمتجرك');
   if (!canWriteKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
+  const rule = KV_RULES[key];
+  if (rule && !p.permissions.superuser) {
+    const cur = await p.db.query<{ value: string }>('SELECT value FROM bridge_kv WHERE key = $1', [key]);
+    const reason = denyListWrite(p.permissions, rule, parseList(cur.rows[0]?.value), []);
+    if (reason) throw new AppError(403, 'FORBIDDEN', reason);
+  }
   await p.db.query('DELETE FROM bridge_kv WHERE key = $1', [key]);
 }

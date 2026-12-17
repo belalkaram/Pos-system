@@ -1,6 +1,7 @@
 // إدارة العملاء - حسابات العملاء
 // كشوف حسابات العملاء الفردية والإجمالية
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -17,6 +18,7 @@ import { showAlert } from '../../store/toastStore';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const CustomerAccounts: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { customers, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -83,7 +85,7 @@ const CustomerAccounts: React.FC = () => {
                     </p>
                 </div>
 
-                <button
+                {allowed('customer_accounts', 'print') && <button
                     onClick={() => {
                         if (!selectedCustomer) {
                             showAlert(language === 'ar' ? 'اختر عميلاً محدداً أولاً لطباعة كشف الحساب' : 'Select a specific customer first to print statement');
@@ -114,7 +116,7 @@ const CustomerAccounts: React.FC = () => {
                 >
                     <Printer size={20} />
                     {language === 'ar' ? 'طباعة كشف الحساب' : 'Print Statement'}
-                </button>
+                </button>}
             </div>
 
             {/* Stats Cards */}

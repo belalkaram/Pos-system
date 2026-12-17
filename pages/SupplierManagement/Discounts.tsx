@@ -1,6 +1,7 @@
 // إدارة الموردين - الخصم المكتسب
 // تسجيل الخصومات المكتسبة من الموردين
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -25,6 +26,7 @@ interface EarnedDiscount {
 }
 
 const SupplierDiscounts: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { suppliers, settings, postSupplierDiscount, undoSupplierDiscount } = useData();
     const { addToast } = useToastStore();
     const { language } = useLanguage();
@@ -133,10 +135,10 @@ const SupplierDiscounts: React.FC = () => {
                         />
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('supplier_discounts', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'خصم جديد' : 'New Discount'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -218,9 +220,9 @@ const SupplierDiscounts: React.FC = () => {
                                     <td className="p-3"><span className="text-secondary">{d.reason}</span></td>
                                     <td className="p-3"><span className="font-black text-accentGreen text-lg">{d.amount.toLocaleString()} {currency}</span></td>
                                     <td className="p-3 text-center">
-                                        <button onClick={() => handleDelete(d.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                        {allowed('supplier_discounts', 'delete') && <button onClick={() => handleDelete(d.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                             <Trash2 size={14} />
-                                        </button>
+                                        </button>}
                                     </td>
                                 </tr>
                             ))

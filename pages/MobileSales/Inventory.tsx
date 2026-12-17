@@ -1,6 +1,7 @@
 // المبيعات المتنقلة - جرد السيارات
 // متابعة مخزون كل سيارة
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -13,6 +14,7 @@ import {
 import { Select } from '../../components/ui/fields';
 
 const VehicleInventoryPage: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { inventory, settings, warehouses, transferStock } = useData();
     const { language } = useLanguage();
     const { addToast } = useToastStore();
@@ -113,10 +115,10 @@ const VehicleInventoryPage: React.FC = () => {
                     </Select>
 
                     {selectedVehicle && (
-                        <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                        (allowed('vehicle_inventory', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                             <Plus size={20} />
                             {language === 'ar' ? 'إضافة صنف' : 'Add Item'}
-                        </button>
+                        </button>)
                     )}
                 </div>
             </div>
@@ -211,13 +213,13 @@ const VehicleInventoryPage: React.FC = () => {
                                         </td>
                                         <td className="p-3 text-center"><span className="text-secondary font-bold">{item.unit}</span></td>
                                         <td className="p-3 text-center">
-                                            <button
+                                            {allowed('vehicle_inventory', 'update') && <button
                                                 onClick={() => openReturnModal(item)}
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accentBlue/10 text-accentBlue rounded-xl hover:bg-accentBlue hover:text-white transition-all font-bold text-xs"
                                             >
                                                 <RotateCcw size={14} />
                                                 {language === 'ar' ? 'إرجاع للمخزن الرئيسي' : 'Return to Main'}
-                                            </button>
+                                            </button>}
                                         </td>
                                     </tr>
                                 ))

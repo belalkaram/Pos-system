@@ -1,6 +1,7 @@
 // إدارة الموردين - حسابات الموردين
 // كشف حساب تفصيلي للموردين
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -17,6 +18,7 @@ import { showAlert } from '../../store/toastStore';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const SupplierAccountsPage: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { suppliers, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -129,7 +131,7 @@ const SupplierAccountsPage: React.FC = () => {
                         placeholder={language === 'ar' ? 'إلى' : 'To'}
                     />
 
-                    <button
+                    {allowed('supplier_accounts', 'print') && <button
                         onClick={() => {
                             const sp = suppliers.find(s => s.id === selectedSupplier);
                             if (!sp) {
@@ -166,7 +168,7 @@ const SupplierAccountsPage: React.FC = () => {
                     >
                         <Printer size={18} />
                         {language === 'ar' ? 'طباعة كشف الحساب' : 'Print Statement'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 

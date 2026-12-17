@@ -1,6 +1,7 @@
 // المبيعات المتنقلة - التسويات
 // تسوية حسابات السيارات والمندوبين
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -32,6 +33,7 @@ interface Settlement {
 }
 
 const Settlements: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { settings, addTransaction } = useData();
     const { addToast } = useToastStore();
     const { language } = useLanguage();
@@ -210,10 +212,10 @@ const Settlements: React.FC = () => {
                         <option value="approved">{language === 'ar' ? 'معتمد' : 'Approved'}</option>
                     </Select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('settlements', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'تسوية جديدة' : 'New Settlement'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -314,12 +316,12 @@ const Settlements: React.FC = () => {
                                     </td>
                                     <td className="p-3 text-center">
                                         {s.status === 'pending' && (
-                                            <button
+                                            (allowed('settlements', 'approve') && <button
                                                 onClick={() => approveSettlement(s.id)}
                                                 className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all"
                                             >
                                                 <CheckCircle size={14} />
-                                            </button>
+                                            </button>)
                                         )}
                                     </td>
                                 </tr>

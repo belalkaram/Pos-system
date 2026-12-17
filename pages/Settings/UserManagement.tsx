@@ -1,4 +1,5 @@
 // الإعدادات - إدارة المستخدمين (سطح المكتب)
+import { usePermissions } from '../../security/usePermissions';
 import React, { useMemo, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -18,6 +19,7 @@ const ROLES = [
 ];
 
 const UserManagement: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const ar = language === 'ar';
     const { employees, addEmployee, updateEmployee, deleteEmployee, settings } = useData();
@@ -184,9 +186,9 @@ const UserManagement: React.FC = () => {
                             className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-56"
                         />
                     </div>
-                    <button onClick={openAdd} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm">
+                    {allowed('users', 'create') && <button onClick={openAdd} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm">
                         <Plus size={20} />{ar ? 'مستخدم جديد' : 'New User'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -223,7 +225,7 @@ const UserManagement: React.FC = () => {
                                         </span>
                                     </td>
                                     <td className="p-3 text-center">
-                                        <button
+                                        <button disabled={!allowed('users', 'update')}
                                             onClick={() => toggleActive(u)}
                                             className={`px-3 py-1 rounded-lg text-xs font-black ${u.status === 'active' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                         >
@@ -232,12 +234,12 @@ const UserManagement: React.FC = () => {
                                     </td>
                                     <td className="p-3 text-center">
                                         <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEdit(u)} title={ar ? 'تعديل / كلمة المرور' : 'Edit / Password'} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
+                                            {allowed('users', 'update') && <button onClick={() => openEdit(u)} title={ar ? 'تعديل / كلمة المرور' : 'Edit / Password'} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                                 {u.username ? <Edit3 size={14} /> : <KeyRound size={14} />}
-                                            </button>
-                                            <button onClick={() => handleDelete(u)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                            </button>}
+                                            {allowed('users', 'delete') && <button onClick={() => handleDelete(u)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                                 <Trash2 size={14} />
-                                            </button>
+                                            </button>}
                                         </div>
                                     </td>
                                 </tr>

@@ -41,6 +41,7 @@ const emptyLine = (): FormLine => ({ accountCode: '', accountName: '', debit: 0,
 const PAGE_SIZE = 30;
 
 const JournalEntries: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings } = useData();
     const perms = usePermissions();
@@ -373,14 +374,14 @@ const JournalEntries: React.FC = () => {
                         <option value="needs_review">{language === 'ar' ? 'تحتاج مراجعة' : 'Needs Review'}</option>
                     </Select>
 
-                    <button onClick={openClosePeriodModal} className="flex items-center gap-2 bg-surface border border-cardAccent text-textPrimary hover:border-primary px-6 py-2.5 rounded-2xl font-black text-sm transition-colors">
+                    {allowed('accounting_periods', 'manage') && <button onClick={openClosePeriodModal} className="flex items-center gap-2 bg-surface border border-cardAccent text-textPrimary hover:border-primary px-6 py-2.5 rounded-2xl font-black text-sm transition-colors">
                         <Lock size={16} />
                         {language === 'ar' ? 'إقفال فترة' : 'Close period'}
-                    </button>
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    </button>}
+                    {allowed('journal_entries', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'قيد جديد' : 'New Entry'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -495,32 +496,32 @@ const JournalEntries: React.FC = () => {
                                                         <Eye size={14} />
                                                     </button>
                                                     {entry.status === 'draft' && (
-                                                        <button
+                                                        (allowed('journal_entries', 'approve') && <button
                                                             onClick={() => handlePostEntry(entry.id)}
                                                             className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all"
                                                             title={language === 'ar' ? 'ترحيل' : 'Post'}
                                                         >
                                                             <CheckCircle size={14} />
-                                                        </button>
+                                                        </button>)
                                                     )}
                                                     {canReverse && (
-                                                        <button
+                                                        (allowed('journal_entries', 'void') && <button
                                                             onClick={() => handleReverseEntry(entry)}
                                                             className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-500/10 text-amber-500 rounded-lg hover:bg-amber-500 hover:text-white transition-all text-xs font-black whitespace-nowrap"
                                                             title={language === 'ar' ? 'عكس القيد' : 'Reverse Entry'}
                                                         >
                                                             <RotateCcw size={13} />
                                                             <span>{language === 'ar' ? 'عكس القيد' : 'Reverse'}</span>
-                                                        </button>
+                                                        </button>)
                                                     )}
                                                     {entry.status === 'draft' && (
-                                                        <button
+                                                        (allowed('journal_entries', 'void') && <button
                                                             onClick={() => handleDelete(entry.id)}
                                                             className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"
                                                             title={language === 'ar' ? 'حذف' : 'Delete'}
                                                         >
                                                             <Trash2 size={14} />
-                                                        </button>
+                                                        </button>)
                                                     )}
                                                 </div>
                                             </td>
@@ -871,7 +872,7 @@ const JournalEntries: React.FC = () => {
                                 >
                                     {language === 'ar' ? 'حفظ كمسودة' : 'Save as Draft'}
                                 </button>
-                                <button
+                                {allowed('journal_entries', 'approve') && <button
                                     onClick={() => handleAdd(true)}
                                     disabled={!totals.balanced}
                                     className={`w-full py-3 rounded-2xl font-black text-sm transition-transform ${totals.balanced
@@ -880,7 +881,7 @@ const JournalEntries: React.FC = () => {
                                         }`}
                                 >
                                     {language === 'ar' ? 'حفظ وترحيل' : 'Save & Post'}
-                                </button>
+                                </button>}
                             </div>
                         </div>
                     </div>

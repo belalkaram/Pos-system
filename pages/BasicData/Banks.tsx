@@ -1,6 +1,7 @@
 // البيانات الأساسية - البنوك
 // إدارة الحسابات البنكية
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -23,6 +24,7 @@ interface Bank {
 }
 
 const Banks: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings, postBankOpening, undoBankOpening } = useData();
     const ledger = useLedger();
@@ -34,9 +36,9 @@ const Banks: React.FC = () => {
         return r.ok;
     };
     const unrecorded = (bank: Bank) => bank.balance !== 0 && !isJournalled(bank.id) && (
-        <button onClick={() => recordOpening(bank)} className="px-2 py-1 bg-primary/10 text-primary rounded-lg text-xs font-black">
+        (allowed('banks', 'create') && <button onClick={() => recordOpening(bank)} className="px-2 py-1 bg-primary/10 text-primary rounded-lg text-xs font-black">
             {language === 'ar' ? 'سجّل في الحسابات' : 'Record'}
-        </button>
+        </button>)
     );
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -176,10 +178,10 @@ const Banks: React.FC = () => {
                         </button>
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('banks', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'إضافة بنك' : 'Add Bank'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -236,12 +238,12 @@ const Banks: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button onClick={() => openEditModal(bank)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
+                                    {allowed('banks', 'update') && <button onClick={() => openEditModal(bank)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={14} />
-                                    </button>
-                                    <button onClick={() => handleDelete(bank.id)} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                    </button>}
+                                    {allowed('banks', 'delete') && <button onClick={() => handleDelete(bank.id)} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                         <Trash2 size={14} />
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
                             <div className="bg-background rounded-xl p-4 border border-cardAccent mb-3">
@@ -255,7 +257,7 @@ const Banks: React.FC = () => {
                             </div>
                             <div className="mt-3 pt-3 border-t border-cardAccent flex items-center justify-between">
                                 <span className="text-xs text-secondary font-bold">{language === 'ar' ? 'الحالة' : 'Status'}</span>
-                                <button
+                                <button disabled={!allowed('banks', 'update')}
                                     onClick={() => toggleActive(bank.id)}
                                     className={`px-3 py-1 rounded-lg text-xs font-black ${bank.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                 >
@@ -292,7 +294,7 @@ const Banks: React.FC = () => {
                                     <td className="p-3"><span className="text-secondary">{bank.branch}</span></td>
                                     <td className="p-3"><span className="font-black text-accentGreen">{bank.balance.toLocaleString()} {currency}</span> {unrecorded(bank)}</td>
                                     <td className="p-3 text-center">
-                                        <button
+                                        <button disabled={!allowed('banks', 'update')}
                                             onClick={() => toggleActive(bank.id)}
                                             className={`px-3 py-1 rounded-lg text-xs font-black ${bank.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                         >
@@ -301,8 +303,8 @@ const Banks: React.FC = () => {
                                     </td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEditModal(bank)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                            <button onClick={() => handleDelete(bank.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            {allowed('banks', 'update') && <button onClick={() => openEditModal(bank)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                            {allowed('banks', 'delete') && <button onClick={() => handleDelete(bank.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                         </div>
                                     </td>
                                 </tr>

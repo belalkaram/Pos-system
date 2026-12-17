@@ -1,6 +1,7 @@
 // البيانات الأساسية - المندوبين
 // إدارة مندوبي المبيعات
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -20,6 +21,7 @@ interface Agent {
 }
 
 const Agents: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
 
     const [agents, setAgents] = useState<Agent[]>(() => {
@@ -161,10 +163,10 @@ const Agents: React.FC = () => {
                         </button>
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('agents', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'إضافة مندوب' : 'Add Agent'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -224,12 +226,12 @@ const Agents: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button onClick={() => openEditModal(agent)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
+                                    {allowed('agents', 'update') && <button onClick={() => openEditModal(agent)} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={14} />
-                                    </button>
-                                    <button onClick={() => handleDelete(agent.id)} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                    </button>}
+                                    {allowed('agents', 'delete') && <button onClick={() => handleDelete(agent.id)} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                         <Trash2 size={14} />
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 
@@ -244,7 +246,7 @@ const Agents: React.FC = () => {
                                         {agent.commissionRate}% {language === 'ar' ? 'عمولة' : 'commission'}
                                     </span>
                                 </div>
-                                <button
+                                <button disabled={!allowed('agents', 'update')}
                                     onClick={() => toggleActive(agent.id)}
                                     className={`px-3 py-1 rounded-lg text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                 >
@@ -288,7 +290,7 @@ const Agents: React.FC = () => {
                                     <td className="p-3"><span className="text-secondary">{agent.area}</span></td>
                                     <td className="p-3 text-center"><span className="font-black text-accentBlue">{agent.commissionRate}%</span></td>
                                     <td className="p-3 text-center">
-                                        <button
+                                        <button disabled={!allowed('agents', 'update')}
                                             onClick={() => toggleActive(agent.id)}
                                             className={`px-3 py-1 rounded-lg text-xs font-black ${agent.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                         >
@@ -297,8 +299,8 @@ const Agents: React.FC = () => {
                                     </td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEditModal(agent)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                            <button onClick={() => handleDelete(agent.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            {allowed('agents', 'update') && <button onClick={() => openEditModal(agent)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                            {allowed('agents', 'delete') && <button onClick={() => handleDelete(agent.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                         </div>
                                     </td>
                                 </tr>

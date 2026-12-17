@@ -1,4 +1,5 @@
 // الإعدادات - إعدادات النظام
+import { usePermissions } from '../../security/usePermissions';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -15,6 +16,7 @@ import { AppSettings } from '../../types';
 const clampPct = (v: number): number => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0);
 
 const SystemSettings: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const ar = language === 'ar';
     const { settings, updateSettings, warehouses } = useData();
@@ -107,7 +109,7 @@ const SystemSettings: React.FC = () => {
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{ar ? 'إعدادات المنشأة والنظام' : 'System Settings'}</h2>
                     <p className="text-secondary text-sm font-bold mt-1">{ar ? 'ضبط بيانات المنشأة والضريبة والمخزن والطباعة وإعدادات الأمان' : 'Configure business profile, tax, warehouse, printing, and security'}</p>
                 </div>
-                <button onClick={handleSave} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-5 py-2.5 rounded-2xl glow-primary font-black text-sm">
+                <button disabled={!allowed('system_settings', 'update')} onClick={handleSave} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-5 py-2.5 rounded-2xl glow-primary font-black text-sm">
                     <Save size={18} />{ar ? 'حفظ الإعدادات' : 'Save'}
                 </button>
             </div>
@@ -348,7 +350,7 @@ const SystemSettings: React.FC = () => {
                                 </div>
                             </div>
                             <button
-                                type="button"
+                                type="button" disabled={!allowed('system_settings', 'update')}
                                 onClick={handleSaveSecurity}
                                 className="w-full py-2.5 bg-primary/10 text-primary border border-primary/30 rounded-2xl font-black text-xs hover:bg-primary hover:text-background transition-all"
                             >

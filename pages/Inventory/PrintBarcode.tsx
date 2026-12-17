@@ -1,4 +1,5 @@
 // المخزون - طباعة الباركود
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { escapeHtml } from '../../security/escapeHtml';
 import { useData } from '../../context/DataContext';
@@ -74,6 +75,7 @@ const BarcodeSvg: React.FC<{ code: string; height?: number }> = ({ code, height 
 type Source = 'sell' | 'inventory';
 
 const PrintBarcode: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { menuItems, inventory, settings } = useData();
     const { language } = useLanguage();
     const isAr = language === 'ar';
@@ -150,7 +152,7 @@ const PrintBarcode: React.FC = () => {
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={isAr ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-3 px-12 text-sm font-bold text-textPrimary w-48" /></div>
                     <input placeholder={language === 'ar' ? "عدد النسخ" : "Number of copies"} type="number" min={1} value={copies} onChange={e => setCopies(Math.max(1, Number(e.target.value) || 1))} className="w-20 p-3 bg-surface border border-cardAccent rounded-2xl text-textPrimary font-bold text-center" />
                     <span className="text-secondary text-sm">{isAr ? 'نسخة' : 'copies'}</span>
-                    <button onClick={handlePrint} disabled={selected.length === 0} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm disabled:opacity-50"><Printer size={20} />{isAr ? 'طباعة' : 'Print'} ({selected.length})</button>
+                    {allowed('barcodes', 'print') && <button onClick={handlePrint} disabled={selected.length === 0} className="flex items-center gap-2 bg-primary text-background px-6 py-3 rounded-2xl glow-primary font-black text-sm disabled:opacity-50"><Printer size={20} />{isAr ? 'طباعة' : 'Print'} ({selected.length})</button>}
                 </div>
             </div>
 

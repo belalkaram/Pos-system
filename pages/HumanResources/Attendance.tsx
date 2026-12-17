@@ -1,6 +1,7 @@
 // الموارد البشرية - الحضور والانصراف
 // متابعة مواعيد العمل والانضباط
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -30,6 +31,7 @@ const computeHours = (checkInStr: string, checkOutStr: string): number => {
 };
 
 const Attendance: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { employees, attendance, setAttendance, checkIn, checkOut, addManualAttendance } = useData();
     const { language } = useLanguage();
     const dateLocale = language === 'ar' ? 'ar-EG' : 'en-US';
@@ -187,10 +189,10 @@ const Attendance: React.FC = () => {
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('attendance', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'تسجيل حضور' : 'Record Attendance'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -303,12 +305,12 @@ const Attendance: React.FC = () => {
                                         </td>
                                         <td className="p-3 text-center">
                                             {record.status !== 'absent' && !record.checkOut && (
-                                                <button
+                                                (allowed('attendance', 'update') && <button
                                                     onClick={() => quickCheckOut(record)}
                                                     className="px-4 py-2 bg-red-500/10 text-red-500 rounded-xl text-sm font-bold hover:bg-red-500 hover:text-white transition-all"
                                                 >
                                                     {language === 'ar' ? 'تسجيل انصراف' : 'Check Out'}
-                                                </button>
+                                                </button>)
                                             )}
                                         </td>
                                     </tr>
@@ -333,12 +335,12 @@ const Attendance: React.FC = () => {
                                             </span>
                                         </td>
                                         <td className="p-3 text-center">
-                                            <button
+                                            {allowed('attendance', 'create') && <button
                                                 onClick={() => quickCheckIn(emp.id)}
                                                 className="px-4 py-2 bg-accentGreen/10 text-accentGreen rounded-xl text-sm font-bold hover:bg-accentGreen hover:text-white transition-all"
                                             >
                                                 {language === 'ar' ? 'تسجيل حضور' : 'Check In'}
-                                            </button>
+                                            </button>}
                                         </td>
                                     </tr>
                                 ))}

@@ -1,6 +1,7 @@
 // إدارة العملاء - أسعار العملاء
 // تخصيص أسعار خاصة لكل عميل
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -24,6 +25,7 @@ interface CustomerPrice {
 }
 
 export const CustomerPricingSection: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { customers, menuItems: inventory, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -140,10 +142,10 @@ export const CustomerPricingSection: React.FC = () => {
                         ))}
                     </Select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('customer_pricing', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'سعر خاص' : 'Custom Price'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -228,9 +230,9 @@ export const CustomerPricingSection: React.FC = () => {
                                             </span>
                                         </td>
                                         <td className="p-3 text-center">
-                                            <button onClick={() => handleDelete(price.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                            {allowed('customer_pricing', 'delete') && <button onClick={() => handleDelete(price.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                                 <Trash2 size={14} />
-                                            </button>
+                                            </button>}
                                         </td>
                                     </tr>
                                 );

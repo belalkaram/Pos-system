@@ -1,6 +1,7 @@
 // البيانات الأساسية - قوائم الأسعار
 // إدارة قوائم أسعار مختلفة
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -49,6 +50,7 @@ const normalizePriceList = (raw: any): PriceList | null => {
 };
 
 const PriceLists: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { menuItems, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -187,10 +189,10 @@ const PriceLists: React.FC = () => {
                         </button>
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('price_lists', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'قائمة جديدة' : 'New List'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -252,12 +254,12 @@ const PriceLists: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
+                                    {allowed('price_lists', 'update') && <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={14} />
-                                    </button>
-                                    <button onClick={(e) => { e.stopPropagation(); handleDelete(list.id); }} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                    </button>}
+                                    {allowed('price_lists', 'delete') && <button onClick={(e) => { e.stopPropagation(); handleDelete(list.id); }} className="p-2 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                         <Trash2 size={14} />
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 
@@ -267,7 +269,7 @@ const PriceLists: React.FC = () => {
                                     <span className="font-black text-accentBlue">{list.discountPercent}%</span>
                                     <span className="text-secondary text-sm">{language === 'ar' ? 'خصم' : 'discount'}</span>
                                 </div>
-                                <button
+                                <button disabled={!allowed('price_lists', 'update')}
                                     onClick={(e) => { e.stopPropagation(); toggleActive(list.id); }}
                                     className={`px-3 py-1 rounded-lg text-xs font-black ${list.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                 >
@@ -309,7 +311,7 @@ const PriceLists: React.FC = () => {
                                         <td className="p-3 text-secondary text-sm">{list.description || '—'}</td>
                                         <td className="p-3 text-center font-black text-accentBlue">{list.discountPercent}%</td>
                                         <td className="p-3 text-center">
-                                            <button
+                                            <button disabled={!allowed('price_lists', 'update')}
                                                 onClick={(e) => { e.stopPropagation(); toggleActive(list.id); }}
                                                 className={`px-3 py-1 rounded-lg text-xs font-black ${list.isActive ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}
                                             >
@@ -318,8 +320,8 @@ const PriceLists: React.FC = () => {
                                         </td>
                                         <td className="p-3">
                                             <div className="flex justify-center gap-2">
-                                                <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                                <button onClick={(e) => { e.stopPropagation(); handleDelete(list.id); }} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                {allowed('price_lists', 'update') && <button onClick={(e) => { e.stopPropagation(); openEditModal(list); }} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                                {allowed('price_lists', 'delete') && <button onClick={(e) => { e.stopPropagation(); handleDelete(list.id); }} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                             </div>
                                         </td>
                                     </tr>

@@ -1,4 +1,5 @@
 
+import { usePermissions } from '../security/usePermissions';
 import React, { useEffect, useState } from 'react';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -13,6 +14,7 @@ import type { Table } from '../types';
 const minutesSince = (iso: string | undefined, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000)) : 0);
 
 const Tables: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { tables, addTable, deleteTable, settings } = useData();
     const { language } = useLanguage();
     const ar = language === 'ar';
@@ -62,9 +64,9 @@ const Tables: React.FC = () => {
                             : `${tables.length} tables · ${open} occupied · ${tables.length - open} available — click a table to open its bill in POS`}
                     </p>
                 </div>
-                <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 bg-primary text-background px-5 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                {allowed('tables', 'create') && <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 bg-primary text-background px-5 py-3 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                     <Plus size={20} /> {ar ? 'إضافة طاولة' : 'Add Table'}
-                </button>
+                </button>}
             </div>
 
             {tables.length === 0 ? (
@@ -73,8 +75,8 @@ const Tables: React.FC = () => {
                         icon={Utensils}
                         title={ar ? 'لا توجد طاولات بعد' : 'No tables yet'}
                         description={ar ? 'أضف طاولات الصالة لفتح حساب لكل طاولة وإرسال الطلبات للمطبخ' : 'Add dining tables to open bills and send orders to the kitchen'}
-                        actionLabel={ar ? 'إضافة طاولة' : 'Add Table'}
-                        onAction={() => setShowAdd(true)}
+                        actionLabel={allowed('tables', 'create') ? ar ? 'إضافة طاولة' : 'Add Table' : undefined}
+                        onAction={allowed('tables', 'create') ? () => setShowAdd(true) : undefined}
                     />
                 </div>
             ) : (
@@ -116,10 +118,10 @@ const Tables: React.FC = () => {
                                 <span className={`absolute top-4 right-4 w-3 h-3 rounded-full ${busy ? 'bg-primary' : 'bg-accentGreen'}`} />
 
                                 {!busy && (
-                                    <button aria-label={ar ? `حذف ${table.name}` : `Delete ${table.name}`} onClick={(e) => { e.stopPropagation(); void handleDelete(table); }}
+                                    (allowed('tables', 'delete') && <button aria-label={ar ? `حذف ${table.name}` : `Delete ${table.name}`} onClick={(e) => { e.stopPropagation(); void handleDelete(table); }}
                                         className="absolute top-3 left-3 p-1.5 bg-background rounded-lg text-red-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                         <X size={14} />
-                                    </button>
+                                    </button>)
                                 )}
                             </div>
                         );

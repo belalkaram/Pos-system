@@ -1,4 +1,5 @@
 // المخزون - أذونات المخزن
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -20,6 +21,7 @@ interface StockOrder {
 }
 
 const StockOrders: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { inventory, warehouses, adjustStock, transferStock } = useData();
     const { language } = useLanguage();
 
@@ -156,7 +158,7 @@ const StockOrders: React.FC = () => {
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'أذونات المخزن' : 'Stock Orders'}</h2>
                     <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'إصدار واعتماد أذونات الإضافة والصرف والتحويل المخزني' : 'Create and approve stock addition, issue, and transfer vouchers'}</p>
                 </div>
-                <button onClick={openNewModal} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'إذن جديد' : 'New Order'}</button>
+                {allowed('stock_orders', 'create') && <button onClick={openNewModal} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'إذن جديد' : 'New Order'}</button>}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -190,8 +192,8 @@ const StockOrders: React.FC = () => {
                                     <td className="p-3 text-center">
                                         {o.status === 'pending' && (
                                             <div className="flex items-center justify-center gap-2">
-                                                <button onClick={() => approve(o.id)} title={language === 'ar' ? 'اعتماد' : 'Approve'} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all"><CheckCircle size={16} /></button>
-                                                <button onClick={() => handleDelete(o.id)} title={language === 'ar' ? 'حذف / إلغاء' : 'Delete / Cancel'} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
+                                                {allowed('stock_orders', 'approve') && <button onClick={() => approve(o.id)} title={language === 'ar' ? 'اعتماد' : 'Approve'} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg hover:bg-accentGreen hover:text-white transition-all"><CheckCircle size={16} /></button>}
+                                                {allowed('stock_orders', 'void') && <button onClick={() => handleDelete(o.id)} title={language === 'ar' ? 'حذف / إلغاء' : 'Delete / Cancel'} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>}
                                             </div>
                                         )}
                                     </td>

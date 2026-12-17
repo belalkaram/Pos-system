@@ -1,4 +1,5 @@
 
+import { usePermissions } from '../security/usePermissions';
 import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -8,6 +9,7 @@ import { EmptyState } from '../components/ui/Atoms';
 import { confirmDialog } from '../store/dialogStore';
 
 const Categories: React.FC = () => {
+    const { can: allowed } = usePermissions();
   const { categories, addCategory, updateCategory, deleteCategory } = useData();
   const { t, language } = useLanguage();
 
@@ -48,9 +50,9 @@ const Categories: React.FC = () => {
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('categories')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'إدارة الأقسام الرئيسية في قائمة الطعام' : 'Manage main menu categories'}</p>
         </div>
-        <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+        {allowed('categories', 'create') && <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
           <Plus size={20} /> {t('add')}
-        </button>
+        </button>}
       </div>
 
       {categories.length === 0 ? (
@@ -59,8 +61,8 @@ const Categories: React.FC = () => {
             icon={Grid}
             title={language === 'ar' ? 'لا توجد فئات بعد' : 'No categories yet'}
             description={language === 'ar' ? 'ابدأ بإضافة أول قسم لتنظيم أصناف القائمة' : 'Start by adding your first category to organize menu items'}
-            actionLabel={t('add')}
-            onAction={handleOpenAdd}
+            actionLabel={allowed('categories', 'create') ? t('add') : undefined}
+            onAction={allowed('categories', 'create') ? handleOpenAdd : undefined}
           />
         </div>
       ) : (
@@ -73,8 +75,8 @@ const Categories: React.FC = () => {
               <h3 className="text-xl font-black text-textPrimary mb-1">{language === 'ar' ? cat.nameAr : cat.nameEn}</h3>
               <p className="text-xs text-secondary font-bold uppercase tracking-widest mb-4">{cat.nameEn}</p>
               <div className="flex gap-2 w-full">
-                <button onClick={() => handleOpenEdit(cat)} className="flex-1 py-2.5 bg-background text-secondary hover:text-primary rounded-xl transition-all border border-cardAccent"><Edit3 size={16} className="mx-auto" /></button>
-                <button onClick={() => void handleDelete(cat)} className="flex-1 py-2.5 bg-background text-secondary hover:text-red-500 rounded-xl transition-all border border-cardAccent"><Trash2 size={16} className="mx-auto" /></button>
+                {allowed('categories', 'update') && <button onClick={() => handleOpenEdit(cat)} className="flex-1 py-2.5 bg-background text-secondary hover:text-primary rounded-xl transition-all border border-cardAccent"><Edit3 size={16} className="mx-auto" /></button>}
+                {allowed('categories', 'delete') && <button onClick={() => void handleDelete(cat)} className="flex-1 py-2.5 bg-background text-secondary hover:text-red-500 rounded-xl transition-all border border-cardAccent"><Trash2 size={16} className="mx-auto" /></button>}
               </div>
             </div>
           ))}

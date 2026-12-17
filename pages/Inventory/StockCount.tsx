@@ -1,4 +1,5 @@
 // المخزون - الجرد المخزني
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -10,6 +11,7 @@ import { Select } from '../../components/ui/fields';
 import { isVehicleWarehouse } from '../../services/mobileSales';
 
 const StockCount: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { inventory, warehouses, adjustStock } = useData();
     const { language } = useLanguage();
 
@@ -134,7 +136,7 @@ const StockCount: React.FC = () => {
                 </div>
             </div>
 
-            {hasDiscrepancy && <button onClick={approveCount} className="bg-primary text-background px-6 py-2.5 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'اعتماد الجرد وتسوية الفروقات' : 'Approve count & adjust'}</button>}
+            {hasDiscrepancy && (allowed('stock_counts', 'approve') && <button onClick={approveCount} className="bg-primary text-background px-6 py-2.5 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'اعتماد الجرد وتسوية الفروقات' : 'Approve count & adjust'}</button>)}
 
             {hasDiscrepancy && <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 flex items-center gap-3"><AlertCircle className="text-red-500" size={20} /><span className="text-red-500 font-bold">{language === 'ar' ? 'توجد فروقات في بعض الأصناف' : 'Some items have discrepancies'}</span></div>}
 

@@ -84,6 +84,7 @@ const CATEGORY_COLORS = [
 ];
 
 const POS: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, closeShift, flushNow, customers, orders, treasury, inventory } = useData();
     const { t, language, setLanguage } = useLanguage();
     const ar = language === 'ar';
@@ -740,7 +741,7 @@ const POS: React.FC = () => {
 
                 <div className="pos-between">
                     <h2 className="font-black text-base">{ar ? 'فاتورة' : 'Invoice'} <span className="text-primary">#{formatOrderDisplayNumber(nextOrderNumber, getActiveDeviceCode())}</span></h2>
-                    <button className="pos-pill" style={{ height: 34 }} disabled={cart.length === 0} onClick={handleHold}><PauseCircle size={15} /> {ar ? 'تعليق F4' : 'Hold F4'}</button>
+                    {allowed('pos', 'create') && <button className="pos-pill" style={{ height: 34 }} disabled={cart.length === 0} onClick={handleHold}><PauseCircle size={15} /> {ar ? 'تعليق F4' : 'Hold F4'}</button>}
                 </div>
 
                 <div className="pos-row">
@@ -857,10 +858,10 @@ const POS: React.FC = () => {
                 </div>
 
                 <div className="pos-row">
-                    <button className="pos-pay cash" disabled={billLines.length === 0 || tender.shortfall > 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> {ar ? 'نقدي F1' : 'Cash F1'}</button>
-                    <button className="pos-pay card" disabled={billLines.length === 0} onClick={() => finalizeOrder('card')}><CreditCard size={18} /> {ar ? 'بطاقة' : 'Card'}</button>
+                    {allowed('pos', 'create') && <button className="pos-pay cash" disabled={billLines.length === 0 || tender.shortfall > 0} onClick={() => finalizeOrder('cash')}><Coins size={20} /> {ar ? 'نقدي F1' : 'Cash F1'}</button>}
+                    {allowed('pos', 'create') && <button className="pos-pay card" disabled={billLines.length === 0} onClick={() => finalizeOrder('card')}><CreditCard size={18} /> {ar ? 'بطاقة' : 'Card'}</button>}
                     {canCreditSale && (
-                        <button className="pos-pay credit" disabled={billLines.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> {ar ? 'آجل' : 'Credit'}</button>
+                        (allowed('pos', 'create') && <button className="pos-pay credit" disabled={billLines.length === 0 || !customerId} onClick={() => finalizeOrder('credit')}><Banknote size={18} /> {ar ? 'آجل' : 'Credit'}</button>)
                     )}
                 </div>
             </aside>
@@ -1034,10 +1035,10 @@ const POS: React.FC = () => {
                     </Modal.Body>
                     <Modal.Footer>
                         <div className={`grid ${canCreditSale ? 'grid-cols-3' : 'grid-cols-2'} gap-2 w-full`}>
-                            <Button fullWidth onClick={() => paySplit('cash')}><Coins size={16} /> {ar ? 'دفع نقدي' : 'Cash'}</Button>
-                            <Button fullWidth variant="secondary" onClick={() => paySplit('card')}><CreditCard size={16} /> {ar ? 'دفع بطاقة' : 'Card'}</Button>
+                            {allowed('pos', 'create') && <Button fullWidth onClick={() => paySplit('cash')}><Coins size={16} /> {ar ? 'دفع نقدي' : 'Cash'}</Button>}
+                            {allowed('pos', 'create') && <Button fullWidth variant="secondary" onClick={() => paySplit('card')}><CreditCard size={16} /> {ar ? 'دفع بطاقة' : 'Card'}</Button>}
                             {canCreditSale && (
-                                <Button fullWidth variant="outline" disabled={!customerId} onClick={() => paySplit('credit')}><Banknote size={16} /> {ar ? 'آجل' : 'Credit'}</Button>
+                                (allowed('pos', 'create') && <Button fullWidth variant="outline" disabled={!customerId} onClick={() => paySplit('credit')}><Banknote size={16} /> {ar ? 'آجل' : 'Credit'}</Button>)
                             )}
                         </div>
                     </Modal.Footer>
@@ -1079,20 +1080,20 @@ const POS: React.FC = () => {
                         <h3 className="text-xl font-black text-textPrimary mb-1">{ar ? 'تم بنجاح!' : 'Success!'}</h3>
                         <p className="text-secondary font-bold text-xs mb-4">{ar ? 'رقم الفاتورة:' : 'Invoice #:'} <span className="text-primary font-black">{(lastOrder as any).invoiceNumber || `#${lastOrder.id}`}</span></p>
                         <div className="grid grid-cols-3 gap-2">
-                            <button
+                            {allowed('pos', 'print') && <button
                                 onClick={() => handlePrintOrder(lastOrder, 'thermal')}
                                 className="flex flex-col items-center justify-center py-2.5 bg-primary text-white rounded-2xl font-black text-xs"
                             >
                                 <Printer size={18} />
                                 <span className="mt-1">{ar ? 'حراري' : 'Thermal'}</span>
-                            </button>
-                            <button
+                            </button>}
+                            {allowed('pos', 'print') && <button
                                 onClick={() => handlePrintOrder(lastOrder, 'a4')}
                                 className="flex flex-col items-center justify-center py-2.5 bg-accentBlue text-white rounded-2xl font-black text-xs"
                             >
                                 <FileText size={18} />
                                 <span className="mt-1">A4</span>
-                            </button>
+                            </button>}
                             <button onClick={resetPOS} className="flex flex-col items-center justify-center py-2.5 bg-cardAccent text-textPrimary rounded-2xl font-black text-xs border border-cardAccent">
                                 <Plus size={18} />
                                 <span className="mt-1">{ar ? 'جديد' : 'New'}</span>

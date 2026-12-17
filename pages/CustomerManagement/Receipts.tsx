@@ -1,6 +1,7 @@
 // إدارة العملاء - مقبوضات العملاء
 // صفحة كاملة لتسجيل سندات القبض
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -16,6 +17,7 @@ import { Select, DateInput } from '../../components/ui/fields';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const CustomerReceipts: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { customers, addTransaction, treasury, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -146,13 +148,13 @@ const CustomerReceipts: React.FC = () => {
                         />
                     </div>
 
-                    <button
+                    {allowed('customer_receipts', 'create') && <button
                         onClick={() => setShowModal(true)}
                         className="flex items-center gap-2 bg-accentGreen text-background px-6 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm shadow-lg"
                     >
                         <Plus size={20} />
                         {language === 'ar' ? 'سند قبض جديد' : 'New Receipt'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -256,12 +258,12 @@ const CustomerReceipts: React.FC = () => {
                                         </span>
                                     </td>
                                     <td className="p-3 text-center">
-                                        <button
+                                        {allowed('customer_receipts', 'print') && <button
                                             onClick={() => handlePrintReceipt(r)}
                                             className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"
                                         >
                                             <Printer size={16} />
-                                        </button>
+                                        </button>}
                                     </td>
                                 </tr>
                             ))

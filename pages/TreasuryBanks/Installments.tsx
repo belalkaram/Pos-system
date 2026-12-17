@@ -1,4 +1,5 @@
 // الخزينة - إدارة التقسيط
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -10,6 +11,7 @@ import { Select } from '../../components/ui/fields';
 interface Installment { id: string; customerId: string; customerName: string; totalAmount: number; paidAmount: number; monthlyAmount: number; startDate: string; months: number; status: 'active' | 'completed'; }
 
 const Installments: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { customers, settings, addTransaction } = useData();
     const { addToast } = useToastStore();
     const { language } = useLanguage();
@@ -78,7 +80,7 @@ const Installments: React.FC = () => {
                 </div>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={language === 'ar' ? 'بحث...' : 'Search...'} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-48" /></div>
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'تقسيط جديد' : 'New Plan'}</button>
+                    {allowed('installments', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'تقسيط جديد' : 'New Plan'}</button>}
                 </div>
             </div>
 
@@ -107,7 +109,7 @@ const Installments: React.FC = () => {
                                     <td className="p-3 text-accentGreen">{i.paidAmount.toLocaleString()}</td>
                                     <td className="p-3 text-primary">{i.monthlyAmount.toLocaleString()}</td>
                                     <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${i.status === 'active' ? 'bg-primary/10 text-primary' : 'bg-accentGreen/10 text-accentGreen'}`}>{i.status === 'active' ? (language === 'ar' ? 'نشط' : 'Active') : (language === 'ar' ? 'مكتمل' : 'Done')}</span></td>
-                                    <td className="p-3 text-center">{i.status === 'active' && <button onClick={() => makePayment(i.id)} className="px-4 py-2 bg-accentGreen text-white rounded-lg font-bold text-sm">{language === 'ar' ? 'دفع قسط' : 'Pay'}</button>}</td>
+                                    <td className="p-3 text-center">{i.status === 'active' && (allowed('installments', 'update') && <button onClick={() => makePayment(i.id)} className="px-4 py-2 bg-accentGreen text-white rounded-lg font-bold text-sm">{language === 'ar' ? 'دفع قسط' : 'Pay'}</button>)}</td>
                                 </tr>
                             ))}
                     </tbody>

@@ -1,6 +1,7 @@
 // فريق المبيعات - العمولات
 // حساب وإدارة عمولات المندوبين
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToastStore } from '../../store/toastStore';
@@ -25,6 +26,7 @@ interface Commission {
 }
 
 const Commissions: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -206,12 +208,12 @@ const Commissions: React.FC = () => {
                                     </td>
                                     <td className="p-3 text-center">
                                         {commission.status === 'pending' && (
-                                            <button
+                                            (allowed('commissions', 'approve') && <button
                                                 onClick={() => markAsPaid(commission.id)}
                                                 className="px-4 py-2 bg-accentGreen/10 text-accentGreen rounded-xl text-sm font-bold hover:bg-accentGreen hover:text-white transition-all"
                                             >
                                                 {language === 'ar' ? 'صرف' : 'Pay'}
-                                            </button>
+                                            </button>)
                                         )}
                                         {commission.status === 'paid' && commission.paidDate && (
                                             <span className="text-xs text-secondary">{commission.paidDate}</span>

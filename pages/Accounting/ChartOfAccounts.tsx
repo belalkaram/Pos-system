@@ -1,6 +1,7 @@
 // الحسابات العامة - شجرة الحسابات
 // إدارة الحسابات المحاسبية وتصنيفها
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -21,6 +22,7 @@ import { useLedger } from '../../services/useLedger';
 const SYSTEM_CODES = new Set<string>(Object.values(ACC));
 
 const ChartOfAccounts: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -337,12 +339,12 @@ const ChartOfAccounts: React.FC = () => {
                     </span>
 
                     <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => openEditModal(account)} className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                        {allowed('chart_of_accounts', 'update') && <button onClick={() => openEditModal(account)} className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors">
                             <Edit3 size={14} />
-                        </button>
-                        <button onClick={() => handleDelete(account.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors">
+                        </button>}
+                        {allowed('chart_of_accounts', 'delete') && <button onClick={() => handleDelete(account.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors">
                             <Trash2 size={14} />
-                        </button>
+                        </button>}
                     </div>
                 </div>
 
@@ -399,10 +401,10 @@ const ChartOfAccounts: React.FC = () => {
                         </button>
                     </div>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('chart_of_accounts', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'إضافة حساب' : 'Add Account'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -494,8 +496,8 @@ const ChartOfAccounts: React.FC = () => {
                                             </td>
                                             <td className="p-3">
                                                 <div className="flex justify-center gap-2">
-                                                    <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                                    <button onClick={() => handleDelete(account.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                    {allowed('chart_of_accounts', 'update') && <button onClick={() => openEditModal(account)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                                    {allowed('chart_of_accounts', 'delete') && <button onClick={() => handleDelete(account.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                                 </div>
                                             </td>
                                         </tr>

@@ -1,6 +1,7 @@
 // الموارد البشرية - السلف
 // إدارة سلف الموظفين والأقساط
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -26,6 +27,7 @@ interface Loan {
 }
 
 const Loans: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { employees, settings, postHrCash, revertHrCash } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -163,10 +165,10 @@ const Loans: React.FC = () => {
                         <option value="completed">{language === 'ar' ? 'مكتملة' : 'Completed'}</option>
                     </Select>
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('loans', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'سلفة جديدة' : 'New Loan'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -264,16 +266,16 @@ const Loans: React.FC = () => {
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
                                             {loan.status === 'active' && (
-                                                <button
+                                                (allowed('loans', 'update') && <button
                                                     onClick={() => makePayment(loan.id)}
                                                     className="px-3 py-2 bg-accentGreen/10 text-accentGreen rounded-xl text-xs font-bold hover:bg-accentGreen hover:text-white transition-all"
                                                 >
                                                     {language === 'ar' ? 'خصم قسط' : 'Pay'}
-                                                </button>
+                                                </button>)
                                             )}
-                                            <button onClick={() => handleDelete(loan.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
+                                            {allowed('loans', 'void') && <button onClick={() => handleDelete(loan.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all">
                                                 <Trash2 size={14} />
-                                            </button>
+                                            </button>}
                                         </div>
                                     </td>
                                 </tr>

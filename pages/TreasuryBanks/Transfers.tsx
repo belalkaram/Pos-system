@@ -13,6 +13,7 @@ interface Transfer { id: string; date: string; fromAccount: string; toAccount: s
 interface BankOption { id: string; name: string; isActive?: boolean; }
 
 const Transfers: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings, postCashTransfer } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -93,7 +94,7 @@ const Transfers: React.FC = () => {
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'التحويلات الداخلية' : 'Internal Transfers'}</h2>
                     <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'تنفيذ ومتابعة التحويلات المالية الداخلية بين الخزائن والحسابات البنكية' : 'Execute and track internal transfers between safes and bank accounts'}</p>
                 </div>
-                <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'تحويل جديد' : 'New Transfer'}</button>
+                {allowed('transfers', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{language === 'ar' ? 'تحويل جديد' : 'New Transfer'}</button>}
             </div>
 
             <div className="bg-surface p-4 rounded-3xl border border-cardAccent">

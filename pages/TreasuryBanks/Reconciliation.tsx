@@ -55,6 +55,7 @@ const loadBankState = (bankId: string): PersistedReconciliation => {
 };
 
 const BankReconciliation: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings, addTransaction } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -208,7 +209,7 @@ const BankReconciliation: React.FC = () => {
             <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="font-black text-textPrimary">{language === 'ar' ? 'التسويات' : 'Adjustments'}</h3>
-                    <button onClick={addAdjustment} className="px-4 py-2 bg-primary text-background rounded-xl font-bold text-sm">{language === 'ar' ? '+ إضافة' : '+ Add'}</button>
+                    {allowed('reconciliation', 'create') && <button onClick={addAdjustment} className="px-4 py-2 bg-primary text-background rounded-xl font-bold text-sm">{language === 'ar' ? '+ إضافة' : '+ Add'}</button>}
                 </div>
                 <div className="space-y-3">
                     {adjustments.length === 0 ? (
@@ -242,7 +243,7 @@ const BankReconciliation: React.FC = () => {
                                     {language === 'ar' ? 'مرحّل ✓' : 'Posted ✓'}
                                 </span>
                             ) : (
-                                <button
+                                (allowed('reconciliation', 'approve') && <button
                                     onClick={() => postAdjustment(a)}
                                     disabled={toMinor(a.amount) === 0}
                                     title={language === 'ar' ? 'ترحيل للدفاتر (بنك 1120)' : 'Post to Bank GL (1120)'}
@@ -253,9 +254,9 @@ const BankReconciliation: React.FC = () => {
                                 >
                                     <Send size={14} />
                                     {language === 'ar' ? 'ترحيل' : 'Post'}
-                                </button>
+                                </button>)
                             )}
-                            <button onClick={() => removeAdjustment(i)} className="p-2 text-red-500 hover:bg-red-500/10 rounded-xl"><XCircle size={20} /></button>
+                            {allowed('reconciliation', 'void') && <button onClick={() => removeAdjustment(i)} className="p-2 text-red-500 hover:bg-red-500/10 rounded-xl"><XCircle size={20} /></button>}
                         </div>
                     ))}
                 </div>

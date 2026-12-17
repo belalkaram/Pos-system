@@ -1,6 +1,7 @@
 // البيانات الأساسية - تعريف الموردين
 // صفحة كاملة مع CRUD operations
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -13,6 +14,7 @@ import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 
 const SuppliersSetup: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { suppliers, addSupplier, updateSupplier, deleteSupplier, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -139,13 +141,13 @@ const SuppliersSetup: React.FC = () => {
                         </button>
                     </div>
 
-                    <button
+                    {allowed('suppliers', 'create') && <button
                         onClick={() => setShowModal(true)}
                         className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm"
                     >
                         <Truck size={20} />
                         {language === 'ar' ? 'إضافة مورد' : 'Add Supplier'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -208,18 +210,18 @@ const SuppliersSetup: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button
+                                    {allowed('suppliers', 'update') && <button
                                         onClick={() => openEditModal(s)}
                                         className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all"
                                     >
                                         <Edit3 size={16} />
-                                    </button>
-                                    <button
+                                    </button>}
+                                    {allowed('suppliers', 'delete') && <button
                                         onClick={() => handleDelete(s.id)}
                                         className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"
                                     >
                                         <Trash2 size={16} />
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 
@@ -289,8 +291,8 @@ const SuppliersSetup: React.FC = () => {
                                     </td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEditModal(s)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                            <button onClick={() => handleDelete(s.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                            {allowed('suppliers', 'update') && <button onClick={() => openEditModal(s)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                            {allowed('suppliers', 'delete') && <button onClick={() => handleDelete(s.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                         </div>
                                     </td>
                                 </tr>

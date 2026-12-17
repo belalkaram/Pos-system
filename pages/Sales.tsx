@@ -27,6 +27,7 @@ import { DUPLICATE_PRINTED_ORDERS_KEY } from '../services/device';
 const PAGE_SIZE = 25;
 
 const Sales: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { orders, settings, updateOrderStatus, customers } = useData();
     const perms = usePermissions();
     const canVoid = perms.can('sales_invoices', 'void');
@@ -194,9 +195,9 @@ const Sales: React.FC = () => {
                         <Filter size={18} /> {showFilters ? (ar ? 'إخفاء الفلاتر' : 'Hide Filters') : (ar ? 'تفعيل الفلترة' : 'Show Filters')}
                     </button>
                     {userRole !== 'cashier' && (
-                        <button onClick={handleExportExcel} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-2.5 rounded-2xl hover:text-textPrimary hover:bg-accentGreen/10 hover:border-accentGreen/30 transition-all font-black text-sm">
+                        (allowed('sales_invoices', 'export') && <button onClick={handleExportExcel} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-2.5 rounded-2xl hover:text-textPrimary hover:bg-accentGreen/10 hover:border-accentGreen/30 transition-all font-black text-sm">
                             <FileDown size={18} className="text-accentGreen" /> {t('export')}
-                        </button>
+                        </button>)
                     )}
                 </div>
             </div>
@@ -336,9 +337,9 @@ const Sales: React.FC = () => {
                                     <button type="button" onClick={() => handleViewAction(ro)} className="px-3 py-1.5 rounded-xl bg-background border border-cardAccent font-bold hover:text-primary">
                                         {ar ? 'معاينة' : 'Preview'}
                                     </button>
-                                    <button type="button" onClick={() => dismissReviewOrder(ro.id)} className="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 font-black">
+                                    {allowed('sales_invoices', 'update') && <button type="button" onClick={() => dismissReviewOrder(ro.id)} className="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 font-black">
                                         {ar ? 'تمت المراجعة' : 'Dismiss'}
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
                         ))}
@@ -409,7 +410,7 @@ const Sales: React.FC = () => {
                                         <td className="px-5 py-3">
                                             <div className="flex justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                 <button onClick={() => handleViewAction(order)} className="p-3 bg-background border border-cardAccent text-secondary hover:text-textPrimary rounded-xl transition-all shadow-sm" title={ar ? 'معاينة' : 'Preview'}><Eye size={18} /></button>
-                                                <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title={ar ? 'طباعة' : 'Print'}><Printer size={18} /></button>
+                                                {allowed('sales_invoices', 'print') && <button onClick={() => handlePrintAction(order)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all shadow-sm" title={ar ? 'طباعة' : 'Print'}><Printer size={18} /></button>}
                                                 {canVoid && order.status !== 'cancelled' && <button onClick={() => handleCancelOrder(order)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm" title={ar ? 'إلغاء الفاتورة' : 'Cancel Invoice'}><XCircle size={18} /></button>}
                                             </div>
                                         </td>
@@ -448,16 +449,16 @@ const Sales: React.FC = () => {
                     <Modal.Footer>
                         <div className="grid grid-cols-3 gap-3">
                             <Button variant="outline" onClick={() => setIsPreviewMode(false)}>{t('cancel')}</Button>
-                            <Button
+                            {allowed('sales_invoices', 'print') && <Button
                                 variant="outline"
                                 onClick={() => { handlePrintAction(printOrder, 'a4'); setIsPreviewMode(false); }}
                                 className="gap-2 border-accentBlue text-accentBlue hover:bg-accentBlue hover:text-white"
                             >
                                 <FileText size={16} /> A4
-                            </Button>
-                            <Button onClick={() => { handlePrintAction(printOrder, 'thermal'); setIsPreviewMode(false); }} className="gap-2">
+                            </Button>}
+                            {allowed('sales_invoices', 'print') && <Button onClick={() => { handlePrintAction(printOrder, 'thermal'); setIsPreviewMode(false); }} className="gap-2">
                                 <Printer size={16} /> {ar ? 'حراري' : 'Thermal'}
-                            </Button>
+                            </Button>}
                         </div>
                     </Modal.Footer>
                 </Modal>

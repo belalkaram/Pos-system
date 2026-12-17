@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { usePermissions } from '../security/usePermissions';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLedger } from '../services/useLedger';
@@ -37,6 +38,7 @@ const netPurchaseTotal = (p: PurchaseWithStatus): number =>
   fromMinor(Math.max(0, toMinor(p.totalAmount || 0) - toMinor(p.refunded ?? 0)));
 
 const Reports: React.FC = () => {
+    const { can: allowed } = usePermissions();
   const { orders, purchases, treasury, inventory, settings, customers, suppliers } = useData();
   const { t, language } = useLanguage();
   const ledger = useLedger();
@@ -423,8 +425,8 @@ const Reports: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <button onClick={handlePrintReport} className="flex items-center gap-3 bg-surface text-textPrimary border border-cardAccent px-5 py-2.5 rounded-2xl font-black text-sm hover:bg-cardAccent/40 active:scale-95 transition-all"><Printer size={18} /> {t('print')}</button>
-                <button
+                {allowed('reports', 'print') && <button onClick={handlePrintReport} className="flex items-center gap-3 bg-surface text-textPrimary border border-cardAccent px-5 py-2.5 rounded-2xl font-black text-sm hover:bg-cardAccent/40 active:scale-95 transition-all"><Printer size={18} /> {t('print')}</button>}
+                {allowed('reports', 'export') && <button
                   onClick={() => {
                     const data = generateReportData(selectedReport, activeOrders, activePurchases, treasury, inventory, filterByDate, pnl, extra, language);
                     exportToCSV(data, selectedReport);
@@ -432,7 +434,7 @@ const Reports: React.FC = () => {
                   className="flex items-center gap-3 bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm glow-primary active:scale-95 transition-all"
                 >
                   <Download size={18} /> {t('export')} CSV
-                </button>
+                </button>}
                 <button onClick={() => setIsViewOpen(false)} className="p-4 bg-red-500/10 text-red-500 rounded-2xl hover:bg-red-500 hover:text-textPrimary transition-all shadow-lg active:rotate-90"><XCircle size={24} /></button>
               </div>
             </div>

@@ -1,6 +1,7 @@
 // المحاسبة - الأصول الثابتة
 // إدارة وتتبع الأصول الثابتة والإهلاك
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -31,6 +32,7 @@ interface FixedAsset {
 }
 
 const FixedAssets: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings, postAssetPurchase, revertAssetPurchase, postDepreciation } = useData();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
@@ -234,14 +236,14 @@ const FixedAssets: React.FC = () => {
                             onChange={(e) => setDepreciationPeriod(e.target.value)}
                             className="bg-transparent text-sm font-bold text-textPrimary"
                         />
-                        <button onClick={postMonthlyDepreciation} className="flex items-center gap-2 bg-background text-textPrimary border border-cardAccent px-4 py-1.5 rounded-xl hover:border-primary transition-all font-black text-sm whitespace-nowrap">
+                        {allowed('fixed_assets', 'update') && <button onClick={postMonthlyDepreciation} className="flex items-center gap-2 bg-background text-textPrimary border border-cardAccent px-4 py-1.5 rounded-xl hover:border-primary transition-all font-black text-sm whitespace-nowrap">
                             {language === 'ar' ? 'ترحيل إهلاك الشهر' : 'Post depreciation'}
-                        </button>
+                        </button>}
                     </div>
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('fixed_assets', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'أصل جديد' : 'New Asset'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -344,8 +346,8 @@ const FixedAssets: React.FC = () => {
                                         <td className="p-3"><span className="font-black text-accentGreen">{currentValue.toLocaleString()} {currency}</span></td>
                                         <td className="p-3">
                                             <div className="flex justify-center gap-2">
-                                                <button onClick={() => openEditModal(asset)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                                <button onClick={() => handleDelete(asset.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                {allowed('fixed_assets', 'update') && <button onClick={() => openEditModal(asset)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                                {allowed('fixed_assets', 'delete') && <button onClick={() => handleDelete(asset.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                             </div>
                                         </td>
                                     </tr>

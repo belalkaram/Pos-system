@@ -1,4 +1,5 @@
 // الإعدادات - النسخ الاحتياطي
+import { usePermissions } from '../../security/usePermissions';
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Download, Upload, Clock, AlertCircle, ShieldCheck, RefreshCw } from 'lucide-react';
@@ -8,6 +9,7 @@ import { isWebRuntime } from '../../services/web/runtime';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const Backup: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const ar = language === 'ar';
     const [backing, setBacking] = useState(false);
@@ -69,9 +71,9 @@ const Backup: React.FC = () => {
                     <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4"><Download size={32} className="text-primary" /></div>
                     <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'إنشاء نسخة احتياطية' : 'Create Backup'}</h3>
                     <p className="text-secondary text-sm mb-4">{ar ? 'ملف يحتوي على جميع الجداول والبيانات' : 'A file with all tables and data'}</p>
-                    <button onClick={handleBackup} disabled={backing} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black glow-primary disabled:opacity-50 flex items-center justify-center gap-2">
+                    {allowed('backup', 'create') && <button onClick={handleBackup} disabled={backing} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black glow-primary disabled:opacity-50 flex items-center justify-center gap-2">
                         {backing ? <><div className="w-5 h-5 border-2 border-background border-t-transparent rounded-full animate-spin" />{ar ? 'جاري...' : 'Creating...'}</> : <><Download size={20} />{ar ? 'حفظ النسخة' : 'Save Backup'}</>}
-                    </button>
+                    </button>}
                 </div>
 
                 {isDesktop ? (
@@ -79,9 +81,9 @@ const Backup: React.FC = () => {
                         <div className="w-14 h-14 bg-accentBlue/10 rounded-full flex items-center justify-center mx-auto mb-4"><Upload size={32} className="text-accentBlue" /></div>
                         <h3 className="font-black text-xl text-textPrimary mb-2">{ar ? 'استعادة البيانات' : 'Restore Data'}</h3>
                         <p className="text-secondary text-sm mb-4">{ar ? 'استعادة من نسخة سابقة (يتم التحقق من الملف أولاً)' : 'Restore from a previous backup (validated first)'}</p>
-                        <button onClick={handleRestore} disabled={restoring} className={`w-full bg-accentBlue text-white py-2.5 rounded-2xl font-black flex items-center justify-center gap-2 ${restoring ? 'opacity-50' : ''}`}>
+                        {allowed('backup', 'manage') && <button onClick={handleRestore} disabled={restoring} className={`w-full bg-accentBlue text-white py-2.5 rounded-2xl font-black flex items-center justify-center gap-2 ${restoring ? 'opacity-50' : ''}`}>
                             {restoring ? <><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />{ar ? 'جاري...' : 'Restoring...'}</> : <><Upload size={20} />{ar ? 'اختر ملف النسخة' : 'Select Backup File'}</>}
-                        </button>
+                        </button>}
                     </div>
                 ) : (
                     <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent text-center flex flex-col justify-center">
@@ -96,7 +98,7 @@ const Backup: React.FC = () => {
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent space-y-4">
                     <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3"><ShieldCheck size={22} className="text-accentGreen" /><div><h3 className="font-black text-textPrimary">{ar ? 'النسخ التلقائي' : 'Automatic backups'}</h3><p className="text-secondary text-xs">{ar ? 'عند التشغيل، كل 6 ساعات، وعند الإغلاق - يتم الاحتفاظ بآخر 10 نسخ' : 'On start, every 6 h and on quit - the last 10 are kept'}</p></div></div>
-                        <button onClick={handleAutoNow} disabled={autoRunning} className="px-4 py-2 rounded-xl bg-primary/10 text-primary font-black text-sm flex items-center gap-2 disabled:opacity-50"><RefreshCw size={16} className={autoRunning ? 'animate-spin' : ''} />{ar ? 'نسخ الآن' : 'Run now'}</button>
+                        {allowed('backup', 'create') && <button onClick={handleAutoNow} disabled={autoRunning} className="px-4 py-2 rounded-xl bg-primary/10 text-primary font-black text-sm flex items-center gap-2 disabled:opacity-50"><RefreshCw size={16} className={autoRunning ? 'animate-spin' : ''} />{ar ? 'نسخ الآن' : 'Run now'}</button>}
                     </div>
                     {files.length > 0 && <ul className="divide-y divide-cardAccent text-sm">{files.slice(0, 10).map(f => <li key={f.path} className="py-2 flex justify-between gap-4"><span className="font-mono text-xs text-textPrimary break-all">{f.name}</span><span className="text-secondary text-xs whitespace-nowrap">{(f.size / 1024).toFixed(0)} KB</span></li>)}</ul>}
                 </div>

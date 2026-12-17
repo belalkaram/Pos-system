@@ -14,6 +14,7 @@ const PAGE_SIZE = 25;
 const todayISO = () => new Date().toISOString().split('T')[0];
 
 const Purchases: React.FC = () => {
+    const { can: allowed } = usePermissions();
   const { purchases, addPurchase, deletePurchase, inventory, settings, suppliers, warehouses, menuItems, ensureRetailInventoryItem } = useData();
   const { t, language } = useLanguage();
   const perms = usePermissions();
@@ -200,9 +201,9 @@ const Purchases: React.FC = () => {
           <h2 className="text-xl sm:text-xl font-black text-textPrimary">{t('purchases')}</h2>
           <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'توثيق فواتير المشتريات وتوريد المخزون' : 'Record purchase invoices and stock receipts'}</p>
         </div>
-        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+        {allowed('purchase_invoices', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
           <Plus size={20} /> {t('addPurchase')}
-        </button>
+        </button>}
       </div>
 
       <input
@@ -228,7 +229,7 @@ const Purchases: React.FC = () => {
               {pagedPurchases.length === 0 && (
                 <tr><td colSpan={5} className="text-center py-12">
                   <p className="font-black text-secondary mb-3">{purchases.length === 0 ? (language === 'ar' ? 'لا توجد فواتير مشتريات بعد' : 'No purchase invoices yet') : (language === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching results')}</p>
-                  {purchases.length === 0 && <button onClick={() => setShowModal(true)} className="inline-flex items-center gap-2 bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm"><Plus size={18} /> {t('addPurchase')}</button>}
+                  {purchases.length === 0 && (allowed('purchase_invoices', 'create') && <button onClick={() => setShowModal(true)} className="inline-flex items-center gap-2 bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm"><Plus size={18} /> {t('addPurchase')}</button>)}
                 </td></tr>
               )}
               {pagedPurchases.map(p => (
@@ -239,12 +240,12 @@ const Purchases: React.FC = () => {
                   <td className="px-5 py-3 text-left font-black text-accentGreen">{p.totalAmount.toLocaleString()} {currency}</td>
                   <td className="px-5 py-3">
                     <div className="flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all">
-                      <button onClick={() => handlePrintPurchase(p)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all" title={language === 'ar' ? 'طباعة' : 'Print'}>
+                      {allowed('purchase_invoices', 'print') && <button onClick={() => handlePrintPurchase(p)} className="p-3 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-white transition-all" title={language === 'ar' ? 'طباعة' : 'Print'}>
                         <Printer size={16} />
-                      </button>
-                      <button disabled={(p as any).status === 'cancelled'} onClick={() => handleCancel(p.id)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all" title={language === 'ar' ? 'إلغاء الفاتورة' : 'Cancel Invoice'}>
+                      </button>}
+                      {allowed('purchase_invoices', 'void') && <button disabled={(p as any).status === 'cancelled'} onClick={() => handleCancel(p.id)} className="p-3 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all" title={language === 'ar' ? 'إلغاء الفاتورة' : 'Cancel Invoice'}>
                         <Trash2 size={16} />
-                      </button>
+                      </button>}
                     </div>
                   </td>
                 </tr>

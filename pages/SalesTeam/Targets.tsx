@@ -1,6 +1,7 @@
 // فريق المبيعات - أهداف المندوبين
 // تعريف وإدارة الأهداف الشهرية للمندوبين
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { agentMonthSales } from '../../services/salesTeam';
@@ -24,6 +25,7 @@ interface SalesTarget {
 }
 
 const SalesTargets: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { language } = useLanguage();
     const { settings, orders } = useData();
     const agentsList: { id: string; name: string; isActive?: boolean }[] = useMemo(
@@ -167,10 +169,10 @@ const SalesTargets: React.FC = () => {
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                     />
 
-                    <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('agent_targets', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
                         {language === 'ar' ? 'هدف جديد' : 'New Target'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -260,8 +262,8 @@ const SalesTargets: React.FC = () => {
                                         </td>
                                         <td className="p-3">
                                             <div className="flex justify-center gap-2">
-                                                <button onClick={() => openEditModal(target)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
-                                                <button onClick={() => handleDelete(target.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                {allowed('agent_targets', 'update') && <button onClick={() => openEditModal(target)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
+                                                {allowed('agent_targets', 'delete') && <button onClick={() => handleDelete(target.id)} className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>}
                                             </div>
                                         </td>
                                     </tr>

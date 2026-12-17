@@ -1,6 +1,7 @@
 // البيانات الأساسية - الفروع والمخازن
 // صفحة كاملة مع CRUD operations
 
+import { usePermissions } from '../../security/usePermissions';
 import React, { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -13,6 +14,7 @@ import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 
 const BranchesWarehouses: React.FC = () => {
+    const { can: allowed } = usePermissions();
     const { warehouses, addWarehouse, updateWarehouse, deleteWarehouse, inventory } = useData();
     const { language } = useLanguage();
 
@@ -133,13 +135,13 @@ const BranchesWarehouses: React.FC = () => {
                         </button>
                     </div>
 
-                    <button
+                    {allowed('warehouses', 'create') && <button
                         onClick={() => setShowModal(true)}
                         className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm"
                     >
                         <Plus size={20} />
                         {language === 'ar' ? 'إضافة مخزن' : 'Add Warehouse'}
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -200,13 +202,13 @@ const BranchesWarehouses: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button onClick={() => openEditModal(w)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all">
+                                    {allowed('warehouses', 'update') && <button onClick={() => openEditModal(w)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-xl hover:bg-primary hover:text-background transition-all">
                                         <Edit3 size={16} />
-                                    </button>
+                                    </button>}
                                     {w.id !== '1' && (
-                                        <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all">
+                                        (allowed('warehouses', 'delete') && <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all">
                                             <Trash2 size={16} />
-                                        </button>
+                                        </button>)
                                     )}
                                 </div>
                             </div>
@@ -270,9 +272,9 @@ const BranchesWarehouses: React.FC = () => {
                                     <td className="p-3 text-center"><span className="font-black text-accentGreen">{getTotalQuantity(w.id)}</span></td>
                                     <td className="p-3">
                                         <div className="flex justify-center gap-2">
-                                            <button onClick={() => openEditModal(w)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>
+                                            {allowed('warehouses', 'update') && <button onClick={() => openEditModal(w)} className="p-2.5 bg-background border border-cardAccent text-primary rounded-lg hover:bg-primary hover:text-white transition-all"><Edit3 size={14} /></button>}
                                             {w.id !== '1' && (
-                                                <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>
+                                                (allowed('warehouses', 'delete') && <button onClick={() => handleDelete(w.id)} className="p-2.5 bg-background border border-cardAccent text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all"><Trash2 size={14} /></button>)
                                             )}
                                         </div>
                                     </td>
