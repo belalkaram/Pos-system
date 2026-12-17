@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dateFromParts, resolvePreset, resolveCustom, resolveSpec, inRange, spanDays, isWholeDays, ledgerBounds, localDateKey,
+  dateFromParts, resolvePreset, resolveCustom, resolveSpec, inRange, inRangeValue, spanDays, isWholeDays, ledgerBounds, localDateKey, startOfDay, endOfDay,
   RangeSpec,
 } from './range';
 
@@ -118,6 +118,34 @@ describe('inRange boundaries', () => {
 
   it('unbounded range accepts any valid timestamp', () => {
     expect(inRange(new Date(2000, 0, 1), { from: null, to: null })).toBe(true);
+  });
+});
+
+describe('inRangeValue', () => {
+  const custom = resolveCustom({ fromDate: '2026-12-10', fromTime: '09:00', toDate: '2026-12-12', toTime: '17:00' });
+  const r = custom.ok ? custom.range : { from: null, to: null };
+
+  it('compares full timestamps to the millisecond', () => {
+    expect(inRangeValue(new Date(2026, 11, 11, 12).toISOString(), r)).toBe(true);
+    expect(inRangeValue(new Date(2026, 11, 12, 17, 0, 1).toISOString(), r)).toBe(false);
+  });
+
+  it('a day-only value is in range by calendar day', () => {
+    expect(inRangeValue('2026-12-10', r)).toBe(true);
+    expect(inRangeValue('2026-12-12', r)).toBe(true);
+    expect(inRangeValue('2026-12-09', r)).toBe(false);
+    expect(inRangeValue('2026-12-13', r)).toBe(false);
+  });
+
+  it('empty values are excluded when bounded and included when unbounded', () => {
+    expect(inRangeValue(null, r)).toBe(false);
+    expect(inRangeValue(undefined, { from: null, to: null })).toBe(true);
+  });
+
+  it('uses local time, so a sale just after local midnight stays on its own day', () => {
+    const justAfterMidnight = new Date(2026, 11, 11, 0, 30);
+    expect(inRangeValue(justAfterMidnight.toISOString(), resolvePreset('lastMonth', NOW))).toBe(false);
+    expect(inRangeValue(justAfterMidnight, { from: startOfDay(justAfterMidnight), to: endOfDay(justAfterMidnight) })).toBe(true);
   });
 });
 

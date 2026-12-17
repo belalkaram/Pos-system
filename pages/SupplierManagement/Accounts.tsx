@@ -12,7 +12,9 @@ import {
     FileText, User, Printer,
     TrendingUp, TrendingDown, DollarSign
 } from 'lucide-react';
-import { Select, DateInput } from '../../components/ui/fields';
+import { Select } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, ledgerBounds } from '../../services/dashboard/range';
 import { printAccountStatement } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
@@ -24,8 +26,13 @@ const SupplierAccountsPage: React.FC = () => {
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [selectedSupplier, setSelectedSupplier] = useState<string>('all');
-    const [dateFrom, setDateFrom] = useState('');
-    const [dateTo, setDateTo] = useState('');
+    // statement period: whole days (ledger entries are day-dated); '' means open-ended
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: statementRange } = useRangeBounds(rangeSpec);
+    const { dateFrom, dateTo } = useMemo(() => {
+        const b = ledgerBounds(statementRange);
+        return { dateFrom: b.from ?? '', dateTo: b.to ?? '' };
+    }, [statementRange]);
 
     // Statement rows come from the posted journal only (purchases, payments, returns, opening balance)
     const ledgerState = useLedger();
@@ -118,18 +125,7 @@ const SupplierAccountsPage: React.FC = () => {
                         ))}
                     </Select>
 
-                    <DateInput
-                        value={dateFrom}
-                        onChange={(e) => setDateFrom(e.target.value)}
-                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
-                        placeholder={language === 'ar' ? 'من' : 'From'}
-                    />
-                    <DateInput
-                        value={dateTo}
-                        onChange={(e) => setDateTo(e.target.value)}
-                        className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
-                        placeholder={language === 'ar' ? 'إلى' : 'To'}
-                    />
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر الكشف' : 'Statement filter'} />
 
                     {allowed('supplier_accounts', 'print') && <button
                         onClick={() => {

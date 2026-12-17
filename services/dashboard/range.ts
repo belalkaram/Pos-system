@@ -2,11 +2,11 @@
 // All boundaries are local time. A range is inclusive at both ends: [from, to].
 
 export type RangePreset =
-  | 'today' | 'yesterday' | 'last7' | 'last10' | 'last30' | 'thisMonth' | 'lastMonth' | 'all' | 'custom';
+  | 'today' | 'yesterday' | 'last7' | 'last10' | 'last30' | 'thisMonth' | 'lastMonth' | 'thisYear' | 'all' | 'custom';
 
 /** Custom bounds as the user typed them: dates "YYYY-MM-DD", times "HH:mm" (local). */
 /** Presets in the order shown in the filter. */
-export const PRESETS: RangePreset[] = ['today', 'yesterday', 'last7', 'last10', 'last30', 'thisMonth', 'lastMonth', 'all', 'custom'];
+export const PRESETS: RangePreset[] = ['today', 'yesterday', 'last7', 'last10', 'last30', 'thisMonth', 'lastMonth', 'thisYear', 'all', 'custom'];
 
 export interface CustomRangeInput {
   fromDate: string;
@@ -85,6 +85,8 @@ export function resolvePreset(preset: Exclude<RangePreset, 'custom'>, now: Date 
       const b = monthBounds(now, -1);
       return { from: b.from, to: b.to };
     }
+    case 'thisYear':
+      return { from: startOfDay(new Date(now.getFullYear(), 0, 1)), to: endOfDay(now) };
     case 'all':
       return { from: null, to: null };
   }
@@ -119,6 +121,23 @@ export function inRange(ts: Date, range: ResolvedRange): boolean {
   return true;
 }
 
+/**
+ * Tests a stored value against a range. Accepts a Date, a full ISO timestamp (compared to the
+ * millisecond), or a day-only "YYYY-MM-DD" value (a whole-day record, compared by calendar day).
+ * Invalid or empty values are never in range, except when the range is unbounded.
+ */
+export function inRangeValue(value: Date | string | null | undefined, range: ResolvedRange): boolean {
+  if (value === null || value === undefined || value === '') return !range.from && !range.to;
+  if (value instanceof Date) return inRange(value, range);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const { from, to } = ledgerBounds(range);
+    if (from && value < from) return false;
+    if (to && value > to) return false;
+    return true;
+  }
+  return inRange(new Date(value), range);
+}
+
 /** Whole local days covered by the range (ledger entries are dated by day, not by time). */
 export function ledgerBounds(range: ResolvedRange): { from?: string; to?: string } {
   return {
@@ -139,4 +158,10 @@ export function spanDays(range: ResolvedRange): number | null {
   const a = Date.UTC(range.from.getFullYear(), range.from.getMonth(), range.from.getDate());
   const b = Date.UTC(range.to.getFullYear(), range.to.getMonth(), range.to.getDate());
   return Math.round((b - a) / DAY_MS) + 1;
+}
+
+/** A fresh filter state for a preset, dated from today (used as the initial value of each filter). */
+export function makeRangeSpec(preset: RangePreset = 'all', now: Date = new Date()): RangeSpec {
+  const today = localDateKey(now);
+  return { preset, custom: { fromDate: today, fromTime: '00:00', toDate: today, toTime: '23:59' } };
 }

@@ -8,7 +8,9 @@ import { TrendingUp, TrendingDown, Calendar, BarChart } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
 import { useLedger } from '../../services/useLedger';
 import { computeIncomeStatementView, computeMonthlyProfits } from '../../services/accounting/monthlyProfits';
-import { DateInput, Select } from '../../components/ui/fields';
+import { Select } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, ledgerBounds } from '../../services/dashboard/range';
 
 export interface IncomeStatementProps {
     initialView?: 'statement' | 'monthly';
@@ -43,10 +45,13 @@ const IncomeStatement: React.FC<IncomeStatementProps> = ({ initialView = 'statem
         }
     }, [initialView, canViewStatement, canViewMonthly]);
 
-    const [dateRange, setDateRange] = useState({
-        from: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
-        to: new Date().toISOString().split('T')[0]
-    });
+    // the ledger is day-dated, so the period is applied in whole local days
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('thisMonth'));
+    const { range: resolvedRange } = useRangeBounds(rangeSpec);
+    const dateRange = useMemo(() => {
+        const b = ledgerBounds(resolvedRange);
+        return { from: b.from ?? '0001-01-01', to: b.to ?? '9999-12-31' };
+    }, [resolvedRange]);
 
     const currentYear = new Date().getFullYear();
     const [selectedYear, setSelectedYear] = useState(currentYear);
@@ -120,9 +125,7 @@ const IncomeStatement: React.FC<IncomeStatementProps> = ({ initialView = 'statem
                     ) : (
                         <>
                             <Calendar size={18} className="text-secondary" />
-                            <DateInput value={dateRange.from} onChange={e => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
-                            <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
-                            <DateInput value={dateRange.to} onChange={e => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                            <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر قائمة الدخل' : 'Income statement filter'} />
                         </>
                     )}
                 </div>

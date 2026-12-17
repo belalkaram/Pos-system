@@ -1,8 +1,8 @@
 // Date and time range filter used by the dashboard sections and report pages.
 // Presets for common periods, plus a custom range with date and time for both bounds.
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
 import { DateInput, Select } from '../ui/fields';
-import { PRESETS, RangePreset, RangeSpec, RangeError, CustomRangeInput, resolveSpec } from '../../services/dashboard/range';
+import { PRESETS, RangePreset, RangeSpec, RangeError, CustomRangeInput, ResolvedRange, resolveSpec } from '../../services/dashboard/range';
 
 const PRESET_LABEL: Record<RangePreset, [string, string]> = {
   today: ['اليوم', 'Today'],
@@ -12,6 +12,7 @@ const PRESET_LABEL: Record<RangePreset, [string, string]> = {
   last30: ['آخر 30 يوماً', 'Last 30 days'],
   thisMonth: ['هذا الشهر', 'This month'],
   lastMonth: ['الشهر الماضي', 'Last month'],
+  thisYear: ['هذه السنة', 'This year'],
   all: ['كل الفترات', 'All time'],
   custom: ['فترة مخصصة', 'Custom range'],
 };
@@ -102,5 +103,16 @@ export const RangeFilter: React.FC<RangeFilterProps> = ({ value, onChange, langu
     </div>
   );
 };
+
+/**
+ * Resolves a filter to concrete bounds. While a custom range is invalid, the last valid bounds stay in
+ * use, so the page never jumps to another period behind the error message.
+ */
+export function useRangeBounds(spec: RangeSpec): { range: ResolvedRange; error: RangeError | null } {
+  const resolved = useMemo(() => resolveSpec(spec, new Date()), [spec]);
+  const lastValid = useRef<ResolvedRange>(resolved.range);
+  if (!resolved.error) lastValid.current = resolved.range;
+  return { range: resolved.error ? lastValid.current : resolved.range, error: resolved.error };
+}
 
 export default RangeFilter;

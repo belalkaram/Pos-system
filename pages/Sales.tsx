@@ -17,7 +17,8 @@ import { printTaxInvoiceA4, printThermalReceipt } from '../utils/printService';
 import { generateZatcaBase64 } from '../utils/zatca';
 import { showAlert } from '../store/toastStore';
 import { promptDialog } from '../store/dialogStore';
-import { DateInput } from '../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../services/dashboard/range';
 import type { SaleOrder } from '../services/business';
 import { fromMinor, round2, toMinor } from '../services/money';
 import { usePermissions } from '../security/usePermissions';
@@ -66,8 +67,8 @@ const Sales: React.FC = () => {
     // Filter States
     const [showFilters, setShowFilters] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
-    const [dateFrom, setDateFrom] = useState('');
-    const [dateTo, setDateTo] = useState('');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: dateRange } = useRangeBounds(rangeSpec);
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [paymentFilter, setPaymentFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -87,18 +88,16 @@ const Sales: React.FC = () => {
             const matchesPayment = paymentFilter === 'all' || order.paymentMethod === paymentFilter;
             const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
 
-            const orderDate = order.createdAt.split('T')[0];
-            const matchesDateFrom = !dateFrom || orderDate >= dateFrom;
-            const matchesDateTo = !dateTo || orderDate <= dateTo;
+            const matchesDate = inRangeValue(order.createdAt, dateRange);
 
-            return matchesSearch && matchesType && matchesPayment && matchesStatus && matchesDateFrom && matchesDateTo;
+            return matchesSearch && matchesType && matchesPayment && matchesStatus && matchesDate;
         });
-    }, [orders, customers, searchQuery, typeFilter, paymentFilter, statusFilter, dateFrom, dateTo]);
+    }, [orders, customers, searchQuery, typeFilter, paymentFilter, statusFilter, dateRange]);
 
     const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
     const pagedOrders = useMemo(() => filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE), [filteredOrders, currentPage]);
-    React.useEffect(() => { setPage(1); }, [searchQuery, typeFilter, paymentFilter, statusFilter, dateFrom, dateTo]);
+    React.useEffect(() => { setPage(1); }, [searchQuery, typeFilter, paymentFilter, statusFilter, dateRange]);
 
     const activeOrders = useMemo(() => filteredOrders.filter(o => o.status !== 'cancelled'), [filteredOrders]);
     const totalGross = fromMinor(activeOrders.reduce((acc, o) => acc + Math.max(0, toMinor(o.total) - toMinor((o as SaleOrder).refunded?.total ?? 0)), 0));
@@ -138,8 +137,7 @@ const Sales: React.FC = () => {
 
     const resetFilters = () => {
         setSearchQuery('');
-        setDateFrom('');
-        setDateTo('');
+        setRangeSpec(makeRangeSpec('all'));
         setTypeFilter('all');
         setPaymentFilter('all');
         setStatusFilter('all');
@@ -220,22 +218,10 @@ const Sales: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Dates */}
-                        <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'من تاريخ' : 'From Date'}</label>
-                            <DateInput
-                                className="h-12"
-                                value={dateFrom}
-                                onChange={(e) => setDateFrom(e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'إلى تاريخ' : 'To Date'}</label>
-                            <DateInput
-                                className="h-12"
-                                value={dateTo}
-                                onChange={(e) => setDateTo(e.target.value)}
-                            />
+                        {/* Period (date and time) */}
+                        <div className="space-y-2 md:col-span-full">
+                            <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{ar ? 'الفترة' : 'Period'}</label>
+                            <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={ar ? 'فلتر الفواتير' : 'Invoices filter'} />
                         </div>
 
                         {/* Reset */}

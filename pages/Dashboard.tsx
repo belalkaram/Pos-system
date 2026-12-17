@@ -9,8 +9,8 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { fromMinor } from '../services/money';
 import { computeStockShortage } from '../services/inventoryShortage';
 import { usePermissions } from '../security/usePermissions';
-import { RangeFilter } from '../components/dashboard/RangeFilter';
-import { RangeSpec, RangePreset, ResolvedRange, ledgerBounds, isWholeDays, localDateKey, resolveSpec } from '../services/dashboard/range';
+import { RangeFilter, useRangeBounds } from '../components/dashboard/RangeFilter';
+import { RangeSpec, ledgerBounds, isWholeDays, makeRangeSpec } from '../services/dashboard/range';
 import {
   kpiSummary, paymentSplit, categoryDistribution, topProducts, salesSeries, ordersInRange, orderNetMinor,
 } from '../services/dashboard/aggregates';
@@ -65,21 +65,6 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, colorClas
 
 const CHECKLIST_KEY = 'dashboardSetupChecklistDismissed';
 
-const presetSpec = (preset: RangePreset): RangeSpec => {
-  const today = localDateKey(new Date());
-  return { preset, custom: { fromDate: today, fromTime: '00:00', toDate: today, toTime: '23:59' } };
-};
-
-/**
- * Resolves a filter to bounds. While a custom range is invalid the previous valid bounds stay in use,
- * so the figures never jump to another period behind the error message.
- */
-function useResolvedRange(spec: RangeSpec) {
-  const resolved = useMemo(() => resolveSpec(spec, new Date()), [spec]);
-  const lastValid = useRef<ResolvedRange>(resolved.range);
-  if (!resolved.error) lastValid.current = resolved.range;
-  return { range: resolved.error ? lastValid.current : resolved.range, error: resolved.error };
-}
 
 const Dashboard: React.FC = () => {
   const { orders, inventory, settings, categories, warehouses, activeShift } = useData();
@@ -91,17 +76,17 @@ const Dashboard: React.FC = () => {
   const locale = ar ? 'ar-EG' : 'en-US';
 
   // one filter per section, so each part of the page is read for its own period
-  const [kpiSpec, setKpiSpec] = useState<RangeSpec>(() => presetSpec('all'));
-  const [salesSpec, setSalesSpec] = useState<RangeSpec>(() => presetSpec('last7'));
-  const [catSpec, setCatSpec] = useState<RangeSpec>(() => presetSpec('all'));
-  const [prodSpec, setProdSpec] = useState<RangeSpec>(() => presetSpec('all'));
-  const [paySpec, setPaySpec] = useState<RangeSpec>(() => presetSpec('all'));
+  const [kpiSpec, setKpiSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+  const [salesSpec, setSalesSpec] = useState<RangeSpec>(() => makeRangeSpec('last7'));
+  const [catSpec, setCatSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+  const [prodSpec, setProdSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+  const [paySpec, setPaySpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
 
-  const kpi = useResolvedRange(kpiSpec);
-  const salesR = useResolvedRange(salesSpec);
-  const catR = useResolvedRange(catSpec);
-  const prodR = useResolvedRange(prodSpec);
-  const payR = useResolvedRange(paySpec);
+  const kpi = useRangeBounds(kpiSpec);
+  const salesR = useRangeBounds(salesSpec);
+  const catR = useRangeBounds(catSpec);
+  const prodR = useRangeBounds(prodSpec);
+  const payR = useRangeBounds(paySpec);
 
   const [checklistDismissed, setChecklistDismissed] = useState<boolean>(() => {
     try { return localStorage.getItem(CHECKLIST_KEY) === '1'; } catch { return false; }

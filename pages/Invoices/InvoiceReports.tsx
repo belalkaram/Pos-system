@@ -3,7 +3,8 @@ import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { TrendingUp, TrendingDown } from 'lucide-react';
-import { DateInput } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 import type { PurchaseDoc, SaleOrder } from '../../services/business';
 import { fromMinor, toMinor } from '../../services/money';
 
@@ -21,25 +22,21 @@ const InvoiceReports: React.FC = () => {
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
-    const [dateRange, setDateRange] = useState({
-        from: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
-        to: new Date().toISOString().split('T')[0],
-    });
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('thisMonth'));
+    const { range: dateRange } = useRangeBounds(rangeSpec);
 
     const data = useMemo(() => {
         const filteredSales = (orders as SaleOrder[]).filter(o => {
             if (o.status === 'cancelled') return false;
-            const d = (o.createdAt || '').slice(0, 10);
-            return d >= dateRange.from && d <= dateRange.to;
+            return inRangeValue(o.createdAt, dateRange);
         });
         const filteredPurchases = (purchases as PurchaseDoc[]).filter(p => {
             if (p.status === 'cancelled') return false;
-            const d = (p.date || '').slice(0, 10);
-            return d >= dateRange.from && d <= dateRange.to;
+            return inRangeValue(p.date, dateRange);
         });
 
-        const lsSalesReturns = readList('sales_returns').filter((r: any) => (r.date || '') >= dateRange.from && (r.date || '') <= dateRange.to);
-        const lsPurchaseReturns = readList('purchase_returns').filter((r: any) => (r.date || '') >= dateRange.from && (r.date || '') <= dateRange.to);
+        const lsSalesReturns = readList('sales_returns').filter((r: any) => inRangeValue(r.date, dateRange));
+        const lsPurchaseReturns = readList('purchase_returns').filter((r: any) => inRangeValue(r.date, dateRange));
 
         const grossSalesMinor = filteredSales.reduce((s, o) => s + toMinor(o.total), 0);
         const orderRefundedMinor = filteredSales.reduce((s, o) => s + toMinor(o.refunded?.total ?? 0), 0);
@@ -81,9 +78,7 @@ const InvoiceReports: React.FC = () => {
                     <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'ملخص إحصائي لفواتير المبيعات والمشتريات والضرائب خلال فترة محددة' : 'Summary report of sales, purchases, and taxes for a date range'}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                    <DateInput value={dateRange.from} onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
-                    <span className="text-secondary">{language === 'ar' ? 'إلى' : 'to'}</span>
-                    <DateInput value={dateRange.to} onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })} className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" />
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر تقارير الفواتير' : 'Invoice reports filter'} />
                 </div>
             </div>
 

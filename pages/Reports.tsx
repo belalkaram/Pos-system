@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { Order, Purchase, TreasuryTransaction, InventoryItem } from '../types';
 import { printTable, printFinancialReport } from '../utils/printService';
-import { DateInput } from '../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../components/dashboard/RangeFilter';
+import { RangeSpec, RangePreset, makeRangeSpec, ledgerBounds, inRangeValue } from '../services/dashboard/range';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 
 type OrderWithRefund = Order & {
@@ -43,10 +44,13 @@ const Reports: React.FC = () => {
   const { t, language } = useLanguage();
   const ledger = useLedger();
 
-  const [dateRange, setDateRange] = useState({
-    start: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
-    end: new Date().toISOString().split('T')[0]
-  });
+  const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('thisMonth'));
+  const { range: resolvedRange } = useRangeBounds(rangeSpec);
+  // report day strings used by the ledger reports; open ends for all-time
+  const dateRange = useMemo(() => {
+    const b = ledgerBounds(resolvedRange);
+    return { start: b.from ?? '0001-01-01', end: b.to ?? '9999-12-31' };
+  }, [resolvedRange]);
 
   const [selectedReport, setSelectedReport] = useState<string | null>(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
@@ -84,29 +88,14 @@ const Reports: React.FC = () => {
   }, [purchases, suppliers, dateRange.end]);
   const extra = { vat, cash, arAging, apAging };
 
-  // دوال تحديد الفترات السريعة
+  // الأزرار السريعة تضبط الفلتر الزمني نفسه
   const setQuickRange = (range: 'today' | 'week' | 'month' | 'year') => {
-    const end = new Date().toISOString().split('T')[0];
-    let start = new Date();
-
-    if (range === 'today') {
-      start = new Date();
-    } else if (range === 'week') {
-      start.setDate(start.getDate() - 7);
-    } else if (range === 'month') {
-      start = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    } else if (range === 'year') {
-      start = new Date(new Date().getFullYear(), 0, 1);
-    }
-
-    setDateRange({ start: start.toISOString().split('T')[0], end });
+    const preset: RangePreset = range === 'today' ? 'today' : range === 'week' ? 'last7' : range === 'month' ? 'thisMonth' : 'thisYear';
+    setRangeSpec(makeRangeSpec(preset));
   };
 
   const filterByDate = <T extends Record<string, any>>(items: T[], dateField: string = 'createdAt'): T[] => {
-    return items.filter(item => {
-      const itemDate = String(item[dateField] || '').split('T')[0];
-      return itemDate >= dateRange.start && itemDate <= dateRange.end;
-    });
+    return items.filter(item => inRangeValue(item[dateField], resolvedRange));
   };
 
   const activeOrders = useMemo(
@@ -352,25 +341,8 @@ const Reports: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-4 bg-background/80 px-6 py-2.5 rounded-2xl border border-cardAccent shadow-inner group hover:border-primary/30 transition-all w-full sm:w-auto">
-            <div className="flex flex-col">
-              <span className="text-xs font-black text-primary uppercase mb-1">{ar ? 'من تاريخ' : 'From Date'}</span>
-              <DateInput
-                className="bg-transparent text-sm font-black text-textPrimary border-none outline-none focus:ring-0 p-0 cursor-pointer"
-                value={dateRange.start}
-                onChange={e => setDateRange({ ...dateRange, start: e.target.value })}
-              />
-            </div>
-            <div className="h-8 w-px bg-cardAccent mx-2" />
-            <div className="flex flex-col">
-              <span className="text-xs font-black text-primary uppercase mb-1">{ar ? 'إلى تاريخ' : 'To Date'}</span>
-              <DateInput
-                className="bg-transparent text-sm font-black text-textPrimary border-none outline-none focus:ring-0 p-0 cursor-pointer"
-                value={dateRange.end}
-                onChange={e => setDateRange({ ...dateRange, end: e.target.value })}
-              />
-            </div>
-            <Calendar size={20} className="text-secondary group-hover:text-primary transition-colors ml-4" />
+          <div className="flex items-center gap-4 bg-background/80 px-4 py-2.5 rounded-2xl border border-cardAccent shadow-inner w-full sm:w-auto">
+            <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={ar ? 'فلتر التقارير' : 'Reports filter'} />
           </div>
         </div>
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-[100px] -mr-32 -mt-32" />
