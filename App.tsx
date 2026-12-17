@@ -75,7 +75,6 @@ const ItemProfits = React.lazy(() => import('./pages/Inventory/ItemProfits'));
 // ============================================
 // 6. التصنيع (Manufacturing)
 // ============================================
-const BOM = React.lazy(() => import('./pages/Manufacturing/BOM'));
 const ManufacturingOrders = React.lazy(() => import('./pages/Manufacturing/Orders'));
 const ManufacturingMovement = React.lazy(() => import('./pages/Manufacturing/Movement'));
 
@@ -354,7 +353,8 @@ const App: React.FC = () => {
                     {/* 6. التصنيع (Manufacturing) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.manufacturing} />}>
-                      <Route path="manufacturing/bom" element={<BOM />} />
+                      {/* recipes live on the items (basic-data/items); the old BOM page is retired */}
+                      <Route path="manufacturing/bom" element={<Navigate to="/basic-data/items" replace />} />
                       <Route path="manufacturing/orders" element={<ManufacturingOrders />} />
                       <Route path="manufacturing/movement" element={<ManufacturingMovement />} />
                     </Route>

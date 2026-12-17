@@ -243,15 +243,14 @@ export const MODULES: readonly ModuleManifest[] = [
       r('manufacturing_movement', 'حركة مخزون التصنيع', 'Manufacturing Stock', READ),
     ],
     pages: [
-      p('manufacturing.bom', '/manufacturing/bom', 'bom', 'مكونات التصنيع والوصفات', 'Recipes & Materials', { icon: 'ClipboardList' }),
       p('manufacturing.orders', '/manufacturing/orders', 'manufacturing_orders', 'أوامر الإنتاج والتصنيع', 'Production Orders', {
         icon: 'Settings',
-        dependsOn: [{ target: 'page:manufacturing.bom', kind: 'hard', impactAr: 'أوامر الإنتاج تعتمد على مكونات التصنيع والوصفات' }],
+        dependsOn: [{ target: 'page:basic-data.items', kind: 'hard', impactAr: 'أوامر الإنتاج تعتمد على وصفات الأصناف' }],
       }),
       p('manufacturing.movement', '/manufacturing/movement', 'manufacturing_movement', 'حركة خامات التصنيع', 'Production Stock', {
         icon: 'TrendingUp',
         dependsOn: [
-          { target: 'page:manufacturing.bom', kind: 'hard', impactAr: 'حركة خامات التصنيع تعتمد على مكونات التصنيع والوصفات' },
+          { target: 'page:basic-data.items', kind: 'hard', impactAr: 'حركة خامات التصنيع تعتمد على وصفات الأصناف' },
           { target: 'page:manufacturing.orders', kind: 'soft', impactAr: 'لن يتم إنشاء أوامر إنتاج جديدة؛ العرض للحركات السابقة فقط' },
         ],
       }),

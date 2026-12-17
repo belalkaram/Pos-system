@@ -191,6 +191,16 @@ ALTER TABLE suppliers ADD COLUMN cr_number TEXT;
       `);
     },
   },
+  {
+    version: 4,
+    name: 'manufacturing orders as a typed table (recipes stay on menu_items.recipe)',
+    up(db) {
+      db.exec(`
+CREATE TABLE manufacturing_orders (id TEXT PRIMARY KEY, sort_order INTEGER, order_number TEXT, output_item_id TEXT,
+  output_name TEXT, quantity REAL, status TEXT, start_date TEXT, end_date TEXT, notes TEXT, created_at TEXT);
+      `);
+    },
+  },
 ];
 
 function currentVersion(db) {

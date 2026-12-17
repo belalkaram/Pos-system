@@ -1,6 +1,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useMemo } from 'react';
 import { isVehicleWarehouse } from '../services/mobileSales';
+import { ManufacturingOrder } from '../types';
+import { convertLegacyManufacturing, LegacyBomRecipe, LegacyManufacturingOrder, productionInputFor, hasRecipe } from '../services/manufacturing';
 import { getActiveDeviceCode, maxSeqFromDocs, mergeCountersMax } from '../services/device';
 import { isWebRuntime } from '../services/web/runtime';
 import { MenuItem, Order, InventoryItem, Employee, AppSettings, AttendanceRecord, Loan, Purchase, Warehouse, Customer, Supplier, TreasuryTransaction, StockMovement, Notification, Category, Table, CartItem, Shift } from '../types';
@@ -116,6 +118,12 @@ interface DataContextType {
   addLoan: (loan: Loan) => void;
   deleteLoan: (id: string) => void;
 
+  /** production orders; the recipe is the output menu item's recipe (see services/manufacturing) */
+  manufacturingOrders: ManufacturingOrder[];
+  addManufacturingOrder: (order: ManufacturingOrder) => void;
+  setManufacturingOrderStatus: (id: string, status: ManufacturingOrder['status']) => ActionResult;
+  deleteManufacturingOrder: (id: string) => void;
+
   settings: AppSettings;
   setSettings: React.Dispatch<React.SetStateAction<AppSettings>>;
   updateSettings: (settings: AppSettings) => void;
@@ -215,6 +223,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return saved ? JSON.parse(saved) : [];
   });
 
+  const [manufacturingOrders, setManufacturingOrders] = useState<ManufacturingOrder[]>(() => {
+    const saved = localStorage.getItem('manufacturingOrders');
+    return saved ? JSON.parse(saved) : [];
+  });
+
   const [purchases, setPurchases] = useState<Purchase[]>(() => {
     const saved = localStorage.getItem('purchases');
     if (saved) return JSON.parse(saved);
@@ -281,6 +294,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (d.employees) setEmployees(d.employees);
     if (d.attendance) setAttendance(d.attendance);
     if (d.loans) setLoans(d.loans);
+    if (d.manufacturingOrders) setManufacturingOrders(d.manufacturingOrders);
     if (d.purchases) setPurchases(d.purchases);
     if (d.settings) setSettings({ ...INITIAL_SETTINGS, ...d.settings });
     if (d.notifications) setNotifications(d.notifications);
@@ -318,7 +332,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const latestData = {
     categories, menuItems, orders, tables, nextOrderNumber, inventory,
     warehouses, stockMovements, customers, suppliers, treasury, employees,
-    attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
+    attendance, loans, purchases, settings, notifications, activeShift, shiftHistory, manufacturingOrders
   };
   const latestRef = useRef(latestData);
   latestRef.current = latestData;
@@ -359,7 +373,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [
     dbReady, categories, menuItems, orders, tables, nextOrderNumber, inventory,
     warehouses, stockMovements, customers, suppliers, treasury, employees,
-    attendance, loans, purchases, settings, notifications, activeShift, shiftHistory
+    attendance, loans, purchases, settings, notifications, activeShift, shiftHistory, manufacturingOrders
   ]);
 
   // Financial records are written immediately (journal entries are written synchronously by the ledger,
@@ -370,6 +384,36 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dbReady, orders.length, purchases.length, treasury.length, stockMovements.length, bizRev]);
 
+  // One-time move of the old BOM documents (bom_recipes, manufacturing_orders) into the typed model: the recipes
+  // become recipes of their output menu items, the orders become rows. Legacy keys are removed only after the save worked.
+  useEffect(() => {
+    if (!dbReady) return;
+    const rawRecipes = localStorage.getItem('bom_recipes');
+    const rawOrders = localStorage.getItem('manufacturing_orders');
+    if (rawRecipes === null && rawOrders === null) return;
+    (async () => {
+      try {
+        const recipes: LegacyBomRecipe[] = rawRecipes ? JSON.parse(rawRecipes) : [];
+        const legacyOrders: LegacyManufacturingOrder[] = rawOrders ? JSON.parse(rawOrders) : [];
+        const cur = latestRef.current;
+        const conv = convertLegacyManufacturing({
+          recipes, orders: legacyOrders, menuItems: cur.menuItems, inventory: cur.inventory, existingOrders: cur.manufacturingOrders,
+        });
+        latestRef.current = { ...cur, menuItems: conv.menuItems, manufacturingOrders: [...conv.orders, ...cur.manufacturingOrders] };
+        const saved = await persistNow();
+        if (!saved) { console.error('❌ Manufacturing migration: save failed, legacy data kept'); return; }
+        setMenuItems(conv.menuItems);
+        setManufacturingOrders(prev => [...conv.orders, ...prev]);
+        localStorage.removeItem('bom_recipes');
+        localStorage.removeItem('manufacturing_orders');
+        if (conv.skippedRecipes.length) console.warn('Manufacturing migration: recipes not attached:', conv.skippedRecipes);
+      } catch (error) {
+        console.error('❌ Manufacturing migration failed, legacy data kept:', error);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbReady]);
+
   // Web: merge what other devices changed (cashier ↔ kitchen ↔ back office) every few seconds.
   useEffect(() => {
     const ipc = (window as any).ipcRenderer;
@@ -377,7 +421,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const setters: Record<string, React.Dispatch<React.SetStateAction<any[]>>> = {
       categories: setCategories, menuItems: setMenuItems, orders: setOrders, tables: setTables, inventory: setInventory,
       warehouses: setWarehouses, stockMovements: setStockMovements, customers: setCustomers, suppliers: setSuppliers,
-      treasury: setTreasury, employees: setEmployees, attendance: setAttendance, loans: setLoans, purchases: setPurchases,
+      treasury: setTreasury, employees: setEmployees, attendance: setAttendance, loans: setLoans, purchases: setPurchases, manufacturingOrders: setManufacturingOrders,
       notifications: setNotifications, shiftHistory: setShiftHistory,
     };
     let stopped = false;
@@ -872,6 +916,32 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const addManualAttendance = (record: AttendanceRecord) => setAttendance(prev => [record, ...prev]);
   const addLoan = (loan: Loan) => setLoans(prev => [loan, ...prev]);
   const deleteLoan = (id: string) => setLoans(prev => prev.filter(l => l.id !== id));
+
+  const addManufacturingOrder = (order: ManufacturingOrder) => setManufacturingOrders(prev => [order, ...prev]);
+  const deleteManufacturingOrder = (id: string) => setManufacturingOrders(prev => prev.filter(o => o.id !== id));
+
+  /**
+   * Starting or cancelling an order only changes its status. Completing it runs the production (raw material out,
+   * finished product in) and marks the order completed in the same action, so the two cannot disagree.
+   * processProduction rejects a second completion of the same order id (idempotent).
+   */
+  const setManufacturingOrderStatus = (id: string, status: ManufacturingOrder['status']): ActionResult => {
+    const order = manufacturingOrders.find(o => o.id === id);
+    if (!order) return { ok: false, message: 'أمر التصنيع غير موجود' };
+    const now = new Date().toISOString();
+    if (status !== 'completed') {
+      setManufacturingOrders(prev => prev.map(o => (o.id === id ? {
+        ...o, status, startDate: status === 'in_progress' && !o.startDate ? now : o.startDate,
+      } : o)));
+      return { ok: true };
+    }
+    const item = menuItems.find(m => m.id === order.outputItemId);
+    if (!item || !hasRecipe(item)) return { ok: false, message: 'لا توجد وصفة للمنتج المطلوب تصنيعه' };
+    const res = run(processProduction(currentBiz(), productionInputFor(order, item, inventory), bizOptions()));
+    if (!res.ok) return res;
+    setManufacturingOrders(prev => prev.map(o => (o.id === id ? { ...o, status: 'completed', endDate: now } : o)));
+    return { ok: true };
+  };
   const updateSettings = (newSettings: AppSettings) => setSettings(newSettings);
 
   const openShift = (userId: string, userName: string, startBalance: number) => {
@@ -987,6 +1057,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       employees, setEmployees, addEmployee, updateEmployee, deleteEmployee,
       attendance, setAttendance, checkIn, checkOut, addManualAttendance,
       loans, addLoan, deleteLoan,
+      manufacturingOrders, addManufacturingOrder, setManufacturingOrderStatus, deleteManufacturingOrder,
       settings, setSettings, updateSettings,
       notifications, addNotification, markAsRead, clearNotifications,
       activeShift, shiftHistory, openShift, closeShift,

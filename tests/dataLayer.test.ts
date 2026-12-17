@@ -36,6 +36,7 @@ const FIX: Record<string, any> = {
     phone: '055', username: 'ali', password: 'scrypt$salt$hash' },
   attendance: { id: 'a1', employeeId: 'e1', date: '2026-01-01', checkIn: '09:00', checkOut: '17:00', hoursWorked: 8, status: 'present' },
   loans: { id: 'l1', employeeId: 'e1', amount: 500, date: '2026-01-01', note: 'adv' },
+  manufacturingOrders: { id: 'MO-1', orderNumber: 'MO-000001', outputItemId: 'm3', outputName: 'ماء مصنع', quantity: 4, status: 'completed', startDate: '2026-01-01', endDate: '2026-01-02', notes: 'n', createdAt: '2026-01-01T08:00:00.000Z' },
   notifications: { id: 'n1', titleAr: 'ت', titleEn: 'T', messageAr: 'م', messageEn: 'M', type: 'info', createdAt: '2026-01-01', isRead: true },
   shifts: { id: 's1', userId: 'u1', userName: 'Ali', startTime: '2026-01-01T08:00', endTime: '2026-01-01T16:00', startBalance: 100,
     endBalance: 900, expectedBalance: 905.5, totalSales: 805.5, status: 'closed' },

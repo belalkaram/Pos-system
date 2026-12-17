@@ -457,16 +457,6 @@ export function analyzeFeatureChange(
     });
   }
 
-  if (next.disabledPages.has('manufacturing.bom') && !base.disabledPages.has('manufacturing.bom')) {
-    pushWarning({
-      key: 'page:manufacturing.bom',
-      labelAr: 'مكونات التصنيع والوصفات',
-      severity: 'warning',
-      causeKey: 'page:manufacturing.bom',
-      impactAr: 'الوصفات القديمة تستمر في الخصم عند البيع، لكن لا يمكن تعديلها أو إضافة وصفات جديدة',
-    });
-  }
-
   if (next.disabledPages.has('mobile-sales.settlements') && !base.disabledPages.has('mobile-sales.settlements')) {
     pushWarning({
       key: 'page:mobile-sales.settlements',

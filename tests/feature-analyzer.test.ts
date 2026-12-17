@@ -208,9 +208,6 @@ describe('effectiveFeatures & analyzeFeatureChange (F3)', () => {
     const wPurchases = analyzeFeatureChange(tenant(), [{ key: 'page:invoices.purchases', enabled: false }]);
     expect(wPurchases.warnings.some((w) => w.key === 'page:invoices.purchases')).toBe(true);
 
-    const wBom = analyzeFeatureChange(rest, [{ key: 'page:manufacturing.bom', enabled: false }]);
-    expect(wBom.warnings.some((w) => w.key === 'page:manufacturing.bom')).toBe(true);
-
     const wSettle = analyzeFeatureChange(tenant(), [{ key: 'page:mobile-sales.settlements', enabled: false }]);
     expect(wSettle.warnings.some((w) => w.key === 'page:mobile-sales.settlements')).toBe(true);
 

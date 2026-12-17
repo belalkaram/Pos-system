@@ -199,7 +199,6 @@ export const HUBS: readonly HubDef[] = [
     section: 'commerce',
     order: 70,
     tabs: [
-      { pageId: 'manufacturing.bom', labelAr: 'الوصفات', labelEn: 'Recipes' },
       { pageId: 'manufacturing.orders', labelAr: 'أوامر الإنتاج', labelEn: 'Production' },
       { pageId: 'manufacturing.movement', labelAr: 'حركة الخامات', labelEn: 'Stock' },
     ],

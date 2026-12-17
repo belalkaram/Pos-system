@@ -16,7 +16,7 @@ export interface KvIpc {
 /** Keys persisted by typed SQLite tables (db-read/db-write) - never mirrored into kv_store. */
 export const CORE_KEYS = new Set([
   'categories', 'menuItems', 'orders', 'tables', 'nextOrderNumber', 'inventory', 'warehouses', 'stockMovements',
-  'customers', 'suppliers', 'treasury', 'employees', 'attendance', 'loans', 'purchases', 'settings',
+  'customers', 'suppliers', 'treasury', 'employees', 'attendance', 'loans', 'purchases', 'settings', 'manufacturingOrders',
   'notifications', 'activeShift', 'shiftHistory', 'pos_cache',
 ]);
 

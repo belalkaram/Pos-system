@@ -229,7 +229,7 @@ describe('H1 hubs engine', () => {
       const base = makeCtx('owner', 'supermarket', 'enterprise');
       const hubs = buildHubs({
         ...base,
-        disabledPages: new Set(['manufacturing.bom', 'manufacturing.orders', 'manufacturing.movement']),
+        disabledPages: new Set(['manufacturing.orders', 'manufacturing.movement']),
       });
       expect(hubs.find((h) => h.id === 'manufacturing')).toBeUndefined();
     });

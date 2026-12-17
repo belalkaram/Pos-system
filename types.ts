@@ -279,6 +279,20 @@ export interface AttendanceRecord {
   status: 'present' | 'absent' | 'late';
 }
 
+/** Production order: makes `quantity` units of a menu item from that item's recipe (see services/manufacturing). */
+export interface ManufacturingOrder {
+  id: string;
+  orderNumber: string;
+  outputItemId: string;
+  outputName: string;
+  quantity: number;
+  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+  startDate?: string;
+  endDate?: string;
+  notes?: string;
+  createdAt: string;
+}
+
 export interface Loan {
   id: string;
   employeeId: string;

@@ -23,58 +23,30 @@ interface ManufacturingMovement {
 
 const ManufacturingMovement: React.FC = () => {
     const { language } = useLanguage();
-    const { inventory } = useData();
+    const { inventory, stockMovements, manufacturingOrders } = useData();
 
-    // أوامر التصنيع
-    const orders = useMemo(() => {
-        const saved = localStorage.getItem('manufacturing_orders');
-        return saved ? JSON.parse(saved) : [];
-    }, []);
-
-    // الوصفات
-    const recipes = useMemo(() => {
-        const saved = localStorage.getItem('bom_recipes');
-        return saved ? JSON.parse(saved) : [];
-    }, []);
-
-    // توليد حركة التصنيع من الأوامر المكتملة
-    const movements = useMemo(() => {
-        const allMovements: ManufacturingMovement[] = [];
-
-        orders.filter((o: any) => o.status === 'completed').forEach((order: any) => {
-            const recipe = recipes.find((r: any) => order.recipeId && r.id === order.recipeId) || recipes.find((r: any) => r.name === order.recipeName);
-
-            // استهلاك المواد الخام
-            if (recipe) {
-                recipe.ingredients?.forEach((ing: any) => {
-                    allMovements.push({
-                        id: `${order.id}-cons-${ing.itemId}`,
-                        date: order.endDate || order.createdAt,
-                        orderId: order.id,
-                        orderNumber: order.orderNumber,
-                        type: 'consumption',
-                        itemName: inventory.find(i => i.id === ing.itemId)?.nameAr || ing.itemName || ing.itemId || '-',
-                        quantity: Math.round(ing.quantity * (order.quantity / (recipe.outputQuantity || 1)) * 1000) / 1000,
-                        unit: ing.unit
-                    });
-                });
-            }
-
-            // إنتاج المنتج النهائي
-            allMovements.push({
-                id: `${order.id}-prod`,
-                date: order.endDate || order.createdAt,
-                orderId: order.id,
-                orderNumber: order.orderNumber,
-                type: 'production',
-                itemName: order.recipeName,
-                quantity: order.quantity,
-                unit: language === 'ar' ? 'وحدة' : 'Unit'
-            });
-        });
-
-        return allMovements.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [orders, recipes, inventory]);
+    // الحركة تُقرأ من دفتر المخزون نفسه (حركات type = production التي يكتبها إتمام أمر التصنيع)،
+    // فتعكس ما حدث فعلاً حتى لو تغيّرت الوصفة بعد ذلك. المعرّف: PROD-<orderId>-<itemId>-<warehouse>-<in|out>
+    const movements = useMemo<ManufacturingMovement[]>(() => {
+        return stockMovements
+            .filter(m => m.type === 'production')
+            .map(m => {
+                const order = manufacturingOrders.find(o => m.id.startsWith(`PROD-${o.id}-`));
+                const inv = inventory.find(i => i.id === m.itemId);
+                const consumed = m.quantity < 0;
+                return {
+                    id: m.id,
+                    date: m.date,
+                    orderId: order?.id ?? '',
+                    orderNumber: order?.orderNumber ?? '-',
+                    type: consumed ? 'consumption' : 'production',
+                    itemName: language === 'ar' ? (inv?.nameAr ?? m.itemId) : (inv?.nameEn || inv?.nameAr || m.itemId),
+                    quantity: Math.abs(m.quantity),
+                    unit: inv?.unit ?? '',
+                } as ManufacturingMovement;
+            })
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }, [stockMovements, manufacturingOrders, inventory, language]);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState<string>('all');
@@ -92,8 +64,8 @@ const ManufacturingMovement: React.FC = () => {
         totalMovements: movements.length,
         consumptions: movements.filter(m => m.type === 'consumption').length,
         productions: movements.filter(m => m.type === 'production').length,
-        completedOrders: orders.filter((o: any) => o.status === 'completed').length
-    }), [movements, orders]);
+        completedOrders: manufacturingOrders.filter(o => o.status === 'completed').length
+    }), [movements, manufacturingOrders]);
 
     return (
         <div className="space-y-4 pb-6 font-cairo">

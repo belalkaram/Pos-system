@@ -28,6 +28,7 @@ export const COLLECTION_RULES: Record<string, RecordRule> = {
   employees: { create: ['employees', 'users', 'data_import'], update: ['employees', 'users'], delete: ['employees', 'users'] },
   attendance: { delete: ['attendance'] },
   loans: { delete: ['loans:void'] },
+  manufacturingOrders: { create: ['manufacturing_orders'], update: ['manufacturing_orders'], delete: ['manufacturing_orders:void'] },
   shiftHistory: { create: ['shifts'] },
   orders: { cancel: ['sales_invoices:void', 'pos:void', 'mobile_operations:void'] },
   purchases: { cancel: ['purchase_invoices:void'] },

@@ -25,7 +25,7 @@ const LEGACY_FULL_PATHS: readonly string[] = [
   '/invoices/reports', '/invoices/deleted',
   '/inventory/balances', '/inventory/movement', '/inventory/orders', '/inventory/count',
   '/inventory/shortage', '/inventory/barcode', '/inventory/profits', '/inventory/expiry',
-  '/manufacturing/bom', '/manufacturing/orders', '/manufacturing/movement',
+  '/manufacturing/orders', '/manufacturing/movement',
   '/sales-team/dashboard', '/sales-team/targets', '/sales-team/commissions',
   '/mobile-sales/vehicles', '/mobile-sales/inventory', '/mobile-sales/operations',
   '/mobile-sales/routes', '/mobile-sales/settlements',

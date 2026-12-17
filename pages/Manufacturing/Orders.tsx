@@ -15,28 +15,13 @@ import { Select } from '../../components/ui/fields';
 
 import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
-interface ManufacturingOrder {
-    id: string;
-    orderNumber: string;
-    recipeId: string;
-    recipeName: string;
-    quantity: number;
-    status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
-    startDate?: string;
-    endDate?: string;
-    notes?: string;
-    createdAt: string;
-}
+import type { ManufacturingOrder } from '../../types';
+import { hasRecipe } from '../../services/manufacturing';
 
 const ManufacturingOrders: React.FC = () => {
     const { can: allowed } = usePermissions();
-    const { menuItems, completeProduction } = useData();
+    const { menuItems, manufacturingOrders: orders, addManufacturingOrder, setManufacturingOrderStatus, deleteManufacturingOrder } = useData();
     const { language } = useLanguage();
-
-    const [orders, setOrders] = useState<ManufacturingOrder[]>(() => {
-        const saved = localStorage.getItem('manufacturing_orders');
-        return saved ? JSON.parse(saved) : [];
-    });
 
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -44,90 +29,49 @@ const ManufacturingOrders: React.FC = () => {
     const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
     const { range: periodRange } = useRangeBounds(rangeSpec);
     const [formData, setFormData] = useState({
-        recipeId: '',
-        recipeName: '',
+        outputItemId: '',
         quantity: 1,
         notes: ''
     });
 
-    // الوصفات المحفوظة
-    const recipes = useMemo(() => {
-        const saved = localStorage.getItem('bom_recipes');
-        return saved ? JSON.parse(saved) : [];
-    }, []);
-
-    const saveOrders = (data: ManufacturingOrder[]) => {
-        localStorage.setItem('manufacturing_orders', JSON.stringify(data));
-        setOrders(data);
-    };
+    // المنتجات التي لها وصفة (المكونات تُعرّف في الأصناف، نفس وصفة البيع)
+    const producible = useMemo(() => menuItems.filter(hasRecipe), [menuItems]);
 
     const filteredOrders = orders.filter(o => {
-        const matchesSearch = o.orderNumber.includes(searchQuery) || o.recipeName.includes(searchQuery);
+        const matchesSearch = o.orderNumber.includes(searchQuery) || o.outputName.includes(searchQuery);
         const matchesFilter = filterStatus === 'all' || o.status === filterStatus;
         return matchesSearch && matchesFilter && inRangeValue(o.startDate, periodRange);
     });
 
     const handleAdd = () => {
-        const recipe = recipes.find((r: any) => r.id === formData.recipeId)
-            || recipes.find((r: any) => r.name === formData.recipeName);
-        if (!recipe || formData.quantity <= 0) {
-            showAlert(language === 'ar' ? 'يرجى اختيار الوصفة وإدخال الكمية' : 'Please select recipe and enter quantity');
+        const item = producible.find(m => m.id === formData.outputItemId);
+        if (!item || formData.quantity <= 0) {
+            showAlert(language === 'ar' ? 'يرجى اختيار المنتج وإدخال الكمية' : 'Please select a product and enter quantity');
             return;
         }
 
-        const newOrder: ManufacturingOrder = {
+        addManufacturingOrder({
             id: Date.now().toString(),
             orderNumber: `MO-${Date.now().toString().slice(-6)}`,
-            recipeId: recipe.id,
-            recipeName: recipe.name,
+            outputItemId: item.id,
+            outputName: language === 'ar' ? item.nameAr : item.nameEn,
             quantity: formData.quantity,
             status: 'pending',
             notes: formData.notes,
             createdAt: new Date().toISOString()
-        };
-
-        saveOrders([...orders, newOrder]);
+        });
         closeModal();
     };
 
     const updateStatus = (id: string, status: ManufacturingOrder['status']) => {
-        if (status === 'completed') {
-            // completing consumes raw materials and adds the finished product to inventory
-            const order = orders.find(o => o.id === id);
-            const recipe = recipes.find((r: any) => order?.recipeId && r.id === order.recipeId)
-                || recipes.find((r: any) => r.name === order?.recipeName);
-            if (!order || !recipe) { showAlert(language === 'ar' ? 'الوصفة غير موجودة' : 'Recipe not found'); return; }
-            const outName = menuItems.find(m => m.id === recipe.outputItemId)?.nameAr || recipe.name;
-            const res = completeProduction({
-                orderId: order.id,
-                outputItemId: recipe.outputItemId,
-                outputName: outName,
-                recipeYield: recipe.outputQuantity || 1,
-                ingredients: (recipe.ingredients || []).map((ing: any) => ({
-                    itemId: ing.itemId,
-                    quantity: ing.quantity,
-                    unit: ing.unit,
-                })),
-                quantity: order.quantity,
-            });
-            if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر إتمام أمر التصنيع' : 'Could not complete order')); return; }
-        }
-        saveOrders(orders.map(o => {
-            if (o.id === id) {
-                return {
-                    ...o,
-                    status,
-                    startDate: status === 'in_progress' && !o.startDate ? new Date().toISOString() : o.startDate,
-                    endDate: status === 'completed' ? new Date().toISOString() : o.endDate
-                };
-            }
-            return o;
-        }));
+        // completing consumes the recipe's raw materials and adds the finished product (one action in DataContext)
+        const res = setManufacturingOrderStatus(id, status);
+        if (!res.ok) showAlert(res.message || (language === 'ar' ? 'تعذر تنفيذ أمر التصنيع' : 'Could not update order'));
     };
 
     const closeModal = () => {
         setShowModal(false);
-        setFormData({ recipeId: '', recipeName: '', quantity: 1, notes: '' });
+        setFormData({ outputItemId: '', quantity: 1, notes: '' });
     };
 
     const handleDelete = async (id: string) => {
@@ -139,7 +83,7 @@ const ManufacturingOrders: React.FC = () => {
             return;
         }
         if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا الأمر؟' : 'Delete this order?')) {
-            saveOrders(orders.filter(o => o.id !== id));
+            deleteManufacturingOrder(id);
         }
     };
 
@@ -287,7 +231,7 @@ const ManufacturingOrders: React.FC = () => {
                             filteredOrders.map(order => (
                                 <tr key={order.id} className="border-b border-cardAccent/50 hover:bg-background/30 transition-colors">
                                     <td className="p-3"><span className="font-black text-primary">{order.orderNumber}</span></td>
-                                    <td className="p-3"><span className="font-bold text-textPrimary">{order.recipeName}</span></td>
+                                    <td className="p-3"><span className="font-bold text-textPrimary">{order.outputName}</span></td>
                                     <td className="p-3 text-center"><span className="font-black text-textPrimary">{order.quantity}</span></td>
                                     <td className="p-3 text-center">
                                         <span className={`px-3 py-1 rounded-lg text-xs font-black ${getStatusColor(order.status)}`}>
@@ -339,16 +283,13 @@ const ManufacturingOrders: React.FC = () => {
                                 </label>
                                 <Select
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
-                                    value={formData.recipeId}
-                                    placeholder={language === 'ar' ? 'اختر الوصفة...' : 'Select Recipe...'}
-                                    onChange={e => {
-                                        const selected = recipes.find((r: any) => r.id === e.target.value);
-                                        setFormData({ ...formData, recipeId: e.target.value, recipeName: selected?.name || '' });
-                                    }}
+                                    value={formData.outputItemId}
+                                    placeholder={language === 'ar' ? 'اختر المنتج...' : 'Select product...'}
+                                    onChange={e => setFormData({ ...formData, outputItemId: e.target.value })}
                                 >
-                                    <option value="">{language === 'ar' ? 'اختر الوصفة...' : 'Select Recipe...'}</option>
-                                    {recipes.map((r: any) => (
-                                        <option key={r.id} value={r.id}>{r.name}</option>
+                                    <option value="">{language === 'ar' ? 'اختر المنتج...' : 'Select product...'}</option>
+                                    {producible.map(m => (
+                                        <option key={m.id} value={m.id}>{language === 'ar' ? m.nameAr : m.nameEn}</option>
                                     ))}
                                 </Select>
                             </div>

@@ -32,6 +32,8 @@ export const BRIDGE_COLLECTIONS: Record<string, BridgeEntry> = {
   employees: { read: [], write: ['employees'] },
   attendance: { read: ['attendance', 'payroll'], write: ['attendance'] },
   loans: { read: ['loans', 'payroll'], write: ['loans', 'payroll'] },
+  // production orders; the recipes they use are menuItems (items / bom), the stock they move is inventory
+  manufacturingOrders: { read: ['manufacturing_orders', 'manufacturing_movement'], write: ['manufacturing_orders'] },
   purchases: { read: ['purchase_invoices', 'purchase_returns', 'supplier_accounts', 'invoice_reports', 'reports', 'item_profits'], write: ['purchase_invoices', 'purchase_returns'] },
   notifications: { read: [], write: [] },
   shiftHistory: { read: ['shifts', 'pos_reports', 'reports', 'daily_journal'], write: ['shifts', 'pos'] },

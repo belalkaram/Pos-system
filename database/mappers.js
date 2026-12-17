@@ -135,6 +135,15 @@ const ENTITIES = {
       f('status', 'status', 'text'),
     ],
   },
+  manufacturingOrders: {
+    table: 'manufacturing_orders',
+    fields: [
+      f('id', 'id', 'text'), f('orderNumber', 'order_number', 'text'), f('outputItemId', 'output_item_id', 'text'),
+      f('outputName', 'output_name', 'text'), f('quantity', 'quantity', 'real'), f('status', 'status', 'text'),
+      f('startDate', 'start_date', 'text'), f('endDate', 'end_date', 'text'), f('notes', 'notes', 'text'),
+      f('createdAt', 'created_at', 'text'),
+    ],
+  },
   loans: {
     table: 'loans',
     fields: [
