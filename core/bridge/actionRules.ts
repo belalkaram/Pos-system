@@ -28,6 +28,7 @@ export const COLLECTION_RULES: Record<string, RecordRule> = {
   employees: { create: ['employees', 'users', 'data_import'], update: ['employees', 'users'], delete: ['employees', 'users'] },
   attendance: { delete: ['attendance'] },
   loans: { delete: ['loans:void'] },
+  shiftHistory: { create: ['shifts'] },
   orders: { cancel: ['sales_invoices:void', 'pos:void', 'mobile_operations:void'] },
   purchases: { cancel: ['purchase_invoices:void'] },
 };
@@ -49,6 +50,15 @@ export const KV_RULES: Record<string, RecordRule> = {
   // vehicle records are also updated by loading and delivery operations
   mobile_sales_vehicles: { create: ['vehicles'], delete: ['vehicles'] },
 };
+
+/**
+ * The open shift is rewritten on every sale (running totals). Only a different shift id, or none, means a shift
+ * was opened or closed, and that needs the shifts permission.
+ */
+export function denyShiftChange(p: PermissionSet, before: unknown, after: unknown): string | null {
+  const id = (v: unknown) => (v && typeof v === 'object' ? (v as Rec).id ?? null : null);
+  return id(before) === id(after) || can(p, 'shifts', 'create') ? null : 'ليس لديك صلاحية فتح أو إغلاق الوردية';
+}
 
 export type ChangeKind = 'create' | 'update' | 'delete';
 type Rec = Record<string, unknown>;

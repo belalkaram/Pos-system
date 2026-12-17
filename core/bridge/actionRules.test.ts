@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compilePermissions, type Grant } from '../permissions/engine';
 import { ROLE_TEMPLATES } from '../roles/templates';
-import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite } from './actionRules';
+import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite, denyShiftChange } from './actionRules';
 
 const role = (...grants: [string, string][]) => compilePermissions([{
   slug: 't', nameAr: 't', nameEn: 't', grants: grants.map(([resource, action]) => ({ resource, action }) as Grant),
@@ -40,5 +40,14 @@ describe('per-action rules', () => {
     expect(denyListWrite(p, KV_RULES.banks_list, one, [{ id: 'b1', name: 'z' }])).toBeTruthy();
     expect(denyListWrite(p, KV_RULES.banks_list, one, [])).toBeTruthy();
     expect(denyListWrite(compilePermissions([ROLE_TEMPLATES.owner]), KV_RULES.banks_list, one, [])).toBeNull();
+  });
+
+  it('opening or closing a shift needs the shifts permission; a sale updating it does not', () => {
+    const waiter = compilePermissions([ROLE_TEMPLATES.waiter]);
+    const open = { id: 's1', totalSales: 0 };
+    expect(denyShiftChange(waiter, null, open)).toBeTruthy();
+    expect(denyShiftChange(waiter, open, null)).toBeTruthy();
+    expect(denyShiftChange(waiter, open, { ...open, totalSales: 50 })).toBeNull();
+    expect(denyShiftChange(compilePermissions([ROLE_TEMPLATES.cashier]), null, open)).toBeNull();
   });
 });

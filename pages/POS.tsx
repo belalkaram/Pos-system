@@ -122,7 +122,12 @@ const POS: React.FC = () => {
     const [splitPicks, setSplitPicks] = useState<number[]>([]);
     const [splitPeople, setSplitPeople] = useState(2);
 
-    const [showShiftModal, setShowShiftModal] = useState(!activeShift && userRole === 'cashier');
+    const canShift = allowed('shifts', 'create'); // opening and closing a shift
+    const [shiftModalRequested, setShowShiftModal] = useState(!activeShift && userRole === 'cashier');
+    const showShiftModal = shiftModalRequested && canShift;
+    const needShiftMessage = canShift
+        ? (ar ? 'يجب فتح وردية قبل إتمام الدفع' : 'Please open a shift before checkout')
+        : (ar ? 'لا توجد وردية مفتوحة، وليست لديك صلاحية الورديات' : 'No open shift, and you do not have the shifts permission');
     const [shiftStartBalance, setShiftStartBalance] = useState<number>(0);
     const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
     const [closeShiftBalance, setCloseShiftBalance] = useState<string>('');
@@ -209,7 +214,7 @@ const POS: React.FC = () => {
         e.preventDefault();
         if (showMenu || showHeldModal || showShiftModal || showCloseShiftModal || showSplitModal || tableModal !== null || noteModal.show || selectionModal.show) return;
         if (e.key === 'F4') { handleHold(); return; }
-        if (!activeShift) { addToast(ar ? 'يجب فتح وردية قبل إتمام الدفع' : 'Please open a shift before checkout', 'warning'); setShowShiftModal(true); return; }
+        if (!activeShift) { addToast(needShiftMessage, 'warning'); setShowShiftModal(true); return; }
         if (e.key === 'F1') finalizeOrder('cash');
         else if (e.key === 'F2') finalizeOrder('card');
         else if (e.key === 'F3') {
@@ -452,7 +457,7 @@ const POS: React.FC = () => {
     /** Pay the picked part of the table's bill as its own invoice; the rest stays on the table. */
     const paySplit = (method: 'cash' | 'card' | 'credit') => {
         if (!selectedTable || saleDone.current) return;
-        if (!activeShift) { addToast(ar ? 'يجب فتح وردية قبل إتمام الدفع' : 'Please open a shift before checkout', 'warning'); setShowShiftModal(true); return; }
+        if (!activeShift) { addToast(needShiftMessage, 'warning'); setShowShiftModal(true); return; }
         if (method === 'credit' && !customerId) { addToast(ar ? 'اختر العميل أولاً للبيع الآجل' : 'Select a customer first for credit sale', 'error'); return; }
         const picked = takeLines(billLines, splitPicks);
         if (picked.ok === false) { tableError(picked); return; }
@@ -511,7 +516,7 @@ const POS: React.FC = () => {
 
     const finalizeOrder = async (method: 'cash' | 'card' | 'credit') => {
         if (!activeShift) {
-            addToast(ar ? 'يجب فتح وردية قبل إتمام الدفع' : 'Please open a shift before checkout', 'warning');
+            addToast(needShiftMessage, 'warning');
             setShowShiftModal(true);
             return;
         }
@@ -656,7 +661,9 @@ const POS: React.FC = () => {
                         <h3 className="text-xl font-black text-textPrimary mb-2">{ar ? 'الوردية مغلقة' : 'Shift Closed'}</h3>
                         <p className="text-secondary font-bold mb-4 text-sm">{ar ? 'يجب فتح وردية جديدة للبدء' : 'Open a new shift to begin'}</p>
                         <div className="space-y-2">
-                            <Button fullWidth size="md" onClick={() => setShowShiftModal(true)}>{ar ? 'بدء الوردية' : 'Start Shift'}</Button>
+                            {canShift
+                                ? <Button fullWidth size="md" onClick={() => setShowShiftModal(true)}>{ar ? 'بدء الوردية' : 'Start Shift'}</Button>
+                                : <p className="text-sm font-black text-red-500">{ar ? 'اطلب من المسؤول صلاحية الورديات' : 'Ask your manager for the shifts permission'}</p>}
                             <button onClick={() => setShowMenu(true)} className="w-full py-2 text-sm font-black text-secondary">{ar ? 'القائمة' : 'Menu'}</button>
                         </div>
                     </div>
@@ -694,11 +701,11 @@ const POS: React.FC = () => {
                         <PauseCircle size={18} /> {ar ? 'المعلقة' : 'Held'}
                         {heldOrders.length > 0 && <span className="pos-badge">{heldOrders.length}</span>}
                     </button>
-                    {!activeShift ? (
+                    {canShift && (!activeShift ? (
                         <button className="pos-pill is-on" onClick={() => setShowShiftModal(true)}><DoorOpen size={18} /> {ar ? 'فتح وردية' : 'Open Shift'}</button>
                     ) : (
                         <button className="pos-pill" onClick={() => { setCloseShiftBalance(''); setShowCloseShiftModal(true); }}><DoorClosed size={18} /> {ar ? 'الوردية' : 'Shift'}</button>
-                    )}
+                    ))}
                     {perms.canAccessPath('/') && <button className="pos-pill" onClick={() => navigate('/')}><X size={18} /> {ar ? 'خروج' : 'Exit'}</button>}
                 </header>
 
@@ -1123,7 +1130,7 @@ const POS: React.FC = () => {
             )}
 
             {/* Close Shift Modal */}
-            {showCloseShiftModal && activeShift && (
+            {showCloseShiftModal && canShift && activeShift && (
                 <Modal isOpen={showCloseShiftModal} onClose={() => setShowCloseShiftModal(false)}>
                     <Modal.Header title={ar ? 'إغلاق الوردية' : 'Close Shift'} subtitle={ar ? `المستخدم: ${activeShift.userName}` : `User: ${activeShift.userName}`} />
                     <Modal.Body>

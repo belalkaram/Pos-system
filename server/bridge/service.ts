@@ -11,7 +11,7 @@ import type { TenantPrincipal } from '../auth/service';
 import type { Queryable } from '../db/driver';
 import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
-import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite } from '../../core/bridge/actionRules';
+import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite, denyShiftChange } from '../../core/bridge/actionRules';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
 import { applyJournalEntriesTx, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import {
@@ -699,6 +699,14 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
             });
           }
           continue;
+        }
+        if (k === 'activeShift') {
+          const cur = await q.query<{ value: unknown }>('SELECT value FROM bridge_values WHERE key = $1', [storedKey(p, k)]);
+          const reason = denyShiftChange(p.permissions, cur.rows[0]?.value, v);
+          if (reason) {
+            rejected.push({ collection: k, id: '*', code: 'FORBIDDEN', reason });
+            continue;
+          }
         }
         await q.query(
           `INSERT INTO bridge_values (key, value, client_id, updated_by) VALUES ($1, $2::jsonb, $3, $4)

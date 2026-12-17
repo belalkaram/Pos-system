@@ -61,4 +61,18 @@ describe('bridge enforces add / edit / delete separately', () => {
     expect((await put(adder, [{ id: 'b2', name: 'b' }])).status).toBe(403);
     expect((await adder.request('DELETE', '/api/bridge/kv/banks_list')).status).toBe(403);
   });
+
+  it('a waiter cannot open a shift; a cashier can', async () => {
+    const branch = (await owner.request('GET', '/api/admin/branches')).body.data[0].id;
+    const open = async (role: string) => {
+      const u = await owner.request('POST', '/api/admin/users', { username: `${role}1`, displayName: role, password: PW, roles: [role], branchIds: [branch], mustChangePassword: false });
+      expect(u.status, JSON.stringify(u.body)).toBe(201);
+      const c = h.client();
+      expect((await c.request('POST', '/api/auth/login', { tenant: 'acts-shop', username: `${role}1`, password: PW })).status).toBe(200);
+      return (await c.request('POST', '/api/bridge/sync', { values: { activeShift: { id: `s-${role}`, totalSales: 0 } } })).body.rejected.map((r: any) => r.code);
+    };
+    expect(await open('waiter')).toEqual(['FORBIDDEN']);
+    expect(await open('cashier')).toEqual([]);
+  });
 });
+

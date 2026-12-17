@@ -15,6 +15,14 @@ const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: tr
   .flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
 describe('action buttons are permission gated', () => {
+  it('the cashier screen hides opening and closing a shift without the shifts permission', () => {
+    const pos = fs.readFileSync('pages/POS.tsx', 'utf8');
+    expect(pos).toContain("const canShift = allowed('shifts', 'create')");
+    expect(pos).toContain('shiftModalRequested && canShift');
+    expect(pos).toContain('showCloseShiftModal && canShift');
+    expect(pos).toContain('{canShift && (!activeShift ?');
+  });
+
   it('no ungated add / edit / delete / approve button in pages', () => {
     const ungated: string[] = [];
     for (const file of files('pages').filter((f) => f.endsWith('.tsx') && !SKIP.test(f))) {
