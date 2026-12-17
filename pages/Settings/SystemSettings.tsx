@@ -120,11 +120,11 @@ const SystemSettings: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'اسم المنشأة (عربي)' : 'Business Name (AR)'}</label>
-                                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameAr || ''} onChange={e => setFormData({ ...formData, restaurantNameAr: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "مثال: مطعم الأمل" : "e.g. Al Amal Restaurant"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameAr || ''} onChange={e => setFormData({ ...formData, restaurantNameAr: e.target.value })} />
                             </div>
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'اسم المنشأة (إنجليزي)' : 'Business Name (EN)'}</label>
-                                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameEn || ''} onChange={e => setFormData({ ...formData, restaurantNameEn: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "مثال: Al Amal Restaurant" : "e.g. Al Amal Restaurant"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.restaurantNameEn || ''} onChange={e => setFormData({ ...formData, restaurantNameEn: e.target.value })} />
                             </div>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -146,11 +146,11 @@ const SystemSettings: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'رقم الهاتف' : 'Phone'}</label>
-                                <input dir="ltr" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone || ''} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "مثال: 0500000000" : "e.g. 0500000000"} dir="ltr" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone || ''} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
                             </div>
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'العنوان' : 'Address'}</label>
-                                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.addressAr || ''} onChange={e => setFormData({ ...formData, addressAr: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "مثال: شارع الملك فهد، الرياض" : "e.g. King Fahd Road, Riyadh"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.addressAr || ''} onChange={e => setFormData({ ...formData, addressAr: e.target.value })} />
                             </div>
                         </div>
                     </div>
@@ -163,17 +163,17 @@ const SystemSettings: React.FC = () => {
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'العملة (عربي)' : 'Currency (AR)'}</label>
-                                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyAr || ''} onChange={e => setFormData({ ...formData, currencyAr: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "مثال: ريال سعودي" : "e.g. Saudi Riyal"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyAr || ''} onChange={e => setFormData({ ...formData, currencyAr: e.target.value })} />
                             </div>
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'العملة (إنجليزي)' : 'Currency (EN)'}</label>
-                                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyEn || ''} onChange={e => setFormData({ ...formData, currencyEn: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "مثال: SAR" : "e.g. SAR"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyEn || ''} onChange={e => setFormData({ ...formData, currencyEn: e.target.value })} />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'نسبة الضريبة (%)' : 'Tax Rate (%)'}</label>
-                                <input
+                                <input placeholder={language === 'ar' ? "مثال: 15" : "e.g. 15"}
                                     type="number"
                                     step="0.5"
                                     min={0}
@@ -185,7 +185,7 @@ const SystemSettings: React.FC = () => {
                             </div>
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'رسوم الخدمة (%)' : 'Service Charge (%)'}</label>
-                                <input
+                                <input placeholder={language === 'ar' ? "مثال: 0" : "e.g. 0"}
                                     type="number"
                                     step="0.5"
                                     min={0}
@@ -308,7 +308,7 @@ const SystemSettings: React.FC = () => {
                         <div className="space-y-3">
                             <div>
                                 <label className="text-secondary text-xs font-bold mb-1.5 flex items-center gap-1"><Lock size={13} />{ar ? 'كلمة المرور الحالية' : 'Current Password'}</label>
-                                <input
+                                <input placeholder={language === 'ar' ? "كلمة المرور الحالية" : "Current password"}
                                     type="password"
                                     autoComplete="current-password"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
@@ -318,7 +318,7 @@ const SystemSettings: React.FC = () => {
                             </div>
                             <div>
                                 <label className="text-secondary text-xs font-bold mb-1.5 flex items-center gap-1"><UserCog size={13} />{ar ? 'اسم مستخدم المدير' : 'Admin Username'}</label>
-                                <input
+                                <input placeholder={language === 'ar' ? "مثال: admin" : "e.g. admin"}
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black"
                                     value={securityForm.newUsername}
                                     onChange={e => setSecurityForm({ ...securityForm, newUsername: e.target.value })}
@@ -338,7 +338,7 @@ const SystemSettings: React.FC = () => {
                                 </div>
                                 <div>
                                     <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'تأكيد كلمة المرور' : 'Confirm Password'}</label>
-                                    <input
+                                    <input placeholder={language === 'ar' ? "أعد كتابة كلمة المرور" : "Re-enter password"}
                                         type="password"
                                         autoComplete="new-password"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"

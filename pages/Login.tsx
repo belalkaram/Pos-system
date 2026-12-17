@@ -197,7 +197,7 @@ const Login: React.FC = () => {
               <label className="text-xs font-black text-secondary uppercase tracking-widest block ms-2">
                 {ar ? 'كلمة المرور الجديدة (8 أحرف على الأقل)' : 'New Password (at least 8 characters)'}
               </label>
-              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password"
+              <input placeholder={language === 'ar' ? "كلمة المرور الجديدة (8 أحرف على الأقل)" : "New password (min 8 characters)"} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password"
                 className="w-full px-4 py-2.5 bg-background border border-cardAccent rounded-2xl font-bold text-textPrimary" />
             </div>
           )}
@@ -206,7 +206,7 @@ const Login: React.FC = () => {
               <label className="text-xs font-black text-secondary uppercase tracking-widest block ms-2">
                 {ar ? 'تأكيد كلمة المرور' : 'Confirm Password'}
               </label>
-              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password"
+              <input placeholder={language === 'ar' ? "أعد كتابة كلمة المرور" : "Re-enter password"} type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password"
                 className="w-full px-4 py-2.5 bg-background border border-cardAccent rounded-2xl font-bold text-textPrimary" />
             </div>
           )}

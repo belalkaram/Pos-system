@@ -169,11 +169,11 @@ const PlatformLogin: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         </div>
         {err && <p role="alert" className="text-sm font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-2xl p-3">{err}</p>}
         <div><label htmlFor="pl-email" className="text-xs font-black text-secondary">{ar ? 'البريد الإلكتروني' : 'Email'}</label>
-          <input id="pl-email" type="email" dir="ltr" autoComplete="username" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+          <input placeholder={language === 'ar' ? "admin@example.com" : "admin@example.com"} id="pl-email" type="email" dir="ltr" autoComplete="username" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div><label htmlFor="pl-pass" className="text-xs font-black text-secondary">{ar ? 'كلمة المرور' : 'Password'}</label>
-          <input id="pl-pass" type="password" dir="ltr" autoComplete="current-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+          <input placeholder={language === 'ar' ? "كلمة المرور" : "Password"} id="pl-pass" type="password" dir="ltr" autoComplete="current-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
         {needCode && <div><label htmlFor="pl-code" className="text-xs font-black text-secondary">{ar ? 'رمز التحقق (من تطبيق المصادقة، أو رمز استرداد)' : 'Verification Code (Authenticator app or recovery code)'}</label>
-          <input id="pl-code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={11} className={inputCls + ' tracking-widest text-center'} value={code} onChange={(e) => setCode(e.target.value)} /></div>}
+          <input placeholder={language === 'ar' ? "مثال: 123456" : "e.g. 123456"} id="pl-code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={11} className={inputCls + ' tracking-widest text-center'} value={code} onChange={(e) => setCode(e.target.value)} /></div>}
         <button type="submit" disabled={busy} className="w-full bg-primary text-background py-2.5 rounded-2xl font-black disabled:opacity-60">{busy ? '...' : (ar ? 'دخول' : 'Sign In')}</button>
         <Link to="/login" className="block text-center text-xs text-secondary font-bold">{ar ? 'دخول موظفي المتجر' : 'Store Staff Sign In'}</Link>
       </form>

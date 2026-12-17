@@ -366,7 +366,7 @@ const Purchases: React.FC = () => {
                     </label>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-secondary font-bold">{language === 'ar' ? 'مبلغ الضريبة:' : 'VAT Amount:'}</span>
-                      <input
+                      <input placeholder={language === 'ar' ? "0.00" : "0.00"}
                         type="number"
                         min={0}
                         step="any"

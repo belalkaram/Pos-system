@@ -313,7 +313,7 @@ const VehicleInventoryPage: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الكمية المرتجعة' : 'Return Quantity'}
                                 </label>
-                                <input
+                                <input placeholder={language === 'ar' ? "0" : "0"}
                                     type="number"
                                     min={0.001}
                                     max={returnTarget.maxQty}

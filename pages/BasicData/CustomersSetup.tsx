@@ -422,7 +422,7 @@ const CustomersSetup: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block">
                                         {language === 'ar' ? 'الرقم الضريبي (اختياري)' : 'VAT Number (Optional)'}
                                     </label>
-                                    <input
+                                    <input placeholder={language === 'ar' ? "مثال: 300012345600003" : "e.g. 300012345600003"}
                                         dir="ltr"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                         value={formData.vatNumber}
@@ -433,7 +433,7 @@ const CustomersSetup: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block">
                                         {language === 'ar' ? 'السجل التجاري (اختياري)' : 'CR Number (Optional)'}
                                     </label>
-                                    <input
+                                    <input placeholder={language === 'ar' ? "مثال: 1010123456" : "e.g. 1010123456"}
                                         dir="ltr"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors"
                                         value={formData.crNumber}

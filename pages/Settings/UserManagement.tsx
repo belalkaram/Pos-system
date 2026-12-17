@@ -257,7 +257,7 @@ const UserManagement: React.FC = () => {
                         <div className="space-y-3">
                             <div>
                                 <label className="text-xs font-black text-secondary block mb-1">{ar ? 'الاسم *' : 'Name *'}</label>
-                                <input className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "مثال: أحمد محمد" : "e.g. Ahmed Mohamed"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.nameAr} onChange={e => setFormData({ ...formData, nameAr: e.target.value })} />
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
@@ -266,12 +266,12 @@ const UserManagement: React.FC = () => {
                                 </div>
                                 <div>
                                     <label className="text-xs font-black text-secondary block mb-1">{ar ? 'الهاتف' : 'Phone'}</label>
-                                    <input dir="ltr" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
+                                    <input placeholder={language === 'ar' ? "مثال: 0500000000" : "e.g. 0500000000"} dir="ltr" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
                                 </div>
                             </div>
                             <div>
                                 <label className="text-xs font-black text-secondary block mb-1">{editingEmp?.username ? (ar ? 'كلمة مرور جديدة (اتركه فارغاً للإبقاء على الحالية)' : 'New Password (optional)') : (ar ? 'كلمة المرور (8 أحرف على الأقل) *' : 'Password (min 8 chars) *')}</label>
-                                <input type="password" autoComplete="new-password" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} />
+                                <input placeholder={language === 'ar' ? "كلمة المرور (8 أحرف على الأقل)" : "Password (min 8 characters)"} type="password" autoComplete="new-password" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} />
                             </div>
                             <div>
                                 <label className="text-xs font-black text-secondary block mb-1">{ar ? 'الدور / الصلاحية' : 'Role'}</label>

@@ -406,7 +406,7 @@ const Payroll: React.FC = () => {
                                     <td className="p-3"><span className="font-bold text-textPrimary">{record.baseSalary.toLocaleString()}</span></td>
                                     <td className="p-3">
                                         {record.status === 'pending' ? (
-                                            <input
+                                            <input placeholder={language === 'ar' ? "0.00" : "0.00"}
                                                 type="number"
                                                 min={0}
                                                 value={record.allowances}
@@ -419,7 +419,7 @@ const Payroll: React.FC = () => {
                                     </td>
                                     <td className="p-3">
                                         {record.status === 'pending' ? (
-                                            <input
+                                            <input placeholder={language === 'ar' ? "0.00" : "0.00"}
                                                 type="number"
                                                 min={0}
                                                 value={record.deductions}

@@ -197,11 +197,11 @@ const BankReconciliation: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رصيد كشف البنك' : 'Bank Statement Balance'}</label>
-                    <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl" value={bankBalance || ''} onChange={e => setBankBalance(Number(e.target.value))} />
+                    <input placeholder={language === 'ar' ? "أدخل رصيد كشف البنك" : "Enter bank statement balance"} type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl" value={bankBalance || ''} onChange={e => setBankBalance(Number(e.target.value))} />
                 </div>
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رصيد الدفاتر (حساب 1120)' : 'Book Balance (GL 1120)'}</label>
-                    <input type="number" readOnly className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl opacity-80" value={bookBalance} />
+                    <input placeholder={language === 'ar' ? "يُحسب تلقائياً" : "Calculated automatically"} type="number" readOnly className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl opacity-80" value={bookBalance} />
                 </div>
             </div>
 
