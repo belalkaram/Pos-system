@@ -4,6 +4,7 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
+import { Select } from '../../components/ui/fields';
 import { useLedger } from '../../services/useLedger';
 import { fromMinor, toMinor } from '../../services/money';
 import {
@@ -21,11 +22,13 @@ interface CostCenter {
     budget: number;
     spent: number;
     isActive: boolean;
+    warehouseId?: string;
+    isDefault?: boolean;
 }
 
 const CostCenters: React.FC = () => {
     const { language } = useLanguage();
-    const { settings } = useData();
+    const { settings, warehouses } = useData();
     const ledger = useLedger();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -83,13 +86,22 @@ const CostCenters: React.FC = () => {
         code: '',
         name: '',
         description: '',
-        budget: 0
+        budget: 0,
+        warehouseId: '',
+        isDefault: false
     });
 
     const saveCostCenters = (data: CostCenter[]) => {
         localStorage.setItem('cost_centers', JSON.stringify(data));
         setCostCenters(data);
     };
+
+    // one default center, and one center per warehouse: the edited one takes over
+    const claim = (list: CostCenter[], id: string) => list.map(c => c.id === id ? c : {
+        ...c,
+        isDefault: formData.isDefault ? false : c.isDefault,
+        warehouseId: formData.warehouseId && c.warehouseId === formData.warehouseId ? undefined : c.warehouseId,
+    });
 
     const filteredCenters = centersWithSpent.filter(c =>
         c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -109,23 +121,27 @@ const CostCenters: React.FC = () => {
             description: formData.description,
             budget: formData.budget,
             spent: 0,
-            isActive: true
+            isActive: true,
+            warehouseId: formData.warehouseId || undefined,
+            isDefault: formData.isDefault
         };
 
-        saveCostCenters([...costCenters, newCenter]);
+        saveCostCenters(claim([...costCenters, newCenter], newCenter.id));
         closeModal();
     };
 
     const handleEdit = () => {
         if (!editingCenter) return;
 
-        saveCostCenters(costCenters.map(c => c.id === editingCenter.id ? {
+        saveCostCenters(claim(costCenters.map(c => c.id === editingCenter.id ? {
             ...c,
             code: formData.code,
             name: formData.name,
             description: formData.description,
-            budget: formData.budget
-        } : c));
+            budget: formData.budget,
+            warehouseId: formData.warehouseId || undefined,
+            isDefault: formData.isDefault
+        } : c), editingCenter.id));
         closeModal();
     };
 
@@ -135,7 +151,9 @@ const CostCenters: React.FC = () => {
             code: center.code,
             name: center.name,
             description: center.description || '',
-            budget: center.budget
+            budget: center.budget,
+            warehouseId: center.warehouseId || '',
+            isDefault: !!center.isDefault
         });
         setShowModal(true);
     };
@@ -143,7 +161,7 @@ const CostCenters: React.FC = () => {
     const closeModal = () => {
         setShowModal(false);
         setEditingCenter(null);
-        setFormData({ code: '', name: '', description: '', budget: 0 });
+        setFormData({ code: '', name: '', description: '', budget: 0, warehouseId: '', isDefault: false });
     };
 
     const handleDelete = async (id: string) => {
@@ -373,6 +391,25 @@ const CostCenters: React.FC = () => {
                                     placeholder="0.00"
                                 />
                             </div>
+
+                            <div className="space-y-2">
+                                <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
+                                    {language === 'ar' ? 'مبيعات هذا المخزن / الفرع تُحسب عليه' : 'Sales from this warehouse count here'}
+                                </label>
+                                <Select
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                    value={formData.warehouseId}
+                                    onChange={e => setFormData({ ...formData, warehouseId: e.target.value })}
+                                >
+                                    <option value="">{language === 'ar' ? 'بدون' : 'None'}</option>
+                                    {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                                </Select>
+                            </div>
+
+                            <label className="flex items-center gap-2 text-sm font-bold text-textPrimary">
+                                <input type="checkbox" checked={formData.isDefault} onChange={e => setFormData({ ...formData, isDefault: e.target.checked })} />
+                                {language === 'ar' ? 'المركز الافتراضي: أي إيراد أو مصروف تلقائي غير مخصص يُحسب عليه' : 'Default center for any other automatic revenue or expense'}
+                            </label>
 
                             <button
                                 onClick={editingCenter ? handleEdit : handleAdd}

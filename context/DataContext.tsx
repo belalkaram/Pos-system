@@ -11,7 +11,7 @@ import {
 } from '../constants';
 import {
   BusinessState, BusinessOptions, Result as BizResult, SaleOrder, PurchaseDoc, processSale, cancelSale, processPurchase, cancelPurchase,
-  processTransfer, processOpeningStock, processOpeningParty, processHrCash, revertHrCash as bizRevertHrCash, HrCashInput, processCheckStatus, CheckDoc, processSupplierDiscount, revertSupplierDiscount, SupplierDiscountInput, processAssetPurchase, revertAssetPurchase as bizRevertAssetPurchase, processDepreciation, processProduction, ProductionInput, processStockAdjustment, StockAdjustmentInput, processCashTransfer, processShiftVariance, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
+  processTransfer, processOpeningStock, processOpeningParty, processHrCash, revertHrCash as bizRevertHrCash, HrCashInput, processCheckStatus, CheckDoc, processBankOpening, revertBankOpening, processSupplierDiscount, revertSupplierDiscount, SupplierDiscountInput, processAssetPurchase, revertAssetPurchase as bizRevertAssetPurchase, processDepreciation, processProduction, ProductionInput, processStockAdjustment, StockAdjustmentInput, processCashTransfer, processShiftVariance, recordTreasury, removeTreasury, returnSaleItems, returnPurchaseItems,
 } from '../services/business';
 import { useAuth } from './AuthContext';
 import { fromMinor, round2, toMinor } from '../services/money';
@@ -58,6 +58,8 @@ interface DataContextType {
   setCheckStatus: (check: CheckDoc, status: 'pending' | 'collected' | 'bounced') => ActionResult;
   /** applies stock count differences / add & issue vouchers (stock movement + journal); all-or-nothing */
   adjustStock: (items: StockAdjustmentInput[]) => ActionResult;
+  postBankOpening: (bank: { id: string; name: string; amount: number }) => ActionResult;
+  undoBankOpening: (bankId: string) => ActionResult;
   postCashTransfer: (t: { id: string; from: 'cash' | 'bank'; to: 'cash' | 'bank'; amount: number; notes?: string; date?: string }) => ActionResult;
   postAssetPurchase: (a: { id: string; name: string; value: number; date?: string }) => ActionResult;
   revertAssetPurchase: (assetId: string) => ActionResult;
@@ -604,6 +606,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     run(bizRevertHrCash(currentBiz(), kind, id, bizOptions(), opts));
   const postSupplierDiscount = (x: SupplierDiscountInput): ActionResult => run(processSupplierDiscount(currentBiz(), x, bizOptions()));
   const undoSupplierDiscount = (id: string, amount: number, supplierId: string): ActionResult => run(revertSupplierDiscount(currentBiz(), id, amount, supplierId, bizOptions()));
+  const postBankOpening = (bank: { id: string; name: string; amount: number }): ActionResult => run(processBankOpening(currentBiz(), bank, bizOptions()));
+  const undoBankOpening = (bankId: string): ActionResult => run(revertBankOpening(currentBiz(), bankId, bizOptions()));
   const setCheckStatus = (check: CheckDoc, status: 'pending' | 'collected' | 'bounced'): ActionResult => run(processCheckStatus(currentBiz(), check, status, bizOptions()));
   const addInventoryItem = (item: InventoryItem): ActionResult => run(processOpeningStock(currentBiz(), item, bizOptions()));
   const ensureRetailInventoryItem = (menuItemId: string): InventoryItem | null => {
@@ -660,6 +664,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     role: authRole || 'staff',
   }), [authUser, currentEmployee, authRole]);
 
+  const readCostCenters = () => {
+    try { return JSON.parse(localStorage.getItem('cost_centers') || '[]'); } catch { return []; }
+  };
+
   const bizOptions = (by?: { name: string; role: string }): BusinessOptions => ({
     menuItems,
     // vehicle warehouses hold van stock only: the POS must never sell from them
@@ -669,6 +677,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     now: new Date().toISOString(),
     by: by ?? defaultActor,
     deviceCode: getActiveDeviceCode(),
+    costCenters: readCostCenters(),
   });
 
   const commitBiz = (st: BusinessState): void => {
@@ -968,7 +977,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       menuItems, setMenuItems, addMenuItem, updateMenuItem, deleteMenuItem,
       orders, setOrders, addOrder, addVehicleSale, updateOrderStatus, recallLastOrder, lastCompletedOrderId, nextOrderNumber,
       tables, addTable, updateTable, deleteTable,
-      inventory, setInventory, addInventoryItem, ensureRetailInventoryItem, postHrCash, revertHrCash, setCheckStatus, postSupplierDiscount, undoSupplierDiscount, adjustStock, postCashTransfer, postAssetPurchase, revertAssetPurchase, postDepreciation, completeProduction, editInventoryItem, deleteInventoryItem, transferStock,
+      inventory, setInventory, addInventoryItem, ensureRetailInventoryItem, postHrCash, revertHrCash, setCheckStatus, postBankOpening, undoBankOpening, postSupplierDiscount, undoSupplierDiscount, adjustStock, postCashTransfer, postAssetPurchase, revertAssetPurchase, postDepreciation, completeProduction, editInventoryItem, deleteInventoryItem, transferStock,
       warehouses, addWarehouse, updateWarehouse, deleteWarehouse,
       stockMovements,
       customers, addCustomer, updateCustomer, deleteCustomer,

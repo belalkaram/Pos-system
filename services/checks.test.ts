@@ -8,9 +8,47 @@ const bal = (s: BusinessState, c: string) => accountBalance(s.ledger.accounts, s
 const chk = { id: 'c1', number: '1001', type: 'received' as const, amount: 500, party: 'Ali' };
 
 describe('checks', () => {
-  it('pending has no accounting effect', () => {
-    const s = ok(processCheckStatus(makeState(), chk, 'pending', opts()));
-    expect(s.ledger.entries.length).toBe(0);
+  it('a pending received check moves the debt to notes receivable once', () => {
+    let s = ok(processOpeningParty(makeState(), 'customer', { id: 'cu1', name: 'Ali', balance: 800 }, opts()));
+    s = ok(processCheckStatus(s, chk, 'pending', opts()));
+    s = ok(processCheckStatus(s, chk, 'pending', opts()));
+    expect(bal(s, '1135')).toBe(500);
+    expect(bal(s, '1130')).toBe(300);
+    expect(bal(s, '1120')).toBe(0);
+    expect(s.customers.find(c => c.id === 'cu1')!.balance).toBe(300);
+    s = ok(processCheckStatus(s, chk, 'collected', opts()));
+    expect(bal(s, '1135')).toBe(0);
+    expect(bal(s, '1120')).toBe(500);
+    expect(s.customers.find(c => c.id === 'cu1')!.balance).toBe(300);
+    expect(trialBalance(s.ledger.accounts, s.ledger.entries).isBalanced).toBe(true);
+  });
+
+  it('a pending issued check sits in notes payable; bouncing it restores the supplier', () => {
+    let s = ok(processOpeningParty(makeState(), 'supplier', { id: 's9', name: 'Sup', balance: 1000 }, opts()));
+    const issued = { ...chk, id: 'c4', type: 'issued' as const, party: 'Sup' };
+    s = ok(processCheckStatus(s, issued, 'pending', opts()));
+    expect(bal(s, '2115')).toBe(500);
+    expect(bal(s, '2110')).toBe(500);
+    s = ok(processCheckStatus(s, issued, 'bounced', opts()));
+    expect(bal(s, '2115')).toBe(0);
+    expect(bal(s, '2110')).toBe(1000);
+    expect(s.suppliers.find(x => x.id === 's9')!.balance).toBe(1000);
+  });
+
+  it('reversing a check collected the old way (no pending entry) restores the balance', () => {
+    let s = ok(processOpeningParty(makeState(), 'customer', { id: 'cu1', name: 'Ali', balance: 800 }, opts()));
+    s = { ...s, customers: s.customers.map(c => c.id === 'cu1' ? { ...c, balance: 300 } : c) };
+    s.ledger.entries.push({
+      id: 'old', entryNumber: 'JE-old', date: '2026-02-01', description: 'old', status: 'posted', createdAt: '', sourceType: 'check', sourceId: 'c1',
+      partyType: 'customer', partyId: 'cu1',
+      lines: [
+        { accountId: '1120', accountCode: '1120', accountName: '', debit: 500, credit: 0 },
+        { accountId: '1130', accountCode: '1130', accountName: '', debit: 0, credit: 500 },
+      ],
+    } as any);
+    s = ok(processCheckStatus(s, chk, 'bounced', opts()));
+    expect(s.customers.find(c => c.id === 'cu1')!.balance).toBe(800);
+    expect(bal(s, '1120')).toBe(0);
   });
 
   it('collected received check without a matching party goes Dr Bank / Cr other income', () => {

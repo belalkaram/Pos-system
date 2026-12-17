@@ -18,9 +18,9 @@ export interface Account {
 }
 
 export const ACC = {
-  CASH: '1110', BANK: '1120', AR: '1130', INVENTORY: '1140', VAT_INPUT: '1150', EMP_ADVANCES: '1160',
+  CASH: '1110', BANK: '1120', AR: '1130', INVENTORY: '1140', VAT_INPUT: '1150', EMP_ADVANCES: '1160', NOTES_RECEIVABLE: '1135',
   FIXED_ASSETS: '1210', ACCUM_DEPR: '1220',
-  AP: '2110', VAT_OUTPUT: '2120', ACCRUED_SALARIES: '2130',
+  AP: '2110', NOTES_PAYABLE: '2115', VAT_OUTPUT: '2120', ACCRUED_SALARIES: '2130',
   CAPITAL: '3100', RETAINED: '3200',
   SALES: '4100', SERVICE_REV: '4200', SALES_RETURNS: '4300', OTHER_INCOME: '4400',
   COGS: '5100', SALARIES: '5200', UTILITIES: '5300', RENT: '5400', MAINTENANCE: '5500', GENERAL_EXP: '5600', DEPRECIATION: '5700',
@@ -34,6 +34,7 @@ const ROWS: Row[] = [
   [ACC.CASH, 'الصندوق', 'Cash on Hand', 'asset', '1100', true],
   [ACC.BANK, 'البنوك وشبكة المدفوعات', 'Banks & Card Settlements', 'asset', '1100', true],
   [ACC.AR, 'العملاء (ذمم مدينة)', 'Accounts Receivable', 'asset', '1100', true],
+  [ACC.NOTES_RECEIVABLE, 'أوراق القبض (شيكات واردة)', 'Notes Receivable', 'asset', '1100', true],
   [ACC.INVENTORY, 'المخزون', 'Inventory', 'asset', '1100', true],
   [ACC.VAT_INPUT, 'ضريبة القيمة المضافة - مدخلات', 'VAT Input', 'asset', '1100', true],
   [ACC.EMP_ADVANCES, 'سلف الموظفين', 'Employee Advances', 'asset', '1100', true],
@@ -43,6 +44,7 @@ const ROWS: Row[] = [
   ['2000', 'الخصوم', 'Liabilities', 'liability', null, false],
   ['2100', 'الخصوم المتداولة', 'Current Liabilities', 'liability', '2000', false],
   [ACC.AP, 'الموردون (ذمم دائنة)', 'Accounts Payable', 'liability', '2100', true],
+  [ACC.NOTES_PAYABLE, 'أوراق الدفع (شيكات صادرة)', 'Notes Payable', 'liability', '2100', true],
   [ACC.VAT_OUTPUT, 'ضريبة القيمة المضافة - مخرجات', 'VAT Output', 'liability', '2100', true],
   [ACC.ACCRUED_SALARIES, 'رواتب مستحقة', 'Accrued Salaries', 'liability', '2100', true],
   ['3000', 'حقوق الملكية', 'Equity', 'equity', null, false],
@@ -75,6 +77,13 @@ export const buildDefaultChart = (): Account[] => {
 
 export const NORMAL_DEBIT: Record<AccountType, boolean> = {
   asset: true, expense: true, liability: false, equity: false, revenue: false,
+};
+
+/** Adds system accounts introduced after a chart was first saved. Returns the same array when nothing is missing. */
+export const withSystemAccounts = (saved: Account[]): Account[] => {
+  const added: string[] = [ACC.NOTES_RECEIVABLE, ACC.NOTES_PAYABLE];
+  const missing = buildDefaultChart().filter(a => added.includes(a.code) && !saved.some(s => s.code === a.code));
+  return missing.length ? [...saved, ...missing] : saved;
 };
 
 /** Accounts lacking the new `postable` flag (legacy charts) are treated as postable when they have no children. */

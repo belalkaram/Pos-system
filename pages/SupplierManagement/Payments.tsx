@@ -15,7 +15,7 @@ import { Select, DateInput } from '../../components/ui/fields';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const SupplierPayments: React.FC = () => {
-    const { suppliers, addTransaction, treasury, settings } = useData();
+    const { suppliers, addTransaction, setCheckStatus, treasury, settings } = useData();
     const { language } = useLanguage();
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
@@ -68,9 +68,7 @@ const SupplierPayments: React.FC = () => {
         if (formData.paymentMethod === 'check') {
             const checkNumber = formData.checkNumber.trim() || `CHK-${Date.now().toString().slice(-6)}`;
             const checks = JSON.parse(localStorage.getItem('checks') || '[]');
-            localStorage.setItem('checks', JSON.stringify([
-                ...checks,
-                {
+            const check = {
                     id: Date.now().toString(),
                     number: checkNumber,
                     bank: formData.bankName.trim(),
@@ -81,12 +79,20 @@ const SupplierPayments: React.FC = () => {
                     status: 'pending',
                     party: selectedSupplier.name,
                     partyId: selectedSupplier.id
-                }
-            ]));
+                };
+            const posted = setCheckStatus(
+                { id: check.id, number: check.number, type: 'issued', amount: check.amount, party: check.party, partyId: check.partyId, date: check.date },
+                'pending'
+            );
+            if (!posted.ok) {
+                showAlert(posted.message || (language === 'ar' ? 'تعذر تسجيل الشيك' : 'Could not record the check'));
+                return;
+            }
+            localStorage.setItem('checks', JSON.stringify([...checks, check]));
             showAlert(
                 language === 'ar'
-                    ? `تم تسجيل شيك صادر معلق رقم ${checkNumber} (سيُخصم من رصيد المورد عند التحصيل من شاشة الشيكات)`
-                    : `Pending issued check #${checkNumber} recorded (supplier balance updates on collection in Checks)`
+                    ? `تم تسجيل شيك صادر معلق رقم ${checkNumber} (خُصم من رصيد المورد، ويُخصم من البنك عند الصرف من شاشة الشيكات)`
+                    : `Pending issued check #${checkNumber} recorded (supplier balance updated; the bank is charged when cleared in Checks)`
             );
             closeModal();
             return;

@@ -10,6 +10,8 @@ import { LedgerState, partyBalance, postEntry, reverseEntry } from './accounting
 import { saleLines, saleReturnLines, purchaseLines, purchaseReturnLines, treasuryLines, salaryLines, shiftVarianceLines, SaleAmounts } from './accounting/postings';
 import { ACC } from './accounting/chart';
 import { JournalEntry } from './accounting/journal';
+import { CostCenterRule, pickCostCenter, tagCostCenter } from './accounting/costCenters';
+import { isDateClosed } from './accounting/periods';
 import { STOCK_ADJ_PREFIX, TREASURY_PREFIX } from './treasuryPrefixes';
 
 export interface Refunded { subtotal: number; serviceCharge: number; tax: number; total: number; cogs: number }
@@ -63,6 +65,8 @@ export interface BusinessOptions {
   now: string; // ISO
   by?: { name: string; role: string };
   deviceCode?: string;
+  /** Cost centers: revenue/expense lines of automatic entries are tagged with one of these. */
+  costCenters?: CostCenterRule[];
 }
 
 export type Result = { ok: true; state: BusinessState } | { ok: false; error: string; message: string };
@@ -72,8 +76,9 @@ const dayOf = (iso: string) => iso.slice(0, 10);
 const unitCost = (inv: InventoryItem[], lines: stock.StockLine[]) =>
   lines.reduce((s, l) => s + toMinor(l.quantity * (inv.find(i => i.id === l.itemId)?.costPerUnit ?? 0)), 0);
 
-const post = (st: BusinessState, p: Parameters<typeof postEntry>[2], deviceCode?: string): BusinessState => {
-  const r = postEntry(st.ledger, st.counters, deviceCode ? { ...p, deviceCode } : p);
+const post = (st: BusinessState, p: Parameters<typeof postEntry>[2], o: BusinessOptions, warehouseId?: string): BusinessState => {
+  const lines = tagCostCenter(p.lines, st.ledger.accounts, pickCostCenter(o.costCenters, warehouseId));
+  const r = postEntry(st.ledger, st.counters, { ...p, lines, ...(o.deviceCode ? { deviceCode: o.deviceCode } : {}) });
   return { ...st, ledger: r.ledger, counters: r.counters };
 };
 const alloc = (st: BusinessState, t: DocType, deviceCode?: string) => {
@@ -150,7 +155,7 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
     date: dayOf(o.now), description: `مبيعات ${invoiceNumber}`, sourceType: 'sale', sourceId: order.id, now: o.now,
     partyType: order.paymentMethod === 'credit' ? 'customer' : undefined, partyId: order.paymentMethod === 'credit' ? order.customerId : undefined,
     lines: saleLines({ subtotal: order.subtotal, serviceCharge: order.serviceCharge, tax: order.tax, total: order.total, cogs }, order.paymentMethod, order.splitPayment),
-  }, o.deviceCode);
+  }, o, saleWh);
   return { ok: true, state: s };
 });
 
@@ -269,7 +274,7 @@ const reverseSaleParts = (
     date: dayOf(o.now), description: `${desc} (${n.number})`, sourceType: 'sale_return', sourceId: refundId, now: o.now,
     partyType: order.paymentMethod === 'credit' ? 'customer' : undefined, partyId: order.paymentMethod === 'credit' ? order.customerId : undefined,
     lines: saleReturnLines(amounts as SaleAmounts, order.paymentMethod, splitRefund),
-  }, o.deviceCode);
+  }, o, order.warehouseId);
   return { ok: true, state: s };
 };
 
@@ -347,7 +352,7 @@ export const processPurchase = (st0: BusinessState, p: Purchase & { vat?: number
     date: dayOf(o.now), description: `مشتريات ${a.number}`, sourceType: 'purchase', sourceId: p.id, now: o.now,
     partyType: p.paymentMethod === 'credit' ? 'supplier' : undefined, partyId: p.paymentMethod === 'credit' ? p.supplierId : undefined,
     lines: purchaseLines({ total: p.totalAmount, vat: p.vat }, p.paymentMethod),
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
 });
 
@@ -420,7 +425,7 @@ const reversePurchaseParts = (
     date: dayOf(o.now), description: `${desc} (${n.number})`, sourceType: 'purchase_return', sourceId: refundId, now: o.now,
     partyType: p.paymentMethod === 'credit' ? 'supplier' : undefined, partyId: p.paymentMethod === 'credit' ? p.supplierId : undefined,
     lines: purchaseReturnLines({ total: amount, vat: fromMinor(vatShare) }, p.paymentMethod),
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
 };
 
@@ -501,7 +506,7 @@ export const recordTreasury = (st0: BusinessState, tx: TreasuryTransaction, o: B
     date: dayOf(tx.date || o.now), description: tx.description, sourceType: 'treasury', sourceId, now: o.now,
     partyType: party, partyId: party ? tx.referenceId : undefined,
     lines: treasuryLines(tx, { party, cashAccount: tx.paymentMethod === 'bank' ? ACC.BANK : ACC.CASH }),
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
 });
 
@@ -555,7 +560,7 @@ export const processOpeningStock = (st0: BusinessState, item: InventoryItem, o: 
     s = post(s, {
       date: dayOf(o.now), description: `رصيد افتتاحي للمخزون - ${item.nameAr}`, sourceType: 'opening_stock', sourceId: item.id, now: o.now,
       lines: [{ accountCode: ACC.INVENTORY, debit: fromMinor(value) }, { accountCode: ACC.CAPITAL, credit: fromMinor(value) }],
-    }, o.deviceCode);
+    }, o);
   }
   return { ok: true, state: s };
 });
@@ -584,7 +589,7 @@ export const processOpeningParty = (
       lines: partyDebit
         ? [{ accountCode: partyAcc, debit: abs }, { accountCode: ACC.CAPITAL, credit: abs }]
         : [{ accountCode: ACC.CAPITAL, debit: abs }, { accountCode: partyAcc, credit: abs }],
-    }, o.deviceCode);
+    }, o);
   }
   return { ok: true, state: s };
 });
@@ -620,7 +625,7 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
     s = post(s, {
       date: dayOf(date), description: `راتب ${i.employeeName}`, sourceType: 'payroll', sourceId: i.id, now: o.now,
       lines: salaryLines({ gross: i.gross, advancesRecovered: rec, cashAccount: pm === 'bank' ? ACC.BANK : ACC.CASH }),
-    }, o.deviceCode);
+    }, o);
     return { ok: true, state: s };
   }
   if (i.amount <= 0) return fail('invalid_amount', 'Invalid amount');
@@ -638,7 +643,7 @@ export const processHrCash = (st0: BusinessState, i: HrCashInput, o: BusinessOpt
     lines: issue
       ? [{ accountCode: ACC.EMP_ADVANCES, debit: i.amount }, { accountCode: ACC.CASH, credit: i.amount }]
       : [{ accountCode: ACC.CASH, debit: i.amount }, { accountCode: ACC.EMP_ADVANCES, credit: i.amount }],
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
 });
 
@@ -703,7 +708,7 @@ export const processShiftVariance = (
     sourceId: shift.id,
     now: o.now,
     lines: shiftVarianceLines(variance),
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
 });
 
@@ -721,7 +726,7 @@ export const processAssetPurchase = (
   s = post(s, {
     date: dayOf(date), description: `شراء أصل ثابت - ${a.name}`, sourceType: 'asset_purchase', sourceId: a.id, now: o.now,
     lines: [{ accountCode: ACC.FIXED_ASSETS, debit: a.value }, { accountCode: ACC.CASH, credit: a.value }],
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
 });
 
@@ -755,7 +760,7 @@ export const processDepreciation = (
   const s = post(st0, {
     date: dayOf(o.now), description: `إهلاك ${d.period} - ${d.name}`, sourceType: 'depreciation', sourceId: `${d.assetId}-${d.period}`, now: o.now,
     lines: [{ accountCode: ACC.DEPRECIATION, debit: d.amount }, { accountCode: ACC.ACCUM_DEPR, credit: d.amount }],
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
 });
 
@@ -833,7 +838,7 @@ export const processStockAdjustment = (st0: BusinessState, a: StockAdjustmentInp
       lines: a.delta > 0
         ? [{ accountCode: ACC.INVENTORY, debit: v }, { accountCode: ACC.OTHER_INCOME, credit: v }]
         : [{ accountCode: ACC.GENERAL_EXP, debit: v }, { accountCode: ACC.INVENTORY, credit: v }],
-    }, o.deviceCode);
+    }, o);
   }
   return { ok: true, state: s };
 });
@@ -849,59 +854,114 @@ export const processCashTransfer = (
     date: dayOf(t.date || o.now), description: t.notes ? `تحويل داخلي - ${t.notes}` : 'تحويل داخلي بين الصندوق والبنك',
     sourceType: 'cash_transfer', sourceId: t.id, now: o.now,
     lines: [{ accountCode: code(t.to), debit: t.amount }, { accountCode: code(t.from), credit: t.amount }],
-  }, o.deviceCode);
+  }, o);
   return { ok: true, state: s };
+});
+
+// ---------------------------------------------------------------- BANK OPENING BALANCE
+const liveEntry = (st: BusinessState, sourceType: string, id: string) =>
+  st.ledger.entries.find(e => e.sourceType === sourceType && (e.sourceId === id || e.sourceId?.startsWith(id + '#'))
+    && !st.ledger.entries.some(r => r.reversalOf === e.id));
+/** sourceId for a new posting: the document id, suffixed when earlier (reversed) entries exist. */
+const nextSourceId = (st: BusinessState, sourceType: string, id: string) => {
+  const n = st.ledger.entries.filter(e => e.sourceType === sourceType && (e.sourceId === id || e.sourceId?.startsWith(id + '#'))).length;
+  return n === 0 ? id : `${id}#${n}`;
+};
+
+/** Opening balance of a bank account: Dr Bank / Cr Capital (negative = overdraft, sides flip). Posts once. */
+export const processBankOpening = (
+  st0: BusinessState, bank: { id: string; name: string; amount: number }, o: BusinessOptions,
+): Result => guard(() => {
+  const amount = round2(bank.amount || 0);
+  if (amount === 0 || liveEntry(st0, 'opening_bank', bank.id)) return { ok: true, state: st0 };
+  const abs = Math.abs(amount);
+  const [dr, cr] = amount > 0 ? [ACC.BANK, ACC.CAPITAL] : [ACC.CAPITAL, ACC.BANK];
+  const s = post(st0, {
+    date: dayOf(o.now), description: `رصيد افتتاحي للبنك - ${bank.name}`,
+    sourceType: 'opening_bank', sourceId: nextSourceId(st0, 'opening_bank', bank.id), now: o.now,
+    lines: [{ accountCode: dr, debit: abs }, { accountCode: cr, credit: abs }],
+  }, o);
+  return { ok: true, state: s };
+});
+
+/** Reverses a bank's opening balance (used when the bank is deleted). */
+export const revertBankOpening = (st0: BusinessState, bankId: string, o: BusinessOptions): Result => guard(() => {
+  const live = liveEntry(st0, 'opening_bank', bankId);
+  if (!live) return { ok: true, state: st0 };
+  const r = reverseEntry(st0.ledger, st0.counters, live.id, dayOf(o.now), `عكس: ${live.description}`, o.now, o.deviceCode);
+  return { ok: true, state: { ...st0, ledger: r.ledger, counters: r.counters } };
 });
 
 // ---------------------------------------------------------------- CHECKS
 export interface CheckDoc { id: string; number: string; type: 'received' | 'issued'; amount: number; party: string; partyId?: string; date?: string }
 
 /**
- * Check lifecycle. A pending check has no accounting effect; 'collected' posts to the bank
- * (received: Dr Bank / Cr AR or other income; issued: Dr AP or expense / Cr Bank, party balance adjusted when the
- * party name matches a customer/supplier). Leaving 'collected' (bounced / back to pending) reverses the entry.
+ * Check lifecycle.
+ *  pending:   received Dr Notes receivable / Cr AR (or other income); issued Dr AP (or expense) / Cr Notes payable.
+ *             The customer/supplier balance moves here: the debt is now a check.
+ *  collected: received Dr Bank / Cr Notes receivable; issued Dr Notes payable / Cr Bank.
+ *  bounced:   both entries are reversed and the party balance comes back.
+ * Checks collected before the pending entry existed carry one 'check' entry tagged with the party; it is
+ * honoured as is, and reversing it restores the balance.
  */
 export const processCheckStatus = (
   st0: BusinessState, c: CheckDoc, status: 'pending' | 'collected' | 'bounced', o: BusinessOptions,
 ): Result => guard(() => {
   if (c.amount <= 0) return fail('invalid_amount', 'Invalid check amount');
-  const mine = st0.ledger.entries.filter(e => e.sourceType === 'check' && (e.sourceId === c.id || e.sourceId.startsWith(c.id + '#')));
-  const live = mine.find(e => !e.reversalOf && !st0.ledger.entries.some(r => r.reversalOf === e.id));
+  const received = c.type === 'received';
+  const notes = received ? ACC.NOTES_RECEIVABLE : ACC.NOTES_PAYABLE;
+  const label = `رقم ${c.number}${c.party ? ' - ' + c.party : ''}`;
   const partyOf = () => {
-    if (c.partyId) {
-      const byId = c.type === 'received'
-        ? st0.customers.find(x => x.id === c.partyId)
-        : st0.suppliers.find(x => x.id === c.partyId);
-      if (byId) return byId;
-    }
+    const list: (Customer | Supplier)[] = received ? st0.customers : st0.suppliers;
+    const byId = c.partyId ? list.find(x => x.id === c.partyId) : undefined;
     const name = c.party.trim().toLowerCase();
-    if (!name) return undefined;
-    return c.type === 'received'
-      ? st0.customers.find(x => x.name.trim().toLowerCase() === name)
-      : st0.suppliers.find(x => x.name.trim().toLowerCase() === name);
+    return byId ?? (name ? list.find(x => x.name.trim().toLowerCase() === name) : undefined);
   };
-  if (status === 'collected') {
-    if (live) return { ok: true, state: st0 };
+  const moveBalance = (s: BusinessState, type: string | undefined, id: string | undefined, delta: number): BusinessState =>
+    type === 'customer' ? { ...s, customers: addBalance(s.customers, id, delta) }
+      : type === 'supplier' ? { ...s, suppliers: addBalance(s.suppliers, id, delta) } : s;
+
+  const reverse = (s: BusinessState, sourceType: string): BusinessState => {
+    const live = liveEntry(s, sourceType, c.id) as (JournalEntry & { partyType?: string; partyId?: string }) | undefined;
+    if (!live) return s;
+    const r = reverseEntry(s.ledger, s.counters, live.id, dayOf(o.now), `عكس: ${live.description}`, o.now, o.deviceCode);
+    return moveBalance({ ...s, ledger: r.ledger, counters: r.counters }, live.partyType, live.partyId, c.amount);
+  };
+
+  const register = (s: BusinessState): BusinessState => {
     const p = partyOf();
-    const received = c.type === 'received';
-    const lines = received
-      ? [{ accountCode: ACC.BANK, debit: c.amount }, { accountCode: p ? ACC.AR : ACC.OTHER_INCOME, credit: c.amount }]
-      : [{ accountCode: p ? ACC.AP : ACC.GENERAL_EXP, debit: c.amount }, { accountCode: ACC.BANK, credit: c.amount }];
-    let s = post(st0, {
-      date: dayOf(c.date || o.now), description: `${received ? 'تحصيل شيك' : 'صرف شيك'} رقم ${c.number}${c.party ? ' - ' + c.party : ''}`,
-      sourceType: 'check', sourceId: mine.length === 0 ? c.id : `${c.id}#${mine.length}`, now: o.now,
-      partyType: p ? (received ? 'customer' : 'supplier') : undefined, partyId: p?.id, lines,
-    }, o.deviceCode);
-    if (p) s = received ? { ...s, customers: addBalance(s.customers, p.id, -c.amount) } : { ...s, suppliers: addBalance(s.suppliers, p.id, -c.amount) };
-    return { ok: true, state: s };
+    const other = p ? (received ? ACC.AR : ACC.AP) : (received ? ACC.OTHER_INCOME : ACC.GENERAL_EXP);
+    const [dr, cr] = received ? [notes, other] : [other, notes];
+    const day = dayOf(c.date || o.now);
+    const next = post(s, {
+      date: isDateClosed(s.ledger.lock, day) ? dayOf(o.now) : day,
+      description: `${received ? 'استلام شيك' : 'إصدار شيك'} ${label}`,
+      sourceType: 'check_pending', sourceId: nextSourceId(s, 'check_pending', c.id), now: o.now,
+      partyType: p ? (received ? 'customer' : 'supplier') : undefined, partyId: p?.id,
+      lines: [{ accountCode: dr, debit: c.amount }, { accountCode: cr, credit: c.amount }],
+    }, o);
+    return p ? moveBalance(next, received ? 'customer' : 'supplier', p.id, -c.amount) : next;
+  };
+
+  const collected = liveEntry(st0, 'check', c.id);
+  const registered = liveEntry(st0, 'check_pending', c.id);
+
+  if (status === 'bounced') return { ok: true, state: reverse(reverse(st0, 'check'), 'check_pending') };
+  if (status === 'pending') {
+    const s = reverse(st0, 'check');
+    return { ok: true, state: liveEntry(s, 'check_pending', c.id) ? s : register(s) };
   }
-  if (!live) return { ok: true, state: st0 };
-  const r = reverseEntry(st0.ledger, st0.counters, live.id, dayOf(o.now), `عكس: ${live.description}`, o.now);
-  let s: BusinessState = { ...st0, ledger: r.ledger, counters: r.counters };
-  const pe = live as typeof live & { partyType?: string; partyId?: string };
-  if (pe.partyType === 'customer') s = { ...s, customers: addBalance(s.customers, pe.partyId, c.amount) };
-  if (pe.partyType === 'supplier') s = { ...s, suppliers: addBalance(s.suppliers, pe.partyId, c.amount) };
-  return { ok: true, state: s };
+  if (collected) return { ok: true, state: st0 };
+  const s = registered ? st0 : register(st0);
+  const [dr, cr] = received ? [ACC.BANK, notes] : [notes, ACC.BANK];
+  return {
+    ok: true,
+    state: post(s, {
+      date: dayOf(o.now), description: `${received ? 'تحصيل شيك' : 'صرف شيك'} ${label}`,
+      sourceType: 'check', sourceId: nextSourceId(s, 'check', c.id), now: o.now,
+      lines: [{ accountCode: dr, debit: c.amount }, { accountCode: cr, credit: c.amount }],
+    }, o),
+  };
 });
 
 // ---------------------------------------------------------------- SUPPLIER EARNED DISCOUNT
@@ -917,7 +977,7 @@ export const processSupplierDiscount = (st0: BusinessState, d: SupplierDiscountI
     date: dayOf(d.date || o.now), description: `خصم مكتسب من ${sup.name}${d.reason ? ' - ' + d.reason : ''}`,
     sourceType: 'supplier_discount', sourceId: d.id, now: o.now, partyType: 'supplier', partyId: sup.id,
     lines: [{ accountCode: ACC.AP, debit: d.amount }, { accountCode: ACC.OTHER_INCOME, credit: d.amount }],
-  }, o.deviceCode);
+  }, o);
   s = { ...s, suppliers: addBalance(s.suppliers, sup.id, -d.amount) };
   return { ok: true, state: s };
 });

@@ -1,6 +1,6 @@
 // Thin persistence for accounting data. Keys are the ones the Accounting pages already use; the data layer
 // session persists these localStorage keys into SQLite (kv store). All access is wrapped: storage may be unavailable.
-import { Account, buildDefaultChart, needsChartMigration } from './accounting/chart';
+import { Account, buildDefaultChart, needsChartMigration, withSystemAccounts } from './accounting/chart';
 import { JournalEntry } from './accounting/journal';
 import { LedgerState } from './accounting/ledger';
 import { PeriodLock } from './accounting/periods';
@@ -38,6 +38,8 @@ export const loadLedger = (): LedgerState => {
     accounts = buildDefaultChart();
     write(KEYS.accounts, accounts);
   }
+  const complete = withSystemAccounts(accounts!);
+  if (complete !== accounts) { accounts = complete; write(KEYS.accounts, accounts); }
   return { accounts: accounts!, entries, lock: read<PeriodLock>(KEYS.lock, { closedThrough: null }) };
 };
 

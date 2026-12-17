@@ -4,6 +4,7 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
+import { useLedger } from '../../services/useLedger';
 import {
     Building2, Search, Plus, XCircle, Trash2, Edit3,
     CreditCard, DollarSign, Grid, List
@@ -23,7 +24,20 @@ interface Bank {
 
 const Banks: React.FC = () => {
     const { language } = useLanguage();
-    const { settings } = useData();
+    const { settings, postBankOpening, undoBankOpening } = useData();
+    const ledger = useLedger();
+    const isJournalled = (id: string) => ledger.entries.some(e => e.sourceType === 'opening_bank'
+        && (e.sourceId === id || e.sourceId?.startsWith(id + '#')) && !ledger.entries.some(r => r.reversalOf === e.id));
+    const recordOpening = (bank: Bank) => {
+        const r = postBankOpening({ id: bank.id, name: bank.name, amount: bank.balance });
+        if (!r.ok) showAlert(r.message || (language === 'ar' ? 'تعذر تسجيل الرصيد' : 'Could not record the balance'));
+        return r.ok;
+    };
+    const unrecorded = (bank: Bank) => bank.balance !== 0 && !isJournalled(bank.id) && (
+        <button onClick={() => recordOpening(bank)} className="px-2 py-1 bg-primary/10 text-primary rounded-lg text-xs font-black">
+            {language === 'ar' ? 'سجّل في الحسابات' : 'Record'}
+        </button>
+    );
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
 
     const [banks, setBanks] = useState<Bank[]>(() => {
@@ -69,6 +83,7 @@ const Banks: React.FC = () => {
             isActive: true
         };
 
+        if (!recordOpening(newBank)) return;
         saveBanks([...banks, newBank]);
         closeModal();
     };
@@ -115,6 +130,8 @@ const Banks: React.FC = () => {
 
     const handleDelete = async (id: string) => {
         if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا البنك؟' : 'Delete this bank?')) {
+            const r = undoBankOpening(id);
+            if (!r.ok) { showAlert(r.message || ''); return; }
             saveBanks(banks.filter(b => b.id !== id));
         }
     };
@@ -185,7 +202,7 @@ const Banks: React.FC = () => {
                             <DollarSign className="text-accentGreen" size={24} />
                         </div>
                         <div>
-                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الأرصدة' : 'Total Balance'}</p>
+                            <p className="text-secondary text-xs font-bold">{language === 'ar' ? 'إجمالي الأرصدة الافتتاحية' : 'Total Opening Balances'}</p>
                             <p className="text-xl font-black text-accentGreen">{stats.totalBalance.toLocaleString()} {currency}</p>
                         </div>
                     </div>
@@ -232,7 +249,8 @@ const Banks: React.FC = () => {
                                 <p className="font-mono text-textPrimary font-bold">{bank.accountNumber}</p>
                             </div>
                             <div className="flex items-center justify-between">
-                                <span className="text-secondary text-sm">{language === 'ar' ? 'الرصيد' : 'Balance'}</span>
+                                <span className="text-secondary text-sm">{language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}</span>
+                                {unrecorded(bank)}
                                 <span className="font-black text-xl text-accentGreen">{bank.balance.toLocaleString()} {currency}</span>
                             </div>
                             <div className="mt-3 pt-3 border-t border-cardAccent flex items-center justify-between">
@@ -261,7 +279,7 @@ const Banks: React.FC = () => {
                                 <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'البنك' : 'Bank'}</th>
                                 <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'رقم الحساب' : 'Account #'}</th>
                                 <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الفرع' : 'Branch'}</th>
-                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد' : 'Balance'}</th>
+                                <th className="text-right p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance'}</th>
                                 <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'الحالة' : 'Status'}</th>
                                 <th className="text-center p-3 text-xs font-black text-secondary uppercase tracking-widest">{language === 'ar' ? 'إجراءات' : 'Actions'}</th>
                             </tr>
@@ -272,7 +290,7 @@ const Banks: React.FC = () => {
                                     <td className="p-3"><span className="font-black text-textPrimary">{bank.name}</span></td>
                                     <td className="p-3"><span className="font-mono text-secondary">{bank.accountNumber}</span></td>
                                     <td className="p-3"><span className="text-secondary">{bank.branch}</span></td>
-                                    <td className="p-3"><span className="font-black text-accentGreen">{bank.balance.toLocaleString()} {currency}</span></td>
+                                    <td className="p-3"><span className="font-black text-accentGreen">{bank.balance.toLocaleString()} {currency}</span> {unrecorded(bank)}</td>
                                     <td className="p-3 text-center">
                                         <button
                                             onClick={() => toggleActive(bank.id)}
@@ -359,7 +377,7 @@ const Banks: React.FC = () => {
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
-                                        {editingBank ? (language === 'ar' ? 'الرصيد الحالي (للقراءة فقط)' : 'Balance (Read-only)') : (language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance')}
+                                        {editingBank ? (language === 'ar' ? 'الرصيد الافتتاحي (للقراءة فقط)' : 'Opening Balance (Read-only)') : (language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance')}
                                     </label>
                                     <input
                                         type="number"

@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
+import { useLedger } from '../../services/useLedger';
 import { useToastStore } from '../../store/toastStore';
 import { fromMinor, toMinor } from '../../services/money';
 import { Plus, XCircle, CheckCircle } from 'lucide-react';
@@ -98,8 +99,7 @@ const CheckManagement: React.FC = () => {
             addToast(language === 'ar' ? 'يرجى تحديد الطرف' : 'Please specify party', 'error');
             return;
         }
-        save([
-            ...checks,
+        const check: Check =
             {
                 id: Date.now().toString(),
                 number: formData.number.trim(),
@@ -111,24 +111,33 @@ const CheckManagement: React.FC = () => {
                 status: 'pending',
                 party: partyName,
                 partyId: formData.partyId || undefined,
-            },
-        ]);
+            };
+        if (!post(check, 'pending')) return;
+        save([...checks, check]);
         setShowModal(false);
         resetForm();
     };
 
-    const updateStatus = (id: string, status: Check['status']) => {
-        const c = checks.find(x => x.id === id);
-        if (!c) return;
-        // collecting / bouncing a collected check moves money in the ledger; pending has no accounting effect
+    // every status, pending included, is written to the journal
+    const post = (c: Check, status: Check['status']) => {
         const r = setCheckStatus(
-            { id: c.id, number: c.number, type: c.type, amount: c.amount, party: c.party, partyId: c.partyId },
+            { id: c.id, number: c.number, type: c.type, amount: c.amount, party: c.party, partyId: c.partyId, date: c.date },
             status
         );
         if (r && !r.ok) {
             addToast(r.message || (language === 'ar' ? 'تعذر تسجيل حالة الشيك' : 'Failed to update check status'), 'error');
-            return;
+            return false;
         }
+        return true;
+    };
+
+    // pending checks saved before they were journalled get a button to record them
+    const ledger = useLedger();
+    const isJournalled = (id: string) => ledger.entries.some(e => e.sourceType === 'check_pending' && (e.sourceId === id || e.sourceId?.startsWith(id + '#')));
+
+    const updateStatus = (id: string, status: Check['status']) => {
+        const c = checks.find(x => x.id === id);
+        if (!c || !post(c, status)) return;
         save(checks.map(x => x.id === id ? { ...x, status } : x));
     };
 
@@ -196,7 +205,7 @@ const CheckManagement: React.FC = () => {
                                     <td className="p-3 text-secondary">{formatDueDate(c.dueDate)}</td>
                                     <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${c.type === 'received' ? 'bg-accentGreen/10 text-accentGreen' : 'bg-red-500/10 text-red-500'}`}>{c.type === 'received' ? (language === 'ar' ? 'وارد' : 'In') : (language === 'ar' ? 'صادر' : 'Out')}</span></td>
                                     <td className="p-3 text-center"><span className={`px-3 py-1 rounded-lg text-xs font-black ${c.status === 'collected' ? 'bg-accentGreen/10 text-accentGreen' : c.status === 'bounced' ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary'}`}>{c.status === 'collected' ? (language === 'ar' ? 'محصل' : 'Collected') : c.status === 'bounced' ? (language === 'ar' ? 'مرتد' : 'Bounced') : (language === 'ar' ? 'معلق' : 'Pending')}</span></td>
-                                    <td className="p-3 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center"><button title={language === 'ar' ? 'تحصيل / صرف' : 'Collect / Clear'} onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title={language === 'ar' ? 'مرتد' : 'Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title={language === 'ar' ? 'ارتداد الشيك' : 'Mark Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
+                                    <td className="p-3 text-center">{c.status === 'pending' && <div className="flex gap-1 justify-center">{!isJournalled(c.id) && <button onClick={() => post(c, 'pending')} className="px-2 bg-primary/10 text-primary rounded-lg text-xs font-black">{language === 'ar' ? 'سجّل في الحسابات' : 'Record'}</button>}<button title={language === 'ar' ? 'تحصيل / صرف' : 'Collect / Clear'} onClick={() => updateStatus(c.id, 'collected')} className="p-2 bg-accentGreen/10 text-accentGreen rounded-lg"><CheckCircle size={14} /></button><button title={language === 'ar' ? 'مرتد' : 'Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button></div>}{c.status === 'collected' && <button title={language === 'ar' ? 'ارتداد الشيك' : 'Mark Bounced'} onClick={() => updateStatus(c.id, 'bounced')} className="p-2 bg-red-500/10 text-red-500 rounded-lg"><XCircle size={14} /></button>}</td>
                                 </tr>
                             ))}
                     </tbody>
