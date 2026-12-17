@@ -13,6 +13,8 @@ import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
 
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 interface ManufacturingOrder {
     id: string;
     orderNumber: string;
@@ -39,6 +41,8 @@ const ManufacturingOrders: React.FC = () => {
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [formData, setFormData] = useState({
         recipeId: '',
         recipeName: '',
@@ -60,7 +64,7 @@ const ManufacturingOrders: React.FC = () => {
     const filteredOrders = orders.filter(o => {
         const matchesSearch = o.orderNumber.includes(searchQuery) || o.recipeName.includes(searchQuery);
         const matchesFilter = filterStatus === 'all' || o.status === filterStatus;
-        return matchesSearch && matchesFilter;
+        return matchesSearch && matchesFilter && inRangeValue(o.startDate, periodRange);
     });
 
     const handleAdd = () => {
@@ -191,6 +195,7 @@ const ManufacturingOrders: React.FC = () => {
                         />
                     </div>
 
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر أوامر التصنيع' : 'Manufacturing orders filter'} />
                     <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}

@@ -13,6 +13,8 @@ import { Supplier, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
 import { Select, DateInput } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const SupplierPayments: React.FC = () => {
@@ -23,6 +25,8 @@ const SupplierPayments: React.FC = () => {
 
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
     const [formData, setFormData] = useState({
         amount: 0,
@@ -45,7 +49,7 @@ const SupplierPayments: React.FC = () => {
 
     // فلترة حسب البحث
     const filteredPayments = supplierPayments.filter(p =>
-        p.description.toLowerCase().includes(searchQuery.toLowerCase())
+        inRangeValue(p.date, periodRange) && p.description.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     // الموردين الذين لديهم رصيد مستحق
@@ -181,6 +185,8 @@ const SupplierPayments: React.FC = () => {
                             className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
                         />
                     </div>
+
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر الدفعات' : 'Payments filter'} />
 
                     {allowed('supplier_payments', 'create') && <button
                         onClick={() => setShowModal(true)}

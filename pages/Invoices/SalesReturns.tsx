@@ -6,6 +6,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { RotateCcw, Search, Plus, XCircle } from 'lucide-react';
 import type { SaleOrder } from '../../services/business';
 import { Select } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 
 interface SalesReturn { id: string; date: string; originalInvoice: string; customerName: string; items: { itemId: string; name: string; qty: number; price: number }[]; total: number; reason: string }
 
@@ -19,6 +21,8 @@ const SalesReturns: React.FC = () => {
     const [returns, setReturns] = useState<SalesReturn[]>(() => { try { return JSON.parse(localStorage.getItem('sales_returns') || '[]'); } catch { return []; } });
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [orderId, setOrderId] = useState('');
     const [qtys, setQtys] = useState<Record<string, number>>({});
     const [reason, setReason] = useState('');
@@ -43,7 +47,7 @@ const SalesReturns: React.FC = () => {
         reset();
     };
 
-    const filtered = returns.filter(r => (r.customerName + r.originalInvoice).toLowerCase().includes(searchQuery.toLowerCase()));
+    const filtered = returns.filter(r => inRangeValue(r.date, periodRange) && (r.customerName + r.originalInvoice).toLowerCase().includes(searchQuery.toLowerCase()));
     const stats = useMemo(() => ({ total: returns.length, amount: returns.reduce((s, r) => s + r.total, 0) }), [returns]);
 
     return (
@@ -55,6 +59,7 @@ const SalesReturns: React.FC = () => {
                 </div>
                 <div className="flex gap-3">
                     <div className="relative"><Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} /><input type="text" placeholder={ar ? 'بحث...' : 'Search...'} className="pr-12 pl-4 py-2.5 bg-surface border border-cardAccent rounded-2xl text-textPrimary font-bold text-sm" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} /></div>
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر المرتجعات' : 'Returns filter'} />
                     {allowed('sales_returns', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl glow-primary font-black text-sm"><Plus size={20} />{ar ? 'مرتجع جديد' : 'New Return'}</button>}
                 </div>
             </div>

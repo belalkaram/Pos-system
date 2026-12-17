@@ -8,6 +8,8 @@ import { printPurchaseInvoice } from '../utils/printService';
 import { showAlert } from '../store/toastStore';
 import { promptDialog } from '../store/dialogStore';
 import { Select, DateInput } from '../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../services/dashboard/range';
 import { fromMinor, mulBp, round2, toBp, toMinor } from '../services/money';
 
 const PAGE_SIZE = 25;
@@ -36,6 +38,8 @@ const Purchases: React.FC = () => {
   const [dueDate, setDueDate] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
   const [page, setPage] = useState(1);
 
   const pickableItems = useMemo(() => {
@@ -47,10 +51,11 @@ const Purchases: React.FC = () => {
   }, [inventory, menuItems]);
 
   const filteredPurchases = useMemo(() => {
+    const inPeriod = purchases.filter(p => inRangeValue(p.date, periodRange));
     const q = search.trim().toLowerCase();
-    if (!q) return purchases;
-    return purchases.filter(p => [p.invoiceNumber, p.supplierName, p.date, ...p.items.map(i => i.itemName)].filter(Boolean).join(' ').toLowerCase().includes(q));
-  }, [purchases, search]);
+    if (!q) return inPeriod;
+    return inPeriod.filter(p => [p.invoiceNumber, p.supplierName, p.date, ...p.items.map(i => i.itemName)].filter(Boolean).join(' ').toLowerCase().includes(q));
+  }, [purchases, search, periodRange]);
   const totalPages = Math.max(1, Math.ceil(filteredPurchases.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pagedPurchases = filteredPurchases.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -212,6 +217,7 @@ const Purchases: React.FC = () => {
         value={search}
         onChange={e => { setSearch(e.target.value); setPage(1); }}
       />
+      <div><RangeFilter value={rangeSpec} onChange={(v) => { setRangeSpec(v); setPage(1); }} language={language} label={language === 'ar' ? 'فلتر المشتريات' : 'Purchases filter'} /></div>
 
       <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">

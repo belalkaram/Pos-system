@@ -14,6 +14,8 @@ import { printVoucher } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select, DateInput } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
 const CustomerReceipts: React.FC = () => {
@@ -24,6 +26,8 @@ const CustomerReceipts: React.FC = () => {
 
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
     const [formData, setFormData] = useState({
         amount: 0,
@@ -41,7 +45,7 @@ const CustomerReceipts: React.FC = () => {
 
     // فلترة حسب البحث
     const filteredReceipts = customerReceipts.filter(r =>
-        r.description.toLowerCase().includes(searchQuery.toLowerCase())
+        inRangeValue(r.date, periodRange) && r.description.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     // العملاء الذين لديهم رصيد مستحق
@@ -147,6 +151,8 @@ const CustomerReceipts: React.FC = () => {
                             className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-64"
                         />
                     </div>
+
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر السندات' : 'Receipts filter'} />
 
                     {allowed('customer_receipts', 'create') && <button
                         onClick={() => setShowModal(true)}

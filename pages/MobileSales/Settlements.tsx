@@ -16,6 +16,8 @@ import {
 import { showAlert } from '../../store/toastStore';
 import { Select, DateInput } from '../../components/ui/fields';
 
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 interface Settlement {
     id: string;
     vehicleId: string;
@@ -53,6 +55,8 @@ const Settlements: React.FC = () => {
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [formData, setFormData] = useState({
         vehicleId: '',
         date: today,
@@ -80,7 +84,7 @@ const Settlements: React.FC = () => {
     const filteredSettlements = settlements.filter(s => {
         const matchesSearch = s.vehiclePlate.includes(searchQuery) || s.driverName.includes(searchQuery);
         const matchesFilter = filterStatus === 'all' || s.status === filterStatus;
-        return matchesSearch && matchesFilter;
+        return matchesSearch && matchesFilter && inRangeValue(s.date, periodRange);
     });
 
     const handleAdd = () => {
@@ -202,6 +206,7 @@ const Settlements: React.FC = () => {
                         />
                     </div>
 
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر التسويات' : 'Settlements filter'} />
                     <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}

@@ -14,6 +14,8 @@ import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
 
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 interface Loan {
     id: string;
     employeeId: string;
@@ -40,6 +42,8 @@ const Loans: React.FC = () => {
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [formData, setFormData] = useState({
         employeeId: '',
         amount: 0,
@@ -54,7 +58,7 @@ const Loans: React.FC = () => {
     const filteredLoans = loans.filter(l => {
         const matchesSearch = l.employeeName.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesFilter = filterStatus === 'all' || l.status === filterStatus;
-        return matchesSearch && matchesFilter;
+        return matchesSearch && matchesFilter && inRangeValue(l.startDate, periodRange);
     });
 
     const handleAdd = () => {
@@ -155,6 +159,7 @@ const Loans: React.FC = () => {
                         />
                     </div>
 
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر السلف' : 'Loans filter'} />
                     <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"
                         value={filterStatus}

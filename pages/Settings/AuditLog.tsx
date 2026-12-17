@@ -6,6 +6,8 @@ import { Search, User } from 'lucide-react';
 import { Select } from '../../components/ui/fields';
 import { loadCancelled } from '../../services/store';
 
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 type ActivityKind = 'order' | 'purchase' | 'treasury' | 'stock' | 'shift' | 'cancelled';
 
 interface ActivityEntry {
@@ -24,6 +26,8 @@ const AuditLog: React.FC = () => {
     const currency = ar ? settings.currencyAr : settings.currencyEn;
 
     const [searchQuery, setSearchQuery] = useState('');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [filterType, setFilterType] = useState<'all' | ActivityKind>('all');
 
     const logs = useMemo<ActivityEntry[]>(() => {
@@ -123,7 +127,7 @@ const AuditLog: React.FC = () => {
                 l.user.toLowerCase().includes(q) ||
                 l.entity.toLowerCase().includes(q) ||
                 l.details.toLowerCase().includes(q);
-            return matchesType && matchesSearch;
+            return matchesType && matchesSearch && inRangeValue(l.timestamp, periodRange);
         });
     }, [logs, searchQuery, filterType]);
 
@@ -156,6 +160,7 @@ const AuditLog: React.FC = () => {
                             className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary w-56"
                         />
                     </div>
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر السجل' : 'Audit log filter'} />
                     <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value as 'all' | ActivityKind)}>
                         {types.map(t => <option key={t.id} value={t.id}>{ar ? t.labelAr : t.labelEn}</option>)}
                     </Select>

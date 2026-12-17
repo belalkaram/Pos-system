@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { Select } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 
 interface CashTransaction {
     id: string;
@@ -56,6 +58,8 @@ const CashManagement: React.FC = () => {
 
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [filterType, setFilterType] = useState<string>('all');
     const [formData, setFormData] = useState({
         type: 'in' as 'in' | 'out',
@@ -80,7 +84,7 @@ const CashManagement: React.FC = () => {
     const filteredTransactions = transactions.filter(t => {
         const matchesSearch = t.description.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesType = filterType === 'all' || t.type === filterType;
-        return matchesSearch && matchesType;
+        return matchesSearch && matchesType && inRangeValue(t.date, periodRange);
     }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     const handleAdd = () => {
@@ -151,6 +155,8 @@ const CashManagement: React.FC = () => {
                             className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-12 text-sm font-bold text-textPrimary placeholder:text-secondary/50 w-48"
                         />
                     </div>
+
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر الحركات' : 'Movements filter'} />
 
                     <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary"

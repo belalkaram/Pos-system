@@ -7,6 +7,8 @@ import { useToastStore } from '../../store/toastStore';
 import { fromMinor, toMinor } from '../../services/money';
 import { Plus, XCircle, CheckCircle } from 'lucide-react';
 import { Select, DateInput } from '../../components/ui/fields';
+import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
+import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 import { usePermissions } from '../../security/usePermissions';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
@@ -47,6 +49,8 @@ const CheckManagement: React.FC = () => {
     });
     const [showModal, setShowModal] = useState(false);
     const [filterType, setFilterType] = useState<string>('all');
+    const [rangeSpec, setRangeSpec] = useState<RangeSpec>(() => makeRangeSpec('all'));
+    const { range: periodRange } = useRangeBounds(rangeSpec);
     const [formData, setFormData] = useState({
         number: '',
         bank: defaultBank,
@@ -142,7 +146,8 @@ const CheckManagement: React.FC = () => {
         save(checks.map(x => x.id === id ? { ...x, status } : x));
     };
 
-    const filtered = checks.filter(c => filterType === 'all' || c.type === filterType);
+    // a check is filtered by its due date (issue date when no due date is set)
+    const filtered = checks.filter(c => (filterType === 'all' || c.type === filterType) && inRangeValue(c.dueDate || c.date, periodRange));
     const stats = useMemo(() => ({
         received: fromMinor(checks.filter(c => c.type === 'received' && c.status === 'pending').reduce((s, c) => s + toMinor(c.amount), 0)),
         issued: fromMinor(checks.filter(c => c.type === 'issued' && c.status === 'pending').reduce((s, c) => s + toMinor(c.amount), 0)),
@@ -163,6 +168,7 @@ const CheckManagement: React.FC = () => {
                     <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'متابعة الشيكات الواردة والصادرة وتواريخ الاستحقاق والتحصيل' : 'Track received and issued checks, due dates, and collection status'}</p>
                 </div>
                 <div className="flex gap-3">
+                    <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر الشيكات (تاريخ الاستحقاق)' : 'Checks filter (due date)'} />
                     <Select className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 font-bold text-textPrimary" value={filterType} onChange={e => setFilterType(e.target.value)}>
                         <option value="all">{language === 'ar' ? 'الكل' : 'All'}</option>
                         <option value="received">{language === 'ar' ? 'واردة' : 'Received'}</option>
