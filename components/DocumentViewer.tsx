@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Printer, X } from 'lucide-react';
-import { useDocumentViewer } from '../utils/documentViewer';
+import { useDocumentViewer, printHtmlInSeparateWindow } from '../utils/documentViewer';
 import { useLanguage } from '../context/LanguageContext';
 
 /** Full-screen preview of the generated document (invoice, voucher, report). Nothing prints until the user presses the button. */
@@ -17,7 +17,8 @@ export const DocumentViewer: React.FC = () => {
   }, [doc, close]);
 
   if (!doc) return null;
-  const print = () => { frame.current?.contentWindow?.focus(); frame.current?.contentWindow?.print(); };
+  // Print from a separate window that holds only the document (see printHtmlInSeparateWindow).
+  const print = () => { if (!printHtmlInSeparateWindow(doc.html)) { frame.current?.contentWindow?.focus(); frame.current?.contentWindow?.print(); } };
 
   return (
     <div className="fixed inset-0 z-[300] bg-black/70 backdrop-blur-sm flex flex-col font-cairo" role="dialog" aria-label={doc.title}>

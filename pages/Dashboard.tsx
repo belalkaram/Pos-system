@@ -150,7 +150,7 @@ const Dashboard: React.FC = () => {
           <p className="text-secondary text-xs mt-1 font-bold">{ar ? 'تحليلات الأداء المالي والعمليات المباشرة' : 'Financial performance & live operations'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <RangeFilter value={kpiSpec} onChange={setKpiSpec} language={language} label={ar ? 'فلتر المؤشرات' : 'Indicators filter'} />
+          <div className="flex justify-end"><RangeFilter value={kpiSpec} onChange={setKpiSpec} language={language} label={ar ? 'فلتر المؤشرات' : 'Indicators filter'} /></div>
           <div className="flex items-center gap-2 px-4 py-2 bg-accentGreen/10 border border-accentGreen/20 rounded-2xl text-accentGreen text-xs font-black uppercase">
             <Zap size={14} className="animate-pulse" /> {ar ? 'مباشر' : 'Live'}
           </div>
@@ -194,7 +194,7 @@ const Dashboard: React.FC = () => {
         <div className="lg:col-span-8 bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
           <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
             <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><TrendingUp className="text-primary" /> {ar ? 'المبيعات' : 'Sales'}</h3>
-            <RangeFilter value={salesSpec} onChange={setSalesSpec} language={language} label={ar ? 'فلتر المبيعات' : 'Sales filter'} />
+            <div className="flex justify-end"><RangeFilter value={salesSpec} onChange={setSalesSpec} language={language} label={ar ? 'فلتر المبيعات' : 'Sales filter'} /></div>
           </div>
           <div className="h-[320px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -220,7 +220,7 @@ const Dashboard: React.FC = () => {
         <div className="lg:col-span-4 bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm">
           <div className="flex flex-col gap-3 mb-4">
             <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><PieIcon className="text-primary" /> {ar ? 'توزيع الأقسام' : 'Category Distribution'}</h3>
-            <RangeFilter value={catSpec} onChange={setCatSpec} language={language} label={ar ? 'فلتر الأقسام' : 'Categories filter'} />
+            <div className="flex justify-end"><RangeFilter value={catSpec} onChange={setCatSpec} language={language} label={ar ? 'فلتر الأقسام' : 'Categories filter'} /></div>
           </div>
           {categoryDistributionData.length === 0 ? (
             <div className="h-full flex items-center justify-center text-secondary/60 text-xs font-black py-10">{ar ? 'لا توجد بيانات في هذه الفترة' : 'No data in this period'}</div>
@@ -264,7 +264,7 @@ const Dashboard: React.FC = () => {
               <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><Trophy className="text-yellow-500" /> {ar ? 'الأصناف الأكثر طلباً' : 'Top Selling Items'}</h3>
               <BarChart3 size={18} className="text-secondary opacity-30" />
             </div>
-            <RangeFilter value={prodSpec} onChange={setProdSpec} language={language} label={ar ? 'فلتر الأصناف' : 'Items filter'} />
+            <div className="flex justify-end"><RangeFilter value={prodSpec} onChange={setProdSpec} language={language} label={ar ? 'فلتر الأصناف' : 'Items filter'} /></div>
           </div>
           <div className="space-y-4">
             {topProductsData.length === 0 ? (
@@ -292,7 +292,7 @@ const Dashboard: React.FC = () => {
         <div className="bg-surface p-3 sm:p-5 rounded-3xl border border-cardAccent shadow-sm space-y-4">
           <div className="flex flex-col gap-3">
             <h3 className="text-lg font-black text-textPrimary flex items-center gap-3"><Banknote className="text-accentGreen" /> {ar ? 'طرق الدفع' : 'Payment Methods'}</h3>
-            <RangeFilter value={paySpec} onChange={setPaySpec} language={language} label={ar ? 'فلتر طرق الدفع' : 'Payments filter'} />
+            <div className="flex justify-end"><RangeFilter value={paySpec} onChange={setPaySpec} language={language} label={ar ? 'فلتر طرق الدفع' : 'Payments filter'} /></div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             {([['cash', ar ? 'نقدي' : 'Cash', Banknote, split.cashMinor], ['card', ar ? 'بطاقة' : 'Card', CreditCard, split.cardMinor], ['credit', ar ? 'آجل' : 'Credit', Wallet, split.creditMinor]] as const).map(([k, label, Ico, v]) => (
