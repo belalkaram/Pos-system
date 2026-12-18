@@ -38,7 +38,7 @@ import type { SaleOrder } from '../services/business';
 import { isWebRuntime } from '../services/web/runtime';
 import { dataApi } from '../services/web/dataApi';
 import { localToday } from '../services/pos/promotions';
-import { Select } from '../components/ui/fields';
+import { Select, NumberInput } from '../components/ui/fields';
 import { confirmDialog } from '../store/dialogStore';
 import {
     TAB_ERRORS, billTotals, equalShares, hasTab, mergeLines, mergeTabs, pendingBatches, removeFromTab,
@@ -1117,7 +1117,7 @@ const POS: React.FC = () => {
                     <Modal.Body>
                         <div className="space-y-4">
                             <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">{ar ? 'عهدة البداية' : 'Opening Balance'}</label>
-                            <input type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
+                            <NumberInput type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={shiftStartBalance || ''} onChange={e => setShiftStartBalance(Number(e.target.value))} />
                         </div>
                     </Modal.Body>
                     <Modal.Footer>
@@ -1141,7 +1141,7 @@ const POS: React.FC = () => {
                             </div>
                             <div className="space-y-2">
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">{ar ? 'الرصيد الفعلي بالدرج' : 'Actual Drawer Balance'}</label>
-                                <input type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={closeShiftBalance} onChange={e => setCloseShiftBalance(e.target.value)} />
+                                <NumberInput type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={closeShiftBalance} onChange={e => setCloseShiftBalance(e.target.value)} />
                             </div>
                             <FeatureLink to="/pos/shifts" onClick={() => setShowCloseShiftModal(false)} className="w-full py-2 text-xs font-black text-primary hover:underline">
                                 {ar ? 'عرض تفاصيل وسجل الورديات' : 'View Shift Details & History'}

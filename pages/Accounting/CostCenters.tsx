@@ -5,7 +5,7 @@ import { usePermissions } from '../../security/usePermissions';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import { useLedger } from '../../services/useLedger';
 import { fromMinor, toMinor } from '../../services/money';
 import {
@@ -385,7 +385,7 @@ const CostCenters: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الميزانية' : 'Budget'}
                                 </label>
-                                <input
+                                <NumberInput
                                     type="number"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.budget || ''}

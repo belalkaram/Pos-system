@@ -2,6 +2,7 @@
 // إدارة مندوبي المبيعات
 
 import { usePermissions } from '../../security/usePermissions';
+import { NumberInput } from '../../components/ui/fields';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -365,7 +366,7 @@ const Agents: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'نسبة العمولة (%)' : 'Commission Rate (%)'}
                                 </label>
-                                <input
+                                <NumberInput
                                     type="number"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.commissionRate}

@@ -6,7 +6,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Plus, XCircle, CheckCircle, Trash2 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 
 interface StockOrder {
     id: string;
@@ -244,7 +244,7 @@ const StockOrders: React.FC = () => {
                                 </li>;
                             })}
                         </ul>}
-                        <input type="number" placeholder={language === 'ar' ? 'الكمية' : 'Quantity'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.qty || ''} onChange={e => setFormData({ ...formData, qty: Number(e.target.value) })} />
+                        <NumberInput type="number" placeholder={language === 'ar' ? 'الكمية' : 'Quantity'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.qty || ''} onChange={e => setFormData({ ...formData, qty: Number(e.target.value) })} />
                         <input type="text" placeholder={language === 'ar' ? 'ملاحظات (اختياري)' : 'Notes (optional)'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} />
                         <button onClick={addLine} className="w-full bg-background border border-primary text-primary py-2.5 rounded-2xl font-black text-sm">{language === 'ar' ? '+ إضافة صنف آخر' : '+ Add another item'}</button>
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'حفظ الإذن' : 'Save order'}</button>

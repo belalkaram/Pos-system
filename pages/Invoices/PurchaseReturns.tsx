@@ -5,7 +5,7 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { RotateCcw, Search, Plus, XCircle } from 'lucide-react';
 import type { PurchaseDoc } from '../../services/business';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 
@@ -100,7 +100,7 @@ const PurchaseReturns: React.FC = () => {
                             return (
                                 <div key={it.inventoryItemId} className="flex items-center justify-between gap-3 bg-background p-3 rounded-2xl border border-cardAccent">
                                     <span className="font-bold text-textPrimary text-sm">{it.itemName} <span className="text-secondary">({ar ? 'المتاح للإرجاع' : 'left'}: {left})</span></span>
-                                    <input type="number" min={0} max={left} step="any" disabled={left <= 0} className="w-24 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.inventoryItemId] ?? 0} placeholder="0" onChange={e => setQtys({ ...qtys, [it.inventoryItemId]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) })} />
+                                    <NumberInput type="number" min={0} max={left} step="any" disabled={left <= 0} className="w-24 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.inventoryItemId] ?? 0} placeholder="0" onChange={e => setQtys({ ...qtys, [it.inventoryItemId]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) })} />
                                 </div>
                             );
                         })}

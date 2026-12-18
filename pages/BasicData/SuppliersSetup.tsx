@@ -2,6 +2,7 @@
 // صفحة كاملة مع CRUD operations
 
 import { usePermissions } from '../../security/usePermissions';
+import { NumberInput } from '../../components/ui/fields';
 import React, { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -393,7 +394,7 @@ const SuppliersSetup: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {editingSupplier ? (language === 'ar' ? 'الرصيد الحالي (للقراءة فقط)' : 'Balance (Read-only)') : (language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance')}
                                 </label>
-                                <input
+                                <NumberInput
                                     type="number"
                                     disabled={!!editingSupplier}
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"

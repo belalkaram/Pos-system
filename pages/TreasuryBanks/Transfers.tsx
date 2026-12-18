@@ -5,7 +5,7 @@ import { useData } from '../../context/DataContext';
 import { fromMinor, toMinor } from '../../services/money';
 import { ArrowLeftRight, Plus, XCircle } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import { usePermissions } from '../../security/usePermissions';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
@@ -132,7 +132,7 @@ const Transfers: React.FC = () => {
                     <div className="space-y-5">
                         <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.fromAccount} placeholder={language === 'ar' ? 'من حساب...' : 'From...'} onChange={e => setFormData({ ...formData, fromAccount: e.target.value })}><option value="">{language === 'ar' ? 'من حساب...' : 'From...'}</option>{accounts.map(a => <option key={a} value={a}>{a}</option>)}</Select>
                         <Select className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.toAccount} placeholder={language === 'ar' ? 'إلى حساب...' : 'To...'} onChange={e => setFormData({ ...formData, toAccount: e.target.value })}><option value="">{language === 'ar' ? 'إلى حساب...' : 'To...'}</option>{accounts.map(a => <option key={a} value={a}>{a}</option>)}</Select>
-                        <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
+                        <NumberInput type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
                         <input placeholder={language === 'ar' ? 'ملاحظات' : 'Notes'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'تحويل' : 'Transfer'}</button>
                     </div>

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
-import { Select, DateInput } from '../../components/ui/fields';
+import { Select, DateInput, NumberInput } from '../../components/ui/fields';
 import { usePermissions } from '../../security/usePermissions';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
@@ -816,7 +816,7 @@ const JournalEntries: React.FC = () => {
                                                     </td>
                                                     )}
                                                     <td className="p-2">
-                                                        <input
+                                                        <NumberInput
                                                             type="number"
                                                             className="w-full p-2 bg-surface border border-cardAccent rounded-xl text-red-500 font-bold text-sm text-center"
                                                             value={line.debit || ''}
@@ -825,7 +825,7 @@ const JournalEntries: React.FC = () => {
                                                         />
                                                     </td>
                                                     <td className="p-2">
-                                                        <input
+                                                        <NumberInput
                                                             type="number"
                                                             className="w-full p-2 bg-surface border border-cardAccent rounded-xl text-accentGreen font-bold text-sm text-center"
                                                             value={line.credit || ''}

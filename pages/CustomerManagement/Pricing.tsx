@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import PricingAndDiscounts from './PricingAndDiscounts';
 
 interface CustomerPrice {
@@ -297,7 +297,7 @@ export const CustomerPricingSection: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'السعر الخاص' : 'Custom Price'} *
                                 </label>
-                                <input
+                                <NumberInput
                                     type="number"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.customPrice || ''}

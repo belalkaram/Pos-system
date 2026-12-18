@@ -14,7 +14,7 @@ import {
     CheckCircle, Clock, FileText, Plus, XCircle
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
-import { Select, DateInput } from '../../components/ui/fields';
+import { Select, DateInput, NumberInput } from '../../components/ui/fields';
 
 import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
@@ -384,7 +384,7 @@ const Settlements: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'النقدي المسلم (بعد المصروفات)' : 'Cash Handed Over'}
                                     </label>
-                                    <input
+                                    <NumberInput
                                         type="number"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.cashCollected || ''}
@@ -406,7 +406,7 @@ const Settlements: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المصروفات المدفوعة من العهدة' : 'Expenses Paid by Driver'}
                                 </label>
-                                <input
+                                <NumberInput
                                     type="number"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                     value={formData.expenses || ''}

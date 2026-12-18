@@ -6,7 +6,7 @@ import { useLedger } from '../../services/useLedger';
 import { useToastStore } from '../../store/toastStore';
 import { fromMinor, toMinor } from '../../services/money';
 import { Plus, XCircle, CheckCircle } from 'lucide-react';
-import { Select, DateInput } from '../../components/ui/fields';
+import { Select, DateInput, NumberInput } from '../../components/ui/fields';
 import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 import { usePermissions } from '../../security/usePermissions';
@@ -267,7 +267,7 @@ const CheckManagement: React.FC = () => {
                                 onChange={e => setFormData({ ...formData, party: e.target.value })}
                             />
                         )}
-                        <input type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
+                        <NumberInput type="number" placeholder={language === 'ar' ? 'المبلغ' : 'Amount'} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.amount || ''} onChange={e => setFormData({ ...formData, amount: Number(e.target.value) })} />
                         <DateInput className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.dueDate} placeholder={language === 'ar' ? 'اختر تاريخ الاستحقاق *' : 'Pick due date *'} onChange={e => setFormData({ ...formData, dueDate: e.target.value })} />
                         <button onClick={handleAdd} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary">{language === 'ar' ? 'إضافة' : 'Add'}</button>
                     </div>

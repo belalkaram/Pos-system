@@ -13,7 +13,7 @@ import {
     ShoppingCart, Search, Car, User,
     CheckCircle, Clock, XCircle, DollarSign, Plus
 } from 'lucide-react';
-import { Select, DateInput } from '../../components/ui/fields';
+import { Select, DateInput, NumberInput } from '../../components/ui/fields';
 
 interface SalesOperation {
     id: string;
@@ -437,7 +437,7 @@ const Operations: React.FC = () => {
                                         <option value="">{language === 'ar' ? 'الصنف...' : 'Item...'}</option>
                                         {menuItems.map(m => <option key={m.id} value={m.id}>{language === 'ar' ? m.nameAr : (m.nameEn || m.nameAr)}</option>)}
                                     </Select>
-                                    <input aria-label={language === 'ar' ? 'الكمية' : 'Quantity'} placeholder="1" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
+                                    <NumberInput aria-label={language === 'ar' ? 'الكمية' : 'Quantity'} placeholder="1" type="number" min={1} className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-bold" value={l.qty} onChange={e => setForm({ ...form, lines: form.lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x) })} />
                                     {form.lines.length > 1 && <button onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })} className="text-red-500 px-1"><XCircle size={20} /></button>}
                                 </div>
                             ))}

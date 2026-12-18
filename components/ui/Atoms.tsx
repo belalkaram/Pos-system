@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { NumberInput } from './fields';
 import { AlertTriangle, Inbox, LucideIcon, RefreshCw } from 'lucide-react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -43,8 +44,9 @@ export const Button: React.FC<ButtonProps> = ({
 };
 
 export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', ...props }) => {
+  const Field: React.ElementType = props.type === 'number' ? NumberInput : 'input'; // numbers show 0 as a placeholder
   return (
-    <input
+    <Field
       className={`w-full px-[18px] py-2.5 text-sm bg-background border border-cardAccent rounded-xl text-textPrimary font-bold focus:ring-1 focus:ring-primary/50 outline-none transition-all placeholder:text-secondary/50 ${className}`}
       {...props}
     />

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import PricingAndDiscounts from './PricingAndDiscounts';
 
 interface CustomerDiscount {
@@ -316,7 +316,7 @@ export const CustomerDiscountsSection: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'القيمة' : 'Value'} *
                                     </label>
-                                    <input
+                                    <NumberInput
                                         type="number"
                                         min={0}
                                         max={formData.discountType === 'percentage' ? 100 : undefined}
@@ -333,7 +333,7 @@ export const CustomerDiscountsSection: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الحد الأدنى للشراء' : 'Min Purchase'}
                                     </label>
-                                    <input
+                                    <NumberInput
                                         type="number"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.minPurchase || ''}
@@ -345,7 +345,7 @@ export const CustomerDiscountsSection: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'الحد الأقصى للخصم' : 'Max Discount'}
                                     </label>
-                                    <input
+                                    <NumberInput
                                         type="number"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.maxDiscount || ''}

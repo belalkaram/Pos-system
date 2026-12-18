@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { showAlert } from '../../store/toastStore';
 import { confirmDialog } from '../../store/dialogStore';
-import { Select, DateInput, MonthInput } from '../../components/ui/fields';
+import { Select, DateInput, MonthInput, NumberInput } from '../../components/ui/fields';
 import { fromMinor, toMinor } from '../../services/money';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 
@@ -445,7 +445,7 @@ const FixedAssets: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'قيمة الشراء' : 'Purchase Value'} *
                                     </label>
-                                    <input
+                                    <NumberInput
                                         type="number"
                                         className={`w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none ${editingAsset ? 'opacity-60 cursor-not-allowed' : ''}`}
                                         value={formData.purchaseValue || ''}
@@ -458,7 +458,7 @@ const FixedAssets: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {language === 'ar' ? 'نسبة الإهلاك (%)' : 'Depreciation Rate (%)'}
                                     </label>
-                                    <input
+                                    <NumberInput
                                         type="number"
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none"
                                         value={formData.depreciationRate}

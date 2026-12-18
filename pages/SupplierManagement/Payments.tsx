@@ -12,7 +12,7 @@ import {
 import { Supplier, TreasuryTransaction } from '../../types';
 import { printVoucher } from '../../utils/printService';
 import { showAlert } from '../../store/toastStore';
-import { Select, DateInput } from '../../components/ui/fields';
+import { Select, DateInput, NumberInput } from '../../components/ui/fields';
 import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
@@ -366,7 +366,7 @@ const SupplierPayments: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid'} *
                                 </label>
-                                <input
+                                <NumberInput
                                     type="number"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none transition-colors"
                                     value={formData.amount || ''}

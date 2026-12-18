@@ -9,7 +9,7 @@ import { fromMinor, toMinor } from '../../services/money';
 import { TREASURY_PREFIX } from '../../services/treasuryPrefixes';
 import { Calculator, CheckCircle, XCircle, AlertCircle, Send } from 'lucide-react';
 import { EmptyState } from '../../components/ui/Atoms';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import { showAlert } from '../../store/toastStore';
 import { usePermissions } from '../../security/usePermissions';
 import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
@@ -198,11 +198,11 @@ const BankReconciliation: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رصيد كشف البنك' : 'Bank Statement Balance'}</label>
-                    <input placeholder={language === 'ar' ? "أدخل رصيد كشف البنك" : "Enter bank statement balance"} type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl" value={bankBalance || ''} onChange={e => setBankBalance(Number(e.target.value))} />
+                    <NumberInput placeholder={language === 'ar' ? "أدخل رصيد كشف البنك" : "Enter bank statement balance"} type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl" value={bankBalance || ''} onChange={e => setBankBalance(Number(e.target.value))} />
                 </div>
                 <div className="bg-surface p-4 rounded-3xl border border-cardAccent">
                     <label className="text-secondary text-xs font-bold block mb-2">{language === 'ar' ? 'رصيد الدفاتر (حساب 1120)' : 'Book Balance (GL 1120)'}</label>
-                    <input placeholder={language === 'ar' ? "يُحسب تلقائياً" : "Calculated automatically"} type="number" readOnly className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl opacity-80" value={bookBalance} />
+                    <NumberInput placeholder={language === 'ar' ? "يُحسب تلقائياً" : "Calculated automatically"} type="number" readOnly className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black text-xl opacity-80" value={bookBalance} />
                 </div>
             </div>
 
@@ -230,7 +230,7 @@ const BankReconciliation: React.FC = () => {
                                 disabled={Boolean(a.posted)}
                                 onChange={e => updateAdjustment(i, { desc: e.target.value })}
                             />
-                            <input
+                            <NumberInput
                                 type="number"
                                 placeholder={language === 'ar' ? 'المبلغ' : 'Amount'}
                                 className="w-32 px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary"

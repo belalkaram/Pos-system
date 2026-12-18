@@ -7,7 +7,7 @@ import { Plus, Trash2, XCircle, Printer } from 'lucide-react';
 import { printPurchaseInvoice } from '../utils/printService';
 import { showAlert } from '../store/toastStore';
 import { promptDialog } from '../store/dialogStore';
-import { Select, DateInput } from '../components/ui/fields';
+import { Select, DateInput, NumberInput } from '../components/ui/fields';
 import { RangeFilter, useRangeBounds } from '../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../services/dashboard/range';
 import { fromMinor, mulBp, round2, toBp, toMinor } from '../services/money';
@@ -332,8 +332,8 @@ const Purchases: React.FC = () => {
                     {pickableItems.map(inv => <option key={inv.id} value={inv.id}>{inv.label}</option>)}
                   </Select>
                   <div className="flex gap-2">
-                    <input type="number" min={0} step="any" placeholder={language === 'ar' ? 'الكمية' : 'Qty'} className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-xs font-bold text-textPrimary" value={quantity || ''} onChange={e => setQuantity(Number(e.target.value))} />
-                    <input type="number" min={0} step="any" placeholder={language === 'ar' ? 'السعر' : 'Cost'} className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-xs font-bold text-textPrimary" value={cost || ''} onChange={e => setCost(Number(e.target.value))} />
+                    <NumberInput type="number" min={0} step="any" placeholder={language === 'ar' ? 'الكمية' : 'Qty'} className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-xs font-bold text-textPrimary" value={quantity || ''} onChange={e => setQuantity(Number(e.target.value))} />
+                    <NumberInput type="number" min={0} step="any" placeholder={language === 'ar' ? 'السعر' : 'Cost'} className="w-full px-3 py-2 bg-surface border border-cardAccent rounded-xl text-xs font-bold text-textPrimary" value={cost || ''} onChange={e => setCost(Number(e.target.value))} />
                   </div>
                 </div>
                 <button type="button" onClick={handleAddItem} className="w-full py-2.5 bg-background hover:bg-cardAccent text-textPrimary rounded-xl text-xs font-black transition-all">{language === 'ar' ? 'إضافة للفاتورة' : 'Add to Invoice'}</button>
@@ -373,7 +373,7 @@ const Purchases: React.FC = () => {
                     </label>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-secondary font-bold">{language === 'ar' ? 'مبلغ الضريبة:' : 'VAT Amount:'}</span>
-                      <input placeholder={language === 'ar' ? "0.00" : "0.00"}
+                      <NumberInput placeholder={language === 'ar' ? "0.00" : "0.00"}
                         type="number"
                         min={0}
                         step="any"

@@ -1,5 +1,6 @@
 
 import { usePermissions } from '../security/usePermissions';
+import { NumberInput } from '../components/ui/fields';
 import React, { useState } from 'react';
 import { saveEmployeeCredentials } from '../security/authClient';
 import { isWebRuntime } from '../services/web/runtime';
@@ -350,7 +351,7 @@ const Employees: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('salary')}</label>
-                  <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formEmployee.baseSalary} placeholder="0.00" onChange={e => setFormEmployee({ ...formEmployee, baseSalary: Number(e.target.value) })} />
+                  <NumberInput type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formEmployee.baseSalary} placeholder="0.00" onChange={e => setFormEmployee({ ...formEmployee, baseSalary: Number(e.target.value) })} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">{t('phone')}</label>

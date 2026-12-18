@@ -7,7 +7,7 @@ import { Plus, XCircle, Trash2, Edit, Warehouse as WarehouseIcon, ArrowRightLeft
 import { InventoryItem } from '../types';
 import { EmptyState, Button, Input } from '../components/ui/Atoms';
 import { Modal } from '../components/ui/Modal';
-import { Select } from '../components/ui/fields';
+import { Select, NumberInput } from '../components/ui/fields';
 import { confirmDialog } from '../store/dialogStore';
 import { showAlert } from '../store/toastStore';
 import { computeStockShortage, effectiveMinStock, getItemQuantity } from '../services/inventoryShortage';

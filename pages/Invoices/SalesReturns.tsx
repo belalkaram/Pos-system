@@ -5,7 +5,7 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { RotateCcw, Search, Plus, XCircle } from 'lucide-react';
 import type { SaleOrder } from '../../services/business';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import { RangeFilter, useRangeBounds } from '../../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../../services/dashboard/range';
 
@@ -103,7 +103,7 @@ const SalesReturns: React.FC = () => {
                             return (
                                 <div key={it.id} className="flex items-center justify-between gap-3 bg-background p-3 rounded-2xl border border-cardAccent">
                                     <span className="font-bold text-textPrimary text-sm">{it.nameAr} <span className="text-secondary">({ar ? 'المتاح للإرجاع' : 'left'}: {left})</span></span>
-                                    <input type="number" min={0} max={left} step={it.isWeighted ? '0.001' : '1'} disabled={left <= 0} className="w-24 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.id] ?? 0} placeholder="0" onChange={e => { const clamped = Math.max(0, Math.min(left, Number(e.target.value) || 0)); const val = it.isWeighted ? Math.round(clamped * 1000) / 1000 : Math.floor(clamped); setQtys({ ...qtys, [it.id]: val }); }} />
+                                    <NumberInput type="number" min={0} max={left} step={it.isWeighted ? '0.001' : '1'} disabled={left <= 0} className="w-24 p-2 bg-surface border border-cardAccent rounded-xl text-textPrimary font-bold text-center" value={qtys[it.id] ?? 0} placeholder="0" onChange={e => { const clamped = Math.max(0, Math.min(left, Number(e.target.value) || 0)); const val = it.isWeighted ? Math.round(clamped * 1000) / 1000 : Math.floor(clamped); setQtys({ ...qtys, [it.id]: val }); }} />
                                 </div>
                             );
                         })}

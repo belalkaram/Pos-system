@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { NumberInput } from '../components/ui/fields';
 import { usePermissions } from '../security/usePermissions';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -266,7 +267,7 @@ const Shifts: React.FC = () => {
               <label htmlFor="shift-start-bal" className="text-xs font-black text-secondary uppercase tracking-widest block">
                 {ar ? `الرصيد الافتتاحي للدرج (${currency})` : `Opening Drawer Balance (${currency})`}
               </label>
-              <input placeholder={language === 'ar' ? "0.00" : "0.00"}
+              <NumberInput placeholder={language === 'ar' ? "0.00" : "0.00"}
                 id="shift-start-bal"
                 type="number"
                 min={0}
@@ -309,7 +310,7 @@ const Shifts: React.FC = () => {
                 <label htmlFor="shift-end-bal" className="text-xs font-black text-secondary uppercase tracking-widest block">
                   {ar ? `الرصيد الفعلي المعدود (${currency})` : `Actual Counted Balance (${currency})`}
                 </label>
-                <input placeholder={language === 'ar' ? "0.00" : "0.00"}
+                <NumberInput placeholder={language === 'ar' ? "0.00" : "0.00"}
                   id="shift-end-bal"
                   type="number"
                   min={0}

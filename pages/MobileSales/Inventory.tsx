@@ -11,7 +11,7 @@ import {
     Package, Car, Plus, XCircle, RotateCcw,
     TrendingUp
 } from 'lucide-react';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 
 const VehicleInventoryPage: React.FC = () => {
     const { can: allowed } = usePermissions();
@@ -269,7 +269,7 @@ const VehicleInventoryPage: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الكمية' : 'Quantity'} *
                                 </label>
-                                <input
+                                <NumberInput
                                     type="number"
                                     className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold text-xl focus:border-primary outline-none"
                                     value={formData.quantity || ''}
@@ -315,7 +315,7 @@ const VehicleInventoryPage: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                     {language === 'ar' ? 'الكمية المرتجعة' : 'Return Quantity'}
                                 </label>
-                                <input placeholder={language === 'ar' ? "0" : "0"}
+                                <NumberInput placeholder={language === 'ar' ? "0" : "0"}
                                     type="number"
                                     min={0.001}
                                     max={returnTarget.maxQty}

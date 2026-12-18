@@ -5,7 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { Globe, Palette, Printer, Save, ShieldCheck, Lock, UserCog, Warehouse, AlertTriangle } from 'lucide-react';
 import { useToastStore } from '../../store/toastStore';
-import { Select } from '../../components/ui/fields';
+import { Select, NumberInput } from '../../components/ui/fields';
 import { isValidSaudiVat, normalizeVatNumber } from '../../services/zatca/vat';
 import { isVehicleWarehouse } from '../../services/mobileSales';
 import { DEFAULT_SCALE_CONFIG } from '../../services/pos/barcode';
@@ -200,7 +200,7 @@ const SystemSettings: React.FC = () => {
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'نسبة الضريبة (%)' : 'Tax Rate (%)'}</label>
-                                <input placeholder={language === 'ar' ? "مثال: 15" : "e.g. 15"}
+                                <NumberInput placeholder={language === 'ar' ? "مثال: 15" : "e.g. 15"}
                                     type="number"
                                     step="0.5"
                                     min={0}
@@ -212,7 +212,7 @@ const SystemSettings: React.FC = () => {
                             </div>
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'رسوم الخدمة (%)' : 'Service Charge (%)'}</label>
-                                <input placeholder={language === 'ar' ? "مثال: 0" : "e.g. 0"}
+                                <NumberInput placeholder={language === 'ar' ? "مثال: 0" : "e.g. 0"}
                                     type="number"
                                     step="0.5"
                                     min={0}

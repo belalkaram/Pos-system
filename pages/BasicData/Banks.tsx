@@ -2,6 +2,7 @@
 // إدارة الحسابات البنكية
 
 import { usePermissions } from '../../security/usePermissions';
+import { NumberInput } from '../../components/ui/fields';
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
@@ -381,7 +382,7 @@ const Banks: React.FC = () => {
                                     <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2">
                                         {editingBank ? (language === 'ar' ? 'الرصيد الافتتاحي (للقراءة فقط)' : 'Opening Balance (Read-only)') : (language === 'ar' ? 'الرصيد الافتتاحي' : 'Opening Balance')}
                                     </label>
-                                    <input
+                                    <NumberInput
                                         type="number"
                                         disabled={!!editingBank}
                                         className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold focus:border-primary outline-none disabled:opacity-60 disabled:cursor-not-allowed"

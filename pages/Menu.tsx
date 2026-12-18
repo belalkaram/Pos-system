@@ -16,7 +16,7 @@ import { confirmDialog } from '../store/dialogStore';
 import { round2 } from '../services/money';
 import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
 import { EmptyState } from '../components/ui/Atoms';
-import { Select } from '../components/ui/fields';
+import { Select, NumberInput } from '../components/ui/fields';
 import { useAuth } from '../context/AuthContext';
 
 const Menu: React.FC = () => {
@@ -552,7 +552,7 @@ const Menu: React.FC = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'السعر' : 'Price'} (الأساسي)</label>
-                                        <input type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} placeholder="0.00" onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
+                                        <NumberInput type="number" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.basePrice} placeholder="0.00" onChange={e => setFormData({ ...formData, basePrice: Number(e.target.value) })} />
                                     </div>
                                     <div className="space-y-2">
                                         <label htmlFor="mi-cost" className="text-xs font-black text-secondary uppercase tracking-widest mr-2">{language === 'ar' ? 'التكلفة' : 'Cost Price'}</label>
@@ -561,7 +561,7 @@ const Menu: React.FC = () => {
                                                 {round2(calculateCost()).toFixed(2)} {currency} <span className="text-[11px] text-secondary font-bold">({language === 'ar' ? 'من الوصفة' : 'from recipe'})</span>
                                             </div>
                                         ) : (
-                                            <input id="mi-cost" type="number" min={0} step="any" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.cost} placeholder="0.00" onChange={e => setFormData({ ...formData, cost: Math.max(0, Number(e.target.value) || 0) })} />
+                                            <NumberInput id="mi-cost" type="number" min={0} step="any" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-black" value={formData.cost} placeholder="0.00" onChange={e => setFormData({ ...formData, cost: Math.max(0, Number(e.target.value) || 0) })} />
                                         )}
                                     </div>
                                     <div className="space-y-2">
@@ -603,7 +603,7 @@ const Menu: React.FC = () => {
                                                 <input placeholder={language === 'ar' ? 'الاسم (عربي)' : 'Name (AR)'} className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.nameAr} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].nameAr = e.target.value; setFormData({ ...formData, variants: newV });
                                                 }} />
-                                                <input type="number" aria-label={language === 'ar' ? 'زيادة السعر' : 'Price Increase'} placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
+                                                <NumberInput type="number" aria-label={language === 'ar' ? 'زيادة السعر' : 'Price Increase'} placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].price = Number(e.target.value); setFormData({ ...formData, variants: newV });
                                                 }} />
                                                 <span className="w-24 text-xs font-black text-secondary">= {(Number(formData.basePrice) + Number(v.price || 0)).toFixed(2)} {currency}</span>
@@ -627,7 +627,7 @@ const Menu: React.FC = () => {
                                                 <input placeholder={language === 'ar' ? 'اسم الإضافة' : 'Add-on Name'} className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.nameAr} onChange={e => {
                                                     const newA = [...formData.addons]; newA[idx] = { ...newA[idx], nameAr: e.target.value, nameEn: newA[idx].nameEn || e.target.value }; setFormData({ ...formData, addons: newA });
                                                 }} />
-                                                <input type="number" aria-label={language === 'ar' ? 'سعر الإضافة' : 'Add-on Price'} placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.price} onChange={e => {
+                                                <NumberInput type="number" aria-label={language === 'ar' ? 'سعر الإضافة' : 'Add-on Price'} placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.price} onChange={e => {
                                                     const newA = [...formData.addons]; newA[idx] = { ...newA[idx], price: Number(e.target.value) }; setFormData({ ...formData, addons: newA });
                                                 }} />
                                                 <button aria-label={language === 'ar' ? 'حذف الإضافة' : 'Delete Add-on'} onClick={() => removeAddonField(a.id)} className="p-2 text-red-500"><Trash size={16} /></button>
@@ -663,7 +663,7 @@ const Menu: React.FC = () => {
                                                 ))}
                                             </Select>
                                             <div className="flex items-center gap-2">
-                                                <input
+                                                <NumberInput
                                                     type="number"
                                                     placeholder={language === 'ar' ? 'الكمية' : 'Qty'}
                                                     className="w-24 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"

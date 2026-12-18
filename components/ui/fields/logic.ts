@@ -277,3 +277,20 @@ export function fieldWrapperClassName(extra: string): string {
   const keep = (c.match(/(^|\s)(w-full|flex-1|min-w-0|flex-\[[^\s]+\]|w-\[[^\s]+\])(?=\s|$)/g) ?? []).map((s) => s.trim());
   return ['relative inline-flex max-w-full align-middle', ...keep].join(' ');
 }
+
+// ---- NumberInput: a zero is shown as the placeholder, never as typed text ----
+
+/** Text for a numeric value: empty for "no value" and for 0 (the placeholder shows the 0 instead). */
+export function numberToText(v: unknown): string {
+  if (v === null || v === undefined || v === '') return '';
+  const n = Number(v);
+  if (Number.isNaN(n) || n === 0) return '';
+  return String(v);
+}
+
+/** True when what the user typed already means the same number as the value (so the typed text is kept as is). */
+export function sameNumber(text: string, v: unknown): boolean {
+  const a = text.trim() === '' ? 0 : Number(text);
+  const b = v === null || v === undefined || v === '' ? 0 : Number(v);
+  return (Number.isNaN(a) ? 0 : a) === (Number.isNaN(b) ? 0 : b);
+}
