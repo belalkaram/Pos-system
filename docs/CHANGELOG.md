@@ -3,9 +3,10 @@
 ## 2026-12-18 — الـ API على Vercel (مؤقتاً) مع Neon
 
 - **المشكلة:** Vercel كان ينشر الواجهة فقط، فـ `/api/*` يرجع 404 وتظهر صفحة المنصة بخطأ عام.
-- **الحل المؤقت بدون استضافة ثالثة:** `api/index.ts` يشغّل تطبيق Express كدالة Vercel، و`vercel.json` يوجّه `/api/*` إليها ويضيف CSP مطابق لـ `WEB_CSP` (اختبار يضمن التطابق).
+- **الحل المؤقت بدون استضافة ثالثة:** `api/index.js` يحمّل حزمة esbuild واحدة (`server/vercelEntry.ts` ⇒ `dist-server/vercel.cjs`) تشغّل Express كدالة Vercel، و`vercel.json` يوجّه `/api/*` إليها ويضيف CSP مطابق لـ `WEB_CSP` (اختبار يضمن التطابق).
 - **`PG_POOL_MAX`:** سقف لحجم كل pool اتصالات (الدالة تستعمل 2) حتى لا تستنزف النسخ الكثيرة حد اتصالات Neon. **`TRUST_PROXY_HOPS`** (افتراضي 1) لعدد الوسطاء أمام الـ API.
 - **الحدود:** طلب حتى 4.5MB، بداية باردة، لا نسخ احتياطي مجدول. التفاصيل في [deployment-vercel-api.md](runbooks/deployment-vercel-api.md).
+- **درس:** ترجمة TypeScript من Vercel فشلت مرتين (ESM ثم `require` لمكتبة `jose` ESM-only)، والتجربة المحلية على Node 24 أخفت الثاني لأنه يسمح بـ `require(esm)`. لذلك صار التجميع بـ esbuild.
 - **اختبارات:** `server/vercelConfig.test.ts`، `server/config.test.ts`.
 
 ## 2026-12-17 — الوصفات في الأصناف، وأوامر التصنيع في جدول مستقل

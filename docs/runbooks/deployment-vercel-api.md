@@ -1,6 +1,6 @@
 # النشر المؤقت: Vercel (الواجهة + الـ API) + Neon
 
-الواجهة ملفات ثابتة، والـ API (Express) يعمل كدالة Vercel واحدة في `api/index.ts`. `vercel.json` يوجّه كل `/api/*` إليها، فيبقى المتصفح على أصل واحد وcookies `SameSite=Strict` تعمل بدون CORS.
+الواجهة ملفات ثابتة، والـ API (Express) يعمل كدالة Vercel واحدة: `api/index.js` يحمّل `dist-server/vercel.cjs` الذي يبنيه `npm run api:build` (مصدره `server/vercelEntry.ts`) ضمن `buildCommand` في `vercel.json`. التجميع في ملف واحد ضروري لأن مكتبات ESM فقط مثل `jose` لا يقبل تشغيل Vercel `require()` عليها. `vercel.json` يوجّه كل `/api/*` إليها، فيبقى المتصفح على أصل واحد وcookies `SameSite=Strict` تعمل بدون CORS.
 
 ## المتغيرات (Vercel ⇒ Settings ⇒ Environment Variables)
 | المتغير | القيمة |

@@ -27,6 +27,7 @@
     "rebuild:electron": "npm run rebuild:node",
     "server:dev": "tsx watch server/index.ts",
     "server:build": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist-server/index.cjs --external:@electric-sql/pglite --external:pg-native",
+    "api:build": "esbuild server/vercelEntry.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist-server/vercel.cjs --external:@electric-sql/pglite --external:pg-native",
     "server:start": "node dist-server/index.cjs",
     "platform": "tsx server/cli.ts",
     "test:server": "vitest run server/",

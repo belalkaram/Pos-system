@@ -1,15 +1,15 @@
-// Vercel Function: the whole Express API behind /api/* (vercel.json rewrites every /api/... path here and Express
+// Vercel Function source (bundled by esbuild into dist-server/vercel.cjs, loaded by api/index.js): the whole Express API behind /api/* (vercel.json rewrites every /api/... path here and Express
 // still sees the original URL). The web app itself is static and served by Vercel; cookies stay same-origin.
 // Environment (Vercel project settings): DATABASE_URL (Neon DIRECT url), DB_MAINTENANCE_DB=neondb, JWT_SECRET,
 // ALLOWED_ORIGINS, optional PG_POOL_MAX (default 2 here), RUN_MIGRATIONS_ON_START=false to skip the cold-start check.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { loadConfig } from '../server/config';
-import { Topology } from '../server/db/topology';
-import { TokenService } from '../server/auth/tokens';
-import { bootstrapPlatform } from '../server/platform/bootstrap';
-import { createApp } from '../server/http/app';
-import { memoryRateLimitStore, postgresRateLimitStore } from '../server/http/rateLimitStore';
-import type { Logger } from '../server/http/errors';
+import { loadConfig } from './config';
+import { Topology } from './db/topology';
+import { TokenService } from './auth/tokens';
+import { bootstrapPlatform } from './platform/bootstrap';
+import { createApp } from './http/app';
+import { memoryRateLimitStore, postgresRateLimitStore } from './http/rateLimitStore';
+import type { Logger } from './http/errors';
 
 const log: Logger = (level, msg, meta) => {
   process.stdout.write(JSON.stringify({ t: new Date().toISOString(), level, msg, ...meta }) + '\n');
@@ -35,7 +35,7 @@ function getApp(): Promise<Handler> {
   return ready;
 }
 
-export default async function handler(req: IncomingMessage, res: ServerResponse) {
+async function handler(req: IncomingMessage, res: ServerResponse) {
   try {
     (await getApp())(req, res);
   } catch (e: any) {
@@ -45,3 +45,5 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.end(JSON.stringify({ error: { code: 'unavailable', message: 'Service unavailable' } }));
   }
 }
+
+export default handler;

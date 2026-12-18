@@ -8,7 +8,7 @@ const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
 describe('vercel.json', () => {
   it('sends every /api/* path to the API function', () => {
     expect(vercel.rewrites).toEqual([{ source: '/api/(.*)', destination: '/api' }]);
-    expect(vercel.functions['api/index.ts']).toBeTruthy();
+    expect(vercel.functions['api/index.js']).toBeTruthy();
   });
   it('serves the same CSP as the Express static server', () => {
     const h = vercel.headers[0].headers.find((x: { key: string }) => x.key === 'Content-Security-Policy');
