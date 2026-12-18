@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://smart-erp-api.onrender.com/api/:path*" }
+  ]
+}

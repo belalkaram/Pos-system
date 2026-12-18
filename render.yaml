@@ -1,0 +1,28 @@
+# Render Blueprint for the API (server/). The web app stays on Vercel and proxies /api/* here (see vercel.json).
+# Steps and variables: docs/runbooks/deployment-vercel-api.md
+services:
+  - type: web
+    name: smart-erp-api
+    runtime: node
+    plan: starter            # free plans sleep after inactivity; a POS needs the API always on
+    region: frankfurt
+    buildCommand: npm ci --include=dev --ignore-scripts && npm run server:build
+    startCommand: node dist-server/index.cjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL        # Neon DIRECT url (no -pooler) + ?sslmode=require
+        sync: false
+      - key: DB_MAINTENANCE_DB
+        value: neondb
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ALLOWED_ORIGINS     # the Vercel site origin, exactly as the browser shows it
+        value: https://pos-system-three-psi.vercel.app
+      - key: TRUST_PROXY_HOPS    # Vercel rewrite + Render load balancer
+        value: "2"
+      - key: RATE_LIMIT_STORE
+        value: postgres

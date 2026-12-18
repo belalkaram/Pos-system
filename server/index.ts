@@ -24,7 +24,7 @@ async function main() {
   const tenants = await migrateAllTenants(topo);
   const applied = tenants.ok.filter((r) => r.applied.length);
   log(tenants.failed.length ? 'error' : 'info', 'store databases migrated', { stores: tenants.ok.length, updated: applied.length, failed: tenants.failed });
-  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir, backupDir: cfg.backup?.dir,
+  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir, trustProxyHops: cfg.trustProxyHops, backupDir: cfg.backup?.dir,
     rateLimitStore: cfg.rateLimitStore === 'postgres' ? postgresRateLimitStore(topo.directory()) : memoryRateLimitStore(),
   });
   const stopBackups = cfg.backup ? startBackupSchedule(topo, cfg.backup, log) : () => {};

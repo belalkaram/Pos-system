@@ -43,6 +43,8 @@ export interface AppDeps {
   backupDir?: string;
   /** shared rate-limit counters (Postgres in production); default: in memory */
   rateLimitStore?: RateLimitStore;
+  /** reverse proxies in front of the API (nginx = 1; Vercel rewrite + host load balancer = 2). Default 1 */
+  trustProxyHops?: number;
 }
 
 const ip = (req: Request) => req.ip;
@@ -53,7 +55,7 @@ export function createApp(deps: AppDeps) {
   const log: Logger = deps.log ?? (() => {});
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1); // behind one reverse proxy (nginx / platform LB)
+  app.set('trust proxy', deps.trustProxyHops ?? 1); // req.ip = client address; wrong hop count lets clients spoof it or share one rate-limit bucket
   app.use(requestId());
   app.use(helmet({ contentSecurityPolicy: false })); // API only; the web app sets its own CSP
   // 256 KB everywhere; the bridge sync carries record batches and gets 8 MB (each record is still capped at 256 KB)

@@ -15,6 +15,8 @@ export interface ServerConfig {
   pgliteDir?: string;
   /** where rate-limit counters live: postgres (shared by every API instance, default) or memory (one process) */
   rateLimitStore: 'postgres' | 'memory';
+  /** TRUST_PROXY_HOPS: reverse proxies in front of the API (default 1) */
+  trustProxyHops: number;
   /** automatic backups: folder (unset = off), every N hours, keep N days */
   backup?: { dir: string; intervalHours: number; keepDays: number };
 }
@@ -31,6 +33,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     .split(',').map((s) => s.trim()).filter(Boolean);
   if (production && !allowedOrigins.length) problems.push('ALLOWED_ORIGINS is required in production');
   if (env.RATE_LIMIT_STORE && !['postgres', 'memory'].includes(env.RATE_LIMIT_STORE)) problems.push('RATE_LIMIT_STORE must be postgres or memory');
+  const trustProxyHops = Number(env.TRUST_PROXY_HOPS ?? 1);
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) problems.push('TRUST_PROXY_HOPS must be an integer 0-5');
   const intervalHours = Number(env.BACKUP_INTERVAL_HOURS ?? 24);
   const keepDays = Number(env.BACKUP_KEEP_DAYS ?? 14);
   if (env.BACKUP_DIR && (!(intervalHours >= 1 && intervalHours <= 168) || !(keepDays >= 1 && keepDays <= 3650))) {
@@ -55,6 +59,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     clusters,
     staticDir: env.STATIC_DIR || undefined,
     pgliteDir,
+    trustProxyHops,
     rateLimitStore: env.RATE_LIMIT_STORE === 'memory' ? 'memory' : 'postgres',
     backup: env.BACKUP_DIR ? { dir: env.BACKUP_DIR, intervalHours, keepDays } : undefined,
   };

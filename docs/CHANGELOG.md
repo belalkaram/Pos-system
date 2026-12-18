@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18 — إعداد نشر الـ API (Vercel + Render + Neon)
+
+- **المشكلة:** Vercel ينشر الواجهة فقط، فـ `/api/*` يرجع 404 وتظهر صفحة المنصة بخطأ عام.
+- **الإضافات:** `vercel.json` (تمرير `/api/*` إلى Render)، `render.yaml` (Blueprint للـ API)، ودليل [deployment-vercel-api.md](runbooks/deployment-vercel-api.md).
+- **`TRUST_PROXY_HOPS`** (افتراضي 1): عدد الوسطاء أمام الـ API. مع Vercel + Render يلزم 2 حتى يُحسب حدّ المحاولات على عنوان العميل الحقيقي. اختبار في `server/config.test.ts`.
+- **يحتاج من المالك:** إنشاء Neon وRender وإدخال `DATABASE_URL` وإنشاء أدمن المنصة. لم يُنشَر شيء بعد.
+
 ## 2026-12-17 — الوصفات في الأصناف، وأوامر التصنيع في جدول مستقل
 
 - **الوصفة مصدر واحد:** وصفة الصنف (`menuItems.recipe`) هي التي يستعملها البيع والتصنيع معاً. صفحة «قوائم المواد (BOM)» أُلغيت، والمسار `/manufacturing/bom` يحوّل إلى الأصناف.
