@@ -4,10 +4,14 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { Copy, Eye, EyeOff, LogIn, ShieldCheck, Store } from 'lucide-react';
+import { PUBLIC_DEMO_PASSWORD, PUBLIC_DEMO_STORES } from './demoPublic';
 
 interface Sample { categories: number; items: number; inventory: number; customers: number; suppliers: number; tables: number }
-interface StoreAccount { vertical: string; slug: string; name: string; moduleLabelAr: string; moduleLabelEn: string; username: string; password: string; sample: Sample }
-interface DemoAccounts { superAdmin: { email: string; password: string }; stores: StoreAccount[] }
+interface StoreAccount { vertical: string; slug: string; name: string; moduleLabelAr: string; moduleLabelEn: string; username: string; password: string; sample?: Sample }
+interface DemoAccounts { superAdmin?: { email: string; password: string }; stores: StoreAccount[] }
+
+// Dev server: real local accounts incl. Super Admin. Production build: only the public demo stores.
+const IS_DEV = !!(import.meta as any).env?.DEV;
 
 const MODULE_DESCRIPTION: Record<string, { ar: string; en: string }> = {
   restaurant: {
@@ -33,6 +37,10 @@ const DemoLogin: React.FC = () => {
   const [copied, setCopied] = useState('');
 
   useEffect(() => {
+    if (!IS_DEV) {
+      setData({ stores: PUBLIC_DEMO_STORES.map((s) => ({ ...s, password: PUBLIC_DEMO_PASSWORD })) as unknown as StoreAccount[] });
+      return;
+    }
     fetch('/__dev/demo-accounts.json', { cache: 'no-store' })
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
@@ -83,7 +91,9 @@ const DemoLogin: React.FC = () => {
           <div>
             <h1 className="text-2xl font-black">{ar ? 'حسابات التجربة' : 'Demo accounts'}</h1>
             <p className="text-sm text-secondary font-bold mt-1">
-              {ar ? 'للتطوير المحلي فقط — تظهر فقط على خادم التطوير (npm run dev:local)' : 'Local development only — shown only by the dev server (npm run dev:local)'}
+              {IS_DEV
+                ? (ar ? 'للتطوير المحلي فقط — تظهر فقط على خادم التطوير (npm run dev:local)' : 'Local development only — shown only by the dev server (npm run dev:local)')
+                : (ar ? 'حسابات تجريبية عامة ببيانات عينة. جرّب كما تشاء، ولا تُدخل بيانات حقيقية فقد تتغيّر أو تُمسح في أي وقت.' : 'Public demo accounts with sample data. Try anything, but never enter real data: it can change or be wiped at any time.')}
             </p>
           </div>
           <Link to="/login" className="text-sm font-black text-primary underline">{ar ? 'صفحة الدخول' : 'Sign-in page'}</Link>
@@ -99,24 +109,24 @@ const DemoLogin: React.FC = () => {
 
         {data && (
           <>
-            <section className="bg-surface rounded-3xl border border-cardAccent p-5 space-y-4">
+            {data.superAdmin && <section className="bg-surface rounded-3xl border border-cardAccent p-5 space-y-4">
               <div className="flex items-center gap-2 font-black">
                 <ShieldCheck size={20} className="text-primary" />
                 {ar ? 'لوحة إدارة المنصة (Super Admin)' : 'Platform console (Super Admin)'}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={ar ? 'البريد' : 'Email'}>
-                  <code dir="ltr" className="block font-mono text-sm font-bold bg-background border border-cardAccent rounded-xl px-3 py-2">{data.superAdmin.email}</code>
+                  <code dir="ltr" className="block font-mono text-sm font-bold bg-background border border-cardAccent rounded-xl px-3 py-2">{data.superAdmin!.email}</code>
                 </Field>
                 <Field label={ar ? 'كلمة المرور' : 'Password'}>
-                  <Secret id="superadmin" value={data.superAdmin.password} />
+                  <Secret id="superadmin" value={data.superAdmin!.password} />
                 </Field>
               </div>
               <a href="#/platform" className="inline-flex items-center gap-2 bg-primary text-background px-5 py-2.5 rounded-2xl font-black text-sm hover:opacity-90">
                 <LogIn size={16} />
                 {ar ? 'الدخول إلى لوحة المنصة' : 'Open platform console'}
               </a>
-            </section>
+            </section>}
 
             <section className="space-y-3">
               <h2 className="text-lg font-black flex items-center gap-2"><Store size={18} className="text-primary" />{ar ? 'المديولات (المتاجر التجريبية)' : 'Modules (demo stores)'}</h2>
@@ -139,14 +149,14 @@ const DemoLogin: React.FC = () => {
                       <Field label={ar ? 'كلمة المرور' : 'Password'}>
                         <Secret id={s.slug} value={s.password} />
                       </Field>
-                      <ul className="text-xs font-bold text-secondary grid grid-cols-2 gap-1">
-                        <li>{ar ? 'أصناف/وجبات' : 'Items'}: {s.sample.items}</li>
-                        <li>{ar ? 'فئات' : 'Categories'}: {s.sample.categories}</li>
-                        <li>{ar ? 'مواد خام' : 'Ingredients'}: {s.sample.inventory}</li>
-                        <li>{ar ? 'طاولات' : 'Tables'}: {s.sample.tables}</li>
-                        <li>{ar ? 'عملاء' : 'Customers'}: {s.sample.customers}</li>
-                        <li>{ar ? 'موردون' : 'Suppliers'}: {s.sample.suppliers}</li>
-                      </ul>
+                      {s.sample && <ul className="text-xs font-bold text-secondary grid grid-cols-2 gap-1">
+                        <li>{ar ? 'أصناف/وجبات' : 'Items'}: {s.sample!.items}</li>
+                        <li>{ar ? 'فئات' : 'Categories'}: {s.sample!.categories}</li>
+                        <li>{ar ? 'مواد خام' : 'Ingredients'}: {s.sample!.inventory}</li>
+                        <li>{ar ? 'طاولات' : 'Tables'}: {s.sample!.tables}</li>
+                        <li>{ar ? 'عملاء' : 'Customers'}: {s.sample!.customers}</li>
+                        <li>{ar ? 'موردون' : 'Suppliers'}: {s.sample!.suppliers}</li>
+                      </ul>}
                       <a href={loginHref} className="mt-auto inline-flex items-center justify-center gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl font-black text-sm hover:opacity-90">
                         <LogIn size={16} />
                         {ar ? 'دخول إلى المتجر' : 'Sign in to store'}

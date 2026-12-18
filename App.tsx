@@ -269,8 +269,8 @@ const App: React.FC = () => {
               <React.Suspense fallback={<div className="p-5 text-center text-secondary font-cairo">...</div>}>
               <Routes>
                 <Route path="/login" element={<Login />} />
-                {/* dev only: demo accounts per module + Super Admin login (never in the production build) */}
-                {(import.meta as any).env?.DEV && <Route path="/login/demo" element={<DemoLoginPage />} />}
+                {/* demo accounts per module: dev shows the local accounts incl. Super Admin, production only the public sample stores (pages/demoPublic.ts) */}
+                <Route path="/login/demo" element={<DemoLoginPage />} />
                 {/* Super Admin console (web): own login + session, outside the store's routes */}
                 <Route path="/platform/*" element={isWebRuntime() ? <PlatformApp /> : <Navigate to="/login" replace />} />
 
