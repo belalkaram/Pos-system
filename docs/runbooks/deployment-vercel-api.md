@@ -1,21 +1,26 @@
-# نشر الويب: Vercel (الواجهة) + Render (الـ API) + Neon (Postgres)
+# النشر المؤقت: Vercel (الواجهة + الـ API) + Neon
 
-الواجهة على Vercel لا تحتوي على سيرفر. كل ما تحت `/api/*` يُمرَّر من Vercel إلى الـ API على Render (`vercel.json`)، فيبقى المتصفح يرى أصلاً واحداً والـ cookies `SameSite=Strict` تعمل بدون CORS. بدون الـ API تظهر صفحة `/#/platform` برسالة «حدث خطأ غير متوقع» لأن `/api/me` يرجع 404.
+الواجهة ملفات ثابتة، والـ API (Express) يعمل كدالة Vercel واحدة في `api/index.ts`. `vercel.json` يوجّه كل `/api/*` إليها، فيبقى المتصفح على أصل واحد وcookies `SameSite=Strict` تعمل بدون CORS.
 
-## الخطوات (مرة واحدة)
-1. **Neon:** أنشئ مشروعاً، وانسخ رابط الاتصال **المباشر** (بدون `-pooler`) ومعه `?sslmode=require`. هذا هو `DATABASE_URL`.
-2. **Render:** New ⇒ Blueprint ⇒ اختر هذا الريبو (يقرأ `render.yaml`). أدخل `DATABASE_URL` عند الطلب؛ `JWT_SECRET` يُولَّد تلقائياً.
-   - لو اسم الخدمة `smart-erp-api` محجوز ستحصل على رابط مختلف، فعدّل `destination` في `vercel.json` ليطابق رابط الخدمة.
-   - تأكد أن `ALLOWED_ORIGINS` يطابق نطاق Vercel بالضبط (بدون `/` في آخره). ولو ربطت دومين خاص أضِفه (مفصولاً بفاصلة).
-3. عند أول تشغيل ينشئ السيرفر قواعد المنصة ويطبّق الـ migrations بنفسه (`bootstrapPlatform`). تأكد من `GET https://<رابط Render>/api/health`.
-4. **أنشئ أدمن المنصة** (Render ⇒ Shell، أو محلياً بنفس `DATABASE_URL`):
-   ```
-   PLATFORM_ADMIN_PASSWORD='<كلمة مرور قوية>' npm run platform -- create-admin --email you@example.com --name "Admin"
-   ```
-5. ادفع إلى `main` فيعيد Vercel النشر، ثم افتح `/#/platform` وسجّل الدخول.
+## المتغيرات (Vercel ⇒ Settings ⇒ Environment Variables)
+| المتغير | القيمة |
+|---|---|
+| `DATABASE_URL` | رابط Neon **المباشر** (بدون `-pooler` وبدون `channel_binding`) مع `?sslmode=require` |
+| `DB_MAINTENANCE_DB` | `neondb` |
+| `JWT_SECRET` | ≥ 32 حرفاً عشوائياً (تغييره يُخرج الجميع) |
+| `ALLOWED_ORIGINS` | `https://pos-system-three-psi.vercel.app` (وأي دومين خاص) |
+| `PG_POOL_MAX` | اختياري، الافتراضي 2 على Vercel (كل نسخة دالة لها اتصالاتها) |
+| `RUN_MIGRATIONS_ON_START` | `false` لتخطي فحص الـ migrations عند كل بداية باردة |
 
-## ملاحظات
-- `TRUST_PROXY_HOPS=2` لأن بين المتصفح والـ API وسيطين (Vercel ثم موازن Render). غير ضبطه يجعل حدّ المحاولات (rate limit) يرى كل المستخدمين كعنوان واحد.
-- الخطة المجانية في Render تنام بعد خمول وأول طلب يتأخر؛ `render.yaml` يستعمل `starter`.
-- الحدود الخاصة بـ Neon (عدد القواعد، التخزين) في [deployment.md](deployment.md). للإنتاج الكبير انتقل إلى VPS كما هناك.
-- النسخ الاحتياطي التلقائي (`BACKUP_DIR`) يحتاج قرصاً دائماً؛ فعّله فقط مع قرص مرفق، وإلا استعمل نسخ Neon.
+لا تضع `VITE_` قبل أي منها: متغيرات `VITE_` تُدمج في ملفات الواجهة وتظهر للجميع.
+
+## أول مرة
+1. `npm run platform -- create-admin --email <بريدك> --name "Admin"` محلياً بنفس `DATABASE_URL` ومعه `PLATFORM_ADMIN_PASSWORD` كمتغير بيئة.
+2. افتح `/#/platform` وسجّل الدخول.
+
+## حدود هذا الوضع (لذلك هو مؤقت)
+- **حجم الطلب 4.5MB** كحد أقصى في دوال Vercel، بينما مزامنة الجسر (`/api/bridge/*`) قد تصل 8MB.
+- **بداية باردة:** أول طلب بعد خمول أبطأ (فحص الـ migrations + فتح الاتصالات). `RUN_MIGRATIONS_ON_START=false` يخففها لكن يلزم بعدها `npm run platform -- migrate-all` بعد أي نشر فيه migration جديد.
+- **لا نسخ احتياطي مجدول** (`BACKUP_DIR`)؛ اعتمد على نسخ Neon.
+- **مهلة الدالة 30 ثانية.**
+- **الاتصالات:** Neon يحدّ الاتصالات المباشرة؛ مع زيادة العملاء فكّر في VPS ([deployment.md](deployment.md)).

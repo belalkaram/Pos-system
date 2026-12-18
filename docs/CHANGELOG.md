@@ -1,11 +1,12 @@
 # Changelog
 
-## 2026-12-18 — إعداد نشر الـ API (Vercel + Render + Neon)
+## 2026-12-18 — الـ API على Vercel (مؤقتاً) مع Neon
 
-- **المشكلة:** Vercel ينشر الواجهة فقط، فـ `/api/*` يرجع 404 وتظهر صفحة المنصة بخطأ عام.
-- **الإضافات:** `vercel.json` (تمرير `/api/*` إلى Render)، `render.yaml` (Blueprint للـ API)، ودليل [deployment-vercel-api.md](runbooks/deployment-vercel-api.md).
-- **`TRUST_PROXY_HOPS`** (افتراضي 1): عدد الوسطاء أمام الـ API. مع Vercel + Render يلزم 2 حتى يُحسب حدّ المحاولات على عنوان العميل الحقيقي. اختبار في `server/config.test.ts`.
-- **يحتاج من المالك:** إنشاء Neon وRender وإدخال `DATABASE_URL` وإنشاء أدمن المنصة. لم يُنشَر شيء بعد.
+- **المشكلة:** Vercel كان ينشر الواجهة فقط، فـ `/api/*` يرجع 404 وتظهر صفحة المنصة بخطأ عام.
+- **الحل المؤقت بدون استضافة ثالثة:** `api/index.ts` يشغّل تطبيق Express كدالة Vercel، و`vercel.json` يوجّه `/api/*` إليها ويضيف CSP مطابق لـ `WEB_CSP` (اختبار يضمن التطابق).
+- **`PG_POOL_MAX`:** سقف لحجم كل pool اتصالات (الدالة تستعمل 2) حتى لا تستنزف النسخ الكثيرة حد اتصالات Neon. **`TRUST_PROXY_HOPS`** (افتراضي 1) لعدد الوسطاء أمام الـ API.
+- **الحدود:** طلب حتى 4.5MB، بداية باردة، لا نسخ احتياطي مجدول. التفاصيل في [deployment-vercel-api.md](runbooks/deployment-vercel-api.md).
+- **اختبارات:** `server/vercelConfig.test.ts`، `server/config.test.ts`.
 
 ## 2026-12-17 — الوصفات في الأصناف، وأوامر التصنيع في جدول مستقل
 

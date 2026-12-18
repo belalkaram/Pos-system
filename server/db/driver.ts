@@ -26,10 +26,17 @@ import pg from 'pg';
 pg.types.setTypeParser(20, (v: string) => Number(v));
 pg.types.setTypeParser(1700, (v: string) => Number(v));
 
+/** PG_POOL_MAX caps every pool (serverless: many short-lived instances share Neon's connection limit). */
+export function poolMax(requested: number | undefined, env: NodeJS.ProcessEnv = process.env): number {
+  const cap = Number(env.PG_POOL_MAX);
+  const want = requested ?? 5;
+  return Number.isInteger(cap) && cap >= 1 ? Math.min(want, cap) : want;
+}
+
 export function pgDb(name: string, connectionString: string, opts: { max?: number; idleTimeoutMillis?: number } = {}): Db {
   const pool = new pg.Pool({
     connectionString,
-    max: opts.max ?? 5,
+    max: poolMax(opts.max),
     idleTimeoutMillis: opts.idleTimeoutMillis ?? 30_000,
     application_name: 'smart-erp',
   });
