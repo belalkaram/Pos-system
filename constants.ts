@@ -39,6 +39,7 @@ export const INITIAL_SETTINGS = {
   serviceRate: 0, // no default service charge in KSA; configurable in Settings
   currencyEn: "SAR",
   currencyAr: "ر.س",
+  countryCode: "SA",
   printerName: "Default",
   printFormat: "thermal" as const,
   autoBackup: true,

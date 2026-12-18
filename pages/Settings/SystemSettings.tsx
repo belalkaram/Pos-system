@@ -12,6 +12,7 @@ import { DEFAULT_SCALE_CONFIG } from '../../services/pos/barcode';
 import { isWebRuntime } from '../../services/web/runtime';
 import { saveAdminCredentials } from '../../security/authClient';
 import { AppSettings } from '../../types';
+import { applyCountry, applyCurrency, COUNTRIES, CURRENCIES, findCurrency, selectedCountryCode } from '../../services/currencies';
 
 const clampPct = (v: number): number => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0);
 
@@ -44,6 +45,8 @@ const SystemSettings: React.FC = () => {
         [warehouses]
     );
 
+    const countryValue = selectedCountryCode(formData);
+    const currencyValue = (formData.currencyEn || '').toUpperCase();
     const taxPct = Math.round((Number(formData.taxRate) || 0) * 10000) / 100;
     const servicePct = Math.round((Number(formData.serviceRate) || 0) * 10000) / 100;
 
@@ -162,16 +165,38 @@ const SystemSettings: React.FC = () => {
                 <div className="bg-surface p-4 sm:p-5 rounded-3xl border border-cardAccent space-y-4">
                     <h3 className="font-black text-textPrimary flex items-center gap-2"><Palette size={20} className="text-primary" />{ar ? 'العملة والضريبة والمخزون' : 'Currency, Tax & Stock'}</h3>
                     <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'العملة (عربي)' : 'Currency (AR)'}</label>
-                                <input placeholder={language === 'ar' ? "مثال: ريال سعودي" : "e.g. Saudi Riyal"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyAr || ''} onChange={e => setFormData({ ...formData, currencyAr: e.target.value })} />
+                                <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'الدولة' : 'Country'}</label>
+                                <Select
+                                    value={countryValue}
+                                    onChange={e => { const patch = applyCountry(e.target.value); if (patch) setFormData({ ...formData, ...patch }); }}
+                                    placeholder={ar ? 'اختر الدولة' : 'Select country'}
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                >
+                                    {COUNTRIES.map(c => (
+                                        <option key={c.code} value={c.code}>{ar ? c.nameAr : c.nameEn}</option>
+                                    ))}
+                                </Select>
                             </div>
                             <div>
-                                <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'العملة (إنجليزي)' : 'Currency (EN)'}</label>
-                                <input placeholder={language === 'ar' ? "مثال: SAR" : "e.g. SAR"} className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold" value={formData.currencyEn || ''} onChange={e => setFormData({ ...formData, currencyEn: e.target.value })} />
+                                <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'العملة' : 'Currency'}</label>
+                                <Select
+                                    value={currencyValue}
+                                    onChange={e => { const patch = applyCurrency(e.target.value, formData.countryCode); if (patch) setFormData({ ...formData, ...patch }); }}
+                                    placeholder={ar ? 'اختر العملة' : 'Select currency'}
+                                    className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-textPrimary font-bold"
+                                >
+                                    {!findCurrency(currencyValue) && currencyValue && (
+                                        <option value={currencyValue}>{formData.currencyAr || currencyValue} ({currencyValue})</option>
+                                    )}
+                                    {CURRENCIES.map(c => (
+                                        <option key={c.code} value={c.code}>{ar ? c.nameAr : c.nameEn} ({c.code} · {c.symbolAr})</option>
+                                    ))}
+                                </Select>
                             </div>
                         </div>
+                        <p className="text-xs text-secondary font-bold -mt-1">{ar ? 'تغيير العملة يطبَّق على كل الشاشات والفواتير والتقارير بعد الحفظ.' : 'The currency applies to every screen, invoice and report after saving.'}</p>
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className="text-secondary text-xs font-bold block mb-1.5">{ar ? 'نسبة الضريبة (%)' : 'Tax Rate (%)'}</label>

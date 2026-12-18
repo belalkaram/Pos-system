@@ -201,6 +201,15 @@ CREATE TABLE manufacturing_orders (id TEXT PRIMARY KEY, sort_order INTEGER, orde
       `);
     },
   },
+  {
+    version: 5,
+    name: 'settings.country_code (country chosen together with the currency)',
+    up(db) {
+      db.exec(`ALTER TABLE settings ADD COLUMN country_code TEXT;`);
+      // stores that already run on SAR are Saudi; other currencies stay unset and Settings derives the country from them
+      db.prepare(`UPDATE settings SET country_code = 'SA' WHERE currency_en = 'SAR'`).run();
+    },
+  },
 ];
 
 function currentVersion(db) {

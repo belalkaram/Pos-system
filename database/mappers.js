@@ -181,7 +181,7 @@ const SETTINGS_SPEC = {
     f('restaurantNameEn', 'restaurant_name_en', 'text'), f('restaurantNameAr', 'restaurant_name_ar', 'text'),
     f('branchNameAr', 'branch_name_ar', 'text'), f('taxId', 'tax_id', 'text'), f('addressAr', 'address_ar', 'text'),
     f('phone', 'phone', 'text'), f('taxRate', 'tax_rate', 'real'), f('serviceRate', 'service_rate', 'real'),
-    f('currencyEn', 'currency_en', 'text'), f('currencyAr', 'currency_ar', 'text'), f('printerName', 'printer_name', 'text'),
+    f('currencyEn', 'currency_en', 'text'), f('currencyAr', 'currency_ar', 'text'), f('countryCode', 'country_code', 'text'), f('printerName', 'printer_name', 'text'),
     f('printFormat', 'print_format', 'text'), f('autoBackup', 'auto_backup', 'bool'),
     f('defaultAutoPrint', 'default_auto_print', 'bool'), f('defaultCompactView', 'default_compact_view', 'bool'),
     f('adminUsername', 'admin_username', 'text'),

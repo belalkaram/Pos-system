@@ -12,7 +12,7 @@ import { isVehicleWarehouse } from '../../services/mobileSales';
 
 const StockCount: React.FC = () => {
     const { can: allowed } = usePermissions();
-    const { inventory, warehouses, adjustStock } = useData();
+    const { inventory, warehouses, adjustStock, settings } = useData();
     const { language } = useLanguage();
 
     const regularWarehouses = useMemo(
@@ -100,8 +100,8 @@ const StockCount: React.FC = () => {
             return s + toMinor(Math.abs(x.delta) * (inv?.costPerUnit || 0));
         }, 0);
         const ok = await confirmDialog(language === 'ar'
-            ? `سيتم اعتماد الجرد وتسوية ${items.length} صنف بقيمة فروقات ${fromMinor(varianceMinor).toFixed(2)} ر.س. هل تريد المتابعة؟`
-            : `Approve count and adjust ${items.length} item(s) with a variance value of ${fromMinor(varianceMinor).toFixed(2)} SAR?`);
+            ? `سيتم اعتماد الجرد وتسوية ${items.length} صنف بقيمة فروقات ${fromMinor(varianceMinor).toFixed(2)} ${settings.currencyAr}. هل تريد المتابعة؟`
+            : `Approve count and adjust ${items.length} item(s) with a variance value of ${fromMinor(varianceMinor).toFixed(2)} ${settings.currencyEn}?`);
         if (!ok) return;
         const res = adjustStock(items);
         if (!res.ok) { showAlert(res.message || (language === 'ar' ? 'تعذر اعتماد الجرد' : 'Failed to approve stock count')); return; }

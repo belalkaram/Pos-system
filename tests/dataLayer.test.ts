@@ -247,6 +247,12 @@ describe('mappers: entity <-> row round trip', () => {
 
 // ---------------------------------------------------------------- migrations
 describe('migrations (PRAGMA user_version)', () => {
+  it('settings keep the chosen country and currency (migration 5: country_code)', () => {
+    store.saveAll({ settings: { ...SETTINGS, countryCode: 'EG', currencyEn: 'EGP', currencyAr: 'ج.م' } });
+    const s = store.loadAll().settings;
+    expect([s.countryCode, s.currencyEn, s.currencyAr]).toEqual(['EG', 'EGP', 'ج.م']);
+  });
+
   it('fresh DB reaches the latest version and creates default settings (SAR / 15%)', () => {
     expect(db.pragma('user_version', { simple: true })).toBe(LATEST_VERSION);
     const s = db.prepare('SELECT * FROM settings WHERE id = 1').get();

@@ -155,6 +155,8 @@ export interface AppSettings {
   serviceRate: number;
   currencyEn: string;
   currencyAr: string;
+  /** ISO 3166-1 alpha-2, chosen in Settings together with the currency (services/currencies.ts) */
+  countryCode?: string;
   printerName: string;
   printFormat: 'a4' | 'thermal';
   autoBackup: boolean;
