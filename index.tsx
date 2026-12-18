@@ -7,12 +7,18 @@ import { DEMO_MODE, loadSeedData } from './seedData';
 import { initKvBridge } from './utils/kvBridge';
 import { installWebRuntime } from './services/web/runtime';
 import { showAlert } from './store/toastStore';
+import { reloadForChunkError } from './utils/chunkReload';
 
 // Route any stray window.alert() through the styled frontend toast system
 if (typeof window !== 'undefined') {
   window.alert = (message?: unknown) => {
     showAlert(message === undefined ? '' : String(message));
   };
+}
+
+// A page file that no longer exists (new deploy while this tab was open): reload once to get the new version.
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (e) => { e.preventDefault(); reloadForChunkError((e as any).payload ?? e); });
 }
 
 // Web app on the API server: must be installed before anything reads window.ipcRenderer.

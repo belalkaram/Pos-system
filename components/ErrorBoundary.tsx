@@ -1,4 +1,5 @@
 import React from 'react';
+import { reloadForChunkError } from '../utils/chunkReload';
 import { EmptyState } from './ui/Atoms';
 import { useLanguageCode } from '../context/LanguageContext';
 
@@ -28,6 +29,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('Page crashed:', error, info.componentStack);
+    reloadForChunkError(error); // stale tab after a deploy: fetch the new version once
   }
 
   componentDidUpdate(prev: Props) {
