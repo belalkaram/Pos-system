@@ -236,40 +236,14 @@ const Menu: React.FC = () => {
 
     return (
         <div className="space-y-4 pb-6 font-cairo">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-                <div>
-                    <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الأصناف والمنتجات' : 'Items & Products List'}</h2>
-                    <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'تحكم في الأصناف، الأحجام، والإضافات' : 'Manage items, sizes, and add-ons'}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                    {/* View Mode Toggle */}
-                    <div className="flex bg-surface rounded-xl border border-cardAccent p-1">
-                        <button
-                            onClick={() => setViewMode('grid')}
-                            className={`p-2.5 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
-                            title={language === 'ar' ? 'عرض شبكي' : 'Grid View'}
-                        >
-                            <LayoutGrid size={18} />
-                        </button>
-                        <button
-                            onClick={() => setViewMode('list')}
-                            className={`p-2.5 rounded-lg transition-all ${viewMode === 'list' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
-                            title={language === 'ar' ? 'عرض قائمة' : 'List View'}
-                        >
-                            <List size={18} />
-                        </button>
-                    </div>
-                    {allowed('items', 'create') && <button onClick={() => setShowImportModal(true)} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-6 py-3.5 rounded-2xl hover:text-textPrimary transition-all font-black text-sm">
-                        <FileSpreadsheet size={20} className="text-accentGreen" /> {language === 'ar' ? 'استيراد ودمج ذكي' : 'Smart Import & Merge'}
-                    </button>}
-                    {allowed('items', 'create') && <button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-5 py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm shadow-xl">
-                        <Plus size={20} /> {t('addItem')}
-                    </button>}
-                </div>
+            <div>
+                <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'قائمة الأصناف والمنتجات' : 'Items & Products List'}</h2>
+                <p className="text-secondary text-xs mt-1 font-bold">{language === 'ar' ? 'تحكم في الأصناف، الأحجام، والإضافات' : 'Manage items, sizes, and add-ons'}</p>
             </div>
 
-            <div className="flex flex-wrap gap-3 items-center bg-surface p-3 rounded-2xl border border-cardAccent">
-                <div className="relative flex-1 min-w-[220px]">
+            {/* One toolbar row: search, category, view, import and add. On phones the row never wraps. */}
+            <div className="toolbar-row flex flex-wrap gap-3 items-center bg-surface p-3 rounded-2xl border border-cardAccent">
+                <div className="relative toolbar-search flex-1 min-w-[220px]">
                     <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary" />
                     <input
                         type="text"
@@ -279,7 +253,7 @@ const Menu: React.FC = () => {
                         className="w-full pr-10 pl-3 py-2 bg-background border border-cardAccent rounded-xl text-sm font-bold text-textPrimary outline-none focus:border-primary"
                     />
                 </div>
-                <div className="w-full sm:w-56">
+                <div className="w-28 sm:w-56 shrink-0">
                     <Select
                         value={categoryFilter}
                         onChange={(e) => { setCategoryFilter(e.target.value); setCurrentPage(1); }}
@@ -291,6 +265,29 @@ const Menu: React.FC = () => {
                         ))}
                     </Select>
                 </div>
+                {/* View Mode Toggle: phones always show the grid, so the toggle is desktop only */}
+                <div className="hidden md:flex bg-surface rounded-xl border border-cardAccent p-1">
+                    <button
+                        onClick={() => setViewMode('grid')}
+                        className={`p-2.5 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
+                        title={language === 'ar' ? 'عرض شبكي' : 'Grid View'}
+                    >
+                        <LayoutGrid size={18} />
+                    </button>
+                    <button
+                        onClick={() => setViewMode('list')}
+                        className={`p-2.5 rounded-lg transition-all ${viewMode === 'list' ? 'bg-primary text-background' : 'text-secondary hover:text-textPrimary'}`}
+                        title={language === 'ar' ? 'عرض قائمة' : 'List View'}
+                    >
+                        <List size={18} />
+                    </button>
+                </div>
+                {allowed('items', 'create') && <button aria-label={language === 'ar' ? 'استيراد ودمج ذكي' : 'Smart Import & Merge'} onClick={() => setShowImportModal(true)} className="flex items-center gap-2 bg-surface text-secondary border border-cardAccent px-4 md:px-6 py-2.5 md:py-3.5 rounded-2xl hover:text-textPrimary transition-all font-black text-sm whitespace-nowrap">
+                    <FileSpreadsheet size={20} className="text-accentGreen" /> <span className="toolbar-label">{language === 'ar' ? 'استيراد ودمج ذكي' : 'Smart Import & Merge'}</span>
+                </button>}
+                {allowed('items', 'create') && <button aria-label={t('addItem')} onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary text-background px-4 md:px-5 py-2.5 md:py-3.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm shadow-xl whitespace-nowrap">
+                    <Plus size={20} /> <span className="toolbar-label">{t('addItem')}</span>
+                </button>}
             </div>
 
             {(() => {
@@ -599,14 +596,14 @@ const Menu: React.FC = () => {
                                     </div>
                                     <div className="space-y-3">
                                         {formData.variants.map((v, idx) => (
-                                            <div key={v.id} className="flex gap-2 items-center">
-                                                <input placeholder={language === 'ar' ? 'الاسم (عربي)' : 'Name (AR)'} className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.nameAr} onChange={e => {
+                                            <div key={v.id} className="flex flex-wrap gap-2 items-center">
+                                                <input placeholder={language === 'ar' ? 'الاسم (عربي)' : 'Name (AR)'} className="flex-1 min-w-[120px] p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.nameAr} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].nameAr = e.target.value; setFormData({ ...formData, variants: newV });
                                                 }} />
-                                                <NumberInput type="number" aria-label={language === 'ar' ? 'زيادة السعر' : 'Price Increase'} placeholder="+0" className="w-20 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
+                                                <NumberInput type="number" aria-label={language === 'ar' ? 'زيادة السعر' : 'Price Increase'} placeholder="+0" className="w-20 shrink-0 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={v.price} onChange={e => {
                                                     const newV = [...formData.variants]; newV[idx].price = Number(e.target.value); setFormData({ ...formData, variants: newV });
                                                 }} />
-                                                <span className="w-24 text-xs font-black text-secondary">= {(Number(formData.basePrice) + Number(v.price || 0)).toFixed(2)} {currency}</span>
+                                                <span className="whitespace-nowrap text-xs font-black text-secondary">= {(Number(formData.basePrice) + Number(v.price || 0)).toFixed(2)} {currency}</span>
                                                 <button aria-label={language === 'ar' ? 'حذف الحجم' : 'Delete Size'} onClick={() => removeVariantField(v.id)} className="p-2 text-red-500"><Trash size={16} /></button>
                                             </div>
                                         ))}
@@ -623,7 +620,7 @@ const Menu: React.FC = () => {
                                     </div>
                                     <div className="space-y-3">
                                         {formData.addons.map((a, idx) => (
-                                            <div key={a.id} className="flex gap-2 items-center">
+                                            <div key={a.id} className="flex flex-wrap gap-2 items-center">
                                                 <input placeholder={language === 'ar' ? 'اسم الإضافة' : 'Add-on Name'} className="flex-1 p-2 bg-surface rounded-xl text-xs text-textPrimary" value={a.nameAr} onChange={e => {
                                                     const newA = [...formData.addons]; newA[idx] = { ...newA[idx], nameAr: e.target.value, nameEn: newA[idx].nameEn || e.target.value }; setFormData({ ...formData, addons: newA });
                                                 }} />

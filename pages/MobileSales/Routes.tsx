@@ -152,8 +152,8 @@ const Routes: React.FC = () => {
                     </p>
                 </div>
 
-                <div className="flex items-center gap-3 flex-wrap">
-                    <div className="relative">
+                <div className="toolbar-row flex items-center gap-3 flex-wrap">
+                    <div className="relative toolbar-search">
                         <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
                         <input
                             type="text"
@@ -164,9 +164,9 @@ const Routes: React.FC = () => {
                         />
                     </div>
 
-                    {allowed('mobile_routes', 'create') && <button onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
+                    {allowed('mobile_routes', 'create') && <button aria-label={language === 'ar' ? 'خط جديد' : 'New Route'} onClick={() => setShowModal(true)} className="flex items-center whitespace-nowrap gap-2 bg-primary text-background px-4 py-2.5 rounded-2xl hover:scale-105 transition-all glow-primary font-black text-sm">
                         <Plus size={20} />
-                        {language === 'ar' ? 'خط جديد' : 'New Route'}
+                        <span className="toolbar-label">{language === 'ar' ? 'خط جديد' : 'New Route'}</span>
                     </button>}
                 </div>
             </div>

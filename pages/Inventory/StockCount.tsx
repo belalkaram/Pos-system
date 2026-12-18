@@ -120,7 +120,7 @@ const StockCount: React.FC = () => {
                     <h2 className="text-xl sm:text-xl font-black text-textPrimary">{language === 'ar' ? 'الجرد المخزني' : 'Stock Count'}</h2>
                     <p className="text-secondary text-sm font-bold mt-1">{language === 'ar' ? 'مطابقة الكميات الفعلية في المخزن مع الأرصدة المسجلة' : 'Reconcile physical stock counts with recorded balances'}</p>
                 </div>
-                <div className="flex items-center gap-3 flex-wrap">
+                <div className="toolbar-row flex items-center gap-3 flex-wrap">
                     <Select
                         className="bg-surface border border-cardAccent rounded-2xl py-2.5 px-4 text-sm font-bold text-textPrimary min-w-[180px]"
                         value={activeWh}

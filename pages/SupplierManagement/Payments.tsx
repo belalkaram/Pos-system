@@ -174,8 +174,8 @@ const SupplierPayments: React.FC = () => {
                     </p>
                 </div>
 
-                <div className="flex items-center gap-3 flex-wrap">
-                    <div className="relative">
+                <div className="toolbar-row flex items-center gap-3 flex-wrap">
+                    <div className="relative toolbar-search">
                         <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary" size={18} />
                         <input
                             type="text"
@@ -189,11 +189,12 @@ const SupplierPayments: React.FC = () => {
                     <RangeFilter value={rangeSpec} onChange={setRangeSpec} language={language} label={language === 'ar' ? 'فلتر الدفعات' : 'Payments filter'} />
 
                     {allowed('supplier_payments', 'create') && <button
+                        aria-label={language === 'ar' ? 'سند صرف جديد' : 'New Payment'}
                         onClick={() => setShowModal(true)}
                         className="flex items-center gap-2 bg-red-500 text-white px-6 py-2.5 rounded-2xl hover:scale-105 transition-all font-black text-sm shadow-lg"
                     >
                         <Plus size={20} />
-                        {language === 'ar' ? 'سند صرف جديد' : 'New Payment'}
+                        <span className="toolbar-label">{language === 'ar' ? 'سند صرف جديد' : 'New Payment'}</span>
                     </button>}
                 </div>
             </div>

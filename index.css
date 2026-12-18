@@ -345,3 +345,49 @@ html button[data-field-trigger] {
 .sa-mobile-menu-btn {
   border-radius: var(--radius-control);
 }
+
+/* ===== MOBILE TOOLBAR: search, filters and actions stay on ONE row (list pages) ===== */
+@media (max-width: 767px) {
+  .toolbar-row {
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toolbar-row::-webkit-scrollbar { display: none; }
+  .toolbar-row > * { flex: 0 0 auto; min-width: 0; }
+  .toolbar-row > .toolbar-search { flex: 1 1 64px !important; min-width: 64px; }
+  .toolbar-row > .toolbar-search input { width: 100% !important; min-width: 0; padding-inline: 34px 10px !important; }
+  .toolbar-row select { min-width: 0 !important; max-width: 9rem; }
+  .toolbar-row button { padding-inline: 8px !important; font-size: 12px !important; gap: 4px !important; }
+  .toolbar-row input,
+  .toolbar-row select,
+  .toolbar-row [role="combobox"] { font-size: 12px !important; }
+  .toolbar-row [role="combobox"],
+  .toolbar-row [role="group"] > * { min-width: 0 !important; }
+  .toolbar-label { white-space: nowrap; }
+}
+
+/* ===== MOBILE FORM ROWS: inputs may shrink inside flex rows instead of pushing neighbours out ===== */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Mobile modals: the overlay scrolls the whole card (no nested scroll box), so the card background
+   always covers its content and sections like sizes / add-ons cannot spill past the card edge. */
+@media (max-width: 767px) {
+  .fixed.inset-0:has(> .bg-surface) {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+  .fixed.inset-0 > .bg-surface {
+    max-height: none;
+    overflow: visible;
+  }
+}
