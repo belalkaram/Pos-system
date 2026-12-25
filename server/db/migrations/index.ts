@@ -696,4 +696,21 @@ BEGIN
 END $$;
 `,
   },
+  {
+    // V1: what each invoice took from the expiry batches (batch_id NULL = the part no batch covered), so that a
+    // re-sent invoice never takes twice and a cancel / return refills the same batches (server/pos/batchConsumption.ts).
+    id: '0013_batch_consumptions',
+    sql: `
+CREATE TABLE batch_consumptions (
+  id BIGSERIAL PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  item_id UUID NOT NULL REFERENCES items(id),
+  batch_id UUID REFERENCES batches(id),
+  quantity NUMERIC(14,3) NOT NULL CHECK (quantity > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX batch_consumptions_order_idx ON batch_consumptions (order_id);
+CREATE INDEX batches_item_idx ON batches (item_id, expires_on) WHERE deleted_at IS NULL;
+`,
+  },
 ];

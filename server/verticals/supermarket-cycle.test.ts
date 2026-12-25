@@ -214,9 +214,8 @@ describe('supermarket full cycle', () => {
     expect(stock(admin, ids.juice)).toBe(46);
     for (const [id, inQty] of [[ids.milk, 200], [ids.cheese, 10], [ids.juice, 50]] as const) {
       const net = st.stockMovements.filter((m) => m.itemId === id).reduce((s, m) => {
-        if (m.type === 'sale') return s - m.quantity;
-        if (m.type === 'adjustment' || m.type === 'purchase' || m.type === 'transfer') return s + m.quantity;
-        return s;
+        // every other movement (purchase, transfer in, adjustment) carries its own sign
+        return m.type === 'sale' || m.type === 'transfer_out' ? s - m.quantity : s + m.quantity;
       }, 0);
       expect(round3(net), `movements of ${id}`).toBe(stock(admin, id));
       expect(inQty).toBeGreaterThan(stock(admin, id));
@@ -250,6 +249,7 @@ describe('supermarket full cycle', () => {
     expect(vat.netTaxableSales).toBe(119.25);
     expect(vat.purchasesVatInput).toBe(255);
     expect(vat.netVatPayable).toBe(-237.11);
-    expect(batchId).not.toBe('');
+    // the expiry batch followed the sales: 2 + 2 + 5 + 1 sold, 2 returned, 1 voided
+    expect(Number((await owner.request('GET', `/api/data/batches/${batchId}`)).body.data.quantity)).toBe(200 - 10 + 2 + 1);
   }, 120_000);
 });
