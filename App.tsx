@@ -134,6 +134,7 @@ const Kitchen = React.lazy(() => import('./pages/Kitchen'));
 const Tables = React.lazy(() => import('./pages/Tables'));
 const Shifts = React.lazy(() => import('./pages/Shifts'));
 const Reports = React.lazy(() => import('./pages/Reports'));
+const OrderDisplay = React.lazy(() => import('./pages/POS/OrderDisplay'));
 
 // ============================================
 // 13. الإعدادات (Settings)
@@ -273,6 +274,11 @@ const App: React.FC = () => {
                 <Route path="/login/demo" element={<DemoLoginPage />} />
                 {/* Super Admin console (web): own login + session, outside the store's routes */}
                 <Route path="/platform/*" element={isWebRuntime() ? <PlatformApp /> : <Navigate to="/login" replace />} />
+
+                {/* customer-facing order screen: outside the data provider, its display user may read nothing else */}
+                <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
+                  <Route path="/pos/display" element={isWebRuntime() ? <OrderDisplay /> : <PlaceholderPage titleAr="شاشة عرض الطلبات" titleEn="Order Display" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
+                </Route>
 
                 <Route element={<ProtectedRoute withData />}>
                   {/* Cashier screen: full window, outside the system layout */}

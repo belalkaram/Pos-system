@@ -166,6 +166,8 @@ export interface AppSettings {
   defaultCompactView?: boolean;
   salesWarehouseId?: string;
   allowNegativeStock?: boolean;
+  /** customer order display: list delivery orders too (takeaway is always listed) */
+  orderDisplayDelivery?: boolean;
   adminUsername?: string;
   adminPassword?: string;
   receiptFooter?: string;

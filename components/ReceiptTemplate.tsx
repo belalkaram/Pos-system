@@ -4,6 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { generateZatcaBase64 } from '../utils/zatca';
 import { Order, AppSettings } from '../types';
 import { lineTotal } from '../services/totals';
+import { orderDisplayLabel } from '../services/numbering';
 import { isValidSaudiVat } from '../services/zatca/vat';
 import { useLanguageCode } from '../context/LanguageContext';
 import { formatDate, formatTime } from '../utils/dateFormat';
@@ -88,7 +89,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                 {order.orderNumber && (
                     <div className="flex justify-between">
                         <span className="!text-gray-600">{bi('رقم الطلب', 'Order #', bilingual)}:</span>
-                        <span className="font-bold !text-black">#{order.orderNumber}</span>
+                        <span className="font-bold !text-black">{orderDisplayLabel(order)}</span>
                     </div>
                 )}
                 <div className="flex justify-between">

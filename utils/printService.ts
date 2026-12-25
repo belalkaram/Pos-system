@@ -8,6 +8,7 @@ import { AppSettings, Order, Shift } from '../types';
 import { escapeHtml as esc } from '../security/escapeHtml';
 import { presentDocument } from './documentViewer';
 import { lineTotal } from '../services/totals';
+import { orderDisplayLabel } from '../services/numbering';
 import { formatDate, formatTime, formatDateTime } from './dateFormat';
 
 function bi(arText: string, enText: string, bilingual: boolean): string {
@@ -802,7 +803,7 @@ export function buildTaxInvoiceA4Html(options: TaxInvoiceA4Options): string {
         <div class="invoice-info-group">
           <h4>${bi('معلومات الفاتورة', 'Invoice Details', bilingual)}</h4>
           <p>${bi('رقم الفاتورة', 'Invoice #', bilingual)}: ${((order as any).invoiceNumber ? esc((order as any).invoiceNumber) : `#${esc(order.id)}`)}</p>
-          ${order.orderNumber ? `<p>${bi('رقم الطلب', 'Order #', bilingual)}: ${esc('#' + order.orderNumber)}</p>` : ''}
+          ${order.orderNumber ? `<p>${bi('رقم الطلب', 'Order #', bilingual)}: ${esc(orderDisplayLabel(order))}</p>` : ''}
           <p>${bi('التاريخ', 'Date', bilingual)}: ${formatDate(created, 'ar')}</p>
           <p>${bi('الوقت', 'Time', bilingual)}: ${formatTime(created, 'ar')}</p>
         </div>

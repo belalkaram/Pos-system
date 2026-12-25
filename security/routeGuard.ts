@@ -19,6 +19,8 @@ export const ROUTE_GROUPS = {
   reports: ['admin', 'accountant', 'manager'],
   settings: ['admin'],
   superAdmin: ['admin'],
+  // web-only screen with its own display role: none of the five built-in desktop roles has it
+  orderDisplay: [],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type RouteGroup = keyof typeof ROUTE_GROUPS;
@@ -28,7 +30,7 @@ export const PATH_GROUPS: Array<[string, RouteGroup]> = [
   ['/basic-data', 'basicData'], ['/customers', 'customers'], ['/suppliers', 'suppliers'],
   ['/invoices', 'invoices'], ['/inventory', 'inventory'], ['/manufacturing', 'manufacturing'],
   ['/sales-team', 'salesTeam'], ['/treasury', 'treasury'], ['/accounting', 'accounting'],
-  ['/hr', 'hr'], ['/mobile-sales', 'mobileSales'], ['/pos/kitchen', 'kitchen'], ['/pos', 'pos'],
+  ['/hr', 'hr'], ['/mobile-sales', 'mobileSales'], ['/pos/kitchen', 'kitchen'], ['/pos/display', 'orderDisplay'], ['/pos', 'pos'],
   ['/settings', 'settings'], ['/super-admin', 'superAdmin'],
   // legacy aliases
   ['/menu', 'basicData'], ['/categories', 'basicData'], ['/warehouses', 'inventory'],

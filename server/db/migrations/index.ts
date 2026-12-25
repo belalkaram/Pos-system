@@ -1,6 +1,7 @@
 // Schema for the three database tiers. NEVER edit an applied migration — add a new one (checksums enforce it).
 // Money columns are BIGINT minor units (halalas); quantities NUMERIC(14,3).
 import type { Migration } from '../migrate';
+import { grantSystemRolesSql, rolloutModuleMigrationSql } from './rollout';
 
 export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
   {
@@ -166,6 +167,11 @@ CREATE TABLE tenant_features (
   {
     id: '0003_tenant_modules_reason',
     sql: `ALTER TABLE tenant_modules ADD COLUMN reason TEXT;`,
+  },
+  {
+    // G1 rollout: stores that already exist get the new section switched off until the platform admin enables it
+    id: '0004_cafe_modules_rollout',
+    sql: rolloutModuleMigrationSql('order-display'),
   },
 ];
 
@@ -695,5 +701,16 @@ BEGIN
   END IF;
 END $$;
 `,
+  },
+  {
+    // G1: the display-only role for food stores that already exist (new ones are seeded from the role templates)
+    id: '0015_order_display_role',
+    sql: [
+      `INSERT INTO roles (slug, name_ar, name_en, is_system, superuser)
+       SELECT 'order_display', 'شاشة عرض', 'Order Display Screen', true, false
+       WHERE EXISTS (SELECT 1 FROM tenant_info WHERE vertical IN ('restaurant', 'cafe'))
+       ON CONFLICT (slug) DO NOTHING;`,
+      grantSystemRolesSql('order_display', ['view'], ['order_display', 'branch_manager']),
+    ].join('\n'),
   },
 ];

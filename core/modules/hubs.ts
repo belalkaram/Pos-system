@@ -75,7 +75,10 @@ export const HUBS: readonly HubDef[] = [
     icon: 'ChefHat',
     section: 'selling',
     order: 30,
-    tabs: [{ pageId: 'kitchen.orders', labelAr: 'طلبات المطبخ', labelEn: 'Kitchen Orders' }],
+    tabs: [
+      { pageId: 'kitchen.orders', labelAr: 'طلبات المطبخ', labelEn: 'Kitchen Orders' },
+      { pageId: 'order-display.screen', labelAr: 'شاشة العرض', labelEn: 'Customer Display' },
+    ],
   },
   {
     id: 'shifts',

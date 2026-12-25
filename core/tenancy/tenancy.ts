@@ -22,13 +22,13 @@ export const VERTICALS: Record<Vertical, VerticalDef> = {
   },
   restaurant: {
     id: 'restaurant', labelAr: 'مطعم', labelEn: 'Restaurant', posMode: 'table-service',
-    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'delivery', 'reservations', 'modifiers', 'promotions', 'loyalty'],
-    roleTemplates: ['owner', 'branch_manager', 'cashier', 'waiter', 'chef', 'accountant', 'inventory_manager', 'purchasing_officer'],
+    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'delivery', 'reservations', 'modifiers', 'order-display', 'promotions', 'loyalty'],
+    roleTemplates: ['owner', 'branch_manager', 'cashier', 'waiter', 'chef', 'accountant', 'inventory_manager', 'purchasing_officer', 'order_display'],
   },
   cafe: {
     id: 'cafe', labelAr: 'كافيه', labelEn: 'Cafe', posMode: 'quick-service',
     defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'modifiers', 'order-display', 'loyalty', 'promotions'],
-    roleTemplates: ['owner', 'branch_manager', 'cashier', 'barista', 'accountant', 'inventory_manager'],
+    roleTemplates: ['owner', 'branch_manager', 'cashier', 'barista', 'accountant', 'inventory_manager', 'order_display'],
   },
 };
 

@@ -9,7 +9,7 @@ import {
   ChevronLeft, History, Sun, Moon, BookOpen, Factory,
   UserCheck, Receipt, Building2, Calculator, Car, CreditCard, Package,
   ClipboardList, Target, TrendingUp, Banknote, FileSpreadsheet, UserCog,
-  Clock, DollarSign, Route, BarChart, Database, Shield, HardDrive
+  Clock, DollarSign, Route, BarChart, Database, Shield, HardDrive, Monitor
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useData } from '../context/DataContext';
@@ -33,7 +33,7 @@ export const SIDEBAR_ICONS: Record<string, any> = {
   BookOpen, Factory, UserCheck, Receipt, Building2, Calculator,
   Car, CreditCard, Package, ClipboardList, Target, TrendingUp,
   Banknote, FileSpreadsheet, UserCog, Clock, DollarSign, Route,
-  BarChart, Database, Shield, HardDrive, Trash,
+  BarChart, Database, Shield, HardDrive, Trash, Monitor,
 };
 
 const normalizeArabic = (s: string): string =>

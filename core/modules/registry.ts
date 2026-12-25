@@ -519,8 +519,13 @@ export const MODULES: readonly ModuleManifest[] = [
     requires: ['basic-data'], resources: [r('modifiers', 'الإضافات', 'Modifiers')], pages: [],
   },
   {
-    id: 'order-display', labelAr: 'شاشة عرض الطلبات', labelEn: 'Order Display', group: 'sales', verticals: ['cafe'], status: 'planned',
-    requires: ['pos'], resources: [r('order_display', 'شاشة الطلبات', 'Order Display', ['view'])], pages: [],
+    id: 'order-display', labelAr: 'شاشة عرض الطلبات', labelEn: 'Order Display', group: 'sales', icon: 'Monitor', sidebarParent: 'pos',
+    verticals: FOOD, requires: ['pos'],
+    resources: [r('order_display', 'شاشة الطلبات', 'Order Display', ['view'])],
+    pages: [p('order-display.screen', '/pos/display', 'order_display', 'شاشة عرض الطلبات', 'Order Display', {
+      icon: 'Monitor', sidebarOrder: 25, webOnly: true,
+      dependsOn: [{ target: 'page:kitchen.orders', kind: 'hard', impactAr: 'شاشة عرض الطلبات تحتاج شاشة المطبخ: لا توجد شاشة أخرى تغيّر حالة الطلب إلى جاهز' }],
+    })],
   },
   {
     id: 'loyalty', labelAr: 'برنامج الولاء', labelEn: 'Loyalty', group: 'sales', verticals: ALL_V, status: 'planned',

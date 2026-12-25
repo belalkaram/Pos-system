@@ -24,6 +24,7 @@ import {
 import { changes as bridgeChanges, clientIdOf, featuresVersionFor, getState as bridgeState, kvAll, kvRemove, kvSet, registerDevice, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
 import { posPromotions } from '../pos/promotions';
+import { posOrderDisplay } from '../pos/orderDisplay';
 import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -161,6 +162,7 @@ export function createApp(deps: AppDeps) {
   tenantApi.get('/bridge/state', ah(async (_req, res) => { res.json(await bridgeState(P(res))); }));
   tenantApi.post('/bridge/device', ah(async (req, res) => { res.json({ data: await registerDevice(P(res), req.body?.deviceId, req.body?.label) }); }));
   tenantApi.get('/pos/promotions', ah(async (_req, res) => { res.json({ data: await posPromotions(P(res)) }); }));
+  tenantApi.get('/pos/order-display', ah(async (_req, res) => { res.json({ data: await posOrderDisplay(P(res)) }); }));
   tenantApi.post('/bridge/sync', ah(async (req, res) => { res.json(await bridgeSync(P(res), req.body, cid(req), ip(req))); }));
   tenantApi.get('/bridge/changes', ah(async (req, res) => { res.json(await bridgeChanges(P(res), req.query.since, cid(req))); }));
   tenantApi.get('/bridge/kv', ah(async (_req, res) => { res.json({ data: await kvAll(P(res)) }); }));
