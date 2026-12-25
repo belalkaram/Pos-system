@@ -168,6 +168,52 @@ describe('expiry batch consumption', () => {
     expect(await qty(b)).toBe(5);
   });
 
+  it('blocks at the till only items whose remaining stock in batches is all expired, for cashiers too', async () => {
+    const mixed = await item();
+    await batch(mixed, day(-2), 3);
+    const good = await batch(mixed, day(5), 1);
+    const bad = await item();
+    await batch(bad, day(-2), 3);
+    const blocked = async (c: Client) => {
+      const r = await c.request('GET', '/api/pos/expired-items');
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.data as string[];
+    };
+    // the management list is not open to a cashier, so the till needs its own answer
+    expect((await cashier.request('GET', '/api/data/batches')).status).toBe(403);
+    expect(await blocked(cashier)).toContain(bad);
+    expect(await blocked(cashier)).not.toContain(mixed);
+
+    await push(cashier, order([[mixed, 1]])); // the last valid unit
+    expect(await qty(good)).toBe(0);
+    expect(await blocked(cashier)).toContain(mixed);
+  });
+
+  it('summarises what expired and what expires soon, with remaining quantity and value at cost', async () => {
+    const oil = await item({ nameAr: 'زيت', costPrice: 4 });
+    const gone = await batch(oil, day(-3), 2);
+    const near = await batch(oil, day(6), 1.5);
+    await batch(oil, day(200), 9);
+    await batch(oil, day(7), 0);
+    const get = async (c: Client, days: number) => c.request('GET', `/api/pos/expiry-summary?days=${days}`);
+
+    const r = await get(owner, 30);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const mine = (r.body.data.rows as any[]).filter((x) => x.itemId === oil);
+    expect(mine.map((x) => [x.batchId, x.expired, x.quantity, x.value])).toEqual([[gone, true, 2, 8], [near, false, 1.5, 6]]);
+    expect(mine[0].nameAr).toBe('زيت');
+    expect(r.body.data.expiredValue).toBeGreaterThanOrEqual(8);
+    expect((await get(cashier, 30)).status).toBe(403);
+
+    // the average cost kept by purchases wins over the item card
+    await owner.request('POST', '/api/bridge/sync', {
+      collections: { inventory: { upsert: [{ id: oil, seq: 1, data: { id: oil, nameAr: 'زيت', costPerUnit: 5, warehouseQuantities: {} } }] } },
+    });
+    const after = await get(owner, 3);
+    const rows = (after.body.data.rows as any[]).filter((x) => x.itemId === oil);
+    expect(rows.map((x) => [x.batchId, x.value])).toEqual([[gone, 10]]);
+  });
+
   it('does nothing when the store has the expiry module off', async () => {
     const soda = await item();
     const b = await batch(soda, day(4), 5);

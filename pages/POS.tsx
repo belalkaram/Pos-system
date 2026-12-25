@@ -33,11 +33,11 @@ import { getActiveDeviceCode } from '../services/device';
 import { lineTotal } from '../services/totals';
 import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
 import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
+import { useExpiredItems } from '../features/pos/hooks/useExpiredItems';
 import { fromMinor, round2, toMinor } from '../services/money';
 import type { SaleOrder } from '../services/business';
 import { isWebRuntime } from '../services/web/runtime';
 import { dataApi } from '../services/web/dataApi';
-import { localToday } from '../services/pos/promotions';
 import { Select, NumberInput } from '../components/ui/fields';
 import { confirmDialog } from '../store/dialogStore';
 import {
@@ -146,7 +146,6 @@ const POS: React.FC = () => {
     const [splitCashInput, setSplitCashInput] = useState('');
     const [editingQtyIdx, setEditingQtyIdx] = useState<number | null>(null);
     const [editingQtyVal, setEditingQtyVal] = useState('');
-    const [expiredItemIds, setExpiredItemIds] = useState<Set<string>>(() => new Set());
 
     const [customerId, setCustomerId] = useState<string>('');
     const [priceListId, setPriceListId] = useState<string>('');
@@ -183,6 +182,7 @@ const POS: React.FC = () => {
         pricingCtx.features?.customerDiscounts !== false,
     );
     const promotions = useActivePromotions();
+    const isItemExpired = useExpiredItems(orders.length);
     const promo = useCartPromotions(billLines, promotions);
     // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
     const orderDiscount = fromMinor(Math.min(toMinor(itemsGross), toMinor(customerDiscount) + toMinor(promo.discount)));
@@ -223,13 +223,12 @@ const POS: React.FC = () => {
             finalizeOrder('credit');
         }
     };
-    const isItemExpired = (itemId: string) => expiredItemIds.has(itemId) || expiredItemIds.has(`FG-${itemId}`);
     const handleScan = (code: string) => {
         const r = resolveScan(code, menuItems, settings.scaleBarcode ?? DEFAULT_SCALE_CONFIG);
         if (r.ok === false) { addToast((r as { message: string }).message, 'error'); return false; }
         const { item, quantity, source } = r as { item: MenuItem; quantity: number; source: string };
         if (isItemExpired(item.id)) {
-            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" يحتوي على دفعة منتهية الصلاحية ولا يمكن بيعه` : `Blocked: "${item.nameEn}" has an expired batch`, 'error');
+            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" كل الكمية المتبقية منه منتهية الصلاحية ولا يمكن بيعه` : `Blocked: all remaining stock of "${item.nameEn}" is expired`, 'error');
             return false;
         }
         if (source !== 'scale' && (item.variants.length > 0 || item.addons.length > 0)) { handleProductClick(item); return true; }
@@ -260,26 +259,6 @@ const POS: React.FC = () => {
     useEffect(() => {
         if (isRetailMode && orderType === 'dine-in') setOrderType('takeaway');
     }, [isRetailMode, orderType]);
-
-    useEffect(() => {
-        if (!isWebRuntime()) return;
-        let cancelled = false;
-        dataApi.list<Record<string, any>>('batches', { limit: 500 })
-            .then((res) => {
-                if (cancelled || !Array.isArray(res?.data)) return;
-                const today = localToday();
-                const expired = new Set<string>();
-                for (const b of res.data) {
-                    const exp = String(b.expiresOn || b.expiresAt || '').slice(0, 10);
-                    if (Number(b.quantity) > 0 && exp && exp < today && b.itemId) {
-                        expired.add(String(b.itemId));
-                    }
-                }
-                setExpiredItemIds(expired);
-            })
-            .catch(() => { /* offline or API unavailable */ });
-        return () => { cancelled = true; };
-    }, []);
 
     useEffect(() => {
         const preSelected = localStorage.getItem('selectedTableId');
@@ -357,7 +336,7 @@ const POS: React.FC = () => {
     const handleProductClick = (item: MenuItem) => {
         if (!item.available) return;
         if (isItemExpired(item.id)) {
-            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" يحتوي على دفعة منتهية الصلاحية ولا يمكن بيعه` : `Blocked: "${item.nameEn}" has an expired batch`, 'error');
+            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" كل الكمية المتبقية منه منتهية الصلاحية ولا يمكن بيعه` : `Blocked: all remaining stock of "${item.nameEn}" is expired`, 'error');
             return;
         }
         if (item.variants.length > 0 || item.addons.length > 0) {
