@@ -34,6 +34,8 @@ export interface ProductAddon {
 export interface RecipeItem {
   inventoryItemId: string;
   quantity: number;
+  /** unit the quantity is written in (g for an ingredient stocked in kg); absent = the stock item's unit */
+  unit?: string;
 }
 
 export interface MenuItem {

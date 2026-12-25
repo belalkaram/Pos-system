@@ -14,6 +14,7 @@ import {
 import { useToastStore } from '../store/toastStore';
 import { confirmDialog } from '../store/dialogStore';
 import { round2 } from '../services/money';
+import { recipeCost, recipeUnits } from '../services/inventory';
 import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
 import { EmptyState } from '../components/ui/Atoms';
 import { Select, NumberInput } from '../components/ui/fields';
@@ -113,11 +114,7 @@ const Menu: React.FC = () => {
     };
 
     const calculateCost = () => {
-        if (!formData.recipe) return 0;
-        return formData.recipe.reduce((total, item) => {
-            const invItem = inventory.find(i => i.id === item.inventoryItemId);
-            return total + (invItem ? invItem.costPerUnit * item.quantity : 0);
-        }, 0);
+        return recipeCost(formData.recipe, inventory);
     };
 
     const handleDownloadTemplate = () => {
@@ -652,7 +649,12 @@ const Menu: React.FC = () => {
                                                 className="flex-1 px-3 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
                                                 value={item.inventoryItemId}
                                                 placeholder={language === 'ar' ? 'اختر المادة الخام...' : 'Select raw material...'}
-                                                onChange={(e) => updateRecipeItem(idx, 'inventoryItemId', e.target.value)}
+                                                onChange={(e) => {
+                                                    // another material has other units: back to its own stock unit
+                                                    const newRecipe = [...(formData.recipe || [])];
+                                                    newRecipe[idx] = { inventoryItemId: e.target.value, quantity: item.quantity };
+                                                    setFormData({ ...formData, recipe: newRecipe });
+                                                }}
                                             >
                                                 <option value="">{language === 'ar' ? 'اختر المادة الخام' : 'Select raw material'}</option>
                                                 {inventory.map(inv => (
@@ -667,9 +669,17 @@ const Menu: React.FC = () => {
                                                     value={item.quantity}
                                                     onChange={(e) => updateRecipeItem(idx, 'quantity', Number(e.target.value))}
                                                 />
-                                                <span className="text-xs text-secondary w-8">
-                                                    {inventory.find(i => i.id === item.inventoryItemId)?.unit || '-'}
-                                                </span>
+                                                {(() => {
+                                                    const stockUnit = inventory.find(i => i.id === item.inventoryItemId)?.unit;
+                                                    const units = recipeUnits(stockUnit);
+                                                    if (!units.length) return <span className="text-xs text-secondary w-8">{stockUnit || '-'}</span>;
+                                                    return (
+                                                        <Select aria-label={language === 'ar' ? 'وحدة المكون' : 'Ingredient unit'} className="w-20 px-2 py-2 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary"
+                                                            value={item.unit ?? stockUnit} onChange={(e) => updateRecipeItem(idx, 'unit', e.target.value === stockUnit ? undefined : e.target.value)}>
+                                                            {units.map(u => <option key={u} value={u}>{u}</option>)}
+                                                        </Select>
+                                                    );
+                                                })()}
                                             </div>
                                             <button onClick={() => removeRecipeItem(idx)} className="p-3 bg-red-500/10 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"><Trash2 size={16} /></button>
                                         </div>
@@ -688,10 +698,7 @@ const Menu: React.FC = () => {
                             if (!formData.categoryId) { addToast(language === 'ar' ? 'اختر القسم (أضف قسماً من «فئات الأصناف» أولاً)' : 'Select a category (add one from Item Categories first)', 'error'); setActiveTab('info'); return; }
                             const cleanRecipe = (formData.recipe || []).filter(r => r.inventoryItemId && r.quantity > 0);
                             const computedCost = cleanRecipe.length > 0
-                                ? round2(cleanRecipe.reduce((total, item) => {
-                                    const invItem = inventory.find(i => i.id === item.inventoryItemId);
-                                    return total + (invItem ? invItem.costPerUnit * item.quantity : 0);
-                                }, 0))
+                                ? round2(recipeCost(cleanRecipe, inventory))
                                 : Math.max(0, round2(Number(formData.cost) || 0));
                             const clean: MenuItem = {
                                 ...formData, nameAr: name, nameEn: formData.nameEn.trim() || name,

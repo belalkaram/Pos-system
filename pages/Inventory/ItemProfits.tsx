@@ -4,6 +4,7 @@ import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { DollarSign, TrendingUp, Package } from 'lucide-react';
 import { fromMinor, round2, toMinor } from '../../services/money';
+import { recipeCost } from '../../services/inventory';
 
 const ItemProfits: React.FC = () => {
     const { menuItems, inventory, orders, settings } = useData();
@@ -49,12 +50,12 @@ const ItemProfits: React.FC = () => {
             const totalSold = Math.round(rec.qty * 1000) / 1000;
             const totalRevenue = fromMinor(rec.revenueMinor);
 
-            const recipeCost = item.recipe && item.recipe.length > 0
-                ? item.recipe.reduce((sum, r) => sum + (r.quantity || 0) * (invCostById.get(r.inventoryItemId) ?? 0), 0)
+            const fromRecipe = item.recipe && item.recipe.length > 0
+                ? recipeCost(item.recipe, inventory)
                 : null;
             const unitCost = round2(
-                recipeCost !== null
-                    ? recipeCost
+                fromRecipe !== null
+                    ? fromRecipe
                     : (invCostById.get(item.id) ?? invCostById.get(`FG-${item.id}`) ?? item.cost ?? 0)
             );
 
