@@ -23,6 +23,7 @@ import { auditModifierChoices } from '../pos/modifiers';
 import { restrictKitchenWrites } from '../restaurant/kitchenWrites';
 import { syncDeliveries } from '../restaurant/delivery';
 import { screenCreditLimit } from '../security/creditLimit';
+import { salePricingProblems } from '../security/salePricing';
 import { guardBridgeChange } from '../security/bridgeGuard';
 import { BRANCH_SCOPED_COLLECTIONS, hidesCosts, hidesEmployeeDetails, isForeignBranch, readScope, stripCosts } from '../security/readScope';
 import { canReadFinancialKv, canRemoveKv, keepExistingEntries } from '../security/kvPolicy';
@@ -169,7 +170,7 @@ export interface RejectedRecord { collection: string; id: string; code: string; 
  * own VAT / service rates. Only new invoices and ones whose money changed are checked (a kitchen status update of
  * an old invoice is not). Rejected ones are left out, kept in the audit log for review, and reported back.
  */
-async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChange, rates: OrderRates, ip?: string) {
+async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChange, rates: OrderRates, sent: SyncBody, ip?: string) {
   const up = ch.upsert ?? [];
   if (!up.length) return { rejected: [] as RejectedRecord[], corrected: new Set<string>() };
   const periods = await ratePeriods(q);
@@ -260,6 +261,9 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
     rejected.push({ collection: 'orders', id: u.id, code: f.code, reason: f.reason });
     return false;
   });
+  const priced = await salePricingProblems(q, p, ch.upsert.filter((u) => !prevMap.has(u.id)), sent);
+  for (const [id, why] of priced) rejected.push({ collection: 'orders', id, ...why });
+  if (priced.size) ch.upsert = ch.upsert.filter((u) => !priced.has(u.id));
   for (const r of rejected) {
     if (r.code === 'FEATURE_DISABLED') continue;
     const order = up.find((u) => u.id === r.id)?.data;
@@ -787,7 +791,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         rejected.push(...await screenCollectionByAction(q, p, name, ch));
         if (name === 'orders') {
           const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
-          const res = await screenOrders(q, p, ch, await storeRates(q, pending), ip);
+          const res = await screenOrders(q, p, ch, await storeRates(q, pending), sent, ip);
           rejected.push(...res.rejected);
           corrected = res.corrected;
           for (const u of ch.upsert ?? []) if (u.data.shiftId) shiftIds.add(String(u.data.shiftId));

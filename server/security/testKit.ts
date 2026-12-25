@@ -22,10 +22,13 @@ export interface Kit {
   close(): Promise<void>;
 }
 
+/** The one catalogue item of the test store, 1.00: `sale` charges that or more. */
+export const BURGER = 'sec-burger';
+
 /** A takeaway cash sale with the totals the POS computes (VAT 15% inclusive). */
 export const sale = (id: string, price: number, extra: Record<string, unknown> = {}) => {
   const t = calculateTotals({ itemsGross: price, taxRate: 0.15, pricesIncludeTax: true });
-  return { id, items: [{ name: 'برجر', totalItemPrice: price, quantity: 1 }], subtotal: t.subtotal, discount: 0, serviceCharge: 0, tax: t.tax, total: t.total, paymentMethod: 'cash', type: 'takeaway', status: 'pending', ...extra };
+  return { id, items: [{ id: BURGER, name: 'برجر', totalItemPrice: price, quantity: 1 }], subtotal: t.subtotal, discount: 0, serviceCharge: 0, tax: t.tax, total: t.total, paymentMethod: 'cash', type: 'takeaway', status: 'pending', ...extra };
 };
 
 export const upsert = (records: Record<string, unknown>[]) => ({ upsert: records.map((data, i) => ({ id: String(data.id), seq: i + 1, data })) });
@@ -51,6 +54,8 @@ export async function startKit(): Promise<Kit> {
   };
   const owner = await login(SLUG, 'owner', OWNER_PW);
   const ownerB = await login('sec-other', 'owner', OWNER_PW);
+  const item = await owner.request('POST', '/api/bridge/sync', { collections: { menuItems: upsert([{ id: BURGER, nameAr: 'برجر', basePrice: 1 }]) } });
+  expect(item.body.rejected).toEqual([]);
   const main = (await owner.request('GET', '/api/admin/branches')).body.data[0].id as string;
   const br = await owner.request('POST', '/api/admin/branches', { code: 'B2', name: 'الفرع الثاني' });
   expect(br.status, JSON.stringify(br.body)).toBe(201);

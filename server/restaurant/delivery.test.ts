@@ -43,6 +43,8 @@ describe('delivery', () => {
     }
     cashier = await login('cashier1');
     waiter = await login('waiter1');
+    const meal = await owner.request('POST', '/api/bridge/sync', { collections: { menuItems: { upsert: [{ id: 'm1', seq: 1, data: { id: 'm1', nameAr: 'وجبة', basePrice: 100 } }] } } });
+    expect(meal.body.rejected).toEqual([]);
     const z = await owner.request('POST', '/api/data/delivery_zones', { name: 'النخيل', fee: 15 });
     expect(z.status, JSON.stringify(z.body)).toBe(201);
     zone = z.body.data.id;
@@ -79,7 +81,7 @@ describe('delivery', () => {
     expect(rows[0]).toMatchObject({ status: 'pending', name: 'نورة', phone: '0555555555', zoneName: 'النخيل', fee: 15, cashDue: 115, driverId: '' });
     // takeaway orders and delivery orders without customer data create nothing
     await push(cashier, 'o2', invoice('o2', { delivery: undefined }));
-    await push(cashier, 'o3', invoice('o3', { type: 'takeaway' }));
+    await push(owner, 'o3', invoice('o3', { type: 'takeaway' }));
     expect((await board()).map((d) => d.orderRef)).toEqual(['o1']);
   });
 

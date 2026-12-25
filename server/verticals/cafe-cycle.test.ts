@@ -354,8 +354,9 @@ describe('cafe full cycle with real roles', () => {
 
   it('a stale price is recorded for the owner, not refused', async () => {
     const stale = withMilk('لوز', 1);
-    stale.selectedAddons = [{ ...stale.selectedAddons[0], price: 2 }];
-    stale.totalItemPrice = 17;
+    const group = (await call(owner, 'GET', '/api/pos/modifiers/admin')).body.data.groups[0];
+    const raised = { ...group, options: group.options.map((o: { price: number }) => (o.price === 3 ? { ...o, price: 4 } : o)) };
+    expect((await call(owner, 'PUT', `/api/pos/modifiers/groups/${group.id}`, raised)).status).toBe(200);
     await commit(cashier, ok(processSale(st, newOrder([stale], 'cash', 'SH-2'), options(cashier))));
     expect(await modifierAudit()).toHaveLength(1);
   });

@@ -903,4 +903,50 @@ ${grantSystemRolesSql('delivery_settlement', ['view', 'create'], ['branch_manage
 ${grantSystemRolesSql('delivery_settlement', ['view'], ['accountant'])}
 `,
   },
+  {
+    // Prices that were replaced in the last days: an invoice from a till that was offline is still priced correctly.
+    // Triggers cover every way a price changes (screens, API, import). Checked by server/security/salePricing.ts.
+    id: '0020_price_versions',
+    sql: `
+CREATE TABLE price_versions (
+  id BIGSERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  data JSONB NOT NULL,
+  valid_until TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX price_versions_ref_idx ON price_versions (kind, ref, valid_until);
+CREATE INDEX price_versions_until_idx ON price_versions (valid_until);
+
+CREATE FUNCTION keep_price_version() RETURNS trigger LANGUAGE plpgsql AS $fn$
+DECLARE old_row JSONB := to_jsonb(OLD);
+BEGIN
+  DELETE FROM price_versions WHERE valid_until < now() - interval '10 days';
+  IF TG_ARGV[0] = 'item' THEN
+    old_row := jsonb_build_object('price', OLD.price, 'category_id', OLD.category_id,
+      'variants', OLD.bridge_data->'variants', 'addons', OLD.bridge_data->'addons');
+  END IF;
+  INSERT INTO price_versions (kind, ref, data) VALUES (TG_ARGV[0], coalesce(to_jsonb(OLD)->>'id', to_jsonb(OLD)->>'key'), old_row);
+  RETURN NULL;
+END
+$fn$;
+CREATE TRIGGER items_price_version AFTER UPDATE ON items FOR EACH ROW
+  WHEN (OLD.price IS DISTINCT FROM NEW.price OR OLD.category_id IS DISTINCT FROM NEW.category_id
+    OR OLD.bridge_data->'variants' IS DISTINCT FROM NEW.bridge_data->'variants'
+    OR OLD.bridge_data->'addons' IS DISTINCT FROM NEW.bridge_data->'addons')
+  EXECUTE FUNCTION keep_price_version('item');
+CREATE TRIGGER options_price_version AFTER UPDATE ON modifier_options FOR EACH ROW
+  WHEN (OLD.price IS DISTINCT FROM NEW.price) EXECUTE FUNCTION keep_price_version('option');
+CREATE TRIGGER zones_price_version AFTER UPDATE ON delivery_zones FOR EACH ROW
+  WHEN (OLD.fee IS DISTINCT FROM NEW.fee) EXECUTE FUNCTION keep_price_version('zone');
+CREATE TRIGGER promotions_price_version AFTER UPDATE OR DELETE ON promotions FOR EACH ROW
+  EXECUTE FUNCTION keep_price_version('promotion');
+CREATE TRIGGER kv_price_version_update AFTER UPDATE ON bridge_kv FOR EACH ROW
+  WHEN (OLD.key IN ('price_lists', 'customer_prices', 'customer_discounts') AND OLD.value IS DISTINCT FROM NEW.value)
+  EXECUTE FUNCTION keep_price_version('kv');
+CREATE TRIGGER kv_price_version_delete AFTER DELETE ON bridge_kv FOR EACH ROW
+  WHEN (OLD.key IN ('price_lists', 'customer_prices', 'customer_discounts'))
+  EXECUTE FUNCTION keep_price_version('kv');
+`,
+  },
 ];

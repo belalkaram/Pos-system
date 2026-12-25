@@ -9,7 +9,7 @@ import { calculateTotals } from '../../services/totals';
 /** A takeaway cash sale whose totals are what the POS computes (VAT 15% inclusive): the server checks them. */
 const sale = (id: string, price: number, extra: Record<string, unknown> = {}) => {
   const t = calculateTotals({ itemsGross: price, taxRate: 0.15, pricesIncludeTax: true });
-  return { id, items: [{ name: 'برجر', totalItemPrice: price, quantity: 1 }], subtotal: t.subtotal, discount: 0, serviceCharge: 0, tax: t.tax, total: t.total, paymentMethod: 'cash', type: 'takeaway', status: 'pending', ...extra };
+  return { id, items: [{ id: 'burger', name: 'برجر', totalItemPrice: price, quantity: 1 }], subtotal: t.subtotal, discount: 0, serviceCharge: 0, tax: t.tax, total: t.total, paymentMethod: 'cash', type: 'takeaway', status: 'pending', ...extra };
 };
 
 const OWNER_PW = 'Owner-Pass-2026';
@@ -115,6 +115,8 @@ for (const backend of backends) {
 
     it('a cashier syncs sales but its purchase / settings changes are denied, and it sees only employee identity', async () => {
       const cashier = await staff('cashier', 'cash1');
+      const menu = { menuItems: { upsert: [{ id: 'burger', seq: 1, data: { id: 'burger', nameAr: 'برجر', basePrice: 1 } }] } };
+      expect((await owner.request('POST', '/api/bridge/sync', { collections: menu })).body.rejected).toEqual([]);
       const s = (await cashier.request('GET', '/api/bridge/state')).body;
       expect(s.collections.employees[0].data).toEqual({ id: 'e1', nameAr: 'سالم', role: 'cashier' });
       expect(s.collections.purchases).toBeUndefined();

@@ -244,12 +244,12 @@ describe('security: isolation and tampering', () => {
     }
   });
 
-  // Needs an owner decision / a server pricing engine (price lists, customer prices, variants, scale labels).
-  it.skip('a line price below the catalogue is refused for a role without pos:price_override', async () => {
+  // the full rules: sale-pricing.test.ts
+  it('a line price below the catalogue is refused for a role without pos:price_override', async () => {
     const r = await sync(cashier, { orders: upsert([sale('cheap', 0.01)]) });
     expect(r.body.rejected).toHaveLength(1);
   });
-  it.skip('a discount without a matching promotion or customer discount is refused without pos:discount', async () => {
+  it('a discount without a matching promotion or customer discount is refused without pos:discount', async () => {
     const r = await sync(cashier, { orders: upsert([sale('disc', 100, { discount: 99, total: 1, subtotal: 0.87, tax: 0.13 })]) });
     expect(r.body.rejected).toHaveLength(1);
   });
