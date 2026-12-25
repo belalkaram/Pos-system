@@ -18,8 +18,16 @@ const PG_PORT = Number(process.env.DEV_PG_PORT) || 55433;
 const WEB_PORT = Number(process.env.DEV_WEB_PORT) || 3000;
 const API_PORT = Number(process.env.DEV_API_PORT) || 8080;
 const node = process.execPath;
-const TSX = path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-const VITE = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+// nearest node_modules that has the package: a git worktree uses the one of its main checkout
+function pkgFile(...parts) {
+  for (let dir = root; ; dir = path.dirname(dir)) {
+    const file = path.join(dir, 'node_modules', ...parts);
+    if (fs.existsSync(file)) return file;
+    if (dir === path.dirname(dir)) return path.join(root, 'node_modules', ...parts);
+  }
+}
+const TSX = pkgFile('tsx', 'dist', 'cli.mjs');
+const VITE = pkgFile('vite', 'bin', 'vite.js');
 
 const say = (m) => console.log(`\x1b[36m[dev]\x1b[0m ${m}`);
 const fail = (m) => { console.error(`\x1b[31m[dev] ${m}\x1b[0m`); process.exit(1); };
