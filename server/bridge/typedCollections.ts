@@ -150,11 +150,13 @@ async function fromLegacy(q: Queryable, def: TypedCollection, id: string, data: 
   return { cols, rest };
 }
 
-/** All live rows (initial state). */
-export async function readAll(db: Queryable, collection: string) {
+/** All live rows (initial state), or only the given legacy ids. */
+export async function readAll(db: Queryable, collection: string, onlyIds?: readonly string[]) {
   const def = TYPED_COLLECTIONS[collection];
   const { rows } = await db.query<Row>(
-    `SELECT ${selectList(def)} FROM ${def.table} t WHERE t.deleted_at IS NULL ORDER BY t.bridge_seq, t.created_at, t.id`);
+    `SELECT ${selectList(def)} FROM ${def.table} t WHERE t.deleted_at IS NULL
+       ${onlyIds ? 'AND (t.bridge_id = ANY($1::text[]) OR (t.bridge_id IS NULL AND t.id::text = ANY($1::text[])))' : ''}
+     ORDER BY t.bridge_seq, t.created_at, t.id`, onlyIds ? [onlyIds] : []);
   return rows.map((r) => toLegacy(def, r));
 }
 
@@ -177,20 +179,26 @@ export async function applyChanges(
   actor: { userId: string; branchId: string | null },
 ) {
   const def = TYPED_COLLECTIONS[collection];
+  const inserted = new Set<string>();
   for (const u of ch.upsert ?? []) {
     const { cols, rest } = await fromLegacy(q, def, u.id, u.data);
-    const names = Object.keys(cols);
-    const values = names.map((n) => cols[n]);
+    // an existing balance only moves through journal entries (integrity.ts applyPartyBalances)
+    const { balance, ...editable } = cols;
+    const insertCols: Record<string, unknown> = balance === undefined ? editable : { ...editable, balance };
+    const names = Object.keys(editable);
+    const values = names.map((n) => editable[n]);
     const set = names.map((n, i) => `${n} = $${i + 4}`).join(', ');
     const upd = await q.query(
       `UPDATE ${def.table} SET ${set}, bridge_seq = $2, bridge_data = $3::jsonb, version = version + 1, updated_at = now()
         WHERE ${MATCH} AND deleted_at IS NULL`,
       [u.id, u.seq, JSON.stringify(rest), ...values]);
     if (!upd.rowCount) {
+      inserted.add(u.id);
+      const insNames = Object.keys(insertCols), n = insNames.length;
       await q.query(
-        `INSERT INTO ${def.table} (${names.join(', ')}, bridge_id, bridge_seq, bridge_data, created_by, branch_id)
-         VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')}, $${names.length + 1}, $${names.length + 2}, $${names.length + 3}::jsonb, $${names.length + 4}, $${names.length + 5})`,
-        [...values, u.id, u.seq, JSON.stringify(rest), actor.userId, actor.branchId]);
+        `INSERT INTO ${def.table} (${insNames.join(', ')}, bridge_id, bridge_seq, bridge_data, created_by, branch_id)
+         VALUES (${insNames.map((_, i) => `$${i + 1}`).join(', ')}, $${n + 1}, $${n + 2}, $${n + 3}::jsonb, $${n + 4}, $${n + 5})`,
+        [...insNames.map((k) => insertCols[k]), u.id, u.seq, JSON.stringify(rest), actor.userId, actor.branchId]);
     }
   }
   if (ch.delete?.length) {
@@ -198,4 +206,5 @@ export async function applyChanges(
       await q.query(`UPDATE ${def.table} SET deleted_at = now(), version = version + 1 WHERE ${MATCH} AND deleted_at IS NULL`, [id]);
     }
   }
+  return { inserted };
 }

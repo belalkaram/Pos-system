@@ -21,7 +21,7 @@ import {
 import {
   findTenantVertical, listTenants, loadPlans, loadTenantExtraDetails, loadTenantState, previewTenantFeatures, publicTenant, setTenantFeatures, setTenantModules, setTenantPlan, setTenantStatus,
 } from '../platform/tenants';
-import { changes as bridgeChanges, clientIdOf, featuresVersionFor, getState as bridgeState, kvAll, kvRemove, kvSet, registerDevice, sync as bridgeSync } from '../bridge/service';
+import { changes as bridgeChanges, clientIdOf, featuresVersionFor, getState as bridgeState, kvAll, kvRemove, kvSet, listSalesReview, registerDevice, resolveSalesReview, sync as bridgeSync } from '../bridge/service';
 import { AppError, errorHandler, type Logger } from './errors';
 import { posPromotions } from '../pos/promotions';
 import type { RateLimitStore } from './rateLimitStore';
@@ -163,6 +163,8 @@ export function createApp(deps: AppDeps) {
   tenantApi.get('/pos/promotions', ah(async (_req, res) => { res.json({ data: await posPromotions(P(res)) }); }));
   tenantApi.post('/bridge/sync', ah(async (req, res) => { res.json(await bridgeSync(P(res), req.body, cid(req), ip(req))); }));
   tenantApi.get('/bridge/changes', ah(async (req, res) => { res.json(await bridgeChanges(P(res), req.query.since, cid(req))); }));
+  tenantApi.get('/bridge/sales-review', ah(async (_req, res) => { res.json({ data: await listSalesReview(P(res)) }); }));
+  tenantApi.post('/bridge/sales-review/:id', ah(async (req, res) => { await resolveSalesReview(P(res), id(req), req.body?.note, ip(req)); res.json({ ok: true }); }));
   tenantApi.get('/bridge/kv', ah(async (_req, res) => { res.json({ data: await kvAll(P(res)) }); }));
   tenantApi.put('/bridge/kv/:key', ah(async (req, res) => { await kvSet(P(res), String(req.params.key), req.body?.value); res.json({ ok: true }); }));
   tenantApi.delete('/bridge/kv/:key', ah(async (req, res) => { await kvRemove(P(res), String(req.params.key)); res.status(204).end(); }));

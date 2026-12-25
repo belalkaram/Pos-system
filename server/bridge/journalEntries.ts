@@ -1,5 +1,6 @@
 import type { TenantPrincipal } from '../auth/service';
 import type { Queryable } from '../db/driver';
+import { journalLinkedTo } from './integrity';
 import type { RejectedRecord } from './service';
 
 export interface JournalEntryRow {
@@ -109,12 +110,15 @@ export async function applyJournalEntriesTx(
   opts: {
     closedThrough: string | null;
     rejectedDocIds?: Set<string>;
+    /** rejected sales / purchases: their return entries (`<id>-R1`) are refused with them */
+    rejectedDocs?: readonly string[];
     insertOnly?: boolean;
     clientId: string | null;
   },
-): Promise<{ upserted: number; rejected: RejectedRecord[] }> {
+): Promise<{ upserted: number; rejected: RejectedRecord[]; posted: Record<string, unknown>[] }> {
   const rejected: RejectedRecord[] = [];
-  if (!entries.length) return { upserted: 0, rejected };
+  const posted: Record<string, unknown>[] = [];
+  if (!entries.length) return { upserted: 0, rejected, posted };
 
   const ids = [...new Set(entries.map((e) => String(e.id)))];
   const existingRes = await q.query<JournalEntryRow>(
@@ -124,6 +128,8 @@ export async function applyJournalEntriesTx(
     [ids],
   );
   const existingMap = new Map(existingRes.rows.map((r) => [r.id, r]));
+  const deletedDrafts = new Set((await q.query<{ id: string }>(
+    "SELECT id FROM bridge_tombstones WHERE collection = 'journal_entries' AND id = ANY($1::text[])", [ids])).rows.map((r) => r.id));
 
   let upserted = 0;
   for (const e of entries) {
@@ -132,7 +138,7 @@ export async function applyJournalEntriesTx(
     if (opts.insertOnly && existing) continue;
 
     const sourceId = typeof e.sourceId === 'string' && e.sourceId ? e.sourceId : null;
-    if (sourceId && opts.rejectedDocIds?.has(sourceId)) {
+    if (sourceId && (opts.rejectedDocIds?.has(sourceId) || journalLinkedTo(opts.rejectedDocs ?? [], sourceId))) {
       rejected.push({
         collection: 'journal_entries',
         id,
@@ -171,6 +177,9 @@ export async function applyJournalEntriesTx(
     const status = e.status === 'draft' ? 'draft' : 'posted';
     const entryDate = typeof e.date === 'string' && e.date ? e.date : new Date().toISOString().slice(0, 10);
     const entryNumber = typeof e.entryNumber === 'string' && e.entryNumber ? e.entryNumber : id;
+
+    // an old copy of a draft another device deleted does not bring it back (posting it does)
+    if (!existing && status === 'draft' && deletedDrafts.has(id)) continue;
 
     if (existing) {
       const sameAmounts = linesFingerprint(existing.lines) === linesFingerprint(lines);
@@ -240,7 +249,40 @@ export async function applyJournalEntriesTx(
       ],
     );
     upserted += 1;
+    if (status === 'posted') posted.push({ ...e, status });
+    if (deletedDrafts.has(id)) await q.query("DELETE FROM bridge_tombstones WHERE collection = 'journal_entries' AND id = $1", [id]);
+    // the same id twice in one batch must not be counted twice
+    existingMap.set(id, { id, entry_number: entryNumber, entry_date: entryDate, status, lines } as JournalEntryRow);
   }
 
-  return { upserted, rejected };
+  return { upserted, rejected, posted };
+}
+
+/** Draft entries can be deleted; posted ones only through a reversing entry. */
+export async function deleteDraftEntriesTx(q: Queryable, p: TenantPrincipal, ids: readonly string[], clientId: string | null) {
+  const rejected: RejectedRecord[] = [];
+  if (!ids.length) return { deleted: 0, rejected };
+  const { rows } = await q.query<{ id: string; status: string }>(
+    'SELECT id, status FROM journal_entries WHERE id = ANY($1::text[]) FOR UPDATE', [ids]);
+  const posted = new Set(rows.filter((r) => r.status !== 'draft').map((r) => r.id));
+  for (const id of posted) {
+    rejected.push({ collection: 'journal_entries', id, code: 'IMMUTABLE_ENTRY', reason: 'لا يمكن حذف قيد مرحّل؛ استخدم قيداً عكسياً' });
+  }
+  const drafts = [...new Set(ids)].filter((id) => !posted.has(id));
+  if (drafts.length) {
+    await q.query("DELETE FROM journal_entries WHERE status = 'draft' AND id = ANY($1::text[])", [drafts]);
+    await q.query(
+      `INSERT INTO bridge_tombstones (collection, id, client_id, deleted_by) SELECT 'journal_entries', d, $2, $3 FROM unnest($1::text[]) AS d
+       ON CONFLICT (collection, id) DO UPDATE SET rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id, deleted_by = EXCLUDED.deleted_by, deleted_at = now()`,
+      [drafts, clientId, p.userId]);
+  }
+  return { deleted: rows.length - posted.size, rejected };
+}
+
+/** Drafts deleted by other devices since `since`. */
+export async function journalDeletesSince(q: Queryable, since: number, clientId: string | null, windowSeconds: number): Promise<string[]> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT id FROM bridge_tombstones WHERE collection = 'journal_entries' AND client_id IS DISTINCT FROM $2
+        AND (rev > $1 OR deleted_at > now() - make_interval(secs => ${windowSeconds}))`, [since, clientId]);
+  return rows.map((r) => r.id);
 }

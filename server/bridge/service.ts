@@ -13,7 +13,11 @@ import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
 import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite, denyShiftChange } from '../../core/bridge/actionRules';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
-import { applyJournalEntriesTx, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
+import {
+  applyMovementsToStock, applyPartyBalances, dropLinkedRows, guardStaleDocuments, integrityOrder, lockStoreWrites, partyDeltas,
+  refreshShiftTotals, saveForReview, takeNewMovements, type Movement, type ReviewInput,
+} from './integrity';
+import { applyJournalEntriesTx, deleteDraftEntriesTx, journalDeletesSince, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
 } from '../../services/treasuryPrefixes';
@@ -120,11 +124,42 @@ async function defaultSettings(db: Queryable) {
 async function storeRates(q: Queryable, pending?: unknown): Promise<OrderRates> {
   let s = pending as Record<string, unknown> | undefined;
   if (!s || typeof s !== 'object') {
-    const r = await q.query<{ value: Record<string, unknown> }>("SELECT value FROM bridge_values WHERE key = 'settings'");
+    const r = await q.query<{ value: Record<string, unknown> | null }>("SELECT value FROM bridge_values WHERE key = 'settings'");
     s = r.rows[0]?.value ?? (await defaultSettings(q));
   }
   const rate = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1 ? v : d);
   return { taxRate: rate(s?.taxRate, 0.15), serviceRate: rate(s?.serviceRate, 0) };
+}
+
+/** How long a device that was offline may still issue invoices with the rates it knew. */
+const OLD_RATE_GRACE_MS = 72 * 3600 * 1000;
+interface RatePeriod extends OrderRates { from: number }
+
+const sameRates = (a: OrderRates, b: OrderRates) => a.taxRate === b.taxRate && a.serviceRate === b.serviceRate;
+
+/** Keep the previous rates when the store changes them, so invoices issued before the change stay valid. */
+async function recordRateChange(q: Queryable, p: TenantPrincipal, before: OrderRates, after: OrderRates) {
+  if (sameRates(before, after)) return;
+  const any = await q.query('SELECT 1 FROM sales_rate_history LIMIT 1');
+  if (!any.rows.length) {
+    await q.query("INSERT INTO sales_rate_history (tax_rate, service_rate, effective_from) VALUES ($1, $2, '2000-01-01')", [before.taxRate, before.serviceRate]);
+  }
+  await q.query('INSERT INTO sales_rate_history (tax_rate, service_rate, effective_from, changed_by) VALUES ($1, $2, now(), $3)',
+    [after.taxRate, after.serviceRate, p.userId]);
+}
+
+async function ratePeriods(q: Queryable): Promise<RatePeriod[]> {
+  const { rows } = await q.query<{ tax_rate: number; service_rate: number; effective_from: string | Date }>(
+    'SELECT tax_rate, service_rate, effective_from FROM sales_rate_history ORDER BY effective_from, seq');
+  return rows.map((r) => ({ taxRate: Number(r.tax_rate), serviceRate: Number(r.service_rate), from: new Date(r.effective_from).getTime() }));
+}
+
+/** Other rates an invoice may carry: those in force when it was issued or in the grace period before that. */
+function olderRatesFor(order: Record<string, unknown>, current: OrderRates, periods: readonly RatePeriod[]): OrderRates[] {
+  const issued = Date.parse(String(order.issuedAt ?? order.createdAt ?? ''));
+  if (!Number.isFinite(issued)) return [];
+  const at = Math.min(issued, Date.now());
+  return periods.filter((r, i) => r.from <= at && (periods[i + 1]?.from ?? Infinity) > at - OLD_RATE_GRACE_MS && !sameRates(r, current));
 }
 
 export interface RejectedRecord { collection: string; id: string; code: string; reason: string }
@@ -136,20 +171,24 @@ export interface RejectedRecord { collection: string; id: string; code: string; 
  */
 async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChange, rates: OrderRates, ip?: string) {
   const up = ch.upsert ?? [];
-  if (!up.length) return [] as RejectedRecord[];
+  if (!up.length) return { rejected: [] as RejectedRecord[], corrected: new Set<string>() };
+  const periods = await ratePeriods(q);
   const prev = await q.query<{ id: string; data: Record<string, unknown> }>(
     "SELECT id, data FROM bridge_records WHERE collection = 'orders' AND id = ANY($1::text[])", [up.map((u) => u.id)]);
   const prevMap = new Map(prev.rows.map((r) => [r.id, r.data]));
   const before = new Map(prev.rows.map((r) => [r.id, financialFingerprint(r.data)]));
-  const tblRows = await q.query<{ id: string; data: Record<string, unknown> }>(
-    "SELECT id, data FROM bridge_records WHERE collection = 'tables'",
-  );
+  const stale = guardStaleDocuments('orders', ch, prevMap);
+  const tableIds = [...new Set(up.map((u) => (u.data.tableId ? String(u.data.tableId) : '')).filter(Boolean))];
+  const tblRows = tableIds.length
+    ? await q.query<{ id: string; data: Record<string, unknown> }>(
+      "SELECT id, data FROM bridge_records WHERE collection = 'tables' AND id = ANY($1::text[])", [tableIds])
+    : { rows: [] };
   const openTableIds = new Set(
     tblRows.rows
       .filter((r) => r.data.status === 'occupied' || Array.isArray(r.data.tab) || Boolean(r.data.currentOrderId))
       .map((r) => r.id),
   );
-  const rejected: RejectedRecord[] = [];
+  const rejected: RejectedRecord[] = [...stale.rejected];
   const caps = p.tenant.features.capabilities;
   const upInvoiceNumbers = [...new Set(
     up.map((u) => (typeof u.data.invoiceNumber === 'string' ? u.data.invoiceNumber.trim() : '')).filter(Boolean),
@@ -165,7 +204,7 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
     for (const r of dupRows.rows) if (r.inv) existingByInv.set(r.inv, r.id);
   }
   const seenBatchInv = new Map<string, string>();
-  ch.upsert = up.filter((u) => {
+  ch.upsert = (ch.upsert ?? []).filter((u) => {
     const invNo = typeof u.data.invoiceNumber === 'string' ? u.data.invoiceNumber.trim() : '';
     if (invNo) {
       const ownerInDb = existingByInv.get(invNo);
@@ -213,8 +252,10 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
       }
     }
     if (before.get(u.id) === financialFingerprint(u.data)) return true;
-    const r = checkOrder(u.data, rates, caps, { isExisting, prevOrder: prevData, openTableIds });
+    const ctx = { isExisting, prevOrder: prevData, openTableIds };
+    const r = checkOrder(u.data, rates, caps, ctx);
     if (r.ok) return true;
+    if (olderRatesFor(u.data, rates, periods).some((old) => checkOrder(u.data, old, caps, ctx).ok)) return true;
     const f = r as Extract<typeof r, { ok: false }>;
     rejected.push({ collection: 'orders', id: u.id, code: f.code, reason: f.reason });
     return false;
@@ -225,7 +266,7 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
     await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
       [p.userId, 'order_rejected', 'orders', r.id, JSON.stringify({ code: r.code, reason: r.reason, rates, order }), ip ?? null]);
   }
-  return rejected;
+  return { rejected, corrected: stale.corrected };
 }
 
 export async function getState(p: TenantPrincipal) {
@@ -259,6 +300,8 @@ export interface SyncBody {
   collections?: Record<string, CollectionChange>;
   values?: Record<string, unknown>;
   journalEntries?: Record<string, unknown>[];
+  /** draft entries the user deleted */
+  journalDeletes?: string[];
 }
 
 function validId(id: unknown): id is string {
@@ -312,6 +355,10 @@ function parseSync(body: unknown): SyncBody {
       if (!validId(je.id)) throw bad('معرّف القيد غير صالح');
       out.journalEntries.push(je);
     }
+  }
+  if (b.journalDeletes !== undefined) {
+    if (!Array.isArray(b.journalDeletes) || b.journalDeletes.length > 500 || !b.journalDeletes.every(validId)) throw bad('journalDeletes يجب أن يكون قائمة معرّفات');
+    out.journalDeletes = b.journalDeletes;
   }
   return out;
 }
@@ -375,7 +422,7 @@ async function screenCollectionByAction(q: Queryable, p: TenantPrincipal, name: 
   const ids = [...(ch.upsert ?? []).map((u) => u.id), ...(ch.delete ?? [])];
   if (!ids.length) return [];
   const rows = isTyped(name)
-    ? (await readAll(q, name)).filter((r) => ids.includes(r.id))
+    ? await readAll(q, name, ids)
     : (await q.query<{ id: string; data: Record<string, unknown> }>(
         'SELECT id, data FROM bridge_records WHERE collection = $1 AND id = ANY($2::text[])', [name, ids])).rows;
   const before = new Map(rows.map((r) => [r.id, r.data as Record<string, unknown>]));
@@ -403,7 +450,7 @@ async function screenCollectionByFeature(
   };
 
   if ((name === 'customers' && disabled.has('customers')) || (name === 'suppliers' && disabled.has('suppliers'))) {
-    const existing = new Map((await readAll(q, name)).map((r) => [String(r.id), r.data]));
+    const existing = new Map((await readAll(q, name, (ch.upsert ?? []).map((u) => u.id))).map((r) => [String(r.id), r.data]));
     for (const delId of ch.delete ?? []) reject(delId, 'حذف السجلات غير مفعّل لمتجرك');
     ch.delete = [];
     ch.upsert = (ch.upsert ?? []).filter((u) => {
@@ -546,7 +593,7 @@ async function screenCollectionByFeature(
 
   if (name === 'loans' && disabled.has('loans')) {
     const { rows } = await q.query<{ id: string; data: Record<string, unknown> }>(
-      "SELECT id, data FROM bridge_records WHERE collection = 'loans'",
+      "SELECT id, data FROM bridge_records WHERE collection = 'loans' AND id = ANY($1::text[])", [(ch.upsert ?? []).map((u) => u.id)],
     );
     const existing = new Map(rows.map((r) => [r.id, r.data]));
     for (const delId of ch.delete ?? []) reject(delId, 'حذف السلف غير مفعّل لمتجرك');
@@ -569,7 +616,7 @@ async function screenCollectionByFeature(
 
   if (name === 'tables' && disabled.has('tables')) {
     const { rows } = await q.query<{ id: string; data: Record<string, unknown> }>(
-      "SELECT id, data FROM bridge_records WHERE collection = 'tables'",
+      "SELECT id, data FROM bridge_records WHERE collection = 'tables' AND id = ANY($1::text[])", [(ch.upsert ?? []).map((u) => u.id)],
     );
     const existing = new Map(rows.map((r) => [r.id, r.data]));
     for (const delId of ch.delete ?? []) reject(delId, 'إدارة الطاولات غير مفعّلة لمتجرك');
@@ -584,7 +631,8 @@ async function screenCollectionByFeature(
   }
 
   if (name === 'purchases' && disabled.has('purchase_invoices')) {
-    const { rows } = await q.query<{ id: string }>("SELECT id FROM bridge_records WHERE collection = 'purchases'");
+    const { rows } = await q.query<{ id: string }>(
+      "SELECT id FROM bridge_records WHERE collection = 'purchases' AND id = ANY($1::text[])", [(ch.upsert ?? []).map((u) => u.id)]);
     const existing = new Set(rows.map((r) => r.id));
     for (const delId of ch.delete ?? []) reject(delId, 'حذف فواتير المشتريات غير مفعّل لمتجرك');
     ch.delete = [];
@@ -605,6 +653,65 @@ async function screenCollectionByFeature(
   return rejected;
 }
 
+const DOCUMENT_COLLECTIONS = new Set(['orders', 'purchases']);
+
+/** Printed invoices of this sync that were refused, with the rows that belong to them. */
+function reviewInputs(sent: SyncBody, rejected: readonly RejectedRecord[], wholeBatch: boolean, branchId?: string): ReviewInput[] {
+  const why = new Map(rejected.filter((r) => r.collection === 'orders').map((r) => [r.id, r]));
+  const batchReason = rejected.find((r) => r.code === 'FEATURE_DISABLED')?.reason ?? 'رُفضت الدفعة كاملة';
+  const rows = (name: string) => sent.collections?.[name]?.upsert ?? [];
+  return rows('orders').filter((u) => u.data.invoiceNumber && (wholeBatch || why.has(u.id))).map((u) => {
+    const mine = (id: string, ref?: unknown) => String(ref ?? '') === u.id || id.startsWith(`${u.id}-`);
+    return {
+      id: u.id, order: branchId && !u.data.branchId ? { ...u.data, branchId } : u.data, code: why.get(u.id)?.code ?? 'FEATURE_DISABLED', reason: why.get(u.id)?.reason ?? batchReason,
+      related: {
+        treasury: rows('treasury').filter((t) => mine(t.id, t.data.referenceId)).map((t) => t.data),
+        stockMovements: rows('stockMovements').filter((m) => mine(m.id)).map((m) => m.data),
+        journalEntries: (sent.journalEntries ?? []).filter((e) => e.sourceId === u.id),
+      },
+    };
+  });
+}
+
+/** Store refused invoices that are not in the books (a refused change of a stored invoice loses nothing). */
+async function keepRefusedInvoices(q: Queryable, p: TenantPrincipal, list: ReviewInput[], clientId: string | null) {
+  if (!list.length) return;
+  const { rows } = await q.query<{ id: string }>(
+    "SELECT id FROM bridge_records WHERE collection = 'orders' AND id = ANY($1::text[])", [list.map((r) => r.id)]);
+  const stored = new Set(rows.map((r) => r.id));
+  await saveForReview(q, p, list.filter((r) => !stored.has(r.id)), clientId);
+}
+
+/** Records refused invoices are read by whoever sees sales invoices, closed by whoever may void them. */
+export async function listSalesReview(p: TenantPrincipal) {
+  if (!hasGrant(p, ['sales_invoices', 'invoice_reports'], ['view', 'manage'])) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
+  const { rows } = await p.db.query<Record<string, any>>(
+    `SELECT r.id, r.order_id, r.invoice_number, r.total, r.code, r.reason, r.order_data, r.status, r.note, r.created_at, r.reviewed_at,
+            u.display_name AS user_name, v.display_name AS reviewer_name
+       FROM sales_review r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN users v ON v.id = r.reviewed_by
+      WHERE r.status <> 'accepted' ORDER BY (r.status = 'open') DESC, r.created_at DESC LIMIT 200`);
+  return rows.filter((r) => isVisibleToBranch(p, 'orders', r.order_data)).map((r) => ({
+    id: r.id, orderId: r.order_id, invoiceNumber: r.invoice_number, total: Number(r.total) / 100, code: r.code, reason: r.reason,
+    order: r.order_data, status: r.status, note: r.note, userName: r.user_name, reviewerName: r.reviewer_name,
+    createdAt: r.created_at, reviewedAt: r.reviewed_at,
+  }));
+}
+
+export async function resolveSalesReview(p: TenantPrincipal, id: string, noteRaw: unknown, ip?: string) {
+  if (!hasGrant(p, ['sales_invoices'], ['void', 'approve', 'manage'])) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw bad('معرّف غير صالح');
+  const note = typeof noteRaw === 'string' ? noteRaw.trim().slice(0, 500) : '';
+  if (!note) throw bad('اكتب ما تم بشأن الفاتورة');
+  await p.db.tx(async (q) => {
+    const cur = await q.query<{ order_id: string; order_data: Record<string, unknown> }>(
+      "SELECT order_id, order_data FROM sales_review WHERE id = $1 AND status = 'open' FOR UPDATE", [id]);
+    if (!cur.rows[0] || !isVisibleToBranch(p, 'orders', cur.rows[0].order_data)) throw new AppError(404, 'NOT_FOUND', 'الفاتورة غير موجودة أو تمت مراجعتها');
+    await q.query("UPDATE sales_review SET status = 'reviewed', note = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1", [id, note, p.userId]);
+    await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
+      [p.userId, 'sales_review_closed', 'orders', cur.rows[0].order_id, JSON.stringify({ note }), ip ?? null]);
+  });
+}
+
 /**
  * Apply a client diff in ONE transaction. Collections / values the user may not write are skipped and
  * reported in `denied` (never a partial write inside a collection).
@@ -617,6 +724,12 @@ class FeatureRollbackError extends Error {
 
 export async function sync(p: TenantPrincipal, body: unknown, clientId: string | null, ip?: string) {
   const parsed = parseSync(body);
+  // the screens below rewrite and filter the lists: keep what was sent for the invoices that end up refused
+  const sent: SyncBody = {
+    journalEntries: parsed.journalEntries,
+    collections: Object.fromEntries(Object.entries(parsed.collections ?? {}).map(([n, c]) => [n, { upsert: (c.upsert ?? []).map((u) => ({ ...u })) }])),
+  };
+  const homeBranch = p.permissions.superuser ? undefined : p.branchIds[0];
   const access = accessFor(p);
   const roleWrite = bridgeAccess(p.permissions, () => true).write;
   const denied: string[] = [];
@@ -626,7 +739,25 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
     await p.db.tx(async (q) => {
       // typed tables stamp their writer through this transaction-local setting (trigger bridge_touch)
       await q.query("SELECT set_config('app.bridge_client', $1, true)", [clientId ?? '']);
-      const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => syncOrder(a) - syncOrder(b));
+      await lockStoreWrites(q);
+      const order = (n: string) => integrityOrder(n, syncOrder(n));
+      const ordered = Object.entries(parsed.collections ?? {}).sort(([a], [b]) => order(a) - order(b));
+      const refusedDocs = () => rejected.filter((r) => DOCUMENT_COLLECTIONS.has(r.collection)).map((r) => r.id);
+      let newMoves: Movement[] = [];
+      let stockSeen = false;
+      const shiftIds = new Set<string>();
+      const sentBalances = { customers: new Map<string, unknown>(), suppliers: new Map<string, unknown>() };
+      const newParties = { customers: new Set<string>(), suppliers: new Set<string>() };
+      const putRecords = async (name: string, up: NonNullable<CollectionChange['upsert']>, writer: string | null) => {
+        if (!up.length) return;
+        await q.query(
+          `INSERT INTO bridge_records (collection, id, seq, data, client_id, updated_by)
+           SELECT $1, u.id, u.seq, u.data::jsonb, $5, $6 FROM unnest($2::text[], $3::float8[], $4::text[]) AS u(id, seq, data)
+           ON CONFLICT (collection, id) DO UPDATE SET seq = EXCLUDED.seq, data = EXCLUDED.data, rev = nextval('bridge_rev'),
+             client_id = EXCLUDED.client_id, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+          [name, up.map((u) => u.id), up.map((u) => u.seq), up.map((u) => JSON.stringify(u.data)), writer, p.userId]);
+        await q.query('DELETE FROM bridge_tombstones WHERE collection = $1 AND id = ANY($2::text[])', [name, up.map((u) => u.id)]);
+      };
       for (const [name, ch] of ordered) {
         if (!access.write.has(name)) {
           denied.push(name);
@@ -641,10 +772,23 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           continue;
         }
         stampBranch(p, name, ch);
+        /** records the server changed: written without an owner so the sender receives them back */
+        let corrected = new Set<string>();
+        dropLinkedRows(name, ch, refusedDocs());
         rejected.push(...await screenCollectionByAction(q, p, name, ch));
         if (name === 'orders') {
           const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
-          rejected.push(...await screenOrders(q, p, ch, await storeRates(q, pending), ip));
+          const res = await screenOrders(q, p, ch, await storeRates(q, pending), ip);
+          rejected.push(...res.rejected);
+          corrected = res.corrected;
+          for (const u of ch.upsert ?? []) if (u.data.shiftId) shiftIds.add(String(u.data.shiftId));
+        }
+        if (name === 'purchases' && ch.upsert?.length) {
+          const prev = await q.query<{ id: string; data: Record<string, unknown> }>(
+            "SELECT id, data FROM bridge_records WHERE collection = 'purchases' AND id = ANY($1::text[])", [ch.upsert.map((u) => u.id)]);
+          const res = guardStaleDocuments('purchases', ch, new Map(prev.rows.map((r) => [r.id, r.data])));
+          rejected.push(...res.rejected);
+          corrected = res.corrected;
         }
         if (name === 'purchases' && ch.upsert?.length && !p.tenant.features.capabilities.has('purchases.credit')) {
           const prevPurch = await q.query<{ id: string; data: Record<string, unknown> }>(
@@ -663,20 +807,24 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         }
         rejected.push(...await screenCollectionByFeature(q, p, name, ch, parsed));
         if (isTyped(name)) {
-          await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
+          const res = await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
+          if (name === 'customers' || name === 'suppliers') {
+            newParties[name] = res.inserted;
+            for (const u of ch.upsert ?? []) if (!res.inserted.has(u.id)) sentBalances[name].set(u.id, u.data.balance);
+          }
           if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };
           continue;
         }
-        const up = ch.upsert ?? [];
-        if (up.length) {
-          await q.query(
-            `INSERT INTO bridge_records (collection, id, seq, data, client_id, updated_by)
-             SELECT $1, u.id, u.seq, u.data::jsonb, $5, $6 FROM unnest($2::text[], $3::float8[], $4::text[]) AS u(id, seq, data)
-             ON CONFLICT (collection, id) DO UPDATE SET seq = EXCLUDED.seq, data = EXCLUDED.data, rev = nextval('bridge_rev'),
-               client_id = EXCLUDED.client_id, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-            [name, up.map((u) => u.id), up.map((u) => u.seq), up.map((u) => JSON.stringify(u.data)), clientId, p.userId]);
-          await q.query('DELETE FROM bridge_tombstones WHERE collection = $1 AND id = ANY($2::text[])', [name, up.map((u) => u.id)]);
+        if (name === 'stockMovements') newMoves = await takeNewMovements(q, ch);
+        if (name === 'inventory') {
+          stockSeen = true;
+          const res = await applyMovementsToStock(q, ch, newMoves);
+          corrected = res.corrected;
+          await putRecords(name, res.extra, null);
         }
+        const up = ch.upsert ?? [];
+        await putRecords(name, up.filter((u) => !corrected.has(u.id)), clientId);
+        await putRecords(name, up.filter((u) => corrected.has(u.id)), null);
         const del = ch.delete ?? [];
         if (del.length) {
           await q.query('DELETE FROM bridge_records WHERE collection = $1 AND id = ANY($2::text[])', [name, del]);
@@ -687,6 +835,8 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         }
         if (up.length || del.length) summary[name] = { upserted: up.length, deleted: del.length };
       }
+      // movements whose items were not sent still move the stock
+      if (!stockSeen && newMoves.length) await putRecords('inventory', (await applyMovementsToStock(q, {}, newMoves)).extra, null);
       for (const [k, v] of Object.entries(parsed.values ?? {})) {
         if (!access.write.has(k)) {
           denied.push(k);
@@ -707,13 +857,23 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
             rejected.push({ collection: k, id: '*', code: 'FORBIDDEN', reason });
             continue;
           }
+          const shiftId = v && typeof v === 'object' ? (v as Record<string, unknown>).id : undefined;
+          if (shiftId) {
+            // an old copy of a shift that was closed meanwhile must not open it again
+            const closed = await q.query("SELECT 1 FROM bridge_records WHERE collection = 'shiftHistory' AND id = $1", [String(shiftId)]);
+            if (closed.rows.length) continue;
+            shiftIds.add(String(shiftId));
+          }
         }
+        if (k === 'settings') await recordRateChange(q, p, await storeRates(q), await storeRates(q, v ?? {}));
         await q.query(
           `INSERT INTO bridge_values (key, value, client_id, updated_by) VALUES ($1, $2::jsonb, $3, $4)
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = nextval('bridge_rev'), client_id = EXCLUDED.client_id,
              updated_by = EXCLUDED.updated_by, updated_at = now()`,
           [storedKey(p, k), JSON.stringify(v ?? null), clientId, p.userId]);
       }
+      await refreshShiftTotals(q, shiftIds);
+      let posted: Record<string, unknown>[] = [];
       // J2: persist new or changed journal entries atomically in the same transaction as their source documents
       if (parsed.journalEntries?.length) {
         if (!canWriteKv(p, 'journal_entries')) {
@@ -729,9 +889,23 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         } else {
           const rejectedDocIds = new Set(rejected.filter((r) => r.collection !== 'journal_entries').map((r) => r.id));
           const closedThrough = await readClosedThrough(q, parsed.values?.accounting_lock);
-          const jeRes = await applyJournalEntriesTx(q, p, parsed.journalEntries, { closedThrough, rejectedDocIds, clientId });
+          const jeRes = await applyJournalEntriesTx(q, p, parsed.journalEntries, { closedThrough, rejectedDocIds, rejectedDocs: refusedDocs(), clientId });
+          posted = jeRes.posted;
           rejected.push(...jeRes.rejected);
           if (jeRes.upserted > 0) summary.journal_entries = { upserted: jeRes.upserted, deleted: 0 };
+        }
+      }
+      const deltas = partyDeltas(posted);
+      for (const table of ['customers', 'suppliers'] as const) {
+        await applyPartyBalances(q, table, deltas[table], sentBalances[table], newParties[table], clientId);
+      }
+      if (parsed.journalDeletes?.length) {
+        if (!hasGrant(p, ['journal_entries'], ['create', 'update', 'delete', 'manage'])) {
+          for (const id of parsed.journalDeletes) rejected.push({ collection: 'journal_entries', id, code: 'FORBIDDEN', reason: 'ليس لديك صلاحية حذف القيود' });
+        } else {
+          const res = await deleteDraftEntriesTx(q, p, parsed.journalDeletes, clientId);
+          rejected.push(...res.rejected);
+          if (res.deleted) (summary.journal_entries ??= { upserted: 0, deleted: 0 }).deleted = res.deleted;
         }
       }
       // audit what matters without logging every sale twice: deletions, staff and settings changes
@@ -743,6 +917,11 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
       if (rejected.some((r) => r.code === 'FEATURE_DISABLED')) {
         throw new FeatureRollbackError(rejected);
       }
+      await keepRefusedInvoices(q, p, reviewInputs(sent, rejected, false, homeBranch), clientId);
+      const accepted = parsed.collections?.orders?.upsert ?? [];
+      if (accepted.length && access.write.has('orders')) {
+        await q.query("UPDATE sales_review SET status = 'accepted' WHERE status = 'open' AND order_id = ANY($1::text[])", [accepted.map((u) => u.id)]);
+      }
     });
   } catch (e) {
     if (e instanceof FeatureRollbackError) {
@@ -752,6 +931,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           [p.userId, 'feature_rejected', r.collection, r.id, JSON.stringify({ code: r.code, reason: r.reason }), ip ?? null],
         );
       }
+      await p.db.tx((q) => keepRefusedInvoices(q, p, reviewInputs(sent, e.rejected, true, homeBranch), clientId));
       return { ok: true, denied, rejected: e.rejected, rev: await currentRev(p.db) };
     }
     throw e;
@@ -806,7 +986,8 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
   const journalEntries = canReadKv(p, 'journal_entries')
     ? await readJournalEntriesSince(p.db, since, clientId)
     : [];
-  return { rev, collections, values, kv, journalEntries, featuresVersion: featuresVersionFor(p) };
+  const journalDeletes = canReadKv(p, 'journal_entries') ? await journalDeletesSince(p.db, since, clientId, LATE_COMMIT_WINDOW_SECONDS) : [];
+  return { rev, collections, values, kv, journalEntries, journalDeletes, featuresVersion: featuresVersionFor(p) };
 }
 
 // ---------------- kv (localStorage-backed modules: accounting ledger, counters, page settings ...) ----------------

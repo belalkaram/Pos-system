@@ -696,4 +696,40 @@ BEGIN
 END $$;
 `,
   },
+  {
+    // R6: refused invoices kept for a manager, VAT / service rate history, and indexes for the integrity checks.
+    id: '0010_bridge_integrity',
+    sql: `
+CREATE TABLE sales_review (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id TEXT NOT NULL UNIQUE,
+  invoice_number TEXT NOT NULL,
+  total BIGINT NOT NULL DEFAULT 0,
+  code TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  order_data JSONB NOT NULL,
+  related JSONB NOT NULL DEFAULT '{}'::jsonb,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  client_id TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'reviewed', 'accepted')),
+  note TEXT,
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX sales_review_open_idx ON sales_review (created_at DESC) WHERE status = 'open';
+
+CREATE TABLE sales_rate_history (
+  seq SERIAL PRIMARY KEY,
+  tax_rate DOUBLE PRECISION NOT NULL,
+  service_rate DOUBLE PRECISION NOT NULL,
+  effective_from TIMESTAMPTZ NOT NULL,
+  changed_by UUID REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX bridge_records_invoice_idx ON bridge_records ((data->>'invoiceNumber')) WHERE collection = 'orders';
+CREATE INDEX bridge_records_shift_idx ON bridge_records ((data->>'shiftId')) WHERE collection = 'orders';
+`,
+  },
 ];

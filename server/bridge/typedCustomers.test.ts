@@ -108,6 +108,11 @@ for (const backend of backends) {
       const rev = (await tablet.request('GET', '/api/bridge/state')).body.rev;
       await owner.request('POST', '/api/bridge/sync', {
         collections: { customers: { upsert: [{ id: 'CUST-100', seq: 5, data: { id: 'CUST-100', name: 'مؤسسة النور', phone: '0550000001', address: 'جدة', balance: 100 } }] } },
+        // an existing balance moves only with its journal entry (R6): a receipt of 150.5
+        journalEntries: [{ id: 'je-receipt', entryNumber: 'JE-1', date: '2026-12-01', status: 'posted', partyType: 'customer', partyId: 'CUST-100', lines: [
+          { accountId: '1110', accountCode: '1110', accountName: 'نقدية', debit: 150.5, credit: 0 },
+          { accountId: '1130', accountCode: '1130', accountName: 'عملاء', debit: 0, credit: 150.5 },
+        ] }],
       }, H('owner-tab-0001'));
       const own = (await owner.request('GET', `/api/bridge/changes?since=${rev}`, undefined, H('owner-tab-0001'))).body.collections.customers;
       // its own write is not echoed back (other writers' recent changes may still be listed)
