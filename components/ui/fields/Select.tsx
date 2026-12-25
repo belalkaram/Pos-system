@@ -28,6 +28,8 @@ export interface SelectProps
 }
 
 const PANEL_ESTIMATED_HEIGHT = 300;
+/** Rows drawn at once: thousands of items stay fast, the search looks through all of them. */
+const MAX_ROWS = 200;
 
 function mergeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
   return (node: T | null) => {
@@ -56,11 +58,12 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const listId = useId();
   const searchable = items.length > 8;
-  const filteredItems = useMemo(() => {
+  const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!searchable || !q) return items;
     return items.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q));
   }, [items, query, searchable]);
+  const filteredItems = useMemo(() => (matches.length > MAX_ROWS ? matches.slice(0, MAX_ROWS) : matches), [matches]);
   const emptyText = items.length === 0
     ? (lang === 'en' ? 'No options' : 'لا توجد خيارات')
     : (lang === 'en' ? 'No matching options' : 'لا توجد نتائج مطابقة');
@@ -71,7 +74,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
 
   const openList = () => {
     setQuery('');
-    setActive(selectedIndex >= 0 ? selectedIndex : firstEnabledIndex(items));
+    setActive(selectedIndex >= 0 && selectedIndex < MAX_ROWS ? selectedIndex : firstEnabledIndex(items));
     setOpen(true);
   };
 
@@ -233,6 +236,11 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
                     className="w-full ps-8 pe-2.5 py-1.5 bg-background border border-cardAccent rounded-xl text-xs font-bold text-textPrimary outline-none focus:ring-1 focus:ring-primary/50"
                   />
                 </div>
+              </div>
+            )}
+            {matches.length > MAX_ROWS && (
+              <div className="px-4 py-1.5 text-[11px] font-bold text-secondary">
+                {lang === 'en' ? `First ${MAX_ROWS} of ${matches.length}: type to search` : `أول ${MAX_ROWS} من ${matches.length}: اكتب للبحث`}
               </div>
             )}
             {filteredItems.length === 0 && <div className="px-4 py-2.5 text-xs font-bold text-secondary">{emptyText}</div>}

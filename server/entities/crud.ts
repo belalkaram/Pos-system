@@ -98,6 +98,9 @@ function scopeFilter(p: TenantPrincipal, resource: string, params: unknown[]): s
   return '';
 }
 
+/** Largest page one request may ask for (pickers read page after page, see dataApi.listAll). */
+const MAX_PAGE = 1000;
+
 export interface ListQuery { q?: unknown; limit?: unknown; offset?: unknown; sort?: unknown; dir?: unknown }
 
 export async function listRecords(p: TenantPrincipal, resource: string, query: ListQuery) {
@@ -110,7 +113,7 @@ export async function listRecords(p: TenantPrincipal, resource: string, query: L
     params.push(`%${q.replace(/[%_\\]/g, (c) => '\\' + c)}%`);
     where += ` AND (${def.search.map((c) => `${quoteIdent(c)}::text ILIKE $${params.length}`).join(' OR ')})`;
   }
-  const limit = Math.min(Math.max(Number.parseInt(String(query.limit ?? '50'), 10) || 50, 1), 200);
+  const limit = Math.min(Math.max(Number.parseInt(String(query.limit ?? '50'), 10) || 50, 1), MAX_PAGE);
   const offset = Math.max(Number.parseInt(String(query.offset ?? '0'), 10) || 0, 0);
   const sortField = typeof query.sort === 'string' && def.columns.some((c) => c.field === query.sort) ? query.sort : def.defaultSort;
   // sorting by a field the user cannot see would leak its order
