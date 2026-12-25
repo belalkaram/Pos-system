@@ -274,20 +274,24 @@ export async function getState(p: TenantPrincipal) {
   const access = accessFor(p);
   const cols = Object.keys(BRIDGE_COLLECTIONS).filter((c) => access.read.has(c));
   const rev = await currentRev(p.db);
-  const recs = await p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown> }>(
-    'SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) ORDER BY collection, seq, id', [cols]);
+  const vals = Object.keys(BRIDGE_VALUES).filter((v) => access.read.has(v));
+  const typedCols = cols.filter(isTyped);
+  // the revision above is read first; the rest does not depend on each other (one round trip instead of six)
+  const [recs, vr, typedRows] = await Promise.all([
+    p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown> }>(
+      'SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) ORDER BY collection, seq, id', [cols]),
+    p.db.query<{ key: string; value: unknown }>('SELECT key, value FROM bridge_values WHERE key = ANY($1::text[])', [vals.map((k) => storedKey(p, k))]),
+    Promise.all(typedCols.map((c) => readAll(p.db, c))),
+  ]);
   const collections: Record<string, { id: string; seq: number; data: Record<string, unknown> }[]> = {};
   for (const r of recs.rows) {
     if (!isVisibleToBranch(p, r.collection, r.data)) continue;
     (collections[r.collection] ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
   }
-  for (const c of cols.filter(isTyped)) {
-    const rows = await readAll(p.db, c);
-    if (rows.length) collections[c] = rows.map((r) => ({ ...r, data: outRecord(p, c, r.data) }));
-  }
+  typedCols.forEach((c, i) => {
+    if (typedRows[i].length) collections[c] = typedRows[i].map((r) => ({ ...r, data: outRecord(p, c, r.data) }));
+  });
 
-  const vals = Object.keys(BRIDGE_VALUES).filter((v) => access.read.has(v));
-  const vr = await p.db.query<{ key: string; value: unknown }>('SELECT key, value FROM bridge_values WHERE key = ANY($1::text[])', [vals.map((k) => storedKey(p, k))]);
   const values: Record<string, unknown> = Object.fromEntries(vr.rows.map((r) => [publicKey(r.key), r.key === 'settings' ? stripSecrets(r.value) : r.value]));
   if (access.read.has('settings') && values.settings === undefined) values.settings = await defaultSettings(p.db);
   return { rev, collections, values, access: { read: [...access.read].sort(), write: [...access.write].sort() } };
@@ -958,37 +962,40 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
   const rev = await currentRev(p.db);
   const cols = Object.keys(BRIDGE_COLLECTIONS).filter((c) => access.read.has(c));
   const window = `(rev > $2 OR %COL% > now() - make_interval(secs => ${LATE_COMMIT_WINDOW_SECONDS})) AND client_id IS DISTINCT FROM $3`;
-  const recs = await p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown> }>(
-    `SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')} ORDER BY rev LIMIT 5000`,
-    [cols, since, clientId]);
-  const tombs = await p.db.query<{ collection: string; id: string }>(
-    `SELECT collection, id FROM bridge_tombstones WHERE collection = ANY($1::text[]) AND ${window.replace('%COL%', 'deleted_at')}`,
-    [cols, since, clientId]);
   const vals = Object.keys(BRIDGE_VALUES).filter((v) => access.read.has(v));
-  const vr = await p.db.query<{ key: string; value: unknown }>(
-    `SELECT key, value FROM bridge_values WHERE key = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')}`, [vals.map((k) => storedKey(p, k)), since, clientId]);
+  const typedCols = cols.filter(isTyped);
+  const readsJournal = canReadKv(p, 'journal_entries');
+  // independent reads of one poll (every open screen polls every few seconds)
+  const [recs, tombs, vr, typedChanges, kvRows, journalEntries, journalDeletes] = await Promise.all([
+    p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown> }>(
+      `SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')} ORDER BY rev LIMIT 5000`,
+      [cols, since, clientId]),
+    p.db.query<{ collection: string; id: string }>(
+      `SELECT collection, id FROM bridge_tombstones WHERE collection = ANY($1::text[]) AND ${window.replace('%COL%', 'deleted_at')}`,
+      [cols, since, clientId]),
+    p.db.query<{ key: string; value: unknown }>(
+      `SELECT key, value FROM bridge_values WHERE key = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')}`, [vals.map((k) => storedKey(p, k)), since, clientId]),
+    Promise.all(typedCols.map((c) => readChanges(p.db, c, since, clientId, LATE_COMMIT_WINDOW_SECONDS))),
+    p.db.query<{ key: string; value: string }>('SELECT key, value FROM bridge_kv WHERE rev > $1 ORDER BY rev', [since]),
+    readsJournal ? readJournalEntriesSince(p.db, since, clientId) : [],
+    readsJournal ? journalDeletesSince(p.db, since, clientId, LATE_COMMIT_WINDOW_SECONDS) : [],
+  ]);
   const collections: Record<string, CollectionChange> = {};
   for (const r of recs.rows) {
     if (!isVisibleToBranch(p, r.collection, r.data)) continue;
     ((collections[r.collection] ??= {}).upsert ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
   }
   for (const t of tombs.rows) ((collections[t.collection] ??= {}).delete ??= []).push(t.id);
-  for (const c of cols.filter(isTyped)) {
-    const ch = await readChanges(p.db, c, since, clientId, LATE_COMMIT_WINDOW_SECONDS);
+  for (const [i, c] of typedCols.entries()) {
+    const ch = typedChanges[i];
     if (ch.upsert.length) ((collections[c] ??= {}).upsert ??= []).push(...ch.upsert.map((r) => ({ ...r, data: outRecord(p, c, r.data) })));
     if (ch.delete.length) ((collections[c] ??= {}).delete ??= []).push(...ch.delete);
   }
   const values = Object.fromEntries(vr.rows.map((r) => [publicKey(r.key), r.key === 'settings' ? stripSecrets(r.value) : r.value]));
-  const kvRows = await p.db.query<{ key: string; value: string }>(
-    'SELECT key, value FROM bridge_kv WHERE rev > $1 ORDER BY rev', [since]);
   const kv: Record<string, string> = {};
   for (const r of kvRows.rows) {
     if (canReadKv(p, r.key)) kv[r.key] = r.value;
   }
-  const journalEntries = canReadKv(p, 'journal_entries')
-    ? await readJournalEntriesSince(p.db, since, clientId)
-    : [];
-  const journalDeletes = canReadKv(p, 'journal_entries') ? await journalDeletesSince(p.db, since, clientId, LATE_COMMIT_WINDOW_SECONDS) : [];
   return { rev, collections, values, kv, journalEntries, journalDeletes, featuresVersion: featuresVersionFor(p) };
 }
 

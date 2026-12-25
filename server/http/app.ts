@@ -22,6 +22,7 @@ import {
   findTenantVertical, listTenants, loadPlans, loadTenantExtraDetails, loadTenantState, previewTenantFeatures, publicTenant, setTenantFeatures, setTenantModules, setTenantPlan, setTenantStatus,
 } from '../platform/tenants';
 import { changes as bridgeChanges, clientIdOf, featuresVersionFor, getState as bridgeState, kvAll, kvRemove, kvSet, listSalesReview, registerDevice, resolveSalesReview, sync as bridgeSync } from '../bridge/service';
+import { compressJson } from './compress';
 import { AppError, errorHandler, type Logger } from './errors';
 import { posPromotions } from '../pos/promotions';
 import { expiredItems, expirySummary } from '../pos/expiry';
@@ -59,6 +60,7 @@ export function createApp(deps: AppDeps) {
   app.set('trust proxy', deps.trustProxyHops ?? 1); // req.ip = client address; wrong hop count lets clients spoof it or share one rate-limit bucket
   app.use(requestId());
   app.use(helmet({ contentSecurityPolicy: false })); // API only; the web app sets its own CSP
+  app.use(compressJson());
   // 256 KB everywhere; the bridge sync carries record batches and gets 8 MB (each record is still capped at 256 KB)
   const smallJson = express.json({ limit: '256kb' });
   const bridgeJson = express.json({ limit: '8mb' });
