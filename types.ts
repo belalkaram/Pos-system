@@ -29,6 +29,10 @@ export interface ProductAddon {
   nameAr: string;
   nameEn: string;
   price: number;
+  /** set when the choice came from a modifier group: a copy taken at the time of sale */
+  groupId?: string;
+  /** stock one unit of this choice consumes */
+  stock?: { itemId: string; qty: number; unit?: string };
 }
 
 export interface RecipeItem {
