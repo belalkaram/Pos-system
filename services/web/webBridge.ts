@@ -3,6 +3,7 @@
 import { api, ApiError, NETWORK_ERROR, setExpectedSession } from './apiClient';
 import { diffCollection, emptySnapshot, keepMerged, mergeRemote, snapshotFrom, VALUE_KEYS, type CollectionDiff, type CollectionSnapshot, type SnapRecord } from './sync';
 import { BRIDGE_COLLECTIONS } from '../../core/bridge/collections';
+import { buildDefaultChart } from '../accounting/chart';
 import type { PermissionSet } from '../../core/permissions/engine';
 import type { UserRole } from '../../types';
 import { initKvBridge, type BridgeHandle } from '../../utils/kvBridge';
@@ -834,6 +835,8 @@ export function createWebBridge(): WebBridge {
           const k = String(args[0]);
           const v = String(args[1]);
           if (k === 'journal_entries') return true; // sent with its documents
+          // every screen builds the standard chart itself; it is stored only once somebody changes it
+          if (k === 'chart_of_accounts' && kvCache[k] === undefined && v === JSON.stringify(buildDefaultChart())) return true;
           try {
             await api('PUT', `/api/bridge/kv/${encodeURIComponent(k)}`, { value: args[1] });
             kvCache[k] = v;

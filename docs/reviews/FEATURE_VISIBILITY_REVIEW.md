@@ -504,9 +504,9 @@
 
 | البند | الحالة | commit | الاختبار | ملاحظات |
 |---|---|---|---|---|
-| R6-1 | ⬜ | | | |
-| R6-2 | ⬜ | | | |
-| R6-3 | ⬜ | | | |
-| R6-4 | ⬜ | | | |
-| R6-5 | ⬜ | | | |
-| R6-6 | ⬜ | | | |
+| R6-1 | ✅ | 2026-12-25 | دفعة واحدة محفوظة في IndexedDB | `r6-integrity.test.ts` · `webBridge.integrity.test.ts` · `e2e/j1-j2-integrity.spec.ts` |
+| R6-2 | ✅ | 2026-12-25 | `dropLinkedRows` + `sales_review` | `r6-integrity.test.ts` · `webBridge.integrity.test.ts` · `e2e/j1-j2-integrity.spec.ts` |
+| R6-3 | ✅ | 2026-12-25 | الدفعة مرتبطة بصاحبها | `r6-integrity.test.ts` · `webBridge.integrity.test.ts` · `e2e/j1-j2-integrity.spec.ts` |
+| R6-4 | ✅ | 2026-12-25 | القيود في الذاكرة | `r6-integrity.test.ts` · `webBridge.integrity.test.ts` · `e2e/j1-j2-integrity.spec.ts` |
+| R6-5 | ✅ | 2026-12-25 | السيرفر يطبّق الحركات | `r6-integrity.test.ts` · `webBridge.integrity.test.ts` · `e2e/j1-j2-integrity.spec.ts` |
+| R6-6 | ✅ | 2026-12-25 | `journalDeletes` | `r6-integrity.test.ts` · `webBridge.integrity.test.ts` · `e2e/j1-j2-integrity.spec.ts` |

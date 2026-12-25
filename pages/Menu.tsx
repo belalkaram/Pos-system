@@ -639,7 +639,7 @@ const Menu: React.FC = () => {
                                     </div>
                                 </div>
 
-                                {canLinkModifiers && <ItemModifierLinks itemId={formData.id} ar={language === 'ar'} onChange={setModifierIds} />}
+                                {canLinkModifiers && <ItemModifierLinks itemId={formData.id} onChange={setModifierIds} />}
                             </div>
                         ) : (
                             <div className="space-y-4 animate-in slide-in-from-right duration-300">

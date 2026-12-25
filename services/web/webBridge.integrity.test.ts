@@ -2,6 +2,7 @@
 // and a cashier's pending sales are never sent under another cashier.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWebBridge } from './webBridge';
+import { buildDefaultChart } from '../accounting/chart';
 import { diffCollection, keepMerged, mergeRemote, snapshotFrom } from './sync';
 import { loadOutbox, outboxSummary } from './outbox';
 import { deleteDraftEntry, getMemoryJournal, loadLedger, saveLedger } from '../store';
@@ -132,6 +133,19 @@ describe('web bridge integrity', () => {
     expect(getMemoryJournal()!.map((e) => e.id)).toEqual(['p1']);
     post(entry('p2'));
     expect(storage.getItem('journal_entries')).toBeNull();
+  });
+
+  it('stores the chart of accounts only once it differs from the standard one', async () => {
+    const b = await start();
+    const chart = buildDefaultChart();
+    const puts = () => (g.fetch as any).mock.calls.filter(([url, init]: any[]) => String(url).includes('/kv/chart_of_accounts') && init?.method === 'PUT').length;
+    await b.invoke('db-kv-set', 'chart_of_accounts', JSON.stringify(chart));
+    expect(puts()).toBe(0);
+    await b.invoke('db-kv-set', 'chart_of_accounts', JSON.stringify([{ ...chart[0], nameAr: 'اسم جديد' }, ...chart.slice(1)]));
+    expect(puts()).toBe(1);
+    // back to the standard chart: a stored one exists, so it is replaced
+    await b.invoke('db-kv-set', 'chart_of_accounts', JSON.stringify(chart));
+    expect(puts()).toBe(2);
   });
 
   it('a screen that loaded the journal earlier does not drop entries that arrived since', async () => {

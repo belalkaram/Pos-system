@@ -1,16 +1,18 @@
 // Modifier groups inside the POS "customize item" window: a "pick one" or "pick up to N" list per group.
 import React from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import { toggleOption, type ModifierGroup } from '../../services/pos/modifiers';
 
 interface Props {
   groups: ModifierGroup[];
   selected: ReadonlySet<string>;
   onChange: (next: Set<string>) => void;
-  ar: boolean;
   currency: string;
 }
 
-export const ModifierPicker: React.FC<Props> = ({ groups, selected, onChange, ar, currency }) => (
+export const ModifierPicker: React.FC<Props> = ({ groups, selected, onChange, currency }) => {
+  const ar = useLanguage().language === 'ar';
+  return (
   <>
     {groups.map((g) => {
       const missing = g.options.filter((o) => selected.has(o.id)).length < Math.min(g.min, g.options.length);
@@ -44,4 +46,5 @@ export const ModifierPicker: React.FC<Props> = ({ groups, selected, onChange, ar
       );
     })}
   </>
-);
+  );
+};

@@ -980,7 +980,7 @@ const POS: React.FC = () => {
                                 </div>
                             )}
 
-                            <ModifierPicker groups={selGroups} selected={selectedOptions} onChange={setSelectedOptions} ar={ar} currency={currency} />
+                            <ModifierPicker groups={selGroups} selected={selectedOptions} onChange={setSelectedOptions} currency={currency} />
                         </div>
                     </Modal.Body>
                     <Modal.Footer>

@@ -1,16 +1,17 @@
 // Item form section: which modifier groups the sales screen asks about for this item.
 import React, { useEffect, useState } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../services/web/apiClient';
 import type { AdminModifierGroup } from '../../server/pos/modifiers';
 
 interface Props {
   itemId: string;
-  ar: boolean;
   /** reports the chosen ids once the current links are loaded; the form saves them with the item */
   onChange: (groupIds: string[]) => void;
 }
 
-export const ItemModifierLinks: React.FC<Props> = ({ itemId, ar, onChange }) => {
+export const ItemModifierLinks: React.FC<Props> = ({ itemId, onChange }) => {
+  const ar = useLanguage().language === 'ar';
   const [groups, setGroups] = useState<AdminModifierGroup[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
