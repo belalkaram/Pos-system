@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Order, Table } from '../types';
 import { setBatchStatus } from '../services/pos/tableTabs';
+import { neededItems } from '../services/pos/kitchenSummary';
 import { orderDisplayLabel } from '../services/numbering';
 import { EmptyState } from '../components/ui/Atoms';
 
@@ -194,17 +195,7 @@ const Kitchen: React.FC = () => {
         setPrevOrdersCount(activeOrders.length);
     }, [activeOrders.length, prevOrdersCount, isMuted]);
 
-    const consolidatedItems = useMemo(() => {
-        const counts: Record<string, { name: string, qty: number, variant?: string }> = {};
-        activeOrders.forEach(order => {
-            order.items.forEach(item => {
-                const key = `${item.id}-${item.selectedVariant?.id || 'base'}`;
-                if (counts[key]) counts[key].qty += item.quantity;
-                else counts[key] = { name: ar ? item.nameAr : (item.nameEn || item.nameAr), qty: item.quantity, variant: ar ? item.selectedVariant?.nameAr : (item.selectedVariant?.nameEn || item.selectedVariant?.nameAr) };
-            });
-        });
-        return Object.values(counts);
-    }, [activeOrders]);
+    const consolidatedItems = useMemo(() => neededItems(activeOrders, ar), [activeOrders, ar]);
 
     return (
         <div className="h-full bg-background font-cairo overflow-hidden flex flex-col gap-3">
@@ -250,10 +241,10 @@ const Kitchen: React.FC = () => {
                             <ListOrdered size={14} />
                             <span className="text-xs font-black uppercase whitespace-nowrap">{ar ? 'المطلوب:' : 'Needed:'}</span>
                         </div>
-                        {consolidatedItems.map((item, idx) => (
-                            <div key={idx} className="bg-background px-3 py-1.5 rounded-lg border border-primary/10 flex items-center gap-2 shadow-sm">
+                        {consolidatedItems.map((item) => (
+                            <div key={item.key} className="bg-background px-3 py-1.5 rounded-lg border border-primary/10 flex items-center gap-2 shadow-sm">
                                 <span className="text-sm font-black text-primary leading-none">{item.qty}</span>
-                                <span className="text-xs font-black text-textPrimary truncate max-w-[70px]">{item.name}</span>
+                                <span className="text-xs font-black text-textPrimary whitespace-nowrap">{item.name}</span>
                             </div>
                         ))}
                     </div>
