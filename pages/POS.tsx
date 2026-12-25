@@ -46,6 +46,7 @@ import {
 } from '../services/pos/tableTabs';
 import { ArrowLeftRight, Combine, Send, SplitSquareHorizontal } from 'lucide-react';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
+import { ReservationNotice } from '../features/reservations/ReservationNotice';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -785,6 +786,8 @@ const POS: React.FC = () => {
                         </Select>
                     )}
                 </div>
+
+                {!isRetailMode && orderType === 'dine-in' && <ReservationNotice tableId={selectedTableId} />}
 
                 {canAgentSelect && (
                     <div className="pos-row">

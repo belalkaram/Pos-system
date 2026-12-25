@@ -511,8 +511,12 @@ export const MODULES: readonly ModuleManifest[] = [
     requires: ['pos'], resources: [r('deliveries', 'التوصيل', 'Deliveries', DOC), r('drivers', 'السائقون', 'Drivers')], pages: [],
   },
   {
-    id: 'reservations', labelAr: 'الحجوزات', labelEn: 'Reservations', group: 'sales', verticals: ['restaurant'], status: 'planned',
-    requires: ['tables'], resources: [r('reservations', 'الحجوزات', 'Reservations')], pages: [],
+    id: 'reservations', labelAr: 'الحجوزات', labelEn: 'Reservations', group: 'sales', icon: 'CalendarClock', sidebarParent: 'pos', verticals: ['restaurant'], legacyGroup: 'pos',
+    requires: ['tables'], resources: [r('reservations', 'الحجوزات', 'Reservations')],
+    pages: [p('reservations.list', '/pos/reservations', 'reservations', 'الحجوزات', 'Reservations', {
+      icon: 'CalendarClock', sidebarOrder: 35, webOnly: true,
+      dependsOn: [{ target: 'page:tables.hall', kind: 'hard', impactAr: 'الحجوزات تفتح الطاولة من شاشة الصالة' }],
+    })],
   },
   {
     id: 'modifiers', labelAr: 'الإضافات والتخصيص', labelEn: 'Modifiers', group: 'basicData', verticals: FOOD, status: 'planned',

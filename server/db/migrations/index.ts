@@ -1,6 +1,7 @@
 // Schema for the three database tiers. NEVER edit an applied migration — add a new one (checksums enforce it).
 // Money columns are BIGINT minor units (halalas); quantities NUMERIC(14,3).
 import type { Migration } from '../migrate';
+import { grantSystemRolesSql, rolloutModuleMigrationSql } from './rollout';
 
 export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
   {
@@ -166,6 +167,11 @@ CREATE TABLE tenant_features (
   {
     id: '0003_tenant_modules_reason',
     sql: `ALTER TABLE tenant_modules ADD COLUMN reason TEXT;`,
+  },
+  {
+    // V3: existing stores do not get delivery / reservations silently; new stores follow their plan.
+    id: '0005_rollout_delivery_reservations',
+    sql: `${rolloutModuleMigrationSql('delivery')}\n${rolloutModuleMigrationSql('reservations')}`,
   },
 ];
 
@@ -694,6 +700,31 @@ BEGIN
     END IF;
   END IF;
 END $$;
+`,
+  },
+  {
+    id: '0018_reservations',
+    sql: `
+CREATE TABLE reservations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  guests INT NOT NULL DEFAULT 2 CHECK (guests > 0),
+  table_ref TEXT,              -- id of a record in the bridge 'tables' collection
+  starts_at TIMESTAMPTZ NOT NULL,
+  duration_minutes INT NOT NULL DEFAULT 90 CHECK (duration_minutes > 0),
+  status TEXT NOT NULL DEFAULT 'booked' CHECK (status IN ('booked','seated','cancelled','no_show')),
+  note TEXT NOT NULL DEFAULT '',
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX reservations_time_idx ON reservations (starts_at);
+CREATE INDEX reservations_table_idx ON reservations (table_ref, starts_at) WHERE status IN ('booked','seated');
+${grantSystemRolesSql('reservations', ['view', 'create', 'update'], ['branch_manager', 'cashier', 'waiter'])}
+${grantSystemRolesSql('reservations', ['delete', 'export', 'print'], ['branch_manager'])}
 `,
   },
 ];

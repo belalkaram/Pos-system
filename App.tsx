@@ -27,6 +27,7 @@ const Presentation = React.lazy(() => import('./pages/Presentation'));
 // 1. البيانات الأساسية (Basic Data)
 // ============================================
 const PlaceholderPage = React.lazy(() => import('./components/PlaceholderPage'));
+const Reservations = React.lazy(() => import('./pages/Reservations'));
 const CustomersSetup = React.lazy(() => import('./pages/BasicData/CustomersSetup'));
 const SuppliersSetup = React.lazy(() => import('./pages/BasicData/SuppliersSetup'));
 const BranchesWarehouses = React.lazy(() => import('./pages/BasicData/BranchesWarehouses'));
@@ -422,6 +423,7 @@ const App: React.FC = () => {
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
                       <Route path="pos/tables" element={<Tables />} />
+                      <Route path="pos/reservations" element={isWebRuntime() ? <Reservations /> : <PlaceholderPage titleAr="الحجوزات" titleEn="Reservations" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                       <Route path="pos/shifts" element={<Shifts />} />
                       <Route path="pos/reports" element={<Reports />} />
                       <Route path="pos/promotions" element={isWebRuntime() ? <PromotionsWeb /> : <PlaceholderPage titleAr="العروض والخصومات" titleEn="Promotions" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />

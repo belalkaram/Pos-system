@@ -37,6 +37,7 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
       ...grantsFor([...MASTER, 'agents', 'banks'], ['view', 'create', 'update', 'export', 'print']),
       ...grantsFor(['branches'], ['view']),
       ...grantsFor(['promotions'], ['view', 'create', 'update', 'delete']),
+      ...grantsFor(['reservations']),
       ...grantsFor(['pos', 'shifts', 'pos_reports', 'tables', 'kitchen', 'sales_invoices', 'sales_returns', 'purchase_invoices', 'purchase_returns', 'invoice_reports', ...INVENTORY, 'bom', 'manufacturing_orders'], undefined, 'branch'),
       ...grantsFor(['employees', 'attendance'], ['view', 'create', 'update'], 'branch'),
       ...view(['audit_log', 'reports', 'customer_accounts', 'supplier_accounts']),
@@ -50,13 +51,14 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
       ...grantsFor(['sales_invoices'], ['view', 'print'], 'own'),
       ...grantsFor(['customers'], ['view', 'create']),
       ...grantsFor(['tables'], ['view', 'update']),
+      ...grantsFor(['reservations'], ['view', 'create', 'update']),
       ...view(['kitchen', 'items', 'categories']),
     ],
     fieldRules: HIDE_COSTS,
   },
   waiter: {
     slug: 'waiter', nameAr: 'ويتر', nameEn: 'Waiter', isSystem: true,
-    grants: [...grantsFor(['pos'], ['view', 'create'], 'own'), ...grantsFor(['tables'], ['view', 'update']), ...view(['kitchen', 'items', 'categories'])],
+    grants: [...grantsFor(['pos'], ['view', 'create'], 'own'), ...grantsFor(['tables'], ['view', 'update']), ...grantsFor(['reservations'], ['view', 'create', 'update']), ...view(['kitchen', 'items', 'categories'])],
     fieldRules: HIDE_COSTS,
   },
   chef: {

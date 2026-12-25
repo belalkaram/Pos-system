@@ -66,7 +66,10 @@ export const HUBS: readonly HubDef[] = [
     icon: 'LayoutGrid',
     section: 'selling',
     order: 20,
-    tabs: [{ pageId: 'tables.hall', labelAr: 'الطاولات', labelEn: 'Tables' }],
+    tabs: [
+      { pageId: 'tables.hall', labelAr: 'الطاولات', labelEn: 'Tables' },
+      { pageId: 'reservations.list', labelAr: 'الحجوزات', labelEn: 'Reservations' },
+    ],
   },
   {
     id: 'kitchen',

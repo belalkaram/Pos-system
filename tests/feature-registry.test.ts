@@ -29,7 +29,7 @@ const LEGACY_FULL_PATHS: readonly string[] = [
   '/sales-team/dashboard', '/sales-team/targets', '/sales-team/commissions',
   '/mobile-sales/vehicles', '/mobile-sales/inventory', '/mobile-sales/operations',
   '/mobile-sales/routes', '/mobile-sales/settlements',
-  '/pos', '/pos/kitchen', '/pos/tables', '/pos/shifts', '/pos/reports', '/pos/promotions',
+  '/pos', '/pos/kitchen', '/pos/tables', '/pos/shifts', '/pos/reports', '/pos/promotions', '/pos/reservations',
   '/treasury/cash', '/treasury/daily', '/treasury/monthly-profits', '/treasury/installments',
   '/treasury/transfers', '/treasury/bank-statements', '/treasury/reconciliation', '/treasury/checks',
   '/accounting/chart', '/accounting/journal', '/accounting/ledger', '/accounting/cost-centers',
@@ -38,7 +38,7 @@ const LEGACY_FULL_PATHS: readonly string[] = [
   '/settings/users', '/settings/system', '/settings/import', '/settings/audit', '/settings/backup',
 ];
 
-const WEB_ONLY = new Set(['/inventory/expiry', '/pos/promotions']);
+const WEB_ONLY = new Set(['/inventory/expiry', '/pos/promotions', '/pos/reservations']);
 
 function legacyExpectedFor(role: Role, isWeb: boolean): string[] {
   const ctx = legacyAccessContext(role);
