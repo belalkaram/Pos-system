@@ -29,7 +29,7 @@ export const COLLECTION_RULES: Record<string, RecordRule> = {
   attendance: { delete: ['attendance'] },
   loans: { delete: ['loans:void'] },
   manufacturingOrders: { create: ['manufacturing_orders'], update: ['manufacturing_orders'], delete: ['manufacturing_orders:void'] },
-  shiftHistory: { create: ['shifts'] },
+  shiftHistory: { create: ['shifts'], update: ['shifts'], delete: ['shifts'] },
   orders: { cancel: ['sales_invoices:void', 'pos:void', 'mobile_operations:void'] },
   purchases: { cancel: ['purchase_invoices:void'] },
 };
@@ -45,6 +45,9 @@ export const KV_RULES: Record<string, RecordRule> = {
   sales_agents_list: { create: ['agents'], update: ['agents'], delete: ['agents'] },
   sales_targets: { create: ['agent_targets'], update: ['agent_targets'], delete: ['agent_targets'] },
   sales_routes: { create: ['mobile_routes'], update: ['mobile_routes'], delete: ['mobile_routes'] },
+  // the returns logs are also reachable by whoever may sell: only the returns roles may change them
+  sales_returns: { create: ['sales_returns', 'sales_invoices:void', 'pos:void'], update: ['sales_returns', 'sales_invoices:void', 'pos:void'], delete: ['sales_returns'] },
+  purchase_returns: { create: ['purchase_returns', 'purchase_invoices:void'], update: ['purchase_returns', 'purchase_invoices:void'], delete: ['purchase_returns'] },
   bom_recipes: { create: ['bom'], update: ['bom'], delete: ['bom'] },
   fixed_assets: { create: ['fixed_assets'], update: ['fixed_assets'], delete: ['fixed_assets'] },
   manufacturing_orders: { create: ['manufacturing_orders'], delete: ['manufacturing_orders:void'] },

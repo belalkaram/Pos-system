@@ -204,9 +204,9 @@ for (const backend of backends) {
       expect((await accountant.request('PUT', '/api/bridge/kv/payroll_records', { value: '[{"id":"pr1"}]' })).status).toBe(200);
       expect((await accountant.request('PUT', '/api/bridge/kv/journal_entries', { value: '[{"id":"je1"}]' })).status).toBe(200);
 
-      // Cashier polling /changes sees journal_entries delta, but NOT restricted accounting config or HR keys
+      // The journal, accounting config and HR keys are not sent to the till (security audit: the books are not for front-line staff)
       const ch = (await cashier.request('GET', `/api/bridge/changes?since=${start}`)).body;
-      expect(ch.kv).toEqual({ journal_entries: '[{"id":"je1"}]' });
+      expect(ch.kv).toEqual({});
 
       // Chef polling /changes sees neither journal_entries nor payroll_records
       const chefCh = (await chef.request('GET', `/api/bridge/changes?since=${start}`)).body;
