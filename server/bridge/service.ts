@@ -13,6 +13,7 @@ import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
 import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite, denyShiftChange } from '../../core/bridge/actionRules';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
+import { applyBatchConsumption } from '../pos/batchConsumption';
 import {
   applyMovementsToStock, applyPartyBalances, dropLinkedRows, guardStaleDocuments, integrityOrder, lockStoreWrites, partyDeltas,
   refreshShiftTotals, saveForReview, takeNewMovements, type Movement, type ReviewInput,
@@ -815,6 +816,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };
           continue;
         }
+        if (name === 'orders') await applyBatchConsumption(q, p, ch); // expiry batches follow the sales
         if (name === 'stockMovements') newMoves = await takeNewMovements(q, ch);
         if (name === 'inventory') {
           stockSeen = true;

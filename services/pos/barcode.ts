@@ -80,6 +80,12 @@ export function resolveScan<T extends ScannableItem>(code: string, items: readon
 }
 
 /**
+ * What to print on a label for an item so that resolveScan finds it again: its barcode, else the short code made
+ * from its id. A PLU is not printed: it only scans inside a scale label.
+ */
+export const labelCode = (item: Pick<ScannableItem, 'id' | 'barcode'>): string => item.barcode?.trim() || item.id.slice(-8);
+
+/**
  * Keystroke timing of a hardware scanner (keyboard wedge): characters arrive within a few ms and end with Enter.
  * Feed every key; returns the code when a scan completes, otherwise null. Humans typing are ignored.
  */

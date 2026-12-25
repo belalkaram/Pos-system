@@ -11,9 +11,11 @@ import { Select, DateInput, NumberInput } from '../components/ui/fields';
 import { RangeFilter, useRangeBounds } from '../components/dashboard/RangeFilter';
 import { RangeSpec, makeRangeSpec, inRangeValue } from '../services/dashboard/range';
 import { fromMinor, mulBp, round2, toBp, toMinor } from '../services/money';
+import { localToday } from '../services/pos/promotions';
 
 const PAGE_SIZE = 25;
-const todayISO = () => new Date().toISOString().split('T')[0];
+// the local calendar day: toISOString() is UTC and gives yesterday between midnight and 03:00 in Saudi
+const todayISO = () => localToday();
 
 const Purchases: React.FC = () => {
     const { can: allowed } = usePermissions();

@@ -10,6 +10,7 @@ import { quoteIdent } from '../db/identifiers';
 import type { TenantPrincipal } from '../auth/service';
 import { AppError, forbidden, notFound } from '../http/errors';
 import { assertWithinPlan } from '../tenant/admin';
+import { withLiveStock } from './itemStock';
 
 type Kind = 'text' | 'money' | 'number' | 'bool';
 interface Column { field: string; column: string; kind: Kind }
@@ -81,6 +82,12 @@ function toApi(def: TableDef, row: Record<string, unknown>): Record<string, unkn
 
 const toDb = (c: Column, v: unknown) => (v == null ? v : c.kind === 'money' ? toMinor(Number(v)) : v);
 
+/** Rows as the API shows them; items carry their live stock. */
+async function apiRows(p: TenantPrincipal, def: TableDef, rows: Record<string, unknown>[]) {
+  const out = rows.map((r) => toApi(def, r));
+  return def.resource === 'items' ? withLiveStock(p.db, out) : out;
+}
+
 /** Read-scope filter as SQL (own / branch / all). */
 function scopeFilter(p: TenantPrincipal, resource: string, params: unknown[]): string {
   const scope = scopeOf(p.permissions, resource, 'view');
@@ -111,7 +118,7 @@ export async function listRecords(p: TenantPrincipal, resource: string, query: L
   const total = await p.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${def.table} WHERE ${where}`, params);
   const rows = await p.db.query(`SELECT * FROM ${def.table} WHERE ${where} ORDER BY ${quoteIdent(visibleSort)} ${dir}, id LIMIT ${limit} OFFSET ${offset}`, params);
   return {
-    data: rows.rows.map((r) => projectRecord(p.permissions, resource, toApi(def, r))),
+    data: (await apiRows(p, def, rows.rows)).map((r) => projectRecord(p.permissions, resource, r)),
     total: total.rows[0].n, limit, offset,
   };
 }
@@ -129,7 +136,7 @@ export async function getRecord(p: TenantPrincipal, resource: string, id: string
   const row = await loadRow(p, def, id);
   // out-of-scope records look exactly like missing ones (no existence oracle)
   if (!can(p.permissions, resource, 'view', ctxOf(p, row))) throw notFound();
-  return projectRecord(p.permissions, resource, toApi(def, row));
+  return projectRecord(p.permissions, resource, (await apiRows(p, def, [row]))[0]);
 }
 
 function checkInput(p: TenantPrincipal, def: TableDef, action: 'create' | 'update', input: unknown, ctx?: RecordContext) {

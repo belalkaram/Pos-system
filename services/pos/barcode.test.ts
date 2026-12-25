@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SCALE_CONFIG, createScanDetector, ean13CheckDigit, isValidEan13, parseScaleBarcode, resolveScan } from './barcode';
+import { DEFAULT_SCALE_CONFIG, createScanDetector, ean13CheckDigit, isValidEan13, parseScaleBarcode, resolveScan, labelCode } from './barcode';
 
 const label = (body12: string) => body12 + ean13CheckDigit(body12);
 
@@ -70,5 +70,18 @@ describe('hardware scanner detection', () => {
     expect(feed('Enter', (t += 200))).toBeNull();
     for (const ch of '123') feed(ch, (t += 5));
     expect(feed('Enter', (t += 5))).toBeNull();
+  });
+});
+
+describe('printed labels', () => {
+  it('scan back to the item: with a barcode, without one, and with only a PLU', () => {
+    const items = [
+      { id: '0b7c4c1e-7a1f-4d7e-9a55-1234567890ab', basePrice: 5, barcode: '6281000000024' },
+      { id: '9d1f2a33-52c4-4a3b-b1de-abcdefabcdef', basePrice: 7 },
+      { id: '5a5a5a5a-1111-2222-3333-999988887777', basePrice: 9, plu: '12' },
+    ];
+    for (const item of items) {
+      expect(resolveScan(labelCode(item), items)).toMatchObject({ ok: true, item: { id: item.id } });
+    }
   });
 });
