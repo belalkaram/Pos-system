@@ -6,6 +6,7 @@ import type {
 import { fromMinor, mulBp, round2, toMinor } from './money';
 import { allocateNumber, Counters, DocType } from './numbering';
 import * as stock from './inventory';
+import { addStockLines, modifierRestoreLines, modifierSaleLines } from './pos/modifiers';
 import { LedgerState, partyBalance, postEntry, reverseEntry } from './accounting/ledger';
 import { saleLines, saleReturnLines, purchaseLines, purchaseReturnLines, treasuryLines, salaryLines, shiftVarianceLines, SaleAmounts } from './accounting/postings';
 import { ACC } from './accounting/chart';
@@ -114,7 +115,10 @@ export const processSale = (st0: BusinessState, order: Order, o: BusinessOptions
     }
   }
 
-  const lines = stock.recipeRequirements(order.items.map(i => ({ id: i.id, quantity: i.quantity })), o.menuItems.length ? o.menuItems : order.items, st0.inventory);
+  const lines = addStockLines(
+    stock.recipeRequirements(order.items.map(i => ({ id: i.id, quantity: i.quantity })), o.menuItems.length ? o.menuItems : order.items, st0.inventory),
+    modifierSaleLines(order.items, st0.inventory), // what the chosen modifier options consume, from the line snapshot
+  );
   // One warehouse per sale: the preferred one if it can serve every ingredient, else the first that can.
   const candidates = [o.warehouseId, ...(o.warehouseIds ?? [])];
   const saleWh = candidates.find(w => stock.findShortages(st0.inventory, lines, w).length === 0) ?? o.warehouseId;
@@ -199,14 +203,10 @@ const fullQty = (o: SaleOrder): Record<string, number> => {
   return m;
 };
 
-/** Shared by cancel and partial return: restores stock for `items`, treasury, customer balance and journal. */
-const reverseSaleParts = (
-  st0: BusinessState, order: SaleOrder, amounts: Refunded, items: { id: string; quantity: number }[] | undefined,
-  desc: string, tag: string, o: BusinessOptions,
-): Result => {
-  const pooled = new Map<string, number>();
-  for (const i of order.items) pooled.set(i.id, (pooled.get(i.id) ?? 0) + i.quantity);
-  const sold = items ?? [...pooled].map(([id, q]) => ({ id, quantity: q - (order.returnedQty?.[id] ?? 0) })).filter(i => i.quantity > 0);
+/** Stock to put back when `sold` (menu item quantities) of an invoice comes back. */
+const saleRestoreLines = (
+  st0: BusinessState, order: SaleOrder, sold: { id: string; quantity: number }[], prior: Record<string, number> = order.returnedQty ?? {},
+): stock.StockLine[] => {
   // If the original sale deducted finished goods FG-<id>, restore FG-<id> even if its balance hit 0.
   const fgSold: stock.StockLine[] = [];
   const otherSold: { id: string; quantity: number }[] = [];
@@ -219,11 +219,20 @@ const reverseSaleParts = (
     }
   }
   const restLines = otherSold.length ? stock.recipeRequirements(otherSold, order.items, st0.inventory) : [];
-  const lineAcc = new Map<string, number>();
-  for (const l of [...fgSold, ...restLines]) {
-    lineAcc.set(l.itemId, Math.round(((lineAcc.get(l.itemId) ?? 0) + l.quantity) * 1000) / 1000);
-  }
-  const lines: stock.StockLine[] = [...lineAcc].map(([itemId, quantity]) => ({ itemId, quantity }));
+  const want = new Map<string, number>();
+  for (const x of sold) want.set(x.id, (want.get(x.id) ?? 0) + x.quantity);
+  return addStockLines(fgSold, restLines, modifierRestoreLines(order.items, st0.inventory, want, prior));
+};
+
+/** Shared by cancel and partial return: restores stock for `items`, treasury, customer balance and journal. */
+const reverseSaleParts = (
+  st0: BusinessState, order: SaleOrder, amounts: Refunded, items: { id: string; quantity: number }[] | undefined,
+  desc: string, tag: string, o: BusinessOptions,
+): Result => {
+  const pooled = new Map<string, number>();
+  for (const i of order.items) pooled.set(i.id, (pooled.get(i.id) ?? 0) + i.quantity);
+  const sold = items ?? [...pooled].map(([id, q]) => ({ id, quantity: q - (order.returnedQty?.[id] ?? 0) })).filter(i => i.quantity > 0);
+  const lines = saleRestoreLines(st0, order, sold);
   const wh = order.warehouseId ?? o.warehouseId;
   const n = allocateNumber(st0.counters, 'sale_return', o.deviceCode);
   // numbers are per device: the device code keeps two devices from using one id
@@ -319,7 +328,12 @@ export const returnSaleItems = (
     const sub = Math.min(mulBp(toMinor(order.subtotal), bp), toMinor(rem.subtotal));
     const svc = Math.min(mulBp(toMinor(order.serviceCharge), bp), toMinor(rem.serviceCharge));
     const tax = Math.min(mulBp(toMinor(order.tax), bp), toMinor(rem.tax));
-    const cogs = Math.min(mulBp(toMinor(order.cogs ?? 0), bp), toMinor(rem.cogs));
+    // cost follows the goods, not the price: the returned items' share of the invoice's stock cost
+    const costOf = (want: { id: string; quantity: number }[], before?: Record<string, number>) =>
+      unitCost(st0.inventory, saleRestoreLines(st0, order, want, before));
+    const soldCost = costOf([...byId].map(([id, g]) => ({ id, quantity: g.qty })), {});
+    const share = soldCost > 0 ? costOf(items.filter(i => i.quantity > 0)) / soldCost : 0;
+    const cogs = Math.min(Math.round(toMinor(order.cogs ?? 0) * share), toMinor(rem.cogs));
     amounts = { subtotal: fromMinor(sub), serviceCharge: fromMinor(svc), tax: fromMinor(tax), total: fromMinor(sub + svc + tax), cogs: fromMinor(cogs) };
   }
   const r = reverseSaleParts(st0, order, amounts, items.filter(i => i.quantity > 0), `مرتجع مبيعات ${order.invoiceNumber ?? order.id}: ${reason}`, 'R', o);

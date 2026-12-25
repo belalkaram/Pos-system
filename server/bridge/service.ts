@@ -19,6 +19,7 @@ import {
   refreshShiftTotals, saveForReview, takeNewMovements, type Movement, type ReviewInput,
 } from './integrity';
 import { applyJournalEntriesTx, deleteDraftEntriesTx, journalDeletesSince, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
+import { auditModifierChoices } from '../pos/modifiers';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
 } from '../../services/treasuryPrefixes';
@@ -267,6 +268,7 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
     await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
       [p.userId, 'order_rejected', 'orders', r.id, JSON.stringify({ code: r.code, reason: r.reason, rates, order }), ip ?? null]);
   }
+  await auditModifierChoices(q, p, ch.upsert.filter((u) => !prevMap.has(u.id)).map((u) => u.data), ip);
   return { rejected, corrected: stale.corrected };
 }
 

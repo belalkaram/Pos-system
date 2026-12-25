@@ -34,6 +34,9 @@ import { lineTotal } from '../services/totals';
 import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
 import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
 import { useExpiredItems } from '../features/pos/hooks/useExpiredItems';
+import { useModifiers } from '../features/pos/hooks/useModifiers';
+import { ModifierPicker } from '../components/pos/ModifierPicker';
+import { groupsForItem, selectionProblems, toAddons } from '../services/pos/modifiers';
 import { fromMinor, round2, toMinor } from '../services/money';
 import type { SaleOrder } from '../services/business';
 import { isWebRuntime } from '../services/web/runtime';
@@ -136,6 +139,7 @@ const POS: React.FC = () => {
     const [selectionModal, setSelectionModal] = useState<{ show: boolean, product?: MenuItem }>({ show: false });
     const [selectedVar, setSelectedVar] = useState<ProductVariant | null>(null);
     const [selectedAds, setSelectedAds] = useState<ProductAddon[]>([]);
+    const [selectedOptions, setSelectedOptions] = useState<Set<string>>(() => new Set());
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     // retail scanning (R7): typed/scanned code in the bar, or a hardware scanner anywhere on the screen
     const [scanText, setScanText] = useState('');
@@ -183,6 +187,7 @@ const POS: React.FC = () => {
     );
     const promotions = useActivePromotions();
     const isItemExpired = useExpiredItems(orders.length);
+    const modifiers = useModifiers(tenant?.id ?? '');
     const promo = useCartPromotions(billLines, promotions);
     // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
     const orderDiscount = fromMinor(Math.min(toMinor(itemsGross), toMinor(customerDiscount) + toMinor(promo.discount)));
@@ -231,7 +236,7 @@ const POS: React.FC = () => {
             addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" كل الكمية المتبقية منه منتهية الصلاحية ولا يمكن بيعه` : `Blocked: all remaining stock of "${item.nameEn}" is expired`, 'error');
             return false;
         }
-        if (source !== 'scale' && (item.variants.length > 0 || item.addons.length > 0)) { handleProductClick(item); return true; }
+        if (source !== 'scale' && (item.variants.length > 0 || item.addons.length > 0 || groupsForItem(modifiers, item.id).length > 0)) { handleProductClick(item); return true; }
         addToCart(item, null, [], quantity);
         if (source === 'scale') addToast(`${ar ? item.nameAr : (item.nameEn || item.nameAr)}: ${quantity.toFixed(3)} ${ar ? 'كغ' : 'kg'}`, 'success');
         return true;
@@ -339,7 +344,8 @@ const POS: React.FC = () => {
             addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" كل الكمية المتبقية منه منتهية الصلاحية ولا يمكن بيعه` : `Blocked: all remaining stock of "${item.nameEn}" is expired`, 'error');
             return;
         }
-        if (item.variants.length > 0 || item.addons.length > 0) {
+        if (item.variants.length > 0 || item.addons.length > 0 || groupsForItem(modifiers, item.id).length > 0) {
+            setSelectedOptions(new Set());
             // regular size (no surcharge) first; a 0-priced size stands for it when the menu defines one
             setSelectedVar(item.variants.find(v => !v.price) ?? null);
             setSelectedAds([]);
@@ -351,7 +357,9 @@ const POS: React.FC = () => {
 
     const handleConfirmSelection = () => {
         if (selectionModal.product) {
-            addToCart(selectionModal.product, selectedVar, selectedAds);
+            const groups = groupsForItem(modifiers, selectionModal.product.id);
+            if (selectionProblems(groups, selectedOptions).length) return;
+            addToCart(selectionModal.product, selectedVar, [...selectedAds, ...toAddons(groups, selectedOptions)]);
             setSelectionModal({ show: false });
         }
     };
@@ -891,6 +899,8 @@ const POS: React.FC = () => {
             {/* Product Selection Modal */}
             {selectionModal.show && selectionModal.product && (() => {
                 const selBase = effectiveBasePrice(selectionModal.product.id, selectionModal.product.basePrice, pricingCtx);
+                const selGroups = groupsForItem(modifiers, selectionModal.product.id);
+                const selModifiers = toAddons(selGroups, selectedOptions);
                 return (
                 <Modal isOpen={selectionModal.show} onClose={() => setSelectionModal({ show: false })}>
                     <Modal.Header title={ar ? 'تخصيص الصنف' : 'Customize Item'} subtitle={ar ? selectionModal.product.nameAr : (selectionModal.product.nameEn || selectionModal.product.nameAr)} />
@@ -943,11 +953,13 @@ const POS: React.FC = () => {
                                     </div>
                                 </div>
                             )}
+
+                            <ModifierPicker groups={selGroups} selected={selectedOptions} onChange={setSelectedOptions} ar={ar} currency={currency} />
                         </div>
                     </Modal.Body>
                     <Modal.Footer>
-                        <Button fullWidth size="lg" onClick={handleConfirmSelection}>
-                            {ar ? 'تأكيد الإضافة' : 'Confirm Add'} · {(selBase + (selectedVar?.price || 0) + selectedAds.reduce((n, a) => n + a.price, 0)).toFixed(2)} {currency}
+                        <Button fullWidth size="lg" onClick={handleConfirmSelection} disabled={selectionProblems(selGroups, selectedOptions).length > 0}>
+                            {ar ? 'تأكيد الإضافة' : 'Confirm Add'} · {(selBase + (selectedVar?.price || 0) + [...selectedAds, ...selModifiers].reduce((n, a) => n + a.price, 0)).toFixed(2)} {currency}
                         </Button>
                     </Modal.Footer>
                 </Modal>

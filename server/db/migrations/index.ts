@@ -1,6 +1,7 @@
 // Schema for the three database tiers. NEVER edit an applied migration — add a new one (checksums enforce it).
 // Money columns are BIGINT minor units (halalas); quantities NUMERIC(14,3).
 import type { Migration } from '../migrate';
+import { grantSystemRolesSql, rolloutModuleMigrationSql } from './rollout';
 
 export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
   {
@@ -166,6 +167,11 @@ CREATE TABLE tenant_features (
   {
     id: '0003_tenant_modules_reason',
     sql: `ALTER TABLE tenant_modules ADD COLUMN reason TEXT;`,
+  },
+  {
+    // G1 rollout: stores that already exist get the new section switched off until the platform admin enables it
+    id: '0004_cafe_modules_rollout',
+    sql: [rolloutModuleMigrationSql('order-display'), rolloutModuleMigrationSql('modifiers')].join('\n'),
   },
 ];
 
@@ -747,6 +753,59 @@ CREATE TABLE batch_consumptions (
 );
 CREATE INDEX batch_consumptions_order_idx ON batch_consumptions (order_id);
 CREATE INDEX batches_item_idx ON batches (item_id, expires_on) WHERE deleted_at IS NULL;
+`,
+  },
+  {
+    // G1: the display-only role for food stores that already exist (new ones are seeded from the role templates)
+    id: '0015_order_display_role',
+    sql: [
+      `INSERT INTO roles (slug, name_ar, name_en, is_system, superuser)
+       SELECT 'order_display', 'شاشة عرض', 'Order Display Screen', true, false
+       WHERE EXISTS (SELECT 1 FROM tenant_info WHERE vertical IN ('restaurant', 'cafe'))
+       ON CONFLICT (slug) DO NOTHING;`,
+      grantSystemRolesSql('order_display', ['view'], ['order_display', 'branch_manager']),
+    ].join('\n'),
+  },
+  {
+    // G2: modifier groups. Item and stock references are the text ids the POS knows (inventory is still in
+    // bridge_records, and a menu item may be linked before its row arrives by sync).
+    id: '0016_modifiers',
+    sql: `
+CREATE TABLE modifier_groups (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL DEFAULT '',
+  min_select INT NOT NULL DEFAULT 0 CHECK (min_select >= 0),
+  max_select INT NOT NULL DEFAULT 1 CHECK (max_select >= 1),
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ,
+  CHECK (min_select <= max_select)
+);
+CREATE TABLE modifier_options (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id UUID NOT NULL REFERENCES modifier_groups(id) ON DELETE CASCADE,
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL DEFAULT '',
+  price BIGINT NOT NULL DEFAULT 0 CHECK (price >= 0),
+  inventory_item_id TEXT,
+  inventory_qty NUMERIC(14,3) CHECK (inventory_qty IS NULL OR inventory_qty >= 0),
+  inventory_unit TEXT,
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE INDEX modifier_options_group_idx ON modifier_options (group_id);
+CREATE TABLE item_modifier_groups (
+  item_id TEXT NOT NULL,
+  group_id UUID NOT NULL REFERENCES modifier_groups(id) ON DELETE CASCADE,
+  sort_order INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (item_id, group_id)
+);
+${grantSystemRolesSql('modifiers', ['view', 'create', 'update', 'delete'], ['branch_manager'])}
 `,
   },
 ];

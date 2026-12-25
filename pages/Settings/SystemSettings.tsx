@@ -17,7 +17,8 @@ import { applyCountry, applyCurrency, COUNTRIES, CURRENCIES, findCurrency, selec
 const clampPct = (v: number): number => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0);
 
 const SystemSettings: React.FC = () => {
-    const { can: allowed } = usePermissions();
+    const perms = usePermissions();
+    const allowed = perms.can;
     const { language } = useLanguage();
     const ar = language === 'ar';
     const { settings, updateSettings, warehouses } = useData();
@@ -248,6 +249,20 @@ const SystemSettings: React.FC = () => {
                                 onChange={e => setFormData({ ...formData, allowNegativeStock: e.target.checked })}
                             />
                         </label>
+                        {perms.hasModule('order-display') && (
+                            <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-background border border-cardAccent cursor-pointer">
+                                <div>
+                                    <p className="text-sm font-black text-textPrimary">{ar ? 'طلبات التوصيل على شاشة العرض' : 'Delivery orders on the order display'}</p>
+                                    <p className="text-xs text-secondary font-bold">{ar ? 'طلبات السفري تظهر دائماً، وفعّل هذا لإظهار التوصيل أيضاً' : 'Takeaway is always shown; turn this on to show delivery too'}</p>
+                                </div>
+                                <input
+                                    type="checkbox"
+                                    className="w-5 h-5 accent-primary shrink-0"
+                                    checked={!!formData.orderDisplayDelivery}
+                                    onChange={e => setFormData({ ...formData, orderDisplayDelivery: e.target.checked })}
+                                />
+                            </label>
+                        )}
                     </div>
                 </div>
 

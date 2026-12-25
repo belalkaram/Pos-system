@@ -37,6 +37,8 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
       ...grantsFor([...MASTER, 'agents', 'banks'], ['view', 'create', 'update', 'export', 'print']),
       ...grantsFor(['branches'], ['view']),
       ...grantsFor(['promotions'], ['view', 'create', 'update', 'delete']),
+      ...grantsFor(['order_display'], ['view']),
+      ...grantsFor(['modifiers'], ['view', 'create', 'update', 'delete']),
       ...grantsFor(['pos', 'shifts', 'pos_reports', 'tables', 'kitchen', 'sales_invoices', 'sales_returns', 'purchase_invoices', 'purchase_returns', 'invoice_reports', ...INVENTORY, 'bom', 'manufacturing_orders'], undefined, 'branch'),
       ...grantsFor(['employees', 'attendance'], ['view', 'create', 'update'], 'branch'),
       ...view(['audit_log', 'reports', 'customer_accounts', 'supplier_accounts']),
@@ -68,6 +70,11 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
     slug: 'barista', nameAr: 'باريستا', nameEn: 'Barista', isSystem: true,
     grants: [...grantsFor(['kitchen']), ...grantsFor(['pos'], ['view', 'create', 'print'], 'own'), ...grantsFor(['tables'], ['view', 'update']), ...view(['items', 'categories'])],
     fieldRules: HIDE_COSTS,
+  },
+  // the screen customers read: it can see waiting order numbers and nothing else
+  order_display: {
+    slug: 'order_display', nameAr: 'شاشة عرض', nameEn: 'Order Display Screen', isSystem: true,
+    grants: grantsFor(['order_display'], ['view']),
   },
   accountant: {
     slug: 'accountant', nameAr: 'محاسب', nameEn: 'Accountant', isSystem: true,
