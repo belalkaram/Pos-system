@@ -1,3 +1,4 @@
+import { isServiceLine } from '../services/delivery';
 import React, { useState, useMemo } from 'react';
 import { usePermissions } from '../security/usePermissions';
 import { useData } from '../context/DataContext';
@@ -30,7 +31,7 @@ const netOrderTotal = (o: OrderWithRefund): number =>
   fromMinor(Math.max(0, toMinor(o.total || 0) - toMinor(o.refunded?.total ?? 0)));
 
 const netOrderQty = (o: OrderWithRefund): number =>
-  (o.items || []).reduce((iq, i) => iq + Math.max(0, i.quantity - (o.returnedQty?.[i.id] ?? 0)), 0);
+  (o.items || []).filter(i => !isServiceLine(i)).reduce((iq, i) => iq + Math.max(0, i.quantity - (o.returnedQty?.[i.id] ?? 0)), 0);
 
 export const resolveReportTitle = (name: string | undefined, ar: boolean): string =>
   name || (ar ? 'تقرير' : 'Report');

@@ -66,7 +66,10 @@ export const HUBS: readonly HubDef[] = [
     icon: 'LayoutGrid',
     section: 'selling',
     order: 20,
-    tabs: [{ pageId: 'tables.hall', labelAr: 'الطاولات', labelEn: 'Tables' }],
+    tabs: [
+      { pageId: 'tables.hall', labelAr: 'الطاولات', labelEn: 'Tables' },
+      { pageId: 'reservations.list', labelAr: 'الحجوزات', labelEn: 'Reservations' },
+    ],
   },
   {
     id: 'kitchen',
@@ -78,6 +81,20 @@ export const HUBS: readonly HubDef[] = [
     tabs: [
       { pageId: 'kitchen.orders', labelAr: 'طلبات المطبخ', labelEn: 'Kitchen Orders' },
       { pageId: 'order-display.screen', labelAr: 'شاشة العرض', labelEn: 'Customer Display' },
+    ],
+  },
+  {
+    id: 'delivery',
+    labelAr: 'التوصيل',
+    labelEn: 'Delivery',
+    icon: 'Bike',
+    section: 'selling',
+    order: 35,
+    tabs: [
+      { pageId: 'delivery.board', labelAr: 'الطلبات', labelEn: 'Orders' },
+      { pageId: 'delivery.settlement', labelAr: 'التسوية', labelEn: 'Settlement' },
+      { pageId: 'delivery.drivers', labelAr: 'السائقون', labelEn: 'Drivers' },
+      { pageId: 'delivery.zones', labelAr: 'المناطق', labelEn: 'Zones' },
     ],
   },
   {

@@ -1,4 +1,5 @@
 // المخزون - أرباح الأصناف
+import { isServiceLine } from '../../services/delivery';
 import React, { useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -29,6 +30,7 @@ const ItemProfits: React.FC = () => {
             const allocFactor = grossMinor > 0 && order.subtotal != null ? netMinor / grossMinor : 1;
 
             for (const line of order.items || []) {
+                if (isServiceLine(line)) continue;
                 const lineQty = line.quantity || 0;
                 const totalForItem = qtyByItemInOrder.get(line.id) ?? 0;
                 if (lineQty <= 0 || totalForItem <= 0) continue;

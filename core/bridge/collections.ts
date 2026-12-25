@@ -72,6 +72,9 @@ export function bridgeAccess(p: PermissionSet, enabled: Enabled = always): Bridg
     if (w) write.add(name);
     if (w || mayRead(p, e, enabled)) read.add(name);
   }
+  // The kitchen reads table rounds and marks their status (server/restaurant/kitchenWrites.ts limits it to that).
+  // Tables belong to the sales screen, so this only applies while the POS is on.
+  if (enabled('pos') && enabled('kitchen') && can(p, 'kitchen', 'update')) { read.add('tables'); write.add('tables'); }
   return { read, write };
 }
 

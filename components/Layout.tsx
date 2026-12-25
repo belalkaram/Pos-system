@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, ShoppingCart, Archive, Users, Settings,
   LogOut, Menu as MenuIcon, FileText, BarChart3, UtensilsCrossed,
-  Truck, Landmark, Wallet, Warehouse, Bell, X, Trash, Grid, Info as InfoIcon,
+  Bike, CalendarClock, Truck, Landmark, Wallet, Warehouse, Bell, X, Trash, Grid, Info as InfoIcon,
   PanelLeftClose, PanelLeft, ShieldCheck, ChefHat, LayoutGrid, Search, Command,
   ChevronLeft, History, Sun, Moon, BookOpen, Factory,
   UserCheck, Receipt, Building2, Calculator, Car, CreditCard, Package,
@@ -30,6 +30,7 @@ export const SIDEBAR_ICONS: Record<string, any> = {
   LayoutDashboard, ShoppingCart, Archive, Users, Settings,
   FileText, BarChart3, UtensilsCrossed, Truck, Landmark, Wallet,
   Warehouse, Bell, Grid, InfoIcon, ChefHat, LayoutGrid, History,
+  Bike, CalendarClock,
   BookOpen, Factory, UserCheck, Receipt, Building2, Calculator,
   Car, CreditCard, Package, ClipboardList, Target, TrendingUp,
   Banknote, FileSpreadsheet, UserCog, Clock, DollarSign, Route,

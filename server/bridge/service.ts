@@ -20,6 +20,8 @@ import {
 } from './integrity';
 import { applyJournalEntriesTx, deleteDraftEntriesTx, journalDeletesSince, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import { auditModifierChoices } from '../pos/modifiers';
+import { restrictKitchenWrites } from '../restaurant/kitchenWrites';
+import { syncDeliveries } from '../restaurant/delivery';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
 } from '../../services/treasuryPrefixes';
@@ -782,6 +784,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
         /** records the server changed: written without an owner so the sender receives them back */
         let corrected = new Set<string>();
         dropLinkedRows(name, ch, refusedDocs());
+        rejected.push(...await restrictKitchenWrites(q, p, name, ch));
         rejected.push(...await screenCollectionByAction(q, p, name, ch));
         if (name === 'orders') {
           const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
@@ -813,6 +816,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           });
         }
         rejected.push(...await screenCollectionByFeature(q, p, name, ch, parsed));
+        if (name === 'orders') await syncDeliveries(q, p, ch.upsert ?? []);
         if (isTyped(name)) {
           const res = await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
           if (name === 'customers' || name === 'suppliers') {

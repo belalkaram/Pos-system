@@ -72,6 +72,8 @@ export interface CartItem extends MenuItem {
 
 export interface Order {
   id: string;
+  /** delivery orders (module `delivery`): travels with the invoice; the server creates the delivery row from it */
+  delivery?: import('./services/delivery').OrderDelivery;
   orderNumber?: string;
   issuedAt?: string;
   printed?: boolean;

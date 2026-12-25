@@ -1,5 +1,6 @@
 // Dashboard aggregates over orders for a resolved date/time range. Pure logic, unit-tested.
 // Money is summed in minor units (halalas) and converted once at the end.
+import { isServiceLine } from '../delivery';
 import type { Category, Order } from '../../types';
 import { fromMinor, toMinor } from '../money';
 import { addDays, inRange, localDateKey, ResolvedRange, spanDays, startOfDay } from './range';
@@ -106,6 +107,7 @@ export function categoryDistribution(
     const usedReturned: Record<string, number> = {};
     const scale = refundScale(order);
     for (const item of order.items) {
+      if (isServiceLine(item)) continue;
       const netQty = netOrderItemQty(order, item, usedReturned);
       if (netQty <= 0) continue;
       const cat = categories.find(c => c.id === item.categoryId);
@@ -136,6 +138,7 @@ export function topProducts(orders: Order[], range: ResolvedRange, language: 'ar
     const usedReturned: Record<string, number> = {};
     const scale = refundScale(order);
     for (const item of order.items) {
+      if (isServiceLine(item)) continue;
       const netQty = netOrderItemQty(order, item, usedReturned);
       if (netQty <= 0) continue;
       const row = stats.get(item.id) ?? { name: language === 'ar' ? item.nameAr : item.nameEn, qty: 0, revenueMinor: 0 };

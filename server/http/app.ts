@@ -28,6 +28,8 @@ import { posPromotions } from '../pos/promotions';
 import { expiredItems, expirySummary } from '../pos/expiry';
 import { posOrderDisplay } from '../pos/orderDisplay';
 import { adminModifiers, deleteModifierGroup, posModifiers, saveModifierGroup, setItemModifierGroups } from '../pos/modifiers';
+import { deliveryOptions, listDeliveries, outstandingDeliveries, settleDeliveries, updateDelivery } from '../restaurant/delivery';
+import { createReservation, listReservations, updateReservation } from '../restaurant/reservations';
 import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -175,6 +177,14 @@ export function createApp(deps: AppDeps) {
   tenantApi.put('/pos/modifiers/groups/:id', ah(async (req, res) => { res.json({ data: await saveModifierGroup(P(res), id(req), req.body, ip(req)) }); }));
   tenantApi.delete('/pos/modifiers/groups/:id', ah(async (req, res) => { await deleteModifierGroup(P(res), id(req), ip(req)); res.status(204).end(); }));
   tenantApi.put('/pos/modifiers/items/:id', ah(async (req, res) => { await setItemModifierGroups(P(res), id(req), req.body, ip(req)); res.json({ ok: true }); }));
+  tenantApi.get('/pos/reservations', ah(async (req, res) => { res.json({ data: await listReservations(P(res), req.query) }); }));
+  tenantApi.post('/pos/reservations', ah(async (req, res) => { res.status(201).json({ data: await createReservation(P(res), req.body) }); }));
+  tenantApi.patch('/pos/reservations/:id', ah(async (req, res) => { res.json({ data: await updateReservation(P(res), String(req.params.id), req.body) }); }));
+  tenantApi.get('/pos/delivery', ah(async (req, res) => { res.json({ data: await listDeliveries(P(res), req.query.scope) }); }));
+  tenantApi.get('/pos/delivery/options', ah(async (_req, res) => { res.json({ data: await deliveryOptions(P(res)) }); }));
+  tenantApi.get('/pos/delivery/outstanding', ah(async (_req, res) => { res.json({ data: await outstandingDeliveries(P(res)) }); }));
+  tenantApi.post('/pos/delivery/settle', ah(async (req, res) => { res.json({ data: await settleDeliveries(P(res), req.body) }); }));
+  tenantApi.patch('/pos/delivery/:id', ah(async (req, res) => { res.json({ data: await updateDelivery(P(res), String(req.params.id), req.body) }); }));
   tenantApi.post('/bridge/sync', ah(async (req, res) => { res.json(await bridgeSync(P(res), req.body, cid(req), ip(req))); }));
   tenantApi.get('/bridge/changes', ah(async (req, res) => { res.json(await bridgeChanges(P(res), req.query.since, cid(req))); }));
   tenantApi.get('/bridge/sales-review', ah(async (_req, res) => { res.json({ data: await listSalesReview(P(res)) }); }));

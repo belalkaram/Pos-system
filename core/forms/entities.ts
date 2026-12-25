@@ -104,7 +104,29 @@ export const BATCH_ENTITY: EntityDef = {
   ],
 };
 
+export const DRIVER_ENTITY: EntityDef = {
+  resource: 'drivers', labelAr: 'السائقون', labelEn: 'Drivers',
+  fields: [
+    { name: 'id', type: 'text', labelAr: 'المعرّف', labelEn: 'ID', readOnly: true },
+    { name: 'name', type: 'text', labelAr: 'اسم السائق', labelEn: 'Name', required: true, maxLength: 120, showInTable: true },
+    { name: 'phone', type: 'phone', labelAr: 'الجوال', labelEn: 'Phone', showInTable: true },
+    { name: 'isActive', type: 'boolean', labelAr: 'مفعّل', labelEn: 'Active', defaultValue: true, showInTable: true },
+  ],
+};
+
+export const DELIVERY_ZONE_ENTITY: EntityDef = {
+  resource: 'delivery_zones', labelAr: 'مناطق التوصيل', labelEn: 'Delivery zones',
+  fields: [
+    { name: 'id', type: 'text', labelAr: 'المعرّف', labelEn: 'ID', readOnly: true },
+    { name: 'name', type: 'text', labelAr: 'اسم المنطقة', labelEn: 'Zone', required: true, maxLength: 120, showInTable: true },
+    { name: 'fee', type: 'money', labelAr: 'رسوم التوصيل (شاملة الضريبة)', labelEn: 'Delivery fee (VAT incl.)', defaultValue: 0, max: 100_000, showInTable: true },
+    { name: 'isActive', type: 'boolean', labelAr: 'مفعّل', labelEn: 'Active', defaultValue: true, showInTable: true },
+  ],
+};
+
 export const ENTITIES: Record<string, EntityDef> = {
+  [DRIVER_ENTITY.resource]: DRIVER_ENTITY,
+  [DELIVERY_ZONE_ENTITY.resource]: DELIVERY_ZONE_ENTITY,
   [PROMOTION_ENTITY.resource]: PROMOTION_ENTITY,
   [BATCH_ENTITY.resource]: BATCH_ENTITY,
   [CUSTOMER_ENTITY.resource]: CUSTOMER_ENTITY,

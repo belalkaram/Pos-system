@@ -27,6 +27,11 @@ const Presentation = React.lazy(() => import('./pages/Presentation'));
 // 1. البيانات الأساسية (Basic Data)
 // ============================================
 const PlaceholderPage = React.lazy(() => import('./components/PlaceholderPage'));
+const Reservations = React.lazy(() => import('./pages/Reservations'));
+const DeliveryBoard = React.lazy(() => import('./pages/Delivery/DeliveryBoard'));
+const DriverSettlement = React.lazy(() => import('./pages/Delivery/DriverSettlement'));
+const Drivers = React.lazy(() => import('./pages/Delivery/Drivers'));
+const Zones = React.lazy(() => import('./pages/Delivery/Zones'));
 const CustomersSetup = React.lazy(() => import('./pages/BasicData/CustomersSetup'));
 const SuppliersSetup = React.lazy(() => import('./pages/BasicData/SuppliersSetup'));
 const BranchesWarehouses = React.lazy(() => import('./pages/BasicData/BranchesWarehouses'));
@@ -429,7 +434,12 @@ const App: React.FC = () => {
                     {/* 12. نقطة البيع (POS) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
+                      {([['delivery', DeliveryBoard, 'التوصيل', 'Delivery'], ['delivery/settlement', DriverSettlement, 'تسوية السائقين', 'Driver Settlement'],
+                        ['delivery/drivers', Drivers, 'السائقون', 'Drivers'], ['delivery/zones', Zones, 'مناطق التوصيل', 'Delivery Zones']] as const).map(([path, Page, titleAr, titleEn]) => (
+                        <Route key={path} path={path} element={isWebRuntime() ? <Page /> : <PlaceholderPage titleAr={titleAr} titleEn={titleEn} descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
+                      ))}
                       <Route path="pos/tables" element={<Tables />} />
+                      <Route path="pos/reservations" element={isWebRuntime() ? <Reservations /> : <PlaceholderPage titleAr="الحجوزات" titleEn="Reservations" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                       <Route path="pos/shifts" element={<Shifts />} />
                       <Route path="pos/reports" element={<Reports />} />
                       <Route path="pos/promotions" element={isWebRuntime() ? <PromotionsWeb /> : <PlaceholderPage titleAr="العروض والخصومات" titleEn="Promotions" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />

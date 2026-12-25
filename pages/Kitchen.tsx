@@ -1,4 +1,5 @@
 
+import { isServiceLine } from '../services/delivery';
 import { usePermissions } from '../security/usePermissions';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useData } from '../context/DataContext';
@@ -154,6 +155,7 @@ const Kitchen: React.FC = () => {
     const tickets = useMemo<Ticket[]>(() => {
         const paid: Ticket[] = orders
             .filter(o => o.status !== 'completed' && o.status !== 'cancelled')
+            .map(o => ({ ...o, items: o.items.filter(it => !isServiceLine(it)) }))
             .map(o => {
                 const hasKitchenFilter = o.items.some(it => typeof (it as any).kitchenQty === 'number');
                 if (!hasKitchenFilter) return { key: `o-${o.id}`, order: o };
