@@ -38,6 +38,7 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
       ...grantsFor(['branches'], ['view']),
       ...grantsFor(['promotions'], ['view', 'create', 'update', 'delete']),
       ...grantsFor(['order_display'], ['view']),
+      ...grantsFor(['modifiers'], ['view', 'create', 'update', 'delete']),
       ...grantsFor(['pos', 'shifts', 'pos_reports', 'tables', 'kitchen', 'sales_invoices', 'sales_returns', 'purchase_invoices', 'purchase_returns', 'invoice_reports', ...INVENTORY, 'bom', 'manufacturing_orders'], undefined, 'branch'),
       ...grantsFor(['employees', 'attendance'], ['view', 'create', 'update'], 'branch'),
       ...view(['audit_log', 'reports', 'customer_accounts', 'supplier_accounts']),

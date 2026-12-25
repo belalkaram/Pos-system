@@ -116,6 +116,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                             <td className="py-2">
                                 <div className="font-black !text-black">{formatBilingualName(item.nameAr, item.nameEn, bilingual)}</div>
                                 {item.selectedVariant && <div className="text-xs !text-gray-500 font-bold">({formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual)})</div>}
+                                {item.selectedAddons?.length > 0 && <div className="text-xs !text-gray-500 font-bold">+ {item.selectedAddons.map((a: any) => formatBilingualName(a.nameAr, a.nameEn, bilingual)).join('، ')}</div>}
                             </td>
                             <td className="py-2 text-center !text-black font-bold">{item.quantity}</td>
                             <td className="py-2 text-left font-black !text-black">{lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</td>

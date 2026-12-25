@@ -13,6 +13,7 @@ import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
 import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite, denyShiftChange } from '../../core/bridge/actionRules';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
+import { auditModifierChoices } from '../pos/modifiers';
 import { applyJournalEntriesTx, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
@@ -225,6 +226,7 @@ async function screenOrders(q: Queryable, p: TenantPrincipal, ch: CollectionChan
     await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
       [p.userId, 'order_rejected', 'orders', r.id, JSON.stringify({ code: r.code, reason: r.reason, rates, order }), ip ?? null]);
   }
+  await auditModifierChoices(q, p, ch.upsert.filter((u) => !prevMap.has(u.id)).map((u) => u.data), ip);
   return rejected;
 }
 

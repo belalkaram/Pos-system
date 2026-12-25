@@ -19,9 +19,15 @@ import { downloadXlsx, readSheetRows } from '../utils/spreadsheet';
 import { EmptyState } from '../components/ui/Atoms';
 import { Select, NumberInput } from '../components/ui/fields';
 import { useAuth } from '../context/AuthContext';
+import { ItemModifierLinks } from '../components/modifiers/ItemModifierLinks';
+import { api } from '../services/web/apiClient';
+import { isWebRuntime } from '../services/web/runtime';
 
 const Menu: React.FC = () => {
-    const { can: allowed } = usePermissions();
+    const { can: allowed, hasModule } = usePermissions();
+    const canLinkModifiers = isWebRuntime() && hasModule('modifiers');
+    /** modifier groups chosen in the open form; null = unchanged */
+    const [modifierIds, setModifierIds] = useState<string[] | null>(null);
     const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem, categories, addCategory, settings, inventory } = useData();
     const { t, language } = useLanguage();
     const { addToast } = useToastStore();
@@ -58,6 +64,7 @@ const Menu: React.FC = () => {
     const handleOpenAdd = () => {
         setFormData({ id: Date.now().toString(), nameEn: '', nameAr: '', basePrice: 0, cost: 0, categoryId: categories[0]?.id || '', image: '', available: true, variants: [], addons: [], recipe: [] });
         setIsEdit(false);
+        setModifierIds(null);
         setActiveTab('info');
         setShowModal(true);
     };
@@ -65,6 +72,7 @@ const Menu: React.FC = () => {
     const handleOpenEdit = (item: MenuItem) => {
         setFormData({ ...item, recipe: item.recipe || [] });
         setIsEdit(true);
+        setModifierIds(null);
         setActiveTab('info');
         setShowModal(true);
     };
@@ -630,6 +638,8 @@ const Menu: React.FC = () => {
                                         {formData.addons.length === 0 && <p className="text-xs text-secondary font-bold">{language === 'ar' ? 'لا توجد إضافات' : 'No add-ons'}</p>}
                                     </div>
                                 </div>
+
+                                {canLinkModifiers && <ItemModifierLinks itemId={formData.id} ar={language === 'ar'} onChange={setModifierIds} />}
                             </div>
                         ) : (
                             <div className="space-y-4 animate-in slide-in-from-right duration-300">
@@ -708,6 +718,10 @@ const Menu: React.FC = () => {
                                 recipe: cleanRecipe,
                             };
                             if (isEdit) updateMenuItem(clean); else addMenuItem(clean);
+                            if (canLinkModifiers && modifierIds) {
+                                void api('PUT', `/api/pos/modifiers/items/${encodeURIComponent(clean.id)}`, { groupIds: modifierIds })
+                                    .catch((e: Error) => addToast(language === 'ar' ? `لم تُحفظ مجموعات الإضافات: ${e.message}` : `Modifier groups were not saved: ${e.message}`, 'error'));
+                            }
                             setShowModal(false);
                         }} className="w-full bg-primary text-background py-3 rounded-2xl font-black text-sm glow-primary mt-6 hover:scale-[1.02] transition-all">
                             {t('save')}

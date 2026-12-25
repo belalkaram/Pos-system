@@ -515,8 +515,9 @@ export const MODULES: readonly ModuleManifest[] = [
     requires: ['tables'], resources: [r('reservations', 'الحجوزات', 'Reservations')], pages: [],
   },
   {
-    id: 'modifiers', labelAr: 'الإضافات والتخصيص', labelEn: 'Modifiers', group: 'basicData', verticals: FOOD, status: 'planned',
-    requires: ['basic-data'], resources: [r('modifiers', 'الإضافات', 'Modifiers')], pages: [],
+    id: 'modifiers', labelAr: 'الإضافات والتخصيص', labelEn: 'Modifiers', group: 'basicData', icon: 'ListPlus', verticals: FOOD,
+    requires: ['basic-data'], resources: [r('modifiers', 'الإضافات', 'Modifiers')],
+    pages: [p('modifiers.groups', '/basic-data/modifiers', 'modifiers', 'مجموعات الإضافات', 'Modifier Groups', { icon: 'ListPlus', sidebarOrder: 65, webOnly: true })],
   },
   {
     id: 'order-display', labelAr: 'شاشة عرض الطلبات', labelEn: 'Order Display', group: 'sales', icon: 'Monitor', sidebarParent: 'pos',

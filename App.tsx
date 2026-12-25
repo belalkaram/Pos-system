@@ -35,6 +35,7 @@ const Menu = React.lazy(() => import('./pages/Menu'));
 const PriceLists = React.lazy(() => import('./pages/BasicData/PriceLists'));
 const Banks = React.lazy(() => import('./pages/BasicData/Banks'));
 const Agents = React.lazy(() => import('./pages/BasicData/Agents'));
+const Modifiers = React.lazy(() => import('./pages/BasicData/Modifiers'));
 
 // ============================================
 // 2. إدارة العملاء (Customer Management)
@@ -308,6 +309,7 @@ const App: React.FC = () => {
                       <Route path="basic-data/price-lists" element={<PriceLists />} />
                       <Route path="basic-data/banks" element={<Banks />} />
                       <Route path="basic-data/agents" element={<Agents />} />
+                      <Route path="basic-data/modifiers" element={isWebRuntime() ? <Modifiers /> : <PlaceholderPage titleAr="مجموعات الإضافات" titleEn="Modifier Groups" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     {/* ======================================== */}

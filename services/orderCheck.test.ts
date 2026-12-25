@@ -36,6 +36,13 @@ describe('server check of a sales invoice', () => {
     expect(checkOrder(noService, r)).toMatchObject({ ok: false, code: 'ORDER_TOTALS_MISMATCH' });
   });
 
+  it('rejects a modifier choice with a negative price or a negative stock quantity', () => {
+    const choice = (c: Record<string, unknown>) => honest([{ ...line(10, 1), selectedAddons: [{ id: 'o', nameAr: 'لوز', price: 0, groupId: 'g', ...c }] } as never]);
+    expect(checkOrder(choice({ price: -2 }), rates)).toMatchObject({ code: 'ORDER_LINE_INVALID' });
+    expect(checkOrder(choice({ stock: { itemId: 'i', qty: -5 } }), rates)).toMatchObject({ code: 'ORDER_LINE_INVALID' });
+    expect(checkOrder(choice({ price: 0 }), rates)).toEqual({ ok: true });
+  });
+
   it('rejects bad lines, discounts above the items, unknown payment and credit without a customer', () => {
     expect(checkOrder(honest([line(10, -1)]), rates)).toMatchObject({ code: 'ORDER_LINE_INVALID' });
     expect(checkOrder(honest([line(-5, 1)]), rates)).toMatchObject({ code: 'ORDER_LINE_INVALID' });

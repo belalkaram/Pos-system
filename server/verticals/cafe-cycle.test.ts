@@ -11,6 +11,7 @@ import {
 import { calculateTotals } from '../../services/totals';
 import { formatOrderDisplayNumber, newOrderId } from '../../services/numbering';
 import { sendToTable, setBatchStatus } from '../../services/pos/tableTabs';
+import { groupsForItem, toAddons, type ModifierConfig } from '../../services/pos/modifiers';
 import type { CartItem, MenuItem, Order, Table } from '../../types';
 
 const PW = 'Owner-Pass-2026';
@@ -52,6 +53,8 @@ const line = (quantity: number, large: boolean, shot: boolean): CartItem => ({
 
 describe('cafe full cycle with real roles', () => {
   let h: Harness;
+  let root: Client;
+  let tenantId: string;
   let owner: Actor;
   let cashier: Actor;
   let barista: Actor;
@@ -114,13 +117,14 @@ describe('cafe full cycle with real roles', () => {
 
   beforeAll(async () => {
     h = await startHarness();
-    const root = h.client();
+    root = h.client();
     await root.request('POST', '/api/platform/auth/login', ADMIN);
     const created = await root.request('POST', '/api/platform/tenants', {
       vertical: 'cafe', slug: 'cycle-cafe', name: 'كافيه الدورة', planId: 'enterprise', status: 'active',
       owner: { username: 'owner', displayName: 'المالك', password: PW, mustChangePassword: false },
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
+    tenantId = created.body.data.id;
 
     const signIn = async (username: string, password: string, device: string, name: string, role: string): Promise<Actor> => {
       const client = h.client();
@@ -281,5 +285,87 @@ describe('cafe full cycle with real roles', () => {
     const valueOnHand = collections.inventory.reduce((n, r) => n + r.data.warehouseQuantities[WH] * r.data.costPerUnit, 0);
     expect(await balance(ACC.INVENTORY)).toBeCloseTo(valueOnHand, 2);
     expect(await balance(ACC.INVENTORY)).toBe(643.4);
+  });
+
+  // ----- G2 modifier groups: almond milk is its own stock item -----
+  const milkGroup = {
+    nameAr: 'الحليب', nameEn: 'Milk', min: 1, max: 1,
+    options: [
+      { nameAr: 'كامل الدسم', price: 0 },
+      { nameAr: 'لوز', nameEn: 'Almond', price: 3, inventoryItemId: 'i-almond', inventoryQty: 200, inventoryUnit: 'ml' },
+    ],
+  };
+  let config: ModifierConfig;
+  const modifierAudit = async () => ((await call(owner, 'GET', '/api/admin/audit')).body.data as { action: string }[]).filter((e) => e.action === 'modifier_mismatch');
+  const withMilk = (name: 'لوز' | 'كامل الدسم', quantity: number): CartItem => {
+    const groups = groupsForItem(config, latte.id);
+    const picked = groups[0].options.find((o) => o.nameAr === name)!;
+    const addons = toAddons(groups, new Set([picked.id]));
+    return { ...latte, quantity, selectedAddons: addons, totalItemPrice: 15 + picked.price };
+  };
+
+  it('owner creates a modifier group and links it; the cashier can read it but not change it', async () => {
+    expect((await call(cashier, 'POST', '/api/pos/modifiers/groups', milkGroup)).status).toBe(403);
+    const negative = { ...milkGroup, options: [{ nameAr: 'خصم', price: -5 }] };
+    expect((await call(owner, 'POST', '/api/pos/modifiers/groups', negative)).status).toBe(422);
+    expect((await call(owner, 'POST', '/api/pos/modifiers/groups', { ...milkGroup, min: 2 })).status).toBe(422);
+    const made = await call(owner, 'POST', '/api/pos/modifiers/groups', milkGroup);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect((await call(owner, 'PUT', `/api/pos/modifiers/items/${latte.id}`, { groupIds: [made.body.data.id] })).status).toBe(200);
+
+    config = (await call(cashier, 'GET', '/api/pos/modifiers')).body.data;
+    expect(config.items[latte.id]).toEqual([made.body.data.id]);
+    expect(config.groups[0].options.map((o) => o.price)).toEqual([0, 3]);
+    expect((await call(cashier, 'GET', '/api/pos/modifiers/admin')).status).toBe(403);
+
+    // editing keeps option ids, so a cart built a moment ago still matches
+    const edited = await call(owner, 'PUT', `/api/pos/modifiers/groups/${made.body.data.id}`, made.body.data);
+    expect(edited.body.data.options.map((o: any) => o.id)).toEqual(made.body.data.options.map((o: any) => o.id));
+  });
+
+  it('latte with almond milk takes almond milk from stock, and cancel / return give it back', async () => {
+    const almond = { id: 'i-almond', nameAr: 'حليب لوز', nameEn: 'Almond milk', unit: 'L', minLevel: 0, costPerUnit: 0, warehouseQuantities: { [WH]: 0 } };
+    await commit(owner, { ...st, inventory: [...st.inventory, almond] });
+    await commit(owner, ok(processPurchase(st, {
+      id: 'pu-2', invoiceNumber: 'S-2', supplierId: 's-1', supplierName: 'محمصة', warehouseId: WH, date: NOW, paymentMethod: 'cash',
+      items: [{ inventoryItemId: 'i-almond', quantity: 2, cost: 11.5, total: 23 }], totalAmount: 23, vat: 3,
+    } as any, options(owner))));
+
+    const milkBefore = await stock('i-milk');
+    const sale = newOrder([withMilk('لوز', 2), withMilk('كامل الدسم', 1)], 'cash', 'SH-2');
+    await commit(cashier, ok(processSale(st, sale, options(cashier))));
+    expect(await stock('i-almond')).toBe(1.6);
+    expect(await stock('i-milk')).toBe(milkBefore - 0.6); // the recipe milk still leaves for all three
+    const saved = (await serverState()).orders.find((o) => o.id === sale.id)!.data;
+    expect(saved.items[0].selectedAddons[0].stock).toEqual({ itemId: 'i-almond', qty: 200, unit: 'ml' });
+    expect(saved.cogs).toBe(13.9); // 3 x 3.30 + 0.4 L x 10
+    expect(await modifierAudit()).toEqual([]);
+
+    await commit(owner, ok(returnSaleItems(st, sale.id, [{ id: latte.id, quantity: 1 }], 'x', options(owner))));
+    expect(await stock('i-almond')).toBeCloseTo(1.733, 3);
+    await commit(owner, ok(cancelSale(st, sale.id, 'x', options(owner))));
+    expect(await stock('i-almond')).toBe(2);
+    expect(await stock('i-milk')).toBe(milkBefore);
+
+    const collections = await serverState();
+    const value = collections.inventory.reduce((n, r) => n + r.data.warehouseQuantities[WH] * r.data.costPerUnit, 0);
+    expect(await balance(ACC.INVENTORY)).toBeCloseTo(value, 2);
+  });
+
+  it('a stale price is recorded for the owner, not refused', async () => {
+    const stale = withMilk('لوز', 1);
+    stale.selectedAddons = [{ ...stale.selectedAddons[0], price: 2 }];
+    stale.totalItemPrice = 17;
+    await commit(cashier, ok(processSale(st, newOrder([stale], 'cash', 'SH-2'), options(cashier))));
+    expect(await modifierAudit()).toHaveLength(1);
+  });
+
+  it('switched off: nothing is offered, nothing can be edited, old item add-ons still sell', async () => {
+    const off = await root.request('PUT', `/api/platform/tenants/${tenantId}/modules`, { modules: { modifiers: false }, acceptCascades: true });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    expect((await call(cashier, 'GET', '/api/pos/modifiers')).body.data).toEqual({ groups: [], items: {} });
+    const write = await call(owner, 'POST', '/api/pos/modifiers/groups', milkGroup);
+    expect([write.status, write.body.error.code]).toEqual([403, 'FEATURE_DISABLED']);
+    await commit(cashier, ok(processSale(st, newOrder([line(1, false, true)], 'card', 'SH-2'), options(cashier))));
   });
 });

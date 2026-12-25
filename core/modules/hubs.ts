@@ -164,6 +164,7 @@ export const HUBS: readonly HubDef[] = [
     tabs: [
       { pageId: 'basic-data.items', labelAr: 'الأصناف', labelEn: 'Items' },
       { pageId: 'basic-data.categories', labelAr: 'الأقسام', labelEn: 'Categories' },
+      { pageId: 'modifiers.groups', labelAr: 'الإضافات', labelEn: 'Modifiers' },
       { pageId: 'basic-data.price-lists', labelAr: 'قوائم الأسعار', labelEn: 'Price Lists' },
       { pageId: 'promotions.list', labelAr: 'العروض', labelEn: 'Promotions' },
       { pageId: 'inventory.barcode', labelAr: 'الباركود', labelEn: 'Barcode' },
