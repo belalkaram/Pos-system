@@ -13,6 +13,7 @@ import { AppError } from '../http/errors';
 import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedCollections';
 import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite, denyShiftChange } from '../../core/bridge/actionRules';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
+import { restrictKitchenWrites } from '../restaurant/kitchenWrites';
 import { applyJournalEntriesTx, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
@@ -641,6 +642,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           continue;
         }
         stampBranch(p, name, ch);
+        rejected.push(...await restrictKitchenWrites(q, p, name, ch));
         rejected.push(...await screenCollectionByAction(q, p, name, ch));
         if (name === 'orders') {
           const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
