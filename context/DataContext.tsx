@@ -36,6 +36,8 @@ interface DataContextType {
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
   /** `tableAfter`: the table's state after this sale (table tabs); otherwise a dine-in sale occupies its table. */
   addOrder: (order: Order, opts?: { tableAfter?: Table }) => ActionResult;
+  /** resolves true once the sale is stored for good; show the receipt only then */
+  confirmSaved: (orderId: string) => Promise<boolean>;
   /** Delivered mobile-sales operation: sells strictly from the vehicle's own warehouse. */
   addVehicleSale: (order: Order, vehicleWarehouseId: string) => ActionResult;
   updateOrderStatus: (id: string, status: Order['status'], reason?: string) => ActionResult;
@@ -358,6 +360,19 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       console.error('❌ localStorage fallback save failed:', error);
       return false;
     }
+  };
+
+  /**
+   * True once this sale is stored for good: SQLite on the desktop, this device's outbox (or the server) on the web.
+   * The receipt is shown only after that.
+   */
+  const confirmSaved = async (orderId: string): Promise<boolean> => {
+    const has = () => latestRef.current.orders.some((o) => o.id === orderId);
+    for (let i = 0; i < 100 && !has(); i++) await new Promise<void>(r => setTimeout(r, i < 5 ? 0 : 20));
+    if (!has()) return false;
+    const ipc = (window as any).ipcRenderer;
+    if (!ipc?.isWeb) return persistNow();
+    try { return !!(await ipc.invoke('db-save-local', latestRef.current)); } catch { return false; }
   };
 
   // Wait one tick so pending React state updates are in latestRef, then write immediately.
@@ -1045,7 +1060,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     <DataContext.Provider value={{
       categories, addCategory, updateCategory, deleteCategory,
       menuItems, setMenuItems, addMenuItem, updateMenuItem, deleteMenuItem,
-      orders, setOrders, addOrder, addVehicleSale, updateOrderStatus, recallLastOrder, lastCompletedOrderId, nextOrderNumber,
+      orders, setOrders, addOrder, confirmSaved, addVehicleSale, updateOrderStatus, recallLastOrder, lastCompletedOrderId, nextOrderNumber,
       tables, addTable, updateTable, deleteTable,
       inventory, setInventory, addInventoryItem, ensureRetailInventoryItem, postHrCash, revertHrCash, setCheckStatus, postBankOpening, undoBankOpening, postSupplierDiscount, undoSupplierDiscount, adjustStock, postCashTransfer, postAssetPurchase, revertAssetPurchase, postDepreciation, completeProduction, editInventoryItem, deleteInventoryItem, transferStock,
       warehouses, addWarehouse, updateWarehouse, deleteWarehouse,

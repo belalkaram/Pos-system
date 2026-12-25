@@ -21,7 +21,7 @@ import { DocumentViewer } from './DocumentViewer';
 import { HubTabs } from './HubTabs';
 import { usePermissions } from '../security/usePermissions';
 import { isWebRuntime } from '../services/web/runtime';
-import { getPendingOutboxCount, subscribeOutbox } from '../services/web/outbox';
+import { getPendingOutboxCount, outboxSummary, subscribeOutbox } from '../services/web/outbox';
 import { confirmDialog } from '../store/dialogStore';
 import { PAGE_BY_ID, findPage } from '../core/modules/registry';
 import { HUB_SECTIONS, buildHubs, findHubForPath, type BuiltHub, type HubSectionId } from '../core/modules/hubs';
@@ -251,11 +251,12 @@ const Layout: React.FC = () => {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
-  const [pendingOutboxCount, setPendingOutboxCount] = useState(() => (isWebRuntime() ? getPendingOutboxCount() : 0));
+  const [outbox, setOutbox] = useState(() => (isWebRuntime() ? outboxSummary() : null));
+  const pendingOutboxCount = outbox?.total ?? 0;
 
   useEffect(() => {
     if (!isWebRuntime()) return;
-    const syncCount = () => setPendingOutboxCount(getPendingOutboxCount());
+    const syncCount = () => setOutbox(outboxSummary());
     syncCount();
     const unsub = subscribeOutbox(syncCount);
     window.addEventListener('storage', syncCount);
@@ -461,6 +462,18 @@ const Layout: React.FC = () => {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black whitespace-nowrap"
                 >
                   {pendingOutboxCount} {language === 'ar' ? 'مبيعات معلّقة' : 'pending sync'}
+                </span>
+              )}
+              {!!outbox?.blocked && (
+                <span role="alert" title={outbox.blockedReason} className="inline-flex items-center px-2.5 py-1 rounded-xl bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-black">
+                  {language === 'ar' ? `${outbox.blocked} رفضها الخادم: ${outbox.blockedReason ?? ''}` : `${outbox.blocked} refused by the server: ${outbox.blockedReason ?? ''}`}
+                </span>
+              )}
+              {!!outbox?.others.length && (
+                <span data-testid="outbox-others" className="inline-flex items-center px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black">
+                  {language === 'ar'
+                    ? `مبيعات معلّقة للموظف ${outbox.others.map((o) => o.userName).join('، ')}: تُرسل عند دخوله من هذا الجهاز`
+                    : `Pending sales of ${outbox.others.map((o) => o.userName).join(', ')}: sent when they sign in here`}
                 </span>
               )}
               <button

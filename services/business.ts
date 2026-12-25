@@ -24,6 +24,8 @@ export type SaleOrder = Order & {
   cancelledAt?: string;
   returnedQty?: Record<string, number>; // menu item id -> returned quantity
   refunded?: Refunded;
+  /** ids of its returns / cancellation: lets the server see that a device worked on an old copy */
+  returnIds?: string[];
 };
 
 export type PurchaseDoc = Purchase & {
@@ -35,6 +37,7 @@ export type PurchaseDoc = Purchase & {
   refundedVat?: number;
   returnedQty?: Record<string, number>;
   refunded?: number;
+  returnIds?: string[];
 };
 
 export interface CancelledDoc {
@@ -222,9 +225,10 @@ const reverseSaleParts = (
   }
   const lines: stock.StockLine[] = [...lineAcc].map(([itemId, quantity]) => ({ itemId, quantity }));
   const wh = order.warehouseId ?? o.warehouseId;
-  const res = stock.restoreForSaleReturn(st0.inventory, lines, wh, { refId: `${order.id}-${tag}${st0.counters.sale_return ?? 0}`, date: o.now });
   const n = allocateNumber(st0.counters, 'sale_return', o.deviceCode);
-  const refundId = `${order.id}-${tag}${n.seq}`;
+  // numbers are per device: the device code keeps two devices from using one id
+  const refundId = `${order.id}-${tag}${o.deviceCode ? `${o.deviceCode}-` : ''}${n.seq}`;
+  const res = stock.restoreForSaleReturn(st0.inventory, lines, wh, { refId: refundId, date: o.now });
 
   let splitRefund: { cash: number; card: number } | undefined;
   let refundTreasury: TreasuryTransaction[] = [];
@@ -265,6 +269,7 @@ const reverseSaleParts = (
 
   let s: BusinessState = {
     ...st0, counters: n.counters,
+    orders: st0.orders.map(x => (x.id === order.id ? { ...x, returnIds: [...(x.returnIds ?? []), refundId] } : x)),
     inventory: res.inventory,
     stockMovements: [...res.movements, ...st0.stockMovements],
     customers: order.paymentMethod === 'credit' ? addBalance(st0.customers, order.customerId, -amounts.total) : st0.customers,
@@ -380,7 +385,7 @@ const reversePurchaseParts = (
   st0: BusinessState, p: PurchaseDoc, items: stock.StockLine[], amount: number, desc: string, o: BusinessOptions,
 ): Result => {
   const n = allocateNumber(st0.counters, 'purchase_return', o.deviceCode);
-  const refundId = `${p.id}-${n.seq}`;
+  const refundId = `${p.id}-${o.deviceCode ? `${o.deviceCode}-` : ''}${n.seq}`;
   const res = stock.returnPurchase(st0.inventory, items, p.warehouseId, { allowNegative: o.allowNegativeStock, refId: refundId, date: o.now });
   if (!res.ok) return fail('insufficient_stock', `Cannot reverse: stock already consumed for ${res.shortages.map(x => x.itemId).join(', ')}`);
   // VAT share: proportional for partial, exact for the remainder (never over-reverses across multiple partial returns)
@@ -414,7 +419,7 @@ const reversePurchaseParts = (
   });
   let s: BusinessState = {
     ...st0, counters: n.counters, inventory: revaluedInventory, stockMovements: [...res.movements, ...st0.stockMovements],
-    purchases: st0.purchases.map(x => (x.id === p.id ? { ...x, refundedVat: fromMinor(toMinor(x.refundedVat ?? 0) + vatShare) } : x)),
+    purchases: st0.purchases.map(x => (x.id === p.id ? { ...x, returnIds: [...(x.returnIds ?? []), refundId], refundedVat: fromMinor(toMinor(x.refundedVat ?? 0) + vatShare) } : x)),
     suppliers: p.paymentMethod === 'credit' ? addBalance(st0.suppliers, p.supplierId, -amount) : st0.suppliers,
     treasury: p.paymentMethod === 'cash' ? [{
       id: `${TREASURY_PREFIX.PURCHASE_RETURN}${refundId}`, type: 'income', category: 'purchases', amount, date: o.now,

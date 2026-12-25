@@ -28,10 +28,10 @@ describe('R5-2: persistent tenant-scoped outbox', () => {
     (globalThis as any).localStorage = createMemStorage();
   });
 
-  it('persists batches in LOCAL_ONLY_KEYS and isolates by tenantId', () => {
+  it('persists batches in LOCAL_ONLY_KEYS and isolates by tenantId', async () => {
     expect(LOCAL_ONLY_KEYS.has(OUTBOX_KEY)).toBe(true);
 
-    enqueueOutboxBatch('tenant-A', {
+    await enqueueOutboxBatch('tenant-A', {
       id: 'ob-1',
       tenantId: 'tenant-A',
       createdAt: '2026-12-15T10:00:00Z',
@@ -52,7 +52,7 @@ describe('R5-2: persistent tenant-scoped outbox', () => {
     expect(overlaidJe).toHaveLength(1);
     expect(overlaidJe[0].id).toBe('je-1');
 
-    removeOutboxBatch('tenant-A', 'ob-1');
+    await removeOutboxBatch('tenant-A', 'ob-1');
     expect(getPendingOutboxCount('tenant-A')).toBe(0);
   });
 

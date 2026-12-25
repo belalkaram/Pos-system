@@ -78,6 +78,32 @@ export function diffCollection(snap: CollectionSnapshot, items: readonly unknown
   return { diff, next };
 }
 
+/**
+ * A screen's copy taken just before a remote change was merged must not send the old version back, nor delete a
+ * record that has only just arrived. `merged`: id -> what this device held before the merge (undefined = nothing).
+ */
+export function keepMerged(
+  r: { diff: CollectionDiff; next: CollectionSnapshot }, snap: CollectionSnapshot, merged: ReadonlyMap<string, string | undefined>,
+): { diff: CollectionDiff; next: CollectionSnapshot } {
+  if (!merged.size) return r;
+  const back = new Set<string>();
+  const upsert = (r.diff.upsert ?? []).filter((u) => {
+    const old = snap.records.has(u.id) && merged.has(u.id) && merged.get(u.id) === r.next.records.get(u.id)?.json;
+    if (old) back.add(u.id);
+    return !old;
+  });
+  const del = (r.diff.delete ?? []).filter((id) => {
+    const arrived = merged.has(id) && merged.get(id) === undefined;
+    if (arrived) back.add(id);
+    return !arrived;
+  });
+  if (!back.size) return r;
+  const records = new Map(r.next.records);
+  for (const id of back) records.set(id, snap.records.get(id)!);
+  const order = [...records.entries()].sort((a, b) => a[1].seq - b[1].seq).map(([id]) => id);
+  return { diff: { ...(upsert.length ? { upsert } : {}), ...(del.length ? { delete: del } : {}) }, next: { order, records } };
+}
+
 /** Apply changes from other devices to a local array, keeping server order for new records. */
 export function mergeRemote<T>(local: readonly T[], change: CollectionDiff, snap: CollectionSnapshot): { items: T[]; snapshot: CollectionSnapshot } {
   const deleted = new Set(change.delete ?? []);

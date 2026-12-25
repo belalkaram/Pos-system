@@ -85,7 +85,7 @@ const CATEGORY_COLORS = [
 
 const POS: React.FC = () => {
     const { can: allowed } = usePermissions();
-    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, closeShift, flushNow, customers, orders, treasury, inventory } = useData();
+    const { menuItems, addOrder, confirmSaved, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, closeShift, customers, orders, treasury, inventory } = useData();
     const { t, language, setLanguage } = useLanguage();
     const ar = language === 'ar';
     const { user, userRole, logout, tenant } = useAuth();
@@ -454,8 +454,21 @@ const POS: React.FC = () => {
         setTableModal('split');
     };
 
+    /** Wait until the sale is stored for good. No receipt before that: a printed invoice must never be lost. */
+    const waitUntilSaved = async (order: Order): Promise<boolean> => {
+        while (!(await confirmSaved(order.id))) {
+            const again = await confirmDialog(
+                ar ? `الفاتورة ${(order as SaleOrder).invoiceNumber ?? ''} لم تُحفظ على هذا الجهاز (قد تكون مساحة التخزين ممتلئة). لا تسلّم الإيصال ولا تغلق الصفحة. إعادة المحاولة؟`
+                    : `Invoice ${(order as SaleOrder).invoiceNumber ?? ''} was not saved on this device (storage may be full). Do not hand over a receipt or close the page. Try again?`,
+                { title: ar ? 'لم تُحفظ الفاتورة' : 'Invoice not saved' },
+            );
+            if (!again) return false;
+        }
+        return true;
+    };
+
     /** Pay the picked part of the table's bill as its own invoice; the rest stays on the table. */
-    const paySplit = (method: 'cash' | 'card' | 'credit') => {
+    const paySplit = async (method: 'cash' | 'card' | 'credit') => {
         if (!selectedTable || saleDone.current) return;
         if (!activeShift) { addToast(needShiftMessage, 'warning'); setShowShiftModal(true); return; }
         if (method === 'credit' && !customerId) { addToast(ar ? 'اختر العميل أولاً للبيع الآجل' : 'Select a customer first for credit sale', 'error'); return; }
@@ -487,6 +500,7 @@ const POS: React.FC = () => {
         setTableModal(null);
         saleDone.current = true;
         setLastOrder(savedOrder);
+        if (!(await waitUntilSaved(savedOrder))) { saleDone.current = false; return; }
         if (after.value.status === 'available') addToast(ar ? `تم إغلاق حساب ${selectedTable.name}` : `Closed bill for ${selectedTable.name}`, 'success');
         setShowSuccessModal(true);
     };
@@ -594,6 +608,7 @@ const POS: React.FC = () => {
         }
         saleDone.current = true;
         setLastOrder(savedOrder);
+        if (!(await waitUntilSaved(savedOrder))) { resetPOS(); return; }
         if (isAutoPrint) {
             // show the receipt as a PDF-style preview (handlePrintOrder persists first); printing stays an explicit button
             setTimeout(() => { void handlePrintOrder(savedOrder, 'thermal'); }, 300);
@@ -613,7 +628,7 @@ const POS: React.FC = () => {
     };
 
     const handlePrintOrder = async (order: Order, type: 'a4' | 'thermal') => {
-        await flushNow(); // persist BEFORE opening the print window
+        if (!(await waitUntilSaved(order))) return; // persist BEFORE opening the print window
         const qrValue = generateZatcaBase64(
             settings.restaurantNameAr,
             settings.taxId,
