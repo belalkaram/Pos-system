@@ -22,6 +22,10 @@ import { applyJournalEntriesTx, deleteDraftEntriesTx, journalDeletesSince, readA
 import { auditModifierChoices } from '../pos/modifiers';
 import { restrictKitchenWrites } from '../restaurant/kitchenWrites';
 import { syncDeliveries } from '../restaurant/delivery';
+import { screenCreditLimit } from '../security/creditLimit';
+import { guardBridgeChange } from '../security/bridgeGuard';
+import { BRANCH_SCOPED_COLLECTIONS, hidesCosts, hidesEmployeeDetails, isForeignBranch, readScope, stripCosts } from '../security/readScope';
+import { canReadFinancialKv, canRemoveKv, keepExistingEntries } from '../security/kvPolicy';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
 } from '../../services/treasuryPrefixes';
@@ -81,16 +85,8 @@ export async function registerDevice(
 
 /** What a reader receives for one stored record. */
 function outRecord(p: TenantPrincipal, collection: string, data: Record<string, unknown>) {
-  return collection === 'employees' ? projectEmployee(p.permissions, data) : stripSecrets(data);
-}
-
-const BRANCH_SCOPED_COLLECTIONS = new Set(['orders', 'purchases', 'treasury', 'shifts', 'shiftHistory']);
-
-function isVisibleToBranch(p: TenantPrincipal, collection: string, data: Record<string, unknown>): boolean {
-  if (!BRANCH_SCOPED_COLLECTIONS.has(collection) || p.permissions.superuser || p.branchIds.length === 0) return true;
-  const bid = data.branchId;
-  if (bid === undefined || bid === null || bid === '') return true;
-  return p.branchIds.includes(String(bid));
+  if (collection === 'employees') return projectEmployee(hidesEmployeeDetails(p, data) ? { superuser: false, grants: {}, fields: {} } : p.permissions, data);
+  return stripSecrets(hidesCosts(p) ? stripCosts(collection, data) : data);
 }
 
 function stampBranch(p: TenantPrincipal, collection: string, ch: CollectionChange) {
@@ -281,15 +277,16 @@ export async function getState(p: TenantPrincipal) {
   const vals = Object.keys(BRIDGE_VALUES).filter((v) => access.read.has(v));
   const typedCols = cols.filter(isTyped);
   // the revision above is read first; the rest does not depend on each other (one round trip instead of six)
-  const [recs, vr, typedRows] = await Promise.all([
-    p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown> }>(
-      'SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) ORDER BY collection, seq, id', [cols]),
+  const [recs, vr, typedRows, scope] = await Promise.all([
+    p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown>; updated_by: string | null }>(
+      'SELECT collection, id, seq, data, updated_by FROM bridge_records WHERE collection = ANY($1::text[]) ORDER BY collection, seq, id', [cols]),
     p.db.query<{ key: string; value: unknown }>('SELECT key, value FROM bridge_values WHERE key = ANY($1::text[])', [vals.map((k) => storedKey(p, k))]),
     Promise.all(typedCols.map((c) => readAll(p.db, c))),
+    readScope(p.db, p),
   ]);
   const collections: Record<string, { id: string; seq: number; data: Record<string, unknown> }[]> = {};
   for (const r of recs.rows) {
-    if (!isVisibleToBranch(p, r.collection, r.data)) continue;
+    if (!scope.visible(r.collection, r.data, r.updated_by)) continue;
     (collections[r.collection] ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
   }
   typedCols.forEach((c, i) => {
@@ -699,7 +696,7 @@ export async function listSalesReview(p: TenantPrincipal) {
             u.display_name AS user_name, v.display_name AS reviewer_name
        FROM sales_review r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN users v ON v.id = r.reviewed_by
       WHERE r.status <> 'accepted' ORDER BY (r.status = 'open') DESC, r.created_at DESC LIMIT 200`);
-  return rows.filter((r) => isVisibleToBranch(p, 'orders', r.order_data)).map((r) => ({
+  return rows.filter((r) => !isForeignBranch(p, r.order_data.branchId)).map((r) => ({
     id: r.id, orderId: r.order_id, invoiceNumber: r.invoice_number, total: Number(r.total) / 100, code: r.code, reason: r.reason,
     order: r.order_data, status: r.status, note: r.note, userName: r.user_name, reviewerName: r.reviewer_name,
     createdAt: r.created_at, reviewedAt: r.reviewed_at,
@@ -714,7 +711,7 @@ export async function resolveSalesReview(p: TenantPrincipal, id: string, noteRaw
   await p.db.tx(async (q) => {
     const cur = await q.query<{ order_id: string; order_data: Record<string, unknown> }>(
       "SELECT order_id, order_data FROM sales_review WHERE id = $1 AND status = 'open' FOR UPDATE", [id]);
-    if (!cur.rows[0] || !isVisibleToBranch(p, 'orders', cur.rows[0].order_data)) throw new AppError(404, 'NOT_FOUND', 'الفاتورة غير موجودة أو تمت مراجعتها');
+    if (!cur.rows[0] || isForeignBranch(p, cur.rows[0].order_data.branchId)) throw new AppError(404, 'NOT_FOUND', 'الفاتورة غير موجودة أو تمت مراجعتها');
     await q.query("UPDATE sales_review SET status = 'reviewed', note = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1", [id, note, p.userId]);
     await q.query('INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
       [p.userId, 'sales_review_closed', 'orders', cur.rows[0].order_id, JSON.stringify({ note }), ip ?? null]);
@@ -767,6 +764,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           [name, up.map((u) => u.id), up.map((u) => u.seq), up.map((u) => JSON.stringify(u.data)), writer, p.userId]);
         await q.query('DELETE FROM bridge_tombstones WHERE collection = $1 AND id = ANY($2::text[])', [name, up.map((u) => u.id)]);
       };
+      rejected.push(...await screenCreditLimit(q, parsed));
       for (const [name, ch] of ordered) {
         if (!access.write.has(name)) {
           denied.push(name);
@@ -780,11 +778,12 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           }
           continue;
         }
+        dropLinkedRows(name, ch, refusedDocs());
+        rejected.push(...await restrictKitchenWrites(q, p, name, ch));
+        rejected.push(...await guardBridgeChange(q, p, name, ch, { rejected, batch: sent }));
         stampBranch(p, name, ch);
         /** records the server changed: written without an owner so the sender receives them back */
         let corrected = new Set<string>();
-        dropLinkedRows(name, ch, refusedDocs());
-        rejected.push(...await restrictKitchenWrites(q, p, name, ch));
         rejected.push(...await screenCollectionByAction(q, p, name, ch));
         if (name === 'orders') {
           const pending = access.write.has('settings') ? parsed.values?.settings : undefined;
@@ -972,9 +971,9 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
   const typedCols = cols.filter(isTyped);
   const readsJournal = canReadKv(p, 'journal_entries');
   // independent reads of one poll (every open screen polls every few seconds)
-  const [recs, tombs, vr, typedChanges, kvRows, journalEntries, journalDeletes] = await Promise.all([
-    p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown> }>(
-      `SELECT collection, id, seq, data FROM bridge_records WHERE collection = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')} ORDER BY rev LIMIT 5000`,
+  const [recs, tombs, vr, typedChanges, kvRows, journalEntries, journalDeletes, scope] = await Promise.all([
+    p.db.query<{ collection: string; id: string; seq: number; data: Record<string, unknown>; updated_by: string | null }>(
+      `SELECT collection, id, seq, data, updated_by FROM bridge_records WHERE collection = ANY($1::text[]) AND ${window.replace('%COL%', 'updated_at')} ORDER BY rev LIMIT 5000`,
       [cols, since, clientId]),
     p.db.query<{ collection: string; id: string }>(
       `SELECT collection, id FROM bridge_tombstones WHERE collection = ANY($1::text[]) AND ${window.replace('%COL%', 'deleted_at')}`,
@@ -985,10 +984,11 @@ export async function changes(p: TenantPrincipal, sinceRaw: unknown, clientId: s
     p.db.query<{ key: string; value: string }>('SELECT key, value FROM bridge_kv WHERE rev > $1 ORDER BY rev', [since]),
     readsJournal ? readJournalEntriesSince(p.db, since, clientId) : [],
     readsJournal ? journalDeletesSince(p.db, since, clientId, LATE_COMMIT_WINDOW_SECONDS) : [],
+    readScope(p.db, p),
   ]);
   const collections: Record<string, CollectionChange> = {};
   for (const r of recs.rows) {
-    if (!isVisibleToBranch(p, r.collection, r.data)) continue;
+    if (!scope.visible(r.collection, r.data, r.updated_by)) continue;
     ((collections[r.collection] ??= {}).upsert ??= []).push({ id: r.id, seq: Number(r.seq), data: outRecord(p, r.collection, r.data) });
   }
   for (const t of tombs.rows) ((collections[t.collection] ??= {}).delete ??= []).push(t.id);
@@ -1103,7 +1103,8 @@ export function kvPolicyKey(key: string): string {
 }
 
 function isKvWriteDisabledByTenant(p: TenantPrincipal, key: string): boolean {
-  const entry = KV_OWNER[kvPolicyKey(key)];
+  const policy = kvPolicyKey(key);
+  const entry = Object.prototype.hasOwnProperty.call(KV_OWNER, policy) ? KV_OWNER[policy] : undefined;
   if (!entry) return false;
   return entry.owners.every((r) => p.tenant.features.disabledResources.has(r));
 }
@@ -1124,9 +1125,11 @@ function checkKvAccess(p: TenantPrincipal, key: string, mode: 'read' | 'write'):
     return hasGrant(p, HR_RESOURCES, actions);
   }
   if (FINANCIAL_OP_KV_KEYS.has(key)) {
+    if (mode === 'read' && !canReadFinancialKv(p, key)) return false;
     return hasGrant(p, FINANCIAL_OP_RESOURCES, READ_OR_WRITE_ACTIONS);
   }
-  const modResources = MODULE_KV_RESOURCES[kvPolicyKey(key)];
+  const policy = kvPolicyKey(key);
+  const modResources = Object.prototype.hasOwnProperty.call(MODULE_KV_RESOURCES, policy) ? MODULE_KV_RESOURCES[policy] : undefined;
   if (modResources) {
     return hasGrant(p, modResources, actions);
   }
@@ -1244,7 +1247,7 @@ export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
     }
   }
   if (value.length > MAX_KV_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', 'القيمة أكبر من المسموح');
-  const rule = KV_RULES[key];
+  const rule = Object.prototype.hasOwnProperty.call(KV_RULES, key) ? KV_RULES[key] : undefined;
   await p.db.tx(async (q) => {
     if (rule && !p.permissions.superuser) {
       const cur = await q.query<{ value: string }>('SELECT value FROM bridge_kv WHERE key = $1 FOR UPDATE', [key]);
@@ -1257,7 +1260,9 @@ export async function kvSet(p: TenantPrincipal, key: string, value: unknown) {
       if (cur.rows.length > 0) {
         finalValue = key === 'invoice_counters'
           ? mergeKvCounters(cur.rows[0].value, value)
-          : mergeKvArrayById(cur.rows[0].value, value);
+          : keepExistingEntries(p, key)
+            ? mergeKvArrayById(cur.rows[0].value, mergeKvArrayById(value, cur.rows[0].value))
+            : mergeKvArrayById(cur.rows[0].value, value);
         if (finalValue.length > MAX_KV_BYTES) throw new AppError(413, 'RECORD_TOO_LARGE', 'القيمة أكبر من المسموح');
       }
     }
@@ -1272,8 +1277,8 @@ export async function kvRemove(p: TenantPrincipal, key: string) {
   requireAnyGrant(p);
   if (!KV_KEY.test(key)) throw bad('مفتاح غير صالح');
   if (isKvWriteDisabledByTenant(p, key)) throw new AppError(403, 'FEATURE_DISABLED', 'هذا القسم غير مفعّل لمتجرك');
-  if (!canWriteKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
-  const rule = KV_RULES[key];
+  if (!canWriteKv(p, key) || !canRemoveKv(p, key)) throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذا الإجراء');
+  const rule = Object.prototype.hasOwnProperty.call(KV_RULES, key) ? KV_RULES[key] : undefined;
   if (rule && !p.permissions.superuser) {
     const cur = await p.db.query<{ value: string }>('SELECT value FROM bridge_kv WHERE key = $1', [key]);
     const reason = denyListWrite(p.permissions, rule, parseList(cur.rows[0]?.value), []);

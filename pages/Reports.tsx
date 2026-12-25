@@ -16,6 +16,7 @@ import { printTable, printFinancialReport } from '../utils/printService';
 import { RangeFilter, useRangeBounds } from '../components/dashboard/RangeFilter';
 import { RangeSpec, RangePreset, makeRangeSpec, ledgerBounds, inRangeValue } from '../services/dashboard/range';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
+import { toCsv } from '../utils/csv';
 
 type OrderWithRefund = Order & {
   refunded?: { total?: number };
@@ -123,16 +124,14 @@ const Reports: React.FC = () => {
 
   const exportToCSV = (data: any[], filename: string) => {
     if (data.length === 0) return;
-    const headers = Object.keys(data[0]).join(',');
-    const rows = data.map(obj => Object.values(obj).map(val => `"${val}"`).join(',')).join('\n');
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + headers + '\n' + rows;
-    const encodedUri = encodeURI(csvContent);
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + toCsv(data)], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `${filename}_${dateRange.start}_${dateRange.end}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleOpenReport = (id: string) => {

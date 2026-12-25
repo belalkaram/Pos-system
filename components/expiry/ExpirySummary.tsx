@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useAsync } from '../dynamic/useAsync';
 import { api } from '../../services/web/apiClient';
 import { Select } from '../ui/fields';
+import { AR_GREGORIAN_LOCALE } from '../../utils/dateFormat';
 import type { ExpiryRow, ExpirySummary as Summary } from '../../server/pos/expiry';
 
 /** Expired and soon-to-expire stock: what is left of each batch after sales, and what it is worth at cost. */
@@ -12,7 +13,7 @@ export const ExpirySummary: React.FC = () => {
   const ar = language === 'ar';
   const [days, setDays] = useState(30);
   const s = useAsync(() => api<{ data: Summary }>('GET', `/api/pos/expiry-summary?days=${days}`).then((r) => r.data), [days]);
-  const money = (n: number) => `${n.toLocaleString(ar ? 'ar-SA' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ar ? 'ر.س' : 'SAR'}`;
+  const money = (n: number) => `${n.toLocaleString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ar ? 'ر.س' : 'SAR'}`;
 
   const panel = (cls: string, title: string, rows: ExpiryRow[], value: number | undefined) => (
     <div className={`rounded-2xl border p-3 min-w-0 ${cls}`}>
