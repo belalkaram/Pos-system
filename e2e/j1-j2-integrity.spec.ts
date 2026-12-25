@@ -203,6 +203,8 @@ test.describe('J1 + J2 + Round 5 E2E Integrity (Edge + Postgres)', () => {
         actualStockDelta: Number((stockTotalAfter - stockTotalBefore).toFixed(4)),
       });
 
+      expect(shiftTotalAfter - shiftTotalBefore).toBeCloseTo(totalNewAmount, 2);
+
       // 2. 20 offline sales on Device B + reload offline + close context & reopen + reconnect
       await ctxB.route('**/api/**', (route) => route.abort('internetdisconnected'));
       await ctxB.setOffline(true);
@@ -216,20 +218,18 @@ test.describe('J1 + J2 + Round 5 E2E Integrity (Edge + Postgres)', () => {
       await ctxB.setOffline(false);
       await pageB.reload({ waitUntil: 'domcontentloaded' });
       await pageB.waitForTimeout(1000);
-      const outboxAfterReload = await pageB.evaluate(() => {
-        const raw = localStorage.getItem('pos_pending_outbox');
-        return raw ? JSON.parse(raw) : {};
+      const pendingOrders = await pageB.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('smart-pos-outbox'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+        const batches = await new Promise<any[]>((ok, no) => { const r = db.transaction('batches').objectStore('batches').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+        db.close();
+        return new Set(batches.flatMap((b) => (b.collections?.orders?.upsert ?? []).map((u: any) => u.id))).size;
       });
-      const pendingBatchesCount = Object.values(outboxAfterReload).reduce(
-        (acc: number, arr: any) => acc + (Array.isArray(arr) ? arr.length : 0),
-        0,
-      );
-      expect(pendingBatchesCount).toBeGreaterThanOrEqual(20);
+      expect(pendingOrders).toBe(20);
       await ctxB.setOffline(true);
 
       // Save storageState, close ctxB, reopen ctxB2 with same storageState
       const storageFile = path.resolve(process.cwd(), '.data/e2e-ctxB-state.json');
-      await ctxB.storageState({ path: storageFile });
+      await ctxB.storageState({ path: storageFile, indexedDB: true });
       await ctxB.close();
 
       const ctxB2 = await browser.newContext({ storageState: storageFile });
