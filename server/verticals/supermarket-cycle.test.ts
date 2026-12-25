@@ -249,6 +249,11 @@ describe('supermarket full cycle', () => {
     expect(vat.netTaxableSales).toBe(119.25);
     expect(vat.purchasesVatInput).toBe(255);
     expect(vat.netVatPayable).toBe(-237.11);
+    // the items screen shows the stock the business moves (all warehouses)
+    const listed = (await owner.request('GET', '/api/data/items')).body.data as { id: string; stock: number }[];
+    expect(listed.find((i) => i.id === ids.cheese)?.stock).toBe(9.16);
+    expect((await owner.request('GET', `/api/data/items/${ids.milk}`)).body.data.stock).toBe(191);
+
     // the expiry batch followed the sales: 2 + 2 + 5 + 1 sold, 2 returned, 1 voided
     expect(Number((await owner.request('GET', `/api/data/batches/${batchId}`)).body.data.quantity)).toBe(200 - 10 + 2 + 1);
   }, 120_000);
