@@ -108,7 +108,7 @@ test('supermarket: an expired item is refused to a cashier, and an ordinary sale
   const [bad, good] = items;
   await call(api, 'POST', '/api/data/batches', { itemId: bad.id, batchNo: `X${run}`, expiresOn: '2026-01-01', quantity: 5 });
   const branch = (await call(api, 'GET', '/api/admin/users')).data[0].branchIds[0];
-  await call(api, 'POST', '/api/admin/users', { username: `till${run}`, displayName: 'كاشير تجربة', password: staffPassword, roles: ['cashier'], branchIds: [branch], mustChangePassword: false });
+  const staff = await call(api, 'POST', '/api/admin/users', { username: `till${run}`, displayName: 'كاشير تجربة', password: staffPassword, roles: ['cashier'], branchIds: [branch], mustChangePassword: false });
 
   const ctx = await browser.newContext();
   try {
@@ -129,5 +129,9 @@ test('supermarket: an expired item is refused to a cashier, and an ordinary sale
     await till.goto('/#/settings/users');
     await expect(till.getByText('المستخدمون والصلاحيات')).toHaveCount(0);
     expect(errors).toEqual([]);
-  } finally { await ctx.close(); }
+  } finally {
+    await ctx.close();
+    // active users count against the plan of the demo store
+    await call(api, 'PATCH', `/api/admin/users/${staff.data.id}`, { isActive: false });
+  }
 });

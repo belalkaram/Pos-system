@@ -40,6 +40,9 @@ for (const [store, roles] of [['demo-market', ['branch_manager', 'inventory_mana
         if (/حدث خطأ في هذه الصفحة/.test(text) || text.trim().length < 40) problems.add(`${role} ${at}: broken page`);
       }
       await ctx.close();
+      // active users count against the plan of the demo store
+      const off = await page.request.patch(`/api/admin/users/${(await made.json()).data.id}`, { headers, data: { isActive: false } });
+      expect(off.status(), await off.text()).toBe(200);
     }
     expect([...problems]).toEqual([]);
   });
