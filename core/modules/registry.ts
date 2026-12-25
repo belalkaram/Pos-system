@@ -507,8 +507,21 @@ export const MODULES: readonly ModuleManifest[] = [
     requires: ['pos'], resources: [r('online_orders', 'الطلبات الإلكترونية', 'Online Orders', DOC), r('store_page', 'صفحة المتجر', 'Store Page', ['view', 'update'])], pages: [],
   },
   {
-    id: 'delivery', labelAr: 'التوصيل', labelEn: 'Delivery', group: 'sales', verticals: FOOD, status: 'planned',
-    requires: ['pos'], resources: [r('deliveries', 'التوصيل', 'Deliveries', DOC), r('drivers', 'السائقون', 'Drivers')], pages: [],
+    id: 'delivery', labelAr: 'التوصيل', labelEn: 'Delivery', group: 'sales', icon: 'Bike', sidebarParent: 'pos', verticals: FOOD, legacyGroup: 'pos',
+    requires: ['pos'],
+    resources: [
+      r('deliveries', 'التوصيل', 'Deliveries', DOC), r('drivers', 'السائقون', 'Drivers'), r('delivery_zones', 'مناطق التوصيل', 'Delivery Zones'),
+      r('delivery_settlement', 'تسوية نقدية السائقين', 'Driver Cash Settlement', ['view', 'create']),
+    ],
+    pages: [
+      p('delivery.board', '/delivery', 'deliveries', 'طلبات التوصيل', 'Delivery Orders', {
+        icon: 'Bike', sidebarOrder: 45, webOnly: true,
+        dependsOn: [{ target: 'page:basic-data.customers', kind: 'soft', impactAr: 'بيانات العميل تُكتب يدوياً في الكاشير', fallbackAr: 'إدخال الاسم والجوال يدوياً' }],
+      }),
+      p('delivery.settlement', '/delivery/settlement', 'delivery_settlement', 'تسوية نقدية السائقين', 'Driver Settlement', { icon: 'Banknote', sidebarOrder: 46, webOnly: true }),
+      p('delivery.drivers', '/delivery/drivers', 'drivers', 'السائقون', 'Drivers', { icon: 'Users', sidebarOrder: 47, webOnly: true }),
+      p('delivery.zones', '/delivery/zones', 'delivery_zones', 'مناطق التوصيل', 'Delivery Zones', { icon: 'Route', sidebarOrder: 48, webOnly: true }),
+    ],
   },
   {
     id: 'reservations', labelAr: 'الحجوزات', labelEn: 'Reservations', group: 'sales', icon: 'CalendarClock', sidebarParent: 'pos', verticals: ['restaurant'], legacyGroup: 'pos',

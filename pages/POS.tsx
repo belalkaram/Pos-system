@@ -47,6 +47,10 @@ import {
 import { ArrowLeftRight, Combine, Send, SplitSquareHorizontal } from 'lucide-react';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 import { ReservationNotice } from '../features/reservations/ReservationNotice';
+import { DeliveryFields, EMPTY_DELIVERY } from '../features/delivery/DeliveryFields';
+import { OutstandingCashNotice } from '../features/delivery/OutstandingCashNotice';
+import { useDeliveryOptions } from '../features/delivery/useDeliveryOptions';
+import { deliveryFeeLine, type OrderDelivery } from '../services/delivery';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -152,11 +156,17 @@ const POS: React.FC = () => {
     const [customerId, setCustomerId] = useState<string>('');
     const [priceListId, setPriceListId] = useState<string>('');
     const [salesRepId, setSalesRepId] = useState<string>('');
+    const deliveryOptions = useDeliveryOptions(!isRetailMode);
+    const [delivery, setDelivery] = useState<OrderDelivery>(EMPTY_DELIVERY);
     const salesAgents = useMemo(
         () => readList<{ id: string; name: string; isActive?: boolean }>('sales_agents_list').filter(a => a.isActive !== false),
         []
     );
     const selectedAgent = useMemo(() => salesAgents.find(a => a.id === salesRepId), [salesAgents, salesRepId]);
+    useEffect(() => {
+        const c = customers.find(x => x.id === customerId) as { name?: string; phone?: string; address?: string } | undefined;
+        if (c) setDelivery(d => ({ ...d, name: c.name ?? '', phone: c.phone ?? '', address: c.address ?? '' }));
+    }, [customerId]);
     const pricingCtx = useMemo<PricingContext>(() => ({
         customerId: customerId || undefined,
         priceListId: canPriceList ? (priceListId || undefined) : undefined,
@@ -187,7 +197,11 @@ const POS: React.FC = () => {
     const promo = useCartPromotions(billLines, promotions);
     // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
     const orderDiscount = fromMinor(Math.min(toMinor(itemsGross), toMinor(customerDiscount) + toMinor(promo.discount)));
-    const { subtotal, serviceCharge, tax, total } = useCartCalculation(billLines, settings, orderType, orderDiscount);
+    // the delivery fee is added after discounts and promotions, which apply to the goods only
+    const deliveryOn = orderType === 'delivery' && deliveryOptions.enabled;
+    const deliveryFee = deliveryOn ? (deliveryOptions.zones.find(z => z.id === delivery.zoneId)?.fee ?? 0) : 0;
+    const chargedLines = useMemo(() => (deliveryFee > 0 && billLines.length ? [...billLines, deliveryFeeLine(deliveryFee)] : billLines), [billLines, deliveryFee]);
+    const { subtotal, serviceCharge, tax, total } = useCartCalculation(chargedLines, settings, orderType, orderDiscount);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
     const tender = cashTender(cashReceived, total);
     const receivedNum = tender.received;
@@ -391,6 +405,7 @@ const POS: React.FC = () => {
     const handleHold = () => {
         if (cart.length === 0) return;
         holdOrder(currentCartMeta());
+        setDelivery(EMPTY_DELIVERY); // the next customer must not inherit this address
         setCustomerId('');
         setPriceListId('');
         setSalesRepId('');
@@ -534,12 +549,16 @@ const POS: React.FC = () => {
             addToast(ar ? 'يرجى اختيار الطاولة أولاً' : 'Please select a table first', 'error');
             return;
         }
+        if (deliveryOn && (!delivery.phone.trim() || !delivery.address.trim())) {
+            addToast(ar ? 'اكتب جوال وعنوان المستلم أولاً' : "Enter the recipient's phone and address first", 'error');
+            return;
+        }
 
         // paying a table's open bill: its rounds were already sent to the kitchen, so the invoice is complete
         // and the table is freed; unsent cart lines are part of the bill too.
         let tableAfter: typeof selectedTable;
         let kitchenBusy = false; // rounds not yet ready/served stay on the kitchen screen as this paid invoice
-        let orderItems: CartItem[] = [...billLines];
+        let orderItems: CartItem[] = [...chargedLines];
         if (tabOpen && selectedTable) {
             const sent = cart.length ? sendToTable(selectedTable, cart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
             if (sent.ok === false) { addToast(TAB_ERRORS[(sent as { error: string }).error] ?? (ar ? 'تعذر الدفع' : 'Payment failed'), 'error'); return; }
@@ -581,6 +600,7 @@ const POS: React.FC = () => {
             changeAmount: method === 'cash' ? changeAmount : 0,
             type: orderType,
             tableId: selectedTableId || undefined,
+            ...(deliveryOn ? { delivery: { ...delivery, name: delivery.name.trim() || customers.find(c => c.id === customerId)?.name || '' } } : {}),
             status: tableAfter && !kitchenBusy ? 'completed' : 'pending',
             createdAt: new Date().toISOString(),
             performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' },
@@ -610,6 +630,7 @@ const POS: React.FC = () => {
         // after a split payment the rest of the bill is still on the table: stay on it
         setSelectedTableId(id => (id && hasTab(tables.find(tb => tb.id === id)) ? id : null));
         setCustomerId(''); setPriceListId(''); setSalesRepId('');
+        setDelivery(EMPTY_DELIVERY);
         setShowSuccessModal(false);
     };
 
@@ -787,6 +808,8 @@ const POS: React.FC = () => {
                     )}
                 </div>
 
+                {deliveryOn && <DeliveryFields value={delivery} onChange={setDelivery} zones={deliveryOptions.zones} currency={currency} />}
+
                 {!isRetailMode && orderType === 'dine-in' && <ReservationNotice tableId={selectedTableId} />}
 
                 {canAgentSelect && (
@@ -843,7 +866,7 @@ const POS: React.FC = () => {
                 <div className="pos-total">
                     <div>
                         <span className="font-black text-sm">{ar ? `الإجمالي (${currency})` : `Total (${currency})`}</span>
-                        <small>{ar ? `شامل ضريبة ${tax.toFixed(2)}` : `Incl. VAT ${tax.toFixed(2)}`}{serviceCharge > 0 && (ar ? ` · خدمة ${serviceCharge.toFixed(2)}` : ` · Service ${serviceCharge.toFixed(2)}`)}</small>
+                        <small>{ar ? `شامل ضريبة ${tax.toFixed(2)}` : `Incl. VAT ${tax.toFixed(2)}`}{serviceCharge > 0 && (ar ? ` · خدمة ${serviceCharge.toFixed(2)}` : ` · Service ${serviceCharge.toFixed(2)}`)}{deliveryFee > 0 && (ar ? ` · توصيل ${deliveryFee.toFixed(2)}` : ` · Delivery ${deliveryFee.toFixed(2)}`)}</small>
                         {customerDiscount > 0 && <small>{ar ? 'خصم العميل' : 'Customer Discount'} -{customerDiscount.toFixed(2)}</small>}
                         {promo.applied.map((a) => <small key={a.promotionId} className="pos-promo">{a.name} -{a.amount.toFixed(2)}</small>)}
                     </div>
@@ -1146,6 +1169,7 @@ const POS: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">{ar ? 'الرصيد الفعلي بالدرج' : 'Actual Drawer Balance'}</label>
                                 <NumberInput type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={closeShiftBalance} onChange={e => setCloseShiftBalance(e.target.value)} />
                             </div>
+                            <OutstandingCashNotice currency={currency} />
                             <FeatureLink to="/pos/shifts" onClick={() => setShowCloseShiftModal(false)} className="w-full py-2 text-xs font-black text-primary hover:underline">
                                 {ar ? 'عرض تفاصيل وسجل الورديات' : 'View Shift Details & History'}
                             </FeatureLink>

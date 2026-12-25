@@ -35,16 +35,16 @@ describe('G0 rollout & planned-module guards', () => {
     return res.body.data as { id: string; modules: string[] };
   }
 
-  it('rejects planned module (delivery) on both PUT /features and PUT /modules with 422', async () => {
+  it('rejects planned module (online-orders) on both PUT /features and PUT /modules with 422', async () => {
     const store = await provisionStore('restaurant', 'g0-planned-guard');
 
     const featuresRes = await root.request('PUT', `/api/platform/tenants/${store.id}/features`, {
-      changes: [{ key: 'module:delivery', enabled: true }],
+      changes: [{ key: 'module:online-orders', enabled: true }],
     });
     expect(featuresRes.status).toBe(422);
 
     const modulesRes = await root.request('PUT', `/api/platform/tenants/${store.id}/modules`, {
-      modules: { delivery: true },
+      modules: { 'online-orders': true },
     });
     expect(modulesRes.status).toBe(422);
   });

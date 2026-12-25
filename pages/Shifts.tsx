@@ -1,3 +1,4 @@
+import { OutstandingCashNotice } from '../features/delivery/OutstandingCashNotice';
 import React, { useMemo, useState } from 'react';
 import { NumberInput } from '../components/ui/fields';
 import { usePermissions } from '../security/usePermissions';
@@ -209,7 +210,7 @@ const Shifts: React.FC = () => {
                           </div>
                           <div>
                             <p className="font-black text-textPrimary">{shift.userName}</p>
-                            <p className="text-xs text-secondary font-bold">{new Date(shift.startTime).toLocaleDateString()}</p>
+                            <p className="text-xs text-secondary font-bold">{new Date(shift.startTime).toLocaleDateString(ar ? AR_GREGORIAN_LOCALE : 'en-US')}</p>
                           </div>
                         </div>
                       </td>
@@ -329,6 +330,7 @@ const Shifts: React.FC = () => {
                 </span>
               </div>
             </div>
+            <OutstandingCashNotice currency={currency} />
           </Modal.Body>
           <Modal.Footer>
             <div className="grid grid-cols-2 gap-2 w-full">

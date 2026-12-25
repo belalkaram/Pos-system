@@ -81,6 +81,20 @@ export const HUBS: readonly HubDef[] = [
     tabs: [{ pageId: 'kitchen.orders', labelAr: 'طلبات المطبخ', labelEn: 'Kitchen Orders' }],
   },
   {
+    id: 'delivery',
+    labelAr: 'التوصيل',
+    labelEn: 'Delivery',
+    icon: 'Bike',
+    section: 'selling',
+    order: 35,
+    tabs: [
+      { pageId: 'delivery.board', labelAr: 'الطلبات', labelEn: 'Orders' },
+      { pageId: 'delivery.settlement', labelAr: 'التسوية', labelEn: 'Settlement' },
+      { pageId: 'delivery.drivers', labelAr: 'السائقون', labelEn: 'Drivers' },
+      { pageId: 'delivery.zones', labelAr: 'المناطق', labelEn: 'Zones' },
+    ],
+  },
+  {
     id: 'shifts',
     labelAr: 'الورديات',
     labelEn: 'Shifts',

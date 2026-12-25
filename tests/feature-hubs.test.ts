@@ -25,9 +25,9 @@ function makeCtx(roleSlug: string, vertical: Vertical, planId = 'enterprise'): A
 }
 
 describe('H1 hubs engine', () => {
-  it('defines 19 active hubs with valid sections and unique IDs', () => {
-    expect(HUBS).toHaveLength(19);
-    expect(HUB_BY_ID.size).toBe(19);
+  it('defines 20 active hubs with valid sections and unique IDs', () => {
+    expect(HUBS).toHaveLength(20);
+    expect(HUB_BY_ID.size).toBe(20);
     for (const hub of HUBS) {
       expect(HUB_SECTIONS[hub.section]).toBeDefined();
       expect(hub.tabs.length).toBeGreaterThan(0);
@@ -188,13 +188,13 @@ describe('H1 hubs engine', () => {
   it('matches exact hub counts from H-1', () => {
     const cases: Array<[string, Vertical, string, number]> = [
       ['owner', 'supermarket', 'enterprise', 16],
-      ['owner', 'restaurant', 'enterprise', 17],
+      ['owner', 'restaurant', 'enterprise', 18],
       ['owner', 'cafe', 'enterprise', 17],
       ['branch_manager', 'supermarket', 'enterprise', 13],
-      ['branch_manager', 'restaurant', 'enterprise', 16],
+      ['branch_manager', 'restaurant', 'enterprise', 17],
       ['accountant', 'supermarket', 'enterprise', 10],
       ['cashier', 'supermarket', 'enterprise', 5],
-      ['cashier', 'restaurant', 'enterprise', 7],
+      ['cashier', 'restaurant', 'enterprise', 8],
       // Basic plan excludes `hr` and `sales-team`, so `basic-data.agents` (from core `basic-data`)
       // cannot fold into `hr` and remains a solo hub (+1 compared to H-1's 12/14 estimate).
       ['owner', 'supermarket', 'basic', 13],

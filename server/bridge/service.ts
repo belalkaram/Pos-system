@@ -14,6 +14,7 @@ import { applyChanges, isTyped, readAll, readChanges, syncOrder } from './typedC
 import { COLLECTION_RULES, KV_RULES, denyChange, denyListWrite, denyShiftChange } from '../../core/bridge/actionRules';
 import { checkOrder, financialFingerprint, type OrderRates } from '../../services/orderCheck';
 import { restrictKitchenWrites } from '../restaurant/kitchenWrites';
+import { syncDeliveries } from '../restaurant/delivery';
 import { applyJournalEntriesTx, readAllJournalEntries, readClosedThrough, readJournalEntriesSince } from './journalEntries';
 import {
   isDocumentPrefixTxId, isManualCashTxId, isRevertibleTreasuryTxId, STOCK_ADJ_PREFIX,
@@ -664,6 +665,7 @@ export async function sync(p: TenantPrincipal, body: unknown, clientId: string |
           });
         }
         rejected.push(...await screenCollectionByFeature(q, p, name, ch, parsed));
+        if (name === 'orders') await syncDeliveries(q, p, ch.upsert ?? []);
         if (isTyped(name)) {
           await applyChanges(q, name, ch, { userId: p.userId, branchId: p.branchIds[0] ?? null });
           if (ch.upsert?.length || ch.delete?.length) summary[name] = { upserted: ch.upsert?.length ?? 0, deleted: ch.delete?.length ?? 0 };

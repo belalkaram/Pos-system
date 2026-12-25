@@ -727,4 +727,69 @@ ${grantSystemRolesSql('reservations', ['view', 'create', 'update'], ['branch_man
 ${grantSystemRolesSql('reservations', ['delete', 'export', 'print'], ['branch_manager'])}
 `,
   },
+  {
+    id: '0019_delivery',
+    sql: `
+CREATE TABLE drivers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE TABLE delivery_zones (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  fee BIGINT NOT NULL DEFAULT 0 CHECK (fee >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE TABLE deliveries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_ref TEXT NOT NULL UNIQUE,      -- id of the invoice in the bridge 'orders' collection
+  order_number TEXT NOT NULL DEFAULT '',
+  customer_ref TEXT,
+  name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  zone_id UUID REFERENCES delivery_zones(id),
+  fee BIGINT NOT NULL DEFAULT 0 CHECK (fee >= 0),
+  driver_id UUID REFERENCES drivers(id),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','assigned','out','delivered','returned')),
+  cash_due BIGINT NOT NULL DEFAULT 0 CHECK (cash_due >= 0),
+  assigned_at TIMESTAMPTZ,
+  out_at TIMESTAMPTZ,
+  delivered_at TIMESTAMPTZ,
+  returned_at TIMESTAMPTZ,
+  settled_at TIMESTAMPTZ,
+  settled_by UUID REFERENCES users(id),
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX deliveries_created_idx ON deliveries (created_at DESC);
+CREATE INDEX deliveries_open_idx ON deliveries (status) WHERE settled_at IS NULL;
+${grantSystemRolesSql('deliveries', ['view', 'create', 'update'], ['branch_manager', 'cashier'])}
+${grantSystemRolesSql('deliveries', ['void', 'approve', 'export', 'print'], ['branch_manager'])}
+${grantSystemRolesSql('drivers', ['view', 'create', 'update', 'delete'], ['branch_manager'])}
+${grantSystemRolesSql('delivery_zones', ['view', 'create', 'update', 'delete'], ['branch_manager'])}
+${grantSystemRolesSql('delivery_settlement', ['view', 'create'], ['branch_manager', 'cashier'])}
+${grantSystemRolesSql('delivery_settlement', ['view'], ['accountant'])}
+`,
+  },
 ];

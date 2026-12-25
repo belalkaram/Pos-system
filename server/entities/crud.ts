@@ -42,6 +42,8 @@ export const TABLES: Record<string, TableDef> = {
   suppliers: tableDef('suppliers', 'suppliers', ['name', 'phone', 'companyName'], 'name'),
   promotions: tableDef('promotions', 'promotions', ['name'], 'name'),
   batches: tableDef('batches', 'batches', ['batchNo'], 'expiresOn'),
+  drivers: tableDef('drivers', 'drivers', ['name', 'phone'], 'name'),
+  delivery_zones: tableDef('delivery_zones', 'delivery_zones', ['name'], 'name'),
 };
 
 /** Keys clients often echo back; they are ignored, never written. */

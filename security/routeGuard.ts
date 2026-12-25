@@ -33,7 +33,7 @@ export const PATH_GROUPS: Array<[string, RouteGroup]> = [
   // legacy aliases
   ['/menu', 'basicData'], ['/categories', 'basicData'], ['/warehouses', 'inventory'],
   ['/sales', 'invoices'], ['/purchases', 'invoices'], ['/employees', 'hr'], ['/reports', 'reports'],
-  ['/kitchen', 'kitchen'], ['/tables', 'pos'], ['/shifts', 'pos'],
+  ['/kitchen', 'kitchen'], ['/tables', 'pos'], ['/shifts', 'pos'], ['/delivery', 'pos'],
 ];
 
 export const ROLE_HOME: Record<Role, string> = {
