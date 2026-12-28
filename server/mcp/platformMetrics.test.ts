@@ -1,3 +1,4 @@
+import { storeDateKey } from './time';
 import { createServer } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
@@ -52,7 +53,7 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
   let brokenTenantId: string;
   let demoTenantId: string;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = storeDateKey(new Date(), 'Asia/Riyadh'); // the day the tools call today; UTC is a day behind from 00:00 to 03:00
   const CANARY_CUSTOMER = 'CANARY_CUSTOMER_SECRET_XYZ';
   const CANARY_INVOICE = 'CANARY-INV-99999';
   const CANARY_SALARY = 987654;
