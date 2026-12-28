@@ -15,6 +15,7 @@ export interface Queryable {
 export interface Db extends Queryable {
   readonly name: string;
   tx<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
+  readTx<T>(fn: (q: Queryable) => Promise<T>, opts?: { timeoutMs?: number }): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -49,6 +50,15 @@ export function pgDb(name: string, connectionString: string, opts: { max?: numbe
     },
     async exec(sql: string) { await c.query(sql); },
   });
+  const readOnlyWrap = (c: pg.PoolClient): Queryable => ({
+    async query<T>(sql: string, params: readonly unknown[] = []) {
+      const r = await c.query(sql, params as unknown[]);
+      return { rows: r.rows as T[], rowCount: r.rowCount ?? 0 };
+    },
+    async exec() {
+      throw new Error('Multi-statement exec is not allowed inside readTx');
+    },
+  });
   const base = wrap(pool);
   return {
     name,
@@ -58,6 +68,23 @@ export function pgDb(name: string, connectionString: string, opts: { max?: numbe
       try {
         await client.query('BEGIN');
         const out = await fn(wrap(client));
+        await client.query('COMMIT');
+        return out;
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+    },
+    async readTx<T>(fn: (q: Queryable) => Promise<T>, opts: { timeoutMs?: number } = {}) {
+      const timeoutMs = Math.max(100, Math.min(Math.trunc(opts.timeoutMs ?? 10_000), 60_000));
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SET TRANSACTION READ ONLY');
+        await client.query(`SET LOCAL statement_timeout = '${timeoutMs}ms'`);
+        const out = await fn(readOnlyWrap(client));
         await client.query('COMMIT');
         return out;
       } catch (e) {
@@ -82,10 +109,27 @@ export function pgliteDb(name: string, lite: PGlite): Db {
     },
     async exec(sql: string) { await c.exec(sql); },
   });
+  const readOnlyWrap = (c: Pick<PGlite, 'query'>): Queryable => ({
+    async query<T>(sql: string, params: readonly unknown[] = []) {
+      const r = await c.query<T>(sql, params as unknown[]);
+      return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length };
+    },
+    async exec() {
+      throw new Error('Multi-statement exec is not allowed inside readTx');
+    },
+  });
   return {
     name,
     ...wrap(lite),
     tx: <T>(fn: (q: Queryable) => Promise<T>) => lite.transaction((t) => fn(wrap(t as unknown as PGlite))) as Promise<T>,
+    readTx: async <T>(fn: (q: Queryable) => Promise<T>, opts: { timeoutMs?: number } = {}) => {
+      const timeoutMs = Math.max(100, Math.min(Math.trunc(opts.timeoutMs ?? 10_000), 60_000));
+      return lite.transaction(async (t) => {
+        await t.query('SET TRANSACTION READ ONLY');
+        await t.query(`SET LOCAL statement_timeout = '${timeoutMs}ms'`);
+        return fn(readOnlyWrap(t as unknown as PGlite));
+      }) as Promise<T>;
+    },
     close: () => lite.close(),
   };
 }
