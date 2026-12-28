@@ -1,6 +1,7 @@
 // Audit logging for Tenant MCP (mcp_calls in tenant DB) and Platform MCP (platform_audit in directory DB).
 import type { Db, Queryable } from '../db/driver';
 import type { McpAuditEntry, PlatformMcpAuditEntry } from './contracts';
+import { errorSummary, mcpLog } from './log';
 
 export async function recordTenantMcpCall(
   db: Db,
@@ -24,13 +25,14 @@ export async function recordTenantMcpCall(
         entry.errorCode ?? null,
       ],
     );
-  } catch {
-    // Do not fail tool response if audit insert fails
+  } catch (err) {
+    // The answer still goes out, but a call missing from the audit log must be noticed
+    mcpLog('error', 'audit entry not saved', { tool: entry.tool, grantId: actor.grantId, ...errorSummary(err) });
   }
   try {
     await dir.query('UPDATE mcp_grants SET last_used_at = now() WHERE id = $1', [actor.grantId]);
-  } catch {
-    // Best-effort last_used_at update
+  } catch (err) {
+    mcpLog('warn', 'last use of the grant not saved', { grantId: actor.grantId, ...errorSummary(err) });
   }
 }
 
@@ -59,12 +61,13 @@ export async function recordPlatformMcpCall(
         actor.ip ?? null,
       ],
     );
-  } catch {
-    // Do not fail tool response if audit insert fails
+  } catch (err) {
+    // The answer still goes out, but a call missing from the audit log must be noticed
+    mcpLog('error', 'audit entry not saved', { tool: entry.tool, grantId: actor.grantId, ...errorSummary(err) });
   }
   try {
     await dir.query('UPDATE mcp_grants SET last_used_at = now() WHERE id = $1', [actor.grantId]);
-  } catch {
-    // Best-effort last_used_at update
+  } catch (err) {
+    mcpLog('warn', 'last use of the grant not saved', { grantId: actor.grantId, ...errorSummary(err) });
   }
 }

@@ -5,6 +5,7 @@ import type * as z from 'zod/v4';
 import type { Vertical } from '../../core/modules/registry';
 import type { Queryable } from '../db/driver';
 import { MCP_LIMITS } from './config';
+import { errorSummary, mcpLog } from './log';
 
 export type McpRealm = 'tenant' | 'platform';
 export type TenantMcpScope = 'erp:read' | 'erp:hr' | 'erp:contacts';
@@ -169,6 +170,7 @@ function estimateRowCount(data: Record<string, unknown>, explicit?: number): num
 export function registerMcpTools<
   TCtx extends {
     scopes: ReadonlySet<string>;
+    grantId?: string;
     requestId?: string;
     onToolCall?: (entry: {
       tool: string;
@@ -238,6 +240,14 @@ export function registerMcpTools<
               }],
             };
           }
+          // The assistant only gets the requestId; the cause is here (no arguments or results: they hold store data)
+          mcpLog('error', 'tool failed', {
+            tool: def.name,
+            requestId: ctx.requestId ?? null,
+            grantId: ctx.grantId ?? null,
+            durationMs,
+            ...errorSummary(err),
+          });
           await ctx.onToolCall?.({
             tool: def.name,
             args: safeArgs,
