@@ -15,7 +15,7 @@ export interface Queryable {
 export interface Db extends Queryable {
   readonly name: string;
   tx<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
-  readTx<T>(fn: (q: Queryable) => Promise<T>, opts?: { timeoutMs?: number }): Promise<T>;
+  readTx?<T>(fn: (q: Queryable) => Promise<T>, opts?: { timeoutMs?: number }): Promise<T>;
   close(): Promise<void>;
 }
 

@@ -7,5 +7,8 @@ export function readTx<T>(
   fn: (q: Queryable) => Promise<T>,
   opts: { timeoutMs?: number } = {},
 ): Promise<T> {
+  if (!db.readTx) {
+    throw new Error('Database driver does not support readTx (READ ONLY transaction required)');
+  }
   return db.readTx(fn, { timeoutMs: opts.timeoutMs ?? MCP_LIMITS.statementTimeoutMs });
 }
