@@ -14,6 +14,7 @@ import {
   Unplug,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions } from '../../security/usePermissions';
 import { Modal } from '../../components/ui/Modal';
 import { ApiError } from '../../services/web/apiClient';
 import { tenantMcpApi } from '../../services/web/mcpApi';
@@ -35,6 +36,7 @@ const SCOPE_LABELS: Record<string, { ar: string; en: string }> = {
 const AiConnect: React.FC = () => {
   const { language, dir } = useLanguage();
   const ar = language === 'ar';
+  const perms = usePermissions();
   const { addToast } = useToastStore();
 
   const [status, setStatus] = useState<TenantMcpStatusResponse | null>(null);
@@ -451,14 +453,16 @@ const AiConnect: React.FC = () => {
                         {mc.clientId}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={busyId === `client-${mc.id}`}
-                      onClick={() => handleDeleteClient(mc.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-red-500/30 text-red-400 text-xs font-black hover:bg-red-500/10"
-                    >
-                      <Trash2 size={14} /> {ar ? 'حذف' : 'Delete'}
-                    </button>
+                    {perms.can('ai_connect', 'manage') && (
+                      <button
+                        type="button"
+                        disabled={busyId === `client-${mc.id}`}
+                        onClick={() => handleDeleteClient(mc.id)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-red-500/30 text-red-400 text-xs font-black hover:bg-red-500/10"
+                      >
+                        <Trash2 size={14} /> {ar ? 'حذف' : 'Delete'}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
