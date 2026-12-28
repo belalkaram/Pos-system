@@ -14,6 +14,7 @@
 > **مسار Z (مقترح): الربط مع منصة فاتورة، ZATCA المرحلة الثانية.** Z1–Z5 ⬜ · موعد الموجة 25: 1 فبراير 2027. [ZATCA_PHASE2_PLAN.md](ZATCA_PHASE2_PLAN.md) · القرار D-18.
 > **2026-12-28 — مسار M: خادما MCP منفصلان للمتاجر (`/api/mcp`) والسوبر أدمن (`/api/platform-mcp`).** M0–M6 ✅ · M9 ✅ · M7–M8 ⬜. [MCP_PLAN.md](MCP_PLAN.md) · [ADR-0009](adr/0009-mcp-server.md) · [ADR-0010](adr/0010-platform-metrics.md) · [دليل التشغيل والطوارئ](runbooks/mcp.md).
 > التحقق الفعلي بعد الموجة 3 (2026-12-28): `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2470 وحدة) · `npm run api:build` (`dist-server/vercel.cjs` 4.3mb) · `npx vitest run --maxWorkers=2` (124 ملفاً، 1031 ناجح، 2 متخطى) · `npx playwright test e2e/mcp-connect.spec.ts` (3/3 ناجح) · قياس أداء 20,000 فاتورة (`12.285ms` EXPLAIN، `83ms` `query_records`، `252ms` `sales_summary`).
+> بعد إصلاح بنود المراجعة المستقلة (2026-12-28): `tsc` (0 أخطاء) · البناء الثلاثي ناجح · 129 ملف اختبار (1170 ناجح، 2 متخطى) · Playwright لشاشات الربط 3/3 · اختبارات الأدوات على PostgreSQL 18.3 حقيقي 126/126. التفاصيل في [CHANGELOG.md](CHANGELOG.md). **M7 (الربط الفعلي مع Claude وChatGPT وGemini) لم تبدأ.**
 
 القاعدة: لا تنتقل لمرحلة قبل نجاح **"بوابة الخروج"** الخاصة بها. بعد كل مرحلة: `npx tsc --noEmit` + `npm run build` + `npm test` + تحديث هذا الملف وـ `CHANGELOG.md`.
 
