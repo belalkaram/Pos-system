@@ -8,6 +8,7 @@ import { orderNetMinor, orderNetVatMinor, paymentSplit, refundMinor } from '../.
 import { toMinor } from '../../services/money';
 import type { PurchaseDoc } from '../../services/business';
 import type { Order } from '../../types';
+import { runOauthCleanup } from '../mcp/oauth/cleanup';
 import { readTx } from '../mcp/readTx';
 import { indexedDateBounds, resolveStoreRange, storeDateKey, timezoneForCountry } from '../mcp/time';
 import type { Db } from '../db/driver';
@@ -514,12 +515,13 @@ export function mountMetricsCronRoute(
       res.status(401).json({ error: 'UNAUTHORIZED' });
       return;
     }
+    const cleanup = await runOauthCleanup(deps.topo.directory());
     const full = req.query.full === 'true';
     const result = await refreshPlatformMetrics(deps.topo, {
       full,
       maxStores: 10,
       log: deps.log,
     });
-    res.status(200).json(result);
+    res.status(200).json({ ...result, oauthCleanup: cleanup });
   });
 }

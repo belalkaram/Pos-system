@@ -428,6 +428,7 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
     const r200 = await fetchRoute(appWithSecret, 'Bearer super-secret-cron-token-32-chars-min');
     expect(r200.status).toBe(200);
     expect(r200.body.skipped).toBe(false);
+    expect(r200.body.oauthCleanup).toEqual({ authRequests: 0, codes: 0, refreshTokens: 0, clients: 0 });
   });
 
   it('ranks multi-currency stores per currency when currency filter is omitted and returns previousTotalsByCurrency on day groupBy', async () => {

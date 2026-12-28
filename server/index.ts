@@ -7,6 +7,7 @@ import { createApp } from './http/app';
 import type { Logger } from './http/errors';
 import { startBackupSchedule } from './ops/backup';
 import { startMetricsSchedule } from './platform/metrics';
+import { startOauthCleanupSchedule } from './mcp/oauth/cleanup';
 import { memoryRateLimitStore, postgresRateLimitStore } from './http/rateLimitStore';
 
 const log: Logger = (level, msg, meta) => {
@@ -30,11 +31,13 @@ async function main() {
   });
   const stopBackups = cfg.backup ? startBackupSchedule(topo, cfg.backup, log) : () => {};
   const stopMetrics = cfg.mcp.platformEnabled ? startMetricsSchedule(topo, {}, log) : () => {};
+  const stopOauthCleanup = cfg.mcp.enabled || cfg.mcp.platformEnabled ? startOauthCleanupSchedule(() => topo.directory()) : () => {};
   const server = app.listen(cfg.port, () => log('info', `API listening on :${cfg.port}`));
   const shutdown = (sig: string) => {
     log('info', `shutting down (${sig})`);
     stopBackups();
     stopMetrics();
+    stopOauthCleanup();
     server.close(() => { topo.close().finally(() => process.exit(0)); });
     setTimeout(() => process.exit(1), 10_000).unref();
   };

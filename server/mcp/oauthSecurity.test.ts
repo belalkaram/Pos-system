@@ -12,6 +12,7 @@ import { bootstrapPlatform, createPlatformAdmin } from '../platform/bootstrap';
 import { createTenant } from '../platform/provisioning';
 import { setTenantModules } from '../platform/tenants';
 import { loadMcpConfig, MCP_LIMITS } from './config';
+import { cleanupExpiredOauth } from './oauth/cleanup';
 import { createGrant, issueRefreshToken } from './oauth/grants';
 
 const SECRET = 'test-secret-that-is-at-least-32-characters-long';
@@ -237,6 +238,42 @@ describe('MCP OAuth security regressions', () => {
       expect((await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: first.body.refresh_token })).status).toBe(400);
       expect(await mcp('/api/platform-mcp', first.body.access_token)).toBe(401);
     });
+  });
+
+  it('deletes expired requests, codes and refresh tokens, and keeps live and just-expired ones (C5)', async () => {
+    const dir = topo.directory();
+    const { id: grantId } = await createGrant(dir, {
+      realm: 'platform', adminId, clientId: 'cleanup-client', clientName: 'x', scope: 'platform:read', sessionVersion: 1,
+    });
+    for (const [name, days] of [['old', -30], ['recent', -0.5], ['live', 1]] as const) {
+      const at = [name, days];
+      await dir.query(
+        `INSERT INTO mcp_auth_requests (client_id, client_name, redirect_uri, scope, resource, realm, code_challenge, expires_at)
+         VALUES ('cleanup', $1, 'https://x', 's', 'r', 'tenant', 'c', now() + $2::float8 * interval '1 day')`, at);
+      await dir.query(
+        `INSERT INTO mcp_codes (code_hash, grant_id, client_id, redirect_uri, resource, code_challenge, expires_at)
+         VALUES ($1, '${grantId}', 'cleanup', 'https://x', 'r', 'c', now() + $2::float8 * interval '1 day')`, at);
+      await dir.query(
+        `INSERT INTO mcp_refresh_tokens (token_hash, grant_id, expires_at)
+         VALUES ($1, '${grantId}', now() + $2::float8 * interval '1 day')`, at);
+    }
+    expect(await cleanupExpiredOauth(dir)).toMatchObject({ authRequests: 1, codes: 1, refreshTokens: 1 });
+    const left = async (sql: string) => (await dir.query<{ n: string }>(sql)).rows.map((r) => r.n).sort();
+    expect(await left(`SELECT client_name AS n FROM mcp_auth_requests WHERE client_id = 'cleanup'`)).toEqual(['live', 'recent']);
+    expect(await left(`SELECT code_hash AS n FROM mcp_codes WHERE client_id = 'cleanup'`)).toEqual(['live', 'recent']);
+    expect(await left(`SELECT token_hash AS n FROM mcp_refresh_tokens WHERE grant_id = '${grantId}'`)).toEqual(['live', 'recent']);
+    expect((await dir.query('SELECT 1 FROM mcp_grants WHERE id = $1', [grantId])).rows).toHaveLength(1);
+  });
+
+  it('allows one manual metrics refresh per 10 minutes (C3)', async () => {
+    await topo.directory().query('UPDATE platform_admins SET totp_enabled = false WHERE id = $1', [adminId]); // set by an earlier test
+    const admin = session();
+    expect((await admin('POST', '/api/platform/auth/login', { email: ADMIN.email, password: ADMIN.password })).status).toBe(200);
+    const first = await admin('POST', '/api/platform/mcp-connect/metrics/refresh');
+    expect([first.status, first.body.result.skipped]).toEqual([200, false]);
+    const second = await admin('POST', '/api/platform/mcp-connect/metrics/refresh');
+    expect([second.status, second.body.error.code]).toEqual([429, 'RATE_LIMITED']);
+    expect(second.body.error.message).toContain('10');
   });
 
   describe('shared provider IP', () => {

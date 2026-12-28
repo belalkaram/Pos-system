@@ -192,6 +192,8 @@ export function mountMcpConnectRoutes(
     cfg: McpConfig;
     passwordLimiter: RequestHandler;
     refreshMetrics?: () => Promise<unknown>;
+    /** One manual refresh per 10 minutes for the whole platform: it opens every store database. */
+    refreshLimiter: RequestHandler;
   },
 ): void {
   const { topo, tokens, cfg, passwordLimiter } = deps;
@@ -498,6 +500,7 @@ export function mountMcpConnectRoutes(
 
   platformConnect.post(
     '/metrics/refresh',
+    deps.refreshLimiter,
     ah(async (_req, res) => {
       if (!deps.refreshMetrics) {
         throw new AppError(501, 'NOT_IMPLEMENTED', 'تحديث الإحصائيات غير مفعّل');

@@ -31,6 +31,7 @@ export const MCP_LIMITS = Object.freeze({
   statementTimeoutMs: 10_000,
   cimdFetchTimeoutMs: 5_000,
   cimdMaxBytes: 64 * 1024,
+  metricsRefreshCooldownMinutes: 10,
   unusedDcrClientTtlDays: 30,
   authRequestTtlSeconds: 10 * 60,
   authCodeTtlSeconds: 60,

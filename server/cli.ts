@@ -99,6 +99,10 @@ async function main() {
         const full = process.argv.includes('--full');
         const r = await refreshPlatformMetrics(topo, { full });
         console.log('metrics refresh:', { skipped: r.skipped, reason: r.reason, processed: r.processed, succeeded: r.succeeded, durationMs: r.durationMs });
+        if (r.unavailableVerticals.length) {
+          console.error('UNREADABLE HUBS:', r.unavailableVerticals.join(', '));
+          process.exitCode = 2;
+        }
         if (r.failed.length) {
           console.error('FAILED:');
           console.table(r.failed);

@@ -29,15 +29,18 @@ function failClosedRateLimit(opts: {
   windowMs: number;
   max: number;
   store: RateLimitStore;
+  /** default: the caller's IP */
+  key?: string;
+  message?: string;
 }): RequestHandler {
   const { store } = opts;
   return (req, res, next) => {
-    const k = `${opts.name}:${req.ip ?? 'unknown'}`;
+    const k = `${opts.name}:${opts.key ?? req.ip ?? 'unknown'}`;
     store.hit(k, opts.windowMs).then(
       ({ hits, resetAt }) => {
         if (hits > opts.max) {
           res.setHeader('Retry-After', String(Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))));
-          return next(new AppError(429, 'RATE_LIMITED', 'محاولات كثيرة، حاول بعد قليل'));
+          return next(new AppError(429, 'RATE_LIMITED', opts.message ?? 'محاولات كثيرة، حاول بعد قليل'));
         }
         next();
       },
@@ -74,6 +77,15 @@ export function mountMcpOauthAndConnect(app: Express, deps: MountMcpOauthDeps): 
     store,
   });
 
+  const refreshLimiter = failClosedRateLimit({
+    name: 'platform-metrics-refresh',
+    windowMs: MCP_LIMITS.metricsRefreshCooldownMinutes * 60 * 1000,
+    max: 1,
+    store,
+    key: 'manual',
+    message: `تم تحديث الإحصائيات منذ قليل، يمكن التحديث يدوياً مرة كل ${MCP_LIMITS.metricsRefreshCooldownMinutes} دقائق`,
+  });
+
   mountOAuthMetadataRoutes(app, deps.cfg);
   mountOAuthAuthorizeRoute(app, {
     topo: deps.topo,
@@ -96,5 +108,6 @@ export function mountMcpOauthAndConnect(app: Express, deps: MountMcpOauthDeps): 
     cfg: deps.cfg,
     passwordLimiter,
     refreshMetrics: deps.refreshMetrics,
+    refreshLimiter,
   });
 }
