@@ -7,7 +7,10 @@ import {
   MCP_LIMITS,
   parseMcpConfig,
 } from './config';
-import { verifyMcpSdkRuntime } from './runtime';
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import { toNodeHandler } from '@modelcontextprotocol/node';
+import { buildMcpServer } from './server';
+import type { McpContext } from './contracts';
 
 const prodBase = {
   DATABASE_URL: 'postgres://u:p@h/db',
@@ -229,8 +232,42 @@ describe('MCP configuration (loadMcpConfig)', () => {
 });
 
 describe('MCP SDK v2 runtime verification', () => {
-  it('constructs McpServer, createMcpHandler, and toNodeHandler cleanly', () => {
-    const res = verifyMcpSdkRuntime();
-    expect(res).toEqual({ ok: true, handlerType: 'function' });
+  it('constructs McpServer via buildMcpServer, createMcpHandler, and toNodeHandler cleanly', () => {
+    const mockCtx: McpContext = {
+      realm: 'tenant',
+      grantId: 'g1',
+      clientId: 'c1',
+      clientName: 'Test Client',
+      tenantId: 't1',
+      vertical: 'supermarket',
+      userId: 'u1',
+      username: 'owner',
+      displayName: 'Owner',
+      isOwner: true,
+      scopes: new Set(['erp:read']),
+      modules: new Set(['ai-connect']),
+      disabledResources: new Set(),
+      store: {
+        tenantId: 't1',
+        slug: 'shop',
+        name: 'Shop',
+        vertical: 'supermarket',
+        planId: 'pro',
+        status: 'active',
+        countryCode: 'SA',
+        timezone: 'Asia/Riyadh',
+        currency: 'SAR',
+        currencyAr: 'ر.س',
+        vatRate: 15,
+      },
+      runReadOnly: async () => {
+        throw new Error('not used');
+      },
+    };
+    const server = buildMcpServer(mockCtx);
+    const handler = createMcpHandler(() => buildMcpServer(mockCtx), { legacy: 'stateless', responseMode: 'json' });
+    const nodeHandler = toNodeHandler(handler);
+    expect(server).toBeDefined();
+    expect(typeof nodeHandler).toBe('function');
   });
 });

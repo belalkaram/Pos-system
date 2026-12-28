@@ -47,4 +47,3 @@ async function handler(req: IncomingMessage, res: ServerResponse) {
 }
 
 export default handler;
-export { verifyMcpSdkRuntime } from './mcp/runtime';
