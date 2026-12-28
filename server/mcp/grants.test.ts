@@ -220,4 +220,23 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
     const rLatest = await rotateRefreshToken(dir, r2.refreshToken);
     expect(rLatest.status).toBe('ok');
   });
+
+  it('rejects verifyActiveGrant when tid does not match grant.tenant_id even if gid and userId match', async () => {
+    const dir = topo.directory();
+    const tenantId = randomUUID();
+    const otherTenantId = randomUUID();
+    const userId = randomUUID();
+    const g = await createGrant(dir, {
+      realm: 'tenant',
+      tenantId,
+      vertical: 'restaurant',
+      userId,
+      clientId: 'tid-client',
+      clientName: 'Tid Client',
+      scope: 'erp:read',
+    });
+
+    expect(await verifyActiveGrant(dir, g.id, { realm: 'tenant', tenantId, userId })).not.toBeNull();
+    expect(await verifyActiveGrant(dir, g.id, { realm: 'tenant', tenantId: otherTenantId, userId })).toBeNull();
+  });
 });
