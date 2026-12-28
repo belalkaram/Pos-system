@@ -18,6 +18,12 @@
       "destination": "/api"
     }
   ],
+  "crons": [
+    {
+      "path": "/api/internal/metrics-refresh",
+      "schedule": "0 1 * * *"
+    }
+  ],
   "regions": [
     "fra1"
   ],
