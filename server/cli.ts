@@ -9,6 +9,7 @@ import { loadConfig, resolveClusters } from './config';
 import { Topology } from './db/topology';
 import { bootstrapPlatform, createPlatformAdmin, migrateAllTenants } from './platform/bootstrap';
 import { createTenant } from './platform/provisioning';
+import { refreshPlatformMetrics } from './platform/metrics';
 import { VERTICAL_IDS, type Vertical } from '../core/modules/registry';
 import { runBackup, verifyBackup } from './ops/backup';
 
@@ -94,8 +95,19 @@ async function main() {
         for (const [key, c] of Object.entries(clusters)) console.log(key, await c.listDatabases(cfg.prefix));
         break;
       }
+      case 'refresh-metrics': {
+        const full = process.argv.includes('--full');
+        const r = await refreshPlatformMetrics(topo, { full });
+        console.log('metrics refresh:', { skipped: r.skipped, reason: r.reason, processed: r.processed, succeeded: r.succeeded, durationMs: r.durationMs });
+        if (r.failed.length) {
+          console.error('FAILED:');
+          console.table(r.failed);
+          process.exitCode = 2;
+        }
+        break;
+      }
       default:
-        console.log('commands: bootstrap | migrate-all | create-admin | ensure-admin | ensure-tenant | list-databases | backup | verify-backup');
+        console.log('commands: bootstrap | migrate-all | create-admin | ensure-admin | ensure-tenant | list-databases | backup | verify-backup | refresh-metrics');
         process.exitCode = 1;
     }
   } finally {

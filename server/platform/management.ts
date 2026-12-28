@@ -197,7 +197,7 @@ export async function extendTrial(topo: Topology, adminId: string, tenantId: str
   return { trialEndsAt: until };
 }
 
-/** Usage of one store, read from its own database (the platform never copies store data). */
+/** Usage of one store, read from its own database (note: pre-aggregated daily totals live in platform_daily_metrics per ADR-0010, zero individual records or names). */
 export async function tenantUsage(topo: Topology, tenantId: string) {
   if (!UUID.test(tenantId)) throw notFound();
   const v = await findTenantVertical(topo, tenantId);
