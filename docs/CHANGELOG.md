@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-28 — تجهيز خادم MCP (المرحلة M0)
+
+- **الفرع والاعتماديات:** إنشاء فرع `feat/mcp` من `feat/verticals-integration` ودمج `feat/verticals-complete` فيه. تثبيت حزم MCP v2 الرسمية (`@modelcontextprotocol/server` 2.6.0 و`@modelcontextprotocol/node` 2.1.3 و`zod` 4.6.7).
+- **الإعدادات والتحقق:** إضافة [`server/mcp/config.ts`](../server/mcp/config.ts) لإدارة `MCP_ENABLED` و`PLATFORM_MCP_ENABLED` (افتراضياً `false`) و`PUBLIC_URL` (إلزامي بـ `https://` في الإنتاج عند التفعيل، ولا يُستنتج من `Host`) وقوائم `MCP_REDIRECT_HOSTS` و`MCP_CIMD_HOSTS` و`MCP_ALLOWED_ORIGINS` و`CRON_SECRET` والحدود التشغيلية (`MCP_LIMITS`)، وربطه في [`server/config.ts`](../server/config.ts).
+- **التحقق من التجميع:** إضافة [`server/mcp/runtime.ts`](../server/mcp/runtime.ts) وتصديره من [`server/vercelEntry.ts`](../server/vercelEntry.ts) لتضمين حزم MCP v2 في حزمة CommonJS والتحقق منها عبر `node`.
+- **التوثيق المعماري:** إضافة [`docs/adr/0009-mcp-server.md`](adr/0009-mcp-server.md) وتحديث [`docs/adr/README.md`](adr/README.md).
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2460 وحدة)، `npm run api:build` (`dist-server/vercel.cjs` 4.0mb)، `npm run server:build` (`dist-server/index.cjs` 3.1mb)، فحص `node` لـ `api/index.js` و`verifyMcpSdkRuntime()`، و`npx vitest run --maxWorkers=2` (110 ملفات: 964 ناجح و2 متخطى، منها 13 اختباراً جديداً في `server/mcp/config.test.ts`).
+
 ## 2026-12-25 — السيرفر يرفض السعر الأقل من المسجل والخصم غير المستحق
 
 - **المشكلة:** السيرفر كان يراجع مجاميع الفاتورة ولا يقارن السعر بالكتالوج، فيمكن لكاشير يعدّل الطلب أن يبيع بأي سعر أو خصم.
