@@ -519,14 +519,29 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
       };
 
       const curBuckets = accumulate(curMetrics);
-      const prevBuckets = input.comparePrevious ? accumulate(prevMetrics) : new Map();
+      const isTimeBucket = input.groupBy === 'day' || input.groupBy === 'month';
+      const prevBuckets = input.comparePrevious && !isTimeBucket ? accumulate(prevMetrics) : new Map();
+
+      const previousTotalsByCurrency = input.comparePrevious
+        ? [...prevMetrics.reduce((acc, m) => {
+            const cur = acc.get(m.currency) ?? { currency: m.currency, netSalesMinor: 0, orders: 0 };
+            cur.netSalesMinor += m.netSalesMinor;
+            cur.orders += m.orders;
+            acc.set(m.currency, cur);
+            return acc;
+          }, new Map<string, { currency: string; netSalesMinor: number; orders: number }>()).values()].map((c) => ({
+            currency: c.currency,
+            netSales: fromMinor(c.netSalesMinor),
+            orders: c.orders,
+          }))
+        : undefined;
 
       const allRows = [...curBuckets.entries()]
         .map(([key, b]) => {
           const prevB = prevBuckets.get(key);
           const prevNet = prevB ? prevB.netSalesMinor : 0;
           const growthPercent =
-            input.comparePrevious && prevNet > 0
+            input.comparePrevious && !isTimeBucket && prevNet > 0
               ? Math.round(((b.netSalesMinor - prevNet) / prevNet) * 10000) / 100
               : null;
           return {
@@ -534,7 +549,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
             ...(b.label ? { label: b.label } : {}),
             currency: b.currency,
             ...formatMetricBucket(b),
-            ...(input.comparePrevious
+            ...(input.comparePrevious && !isTimeBucket
               ? {
                   previousNetSales: fromMinor(prevNet),
                   previousOrders: prevB ? prevB.orders : 0,
@@ -544,7 +559,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
           };
         })
         .sort((a, b) =>
-          input.groupBy === 'day' || input.groupBy === 'month'
+          isTimeBucket
             ? a.group.localeCompare(b.group)
             : b.netSales - a.netSales,
         );
@@ -556,6 +571,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
         data: {
           groupBy: input.groupBy,
           rows,
+          ...(previousTotalsByCurrency ? { previousTotalsByCurrency } : {}),
           meta: buildPlatformMeta(asOf, missingStores, input.include_demo, { resolved, truncated }),
         },
         rowCount: rows.length,
@@ -612,6 +628,9 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
         prevByStore.set(key, (prevByStore.get(key) ?? 0) + m.netSalesMinor);
       }
 
+      const distinctCurrencies = new Set([...curByStore.values()].map((v) => v.currency));
+      const rankPerCurrency = input.metric === 'net_sales' && !input.currency && distinctCurrencies.size > 1;
+
       const ranked = [...curByStore.entries()]
         .map(([key, v]) => {
           const tenantId = key.split('::')[0];
@@ -637,18 +656,31 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
                   : v.netSalesMinor,
           };
         })
-        .sort((a, b) => (input.order === 'asc' ? a._sortVal - b._sortVal : b._sortVal - a._sortVal));
+        .sort((a, b) => {
+          if (rankPerCurrency && a.currency !== b.currency) {
+            return a.currency.localeCompare(b.currency);
+          }
+          return input.order === 'asc' ? a._sortVal - b._sortVal : b._sortVal - a._sortVal;
+        });
 
       const truncated = ranked.length > input.limit;
-      const rows = ranked.slice(0, input.limit).map(({ _sortVal: _, ...rest }, i) => ({
-        rank: i + 1,
-        ...rest,
-      }));
+      const rankCounters = new Map<string, number>();
+      const rows = ranked.slice(0, input.limit).map(({ _sortVal: _, ...rest }, i) => {
+        const rank = rankPerCurrency
+          ? (rankCounters.get(rest.currency) ?? 0) + 1
+          : i + 1;
+        if (rankPerCurrency) rankCounters.set(rest.currency, rank);
+        return {
+          rank,
+          ...rest,
+        };
+      });
 
       return {
         data: {
           metric: input.metric,
           order: input.order,
+          ...(rankPerCurrency ? { rankedByCurrency: true } : {}),
           rows,
           meta: buildPlatformMeta(asOf, missingStores, input.include_demo, { resolved, truncated }),
         },

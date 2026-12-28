@@ -1534,7 +1534,7 @@ export const DATA_SOURCES: readonly SourceDef[] = [
       f('action', 'string', 't.action'),
       f('resource', 'string', 't.resource'),
       f('recordId', 'string', 't.record_id'),
-      f('changes', 'json', 't.changes'),
+      f('changes', 'json', 't.changes', { sensitiveScope: 'erp:hr' }),
     ],
   },
 ];

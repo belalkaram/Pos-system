@@ -419,4 +419,28 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
     expect(r200.status).toBe(200);
     expect(r200.body.skipped).toBe(false);
   });
+
+  it('ranks multi-currency stores per currency when currency filter is omitted and returns previousTotalsByCurrency on day groupBy', async () => {
+    const platCtx = makePlatformCtx(topo);
+    const ranked = await platformTool('rank_stores').handler(platCtx, {
+      metric: 'net_sales',
+      preset: 'this_month',
+      include_demo: false,
+    });
+    const rankedData = ranked.data as any;
+    expect(rankedData.rankedByCurrency).toBe(true);
+    const sarRanks = rankedData.rows.filter((r: any) => r.currency === 'SAR').map((r: any) => r.rank);
+    const egpRanks = rankedData.rows.filter((r: any) => r.currency === 'EGP').map((r: any) => r.rank);
+    expect(sarRanks[0]).toBe(1);
+    expect(egpRanks[0]).toBe(1);
+
+    const daily = await platformTool('platform_sales_totals').handler(platCtx, {
+      groupBy: 'day',
+      preset: 'today',
+      comparePrevious: true,
+      include_demo: false,
+    });
+    const dailyData = daily.data as any;
+    expect(Array.isArray(dailyData.previousTotalsByCurrency)).toBe(true);
+  });
 });

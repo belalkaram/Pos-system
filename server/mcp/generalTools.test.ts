@@ -343,4 +343,33 @@ describe('MCP General Query Tools (§11-ج)', () => {
       'Arabic Coffee',
     );
   });
+
+  it('guards datetime scalar filters on malformed JSON dates, coveredResources, and audit_log.changes scope', async () => {
+    const queryTool = toolByName('query_records');
+    const descTool = toolByName('describe_data_source');
+
+    // Malformed JSON date on orders does not crash datetime scalar filter
+    const ctx = makeCtx(db, { scopes: ['erp:read'] });
+    const filtered = await queryTool.handler(ctx, {
+      source: 'orders',
+      filters: [{ field: 'createdAt', op: 'gte', value: '2026-12-28T00:00:00Z' }],
+    });
+    expect((filtered.data.rows as unknown[]).length).toBe(2);
+
+    // audit_log.changes requires erp:hr scope
+    const descNoHr = await descTool.handler(ctx, { source: 'audit_log' });
+    const noHrFields = (descNoHr.data.fields as Array<{ name: string }>).map((f) => f.name);
+    expect(noHrFields).not.toContain('changes');
+
+    const ctxHr = makeCtx(db, { scopes: ['erp:read', 'erp:hr'] });
+    const descHr = await descTool.handler(ctxHr, { source: 'audit_log' });
+    const hrFields = (descHr.data.fields as Array<{ name: string }>).map((f) => f.name);
+    expect(hrFields).toContain('changes');
+
+    // coveredResources disables sources whose covered resource is disabled
+    const ctxCoveredDisabled = makeCtx(db, { disabledResources: ['sales_invoices'] });
+    await expect(queryTool.handler(ctxCoveredDisabled, { source: 'orders' })).rejects.toMatchObject({
+      code: 'SOURCE_DISABLED',
+    });
+  });
 });

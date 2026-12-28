@@ -73,7 +73,9 @@ export interface SearchStoreInput {
 // ---------------- Access & Field Validation ----------------
 
 export function isSourceEnabled(ctx: McpContext, src: SourceDef): boolean {
-  return ctx.modules.has(src.module) && !ctx.disabledResources.has(src.resource);
+  if (!ctx.modules.has(src.module) || ctx.disabledResources.has(src.resource)) return false;
+  if (src.coveredResources?.some((r) => ctx.disabledResources.has(r))) return false;
+  return true;
 }
 
 export function hasSourceScope(ctx: McpContext, src: SourceDef): boolean {
@@ -370,7 +372,9 @@ function applyFiltersToSql(
       '<=';
 
     if (field.type === 'datetime' && src.dateKind !== 'date_str') {
-      state.where.push(`${expr} ${sqlOp} $${pIdx}::timestamptz`);
+      const tzIdx = ensureTzParam(state, ctx.store.timezone);
+      const tsExpr = safeTimestampSql(expr, src.dateKind === 'timestamptz' ? 'timestamptz' : 'iso_str', tzIdx);
+      state.where.push(`${tsExpr} ${sqlOp} $${pIdx}::timestamptz`);
     } else {
       state.where.push(`${expr} ${sqlOp} $${pIdx}`);
     }
