@@ -17,7 +17,7 @@ import type {
   StoreProfileSummary,
   TenantMcpScope,
 } from './contracts';
-import { verifyActiveGrant } from './oauth/grants';
+import { revokeGrant, verifyActiveGrant } from './oauth/grants';
 import { readTx } from './readTx';
 import { timezoneForCountry } from './time';
 
@@ -164,7 +164,7 @@ export function requireMcp(deps: McpAuthDeps): RequestHandler {
         tenantId: claims.tid,
         userId: claims.uid,
       });
-      if (!grant) {
+      if (!grant || grant.session_version !== claims.sv) {
         const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'mcp-unauth');
         if (!ok) return;
         sendUnauthorized(res, cfg.urls.tenantResourceMetadata, 'erp:read', 'Grant has been revoked or expired');
@@ -192,6 +192,7 @@ export function requireMcp(deps: McpAuthDeps): RequestHandler {
       } catch (err) {
         if (err instanceof AppError) {
           if (err.status === 401) {
+            await revokeGrant(dir, { grantId: grant.id, revokedBy: 'system', reason: 'session_changed' });
             const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'mcp-unauth');
             if (!ok) return;
             sendUnauthorized(res, cfg.urls.tenantResourceMetadata, 'erp:read', err.message);
@@ -288,7 +289,7 @@ export function requirePlatformMcp(deps: McpAuthDeps): RequestHandler {
         realm: 'platform',
         adminId: claims.aid,
       });
-      if (!grant) {
+      if (!grant || grant.session_version !== claims.sv) {
         const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'platform-mcp-unauth');
         if (!ok) return;
         sendUnauthorized(res, cfg.urls.platformResourceMetadata, 'platform:read', 'Grant has been revoked or expired');
@@ -310,6 +311,7 @@ export function requirePlatformMcp(deps: McpAuthDeps): RequestHandler {
         admin = await loadPlatformAdminByClaims(topo, { aid: claims.aid, sv: claims.sv });
       } catch (err) {
         if (err instanceof AppError && err.status === 401) {
+          await revokeGrant(dir, { grantId: grant.id, revokedBy: 'system', reason: 'session_changed' });
           const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'platform-mcp-unauth');
           if (!ok) return;
           sendUnauthorized(res, cfg.urls.platformResourceMetadata, 'platform:read', err.message);

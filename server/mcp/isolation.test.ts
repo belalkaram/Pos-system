@@ -176,6 +176,7 @@ describe('MCP Multi-Tenant Isolation (§11-أ)', () => {
       clientId: 'iso-client-a',
       clientName: 'Claude A',
       scope: 'erp:read erp:hr erp:contacts',
+      sessionVersion: 1,
     });
     const gB = await createGrant(dir, {
       realm: 'tenant',
@@ -185,6 +186,7 @@ describe('MCP Multi-Tenant Isolation (§11-أ)', () => {
       clientId: 'iso-client-b',
       clientName: 'Claude B',
       scope: 'erp:read erp:hr erp:contacts',
+      sessionVersion: 1,
     });
     grantA = gA.id;
 

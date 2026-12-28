@@ -129,6 +129,7 @@ describe('MCP HTTP Transport, Auth, Rate Limits & Audit', () => {
       clientId: 'claude-client',
       clientName: 'Claude',
       scope: 'erp:read erp:hr erp:contacts',
+      sessionVersion: 1,
     });
     tenantGrantId = tg.id;
     tenantMcpToken = await tokens.signMcpTenant(
@@ -142,6 +143,7 @@ describe('MCP HTTP Transport, Auth, Rate Limits & Audit', () => {
       clientId: 'claude-plat',
       clientName: 'Claude Platform',
       scope: 'platform:read',
+      sessionVersion: 1,
     });
     platformGrantId = pg.id;
     platformMcpToken = await tokens.signMcpPlatform(

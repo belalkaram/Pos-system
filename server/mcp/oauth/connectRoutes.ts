@@ -369,7 +369,7 @@ export function mountMcpConnectRoutes(
       const id = String(req.params.id);
       const pending = await loadPendingAuthRequest(dir, id, 'tenant');
       await requireAllowedClient(dir, pending.client_id, { realm: 'tenant', tenantId: p.tenantId });
-      await verifyTenantOwnerPassword(p.db, p.userId, req.body?.password);
+      const { sessionVersion } = await verifyTenantOwnerPassword(p.db, p.userId, req.body?.password);
       const authReq = await consumeAuthRequest(dir, id, 'tenant');
       const scope = validateTenantScopes(req.body?.scopes, authReq.scope);
 
@@ -381,6 +381,7 @@ export function mountMcpConnectRoutes(
         clientId: authReq.client_id,
         clientName: authReq.client_name || authReq.client_id,
         scope,
+        sessionVersion,
       });
       const code = await issueAuthCode(dir, {
         grantId: grant.id,
@@ -540,7 +541,7 @@ export function mountMcpConnectRoutes(
       const id = String(req.params.id);
       const pending = await loadPendingAuthRequest(dir, id, 'platform');
       await requireAllowedClient(dir, pending.client_id, { realm: 'platform' });
-      const { factor } = await verifyPlatformAdminApproval(
+      const { factor, sessionVersion } = await verifyPlatformAdminApproval(
         dir,
         tokens.box,
         admin.adminId,
@@ -556,6 +557,7 @@ export function mountMcpConnectRoutes(
         clientId: authReq.client_id,
         clientName: authReq.client_name || authReq.client_id,
         scope,
+        sessionVersion,
       });
       const code = await issueAuthCode(dir, {
         grantId: grant.id,

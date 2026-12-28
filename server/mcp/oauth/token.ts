@@ -70,6 +70,12 @@ function grantAllowsClient(client: McpClientRecord, grant: McpGrantRow): boolean
   );
 }
 
+/** The password (or 2FA) changed since consent: a refresh must not resurrect the connection. */
+async function endGrantSession(topo: Topology, grant: McpGrantRow) {
+  await revokeGrant(topo.directory(), { grantId: grant.id, revokedBy: 'system', reason: 'session_changed' });
+  return { ok: false as const, error: 'invalid_grant', description: 'Sign-in details changed; connect again' };
+}
+
 async function issueAccessTokenForGrant(
   topo: Topology,
   tokens: TokenService,
@@ -97,6 +103,7 @@ async function issueAccessTokenForGrant(
     if (!user || !user.is_active || !user.is_owner || user.must_change_password) {
       return { ok: false, error: 'invalid_grant', description: 'Grant owner is no longer eligible' };
     }
+    if (user.session_version !== grant.session_version) return endGrantSession(topo, grant);
     const accessToken = await tokens.signMcpTenant(
       {
         gid: grant.id,
@@ -122,6 +129,7 @@ async function issueAccessTokenForGrant(
   if (!admin || admin.status !== 'active' || !admin.totp_enabled) {
     return { ok: false, error: 'invalid_grant', description: 'Platform admin is inactive or 2FA is disabled' };
   }
+  if (admin.session_version !== grant.session_version) return endGrantSession(topo, grant);
   const accessToken = await tokens.signMcpPlatform(
     {
       gid: grant.id,

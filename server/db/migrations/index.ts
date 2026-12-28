@@ -199,6 +199,14 @@ CREATE TABLE platform_store_stats (
 );
 `,
   },
+  {
+    // A grant lives only as long as the session version it was approved under (password change, 2FA reset, disable).
+    // NULL = approved before this column existed: treated as ended, the owner connects again.
+    id: '0006_mcp_grant_session',
+    sql: `
+ALTER TABLE mcp_grants ADD COLUMN session_version INT;
+`,
+  },
 ];
 
 export const HUB_MIGRATIONS: readonly Migration[] = [

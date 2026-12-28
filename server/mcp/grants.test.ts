@@ -50,6 +50,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
         clientId: `c_${i}`,
         clientName: `Client ${i}`,
         scope: 'erp:read',
+        sessionVersion: 1,
       });
       grantIds.push(g.id);
     }
@@ -63,6 +64,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
         clientId: 'c_overflow',
         clientName: 'Overflow',
         scope: 'erp:read',
+        sessionVersion: 1,
       }),
     ).rejects.toThrow();
 
@@ -77,6 +79,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
       clientId: 'c_replacement',
       clientName: 'Replacement',
       scope: 'erp:read',
+      sessionVersion: 1,
     });
     expect(await verifyActiveGrant(dir, replacement.id, { realm: 'tenant', tenantId, userId })).not.toBeNull();
   });
@@ -93,6 +96,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
       clientId: 'client_1',
       clientName: 'Claude',
       scope: 'erp:read',
+      sessionVersion: 1,
     });
 
     const code = await issueAuthCode(dir, {
@@ -123,6 +127,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
       clientId: 'client_plat',
       clientName: 'Claude',
       scope: 'platform:read',
+      sessionVersion: 1,
     });
 
     const rt1 = await issueRefreshToken(dir, grant.id, grant.expires_at);
@@ -154,6 +159,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
       clientId: 'c1',
       clientName: 'C1',
       scope: 'erp:read',
+      sessionVersion: 1,
     });
     const rt = await issueRefreshToken(dir, g1.id, g1.expires_at);
     expect(await revokeByRefreshToken(dir, rt)).toBe(true);
@@ -167,6 +173,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
       clientId: 'c2',
       clientName: 'C2',
       scope: 'erp:read',
+      sessionVersion: 1,
     });
     const revokedCount = await revokeAllGrantsForTenant(dir, tenantId, adminId, 'admin_panic');
     expect(revokedCount).toBe(1);
@@ -199,6 +206,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
       clientId: 'grace-client',
       clientName: 'Grace Client',
       scope: 'erp:read',
+      sessionVersion: 1,
     });
     const rt0 = await issueRefreshToken(dir, g.id, g.expires_at);
     const r1 = await rotateRefreshToken(dir, rt0);
@@ -234,6 +242,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
       clientId: 'tid-client',
       clientName: 'Tid Client',
       scope: 'erp:read',
+      sessionVersion: 1,
     });
 
     expect(await verifyActiveGrant(dir, g.id, { realm: 'tenant', tenantId, userId })).not.toBeNull();

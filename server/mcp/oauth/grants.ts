@@ -26,6 +26,8 @@ export interface McpGrantRow {
   client_id: string;
   client_name: string;
   scope: string;
+  /** session_version of the approving user/admin at consent time; NULL on grants older than the column */
+  session_version: number | null;
   created_at: string | Date;
   last_used_at: string | Date | null;
   expires_at: string | Date;
@@ -62,6 +64,7 @@ export type CreateGrantInput =
       clientId: string;
       clientName: string;
       scope: string;
+      sessionVersion: number;
     }
   | {
       realm: 'platform';
@@ -69,6 +72,7 @@ export type CreateGrantInput =
       clientId: string;
       clientName: string;
       scope: string;
+      sessionVersion: number;
     };
 
 const iso = (d: string | Date) => new Date(d).toISOString();
@@ -111,20 +115,20 @@ export async function createGrant(dir: Queryable, input: CreateGrantInput): Prom
     }
     const expiresAt = new Date(Date.now() + MCP_LIMITS.tenantGrantMaxLifetimeSeconds * 1000);
     const { rows } = await dir.query<McpGrantRow>(
-      `INSERT INTO mcp_grants (realm, tenant_id, vertical, user_id, client_id, client_name, scope, expires_at)
-       VALUES ('tenant', $1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO mcp_grants (realm, tenant_id, vertical, user_id, client_id, client_name, scope, expires_at, session_version)
+       VALUES ('tenant', $1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
-      [input.tenantId, input.vertical, input.userId, input.clientId, input.clientName, input.scope, expiresAt],
+      [input.tenantId, input.vertical, input.userId, input.clientId, input.clientName, input.scope, expiresAt, input.sessionVersion],
     );
     return rows[0];
   }
 
   const expiresAt = new Date(Date.now() + MCP_LIMITS.platformGrantMaxLifetimeSeconds * 1000);
   const { rows } = await dir.query<McpGrantRow>(
-    `INSERT INTO mcp_grants (realm, admin_id, client_id, client_name, scope, expires_at)
-     VALUES ('platform', $1, $2, $3, $4, $5)
+    `INSERT INTO mcp_grants (realm, admin_id, client_id, client_name, scope, expires_at, session_version)
+     VALUES ('platform', $1, $2, $3, $4, $5, $6)
      RETURNING *`,
-    [input.adminId, input.clientId, input.clientName, input.scope, expiresAt],
+    [input.adminId, input.clientId, input.clientName, input.scope, expiresAt, input.sessionVersion],
   );
   return rows[0];
 }

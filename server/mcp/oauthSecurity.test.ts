@@ -11,6 +11,7 @@ import { bootstrapPlatform, createPlatformAdmin } from '../platform/bootstrap';
 import { createTenant } from '../platform/provisioning';
 import { setTenantModules } from '../platform/tenants';
 import { loadMcpConfig, MCP_LIMITS } from './config';
+import { createGrant, issueRefreshToken } from './oauth/grants';
 
 const ORIGIN = 'http://app.test';
 const ADMIN = { email: 'root@platform.test', name: 'Root', password: 'Platform-Pass-2026' };
@@ -184,6 +185,55 @@ describe('MCP OAuth security regressions', () => {
       expect(over.status).toBe(409);
       expect(over.body.error.code).toBe('MAX_CLIENTS_REACHED');
       await topo.directory().query('DELETE FROM mcp_clients WHERE tenant_id = $1', [tenantIds['shop-b']]);
+    });
+  });
+
+  describe('password change ends the connection', () => {
+    const NEW_PW = 'Brand-New-Pass-2027!';
+
+    it('store owner: old access token 401, refresh 400, grant revoked', async () => {
+      const a = await owner('shop-a');
+      const client = await manualClient(a, 'PwChange');
+      const viaRefresh = await connect(a, client);
+      const viaAccess = await connect(a, client);
+      expect(await mcp('/api/mcp', viaRefresh.access)).toBe(200);
+      expect((await a('POST', '/api/me/password', { oldPassword: PW, newPassword: NEW_PW })).status).toBe(200);
+
+      const creds = { grant_type: 'refresh_token', client_id: client.id, client_secret: client.secret };
+      const refreshed = await token({ ...creds, refresh_token: viaRefresh.refresh });
+      expect(refreshed.status).toBe(400);
+      expect(refreshed.body.error).toBe('invalid_grant');
+      expect(await mcp('/api/mcp', viaAccess.access)).toBe(401);
+      expect((await token({ ...creds, refresh_token: viaAccess.refresh })).status).toBe(400);
+      const { rows } = await topo.directory().query(
+        "SELECT 1 FROM mcp_grants WHERE client_id = $1 AND revoke_reason = 'session_changed'", [client.id]);
+      expect(rows).toHaveLength(2);
+
+      const again = await connect(await owner('shop-a', NEW_PW), client, NEW_PW);
+      expect(await mcp('/api/mcp', again.access)).toBe(200);
+      // a grant from before the session_version column counts as ended
+      await topo.directory().query('UPDATE mcp_grants SET session_version = NULL WHERE client_id = $1', [client.id]);
+      expect(await mcp('/api/mcp', again.access)).toBe(401);
+      expect((await token({ ...creds, refresh_token: again.refresh })).status).toBe(400);
+
+      const back = await owner('shop-a', NEW_PW);
+      expect((await back('POST', '/api/me/password', { oldPassword: NEW_PW, newPassword: PW })).status).toBe(200);
+    });
+
+    it('platform admin: refresh and access both stop', async () => {
+      const dir = topo.directory();
+      await dir.query('UPDATE platform_admins SET totp_enabled = true WHERE id = $1', [adminId]);
+      const { rows: clientRows } = await dir.query<{ client_id: string }>(
+        `INSERT INTO mcp_clients (kind, client_id, name, redirect_uris) VALUES ('dcr', 'dcr_platform', 'P', '["https://claude.ai/cb"]'::jsonb) RETURNING client_id`);
+      const clientId = clientRows[0].client_id;
+      const grant = await createGrant(dir, { realm: 'platform', adminId, clientId, clientName: 'P', scope: 'platform:read', sessionVersion: 1 });
+      const refresh = await issueRefreshToken(dir, grant.id, grant.expires_at);
+      const first = await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: refresh });
+      expect(first.status).toBe(200);
+      expect(await mcp('/api/platform-mcp', first.body.access_token)).toBe(200);
+      await dir.query('UPDATE platform_admins SET session_version = session_version + 1 WHERE id = $1', [adminId]);
+      expect((await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: first.body.refresh_token })).status).toBe(400);
+      expect(await mcp('/api/platform-mcp', first.body.access_token)).toBe(401);
     });
   });
 });
