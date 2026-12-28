@@ -298,6 +298,7 @@ function baseFromClause(src: SourceDef): { from: string; where: string[] } {
   if (src.hasSoftDelete) {
     where.push('t.deleted_at IS NULL');
   }
+  if (src.baseWhere) where.push(src.baseWhere);
   return {
     from: `${src.storageKey} t`,
     where,
@@ -455,7 +456,10 @@ async function loadKvSourceRows(ctx: McpContext, src: SourceDef): Promise<Record
 
   const all: Record<string, unknown>[] = [];
   for (const row of res.rows) {
-    all.push(...parseKvRows(row.value));
+    for (const parsed of parseKvRows(row.value)) {
+      const mapped = src.mapRow ? src.mapRow(parsed, row.key) : parsed;
+      if (mapped) all.push(mapped);
+    }
   }
   return all;
 }
@@ -986,6 +990,7 @@ export async function executeSearchStore(
       } else if (type === 'orders') {
         const r = await q.query<Record<string, unknown>>(
           `SELECT id,
+                  data->>'invoiceNumber' AS "invoiceNumber",
                   data->>'orderNumber' AS "orderNumber",
                   data->>'status' AS status,
                   data->>'paymentMethod' AS "paymentMethod",
@@ -993,13 +998,14 @@ export async function executeSearchStore(
                   data->'total' AS total
              FROM bridge_records
             WHERE collection = 'orders'
-              AND (id ILIKE $1 ESCAPE '\\' OR data->>'orderNumber' ILIKE $1 ESCAPE '\\' OR data->>'salesRepName' ILIKE $1 ESCAPE '\\')
+              AND (id ILIKE $1 ESCAPE '\\' OR data->>'invoiceNumber' ILIKE $1 ESCAPE '\\' OR data->>'orderNumber' ILIKE $1 ESCAPE '\\' OR data->>'salesRepName' ILIKE $1 ESCAPE '\\')
             ORDER BY data->>'createdAt' DESC NULLS LAST LIMIT $2`,
           [pattern, perTypeLimit],
         );
         results.orders = r.rows.map((row) =>
           stripSecrets({
             id: row.id,
+            invoiceNumber: row.invoiceNumber ?? null,
             orderNumber: row.orderNumber ?? null,
             status: row.status ?? null,
             paymentMethod: row.paymentMethod ?? null,

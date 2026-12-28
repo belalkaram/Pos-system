@@ -104,7 +104,7 @@ describe('MCP General Query Tools (§11-ج)', () => {
     // Seed orders in bridge_records: two valid + one malformed JSON numeric/date
     await db.query(
       `INSERT INTO bridge_records (collection, id, data) VALUES
-       ('orders', 'ord-1', '{"orderNumber":"INV-001","status":"completed","type":"takeaway","paymentMethod":"cash","total":10.10,"tax":1.32,"createdAt":"2026-12-28T10:00:00.000Z"}'),
+       ('orders', 'ord-1', '{"invoiceNumber":"S-000001","orderNumber":"INV-001","status":"completed","type":"takeaway","paymentMethod":"cash","total":10.10,"tax":1.32,"createdAt":"2026-12-28T10:00:00.000Z"}'),
        ('orders', 'ord-2', '{"orderNumber":"INV-002","status":"completed","type":"takeaway","paymentMethod":"card","total":20.20,"tax":2.63,"createdAt":"2026-12-28T22:00:00.000Z"}'),
        ('orders', 'ord-bad', '{"orderNumber":"INV-BAD","status":"completed","type":"takeaway","paymentMethod":"cash","total":"not-a-number","createdAt":"bad-date"}')`,
     );
@@ -118,7 +118,7 @@ describe('MCP General Query Tools (§11-ج)', () => {
     // Seed bridge_kv: valid sales_returns + malformed JSON in checks
     await db.query(
       `INSERT INTO bridge_kv (key, value) VALUES
-       ('sales_returns', '[{"id":"ret-1","returnNumber":"RET-001","date":"2026-12-28","total":15.5,"reason":"Damaged"}]'),
+       ('sales_returns', '[{"id":"ret-1","originalInvoice":"INV-001","date":"2026-12-28","total":15.5,"reason":"Damaged"}]'),
        ('checks', '{not valid json')`,
     );
 
@@ -323,7 +323,7 @@ describe('MCP General Query Tools (§11-ج)', () => {
 
     // Valid bridge_kv ('sales_returns') works
     const retRes = await queryTool.handler(ctx, { source: 'sales_returns' });
-    expect((retRes.data.rows as Array<{ returnNumber: string }>)[0].returnNumber).toBe('RET-001');
+    expect((retRes.data.rows as Array<{ originalInvoice: string }>)[0].originalInvoice).toBe('INV-001');
   });
 
   it('returns store profile and supports get_record and search_store', async () => {
@@ -337,6 +337,9 @@ describe('MCP General Query Tools (§11-ج)', () => {
 
     const cust = await getTool.handler(ctx, { source: 'customers', id: 'cust-1' });
     expect((cust.data.record as { balance: number }).balance).toBe(123.45);
+
+    const byInvoice = await searchTool.handler(ctx, { query: 'S-000001', types: ['orders'] });
+    expect((byInvoice.data.results as Record<string, Array<{ id: string }>>).orders.map((o) => o.id)).toEqual(['ord-1']);
 
     const search = await searchTool.handler(ctx, { query: '6281001' });
     expect((search.data.results as Record<string, Array<{ nameEn: string }>>).items[0].nameEn).toBe(
