@@ -76,12 +76,15 @@ export function canGrantRole(actor: PermissionSet, role: Pick<RoleDefinition, 'g
 export function permissionCatalog(p: TenantPrincipal) {
   need(p, 'roles', 'view');
   const disabled = p.tenant.features.disabledResources;
+  const ownerOnlyResources = new Set(
+    MODULES.flatMap((m) => m.pages.filter((pg) => pg.ownerOnly && pg.resource).map((pg) => pg.resource!)),
+  );
   return MODULES
     .filter((m) => !m.platform && m.status !== 'planned' && p.tenant.modules.has(m.id))
     .map((m) => ({
       id: m.id, labelAr: m.labelAr, labelEn: m.labelEn, group: m.group, groupLabelAr: NAV_GROUPS[m.group]?.labelAr,
       resources: m.resources
-        .filter((r) => !disabled.has(r.id))
+        .filter((r) => !disabled.has(r.id) && !ownerOnlyResources.has(r.id))
         .map((r) => ({
           id: r.id, labelAr: r.labelAr, labelEn: r.labelEn, actions: r.actions,
           fields: (ENTITIES[r.id]?.fields ?? []).map((f) => ({ name: f.name, labelAr: f.labelAr, labelEn: f.labelEn })),

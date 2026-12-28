@@ -17,17 +17,17 @@ export interface VerticalDef {
 export const VERTICALS: Record<Vertical, VerticalDef> = {
   supermarket: {
     id: 'supermarket', labelAr: 'سوبر ماركت', labelEn: 'Supermarket', posMode: 'retail',
-    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'sales-team', 'mobile-sales', 'retail-pos', 'promotions', 'expiry', 'online-orders', 'loyalty'],
+    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'sales-team', 'mobile-sales', 'retail-pos', 'promotions', 'expiry', 'online-orders', 'loyalty', 'ai-connect'],
     roleTemplates: ['owner', 'branch_manager', 'cashier', 'accountant', 'inventory_manager', 'purchasing_officer'],
   },
   restaurant: {
     id: 'restaurant', labelAr: 'مطعم', labelEn: 'Restaurant', posMode: 'table-service',
-    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'delivery', 'reservations', 'modifiers', 'order-display', 'promotions', 'loyalty'],
+    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'delivery', 'reservations', 'modifiers', 'order-display', 'promotions', 'loyalty', 'ai-connect'],
     roleTemplates: ['owner', 'branch_manager', 'cashier', 'waiter', 'chef', 'accountant', 'inventory_manager', 'purchasing_officer', 'order_display'],
   },
   cafe: {
     id: 'cafe', labelAr: 'كافيه', labelEn: 'Cafe', posMode: 'quick-service',
-    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'modifiers', 'order-display', 'loyalty', 'promotions'],
+    defaultModules: ['customers', 'suppliers', 'treasury', 'accounting', 'hr', 'reports', 'manufacturing', 'tables', 'kitchen', 'modifiers', 'order-display', 'loyalty', 'promotions', 'ai-connect'],
     roleTemplates: ['owner', 'branch_manager', 'cashier', 'barista', 'accountant', 'inventory_manager', 'order_display'],
   },
 };
@@ -60,7 +60,7 @@ export const DEFAULT_PLANS: readonly PlanDef[] = [
   },
   {
     id: 'pro', nameAr: 'احترافي', nameEn: 'Professional',
-    modules: ['customers', 'suppliers', 'reports', 'tables', 'kitchen', 'retail-pos', 'modifiers', 'order-display', 'treasury', 'accounting', 'hr', 'manufacturing', 'promotions', 'loyalty', 'expiry', 'delivery', 'reservations'],
+    modules: ['customers', 'suppliers', 'reports', 'tables', 'kitchen', 'retail-pos', 'modifiers', 'order-display', 'treasury', 'accounting', 'hr', 'manufacturing', 'promotions', 'loyalty', 'expiry', 'delivery', 'reservations', 'ai-connect'],
     limits: { maxUsers: 20, maxBranches: 3, maxDevices: 10, maxItems: 20000 },
   },
   { id: 'enterprise', nameAr: 'مؤسسي', nameEn: 'Enterprise', modules: 'all', limits: { maxUsers: UNLIMITED, maxBranches: UNLIMITED, maxDevices: UNLIMITED, maxItems: UNLIMITED } },

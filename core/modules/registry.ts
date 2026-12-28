@@ -69,6 +69,8 @@ export interface PageDef {
   sidebarOrder?: number;
   /** Available only on web builds (hidden on desktop/electron when isWeb === false) */
   webOnly?: boolean;
+  /** Accessible only to the store owner (`isOwner === true`), never grantable to staff roles */
+  ownerOnly?: boolean;
 }
 
 export interface ModuleManifest {
@@ -114,6 +116,7 @@ interface PageOpts {
   dependsOn?: readonly DependencyDef[];
   sidebarOrder?: number;
   webOnly?: boolean;
+  ownerOnly?: boolean;
 }
 
 const p = (id: string, path: string, resource: string | null, labelAr: string, labelEn: string, opts: PageOpts = {}): PageDef => ({
@@ -548,6 +551,14 @@ export const MODULES: readonly ModuleManifest[] = [
   {
     id: 'loyalty', labelAr: 'برنامج الولاء', labelEn: 'Loyalty', group: 'sales', verticals: ALL_V, status: 'planned',
     requires: ['basic-data'], resources: [r('loyalty', 'الولاء', 'Loyalty', [...CRUD, 'approve'])], pages: [],
+  },
+  {
+    id: 'ai-connect', labelAr: 'الربط بالذكاء الاصطناعي', labelEn: 'AI Connect', group: 'system', icon: 'Shield', sidebarParent: 'settings',
+    verticals: ALL_V,
+    resources: [r('ai_connect', 'الربط بالذكاء الاصطناعي', 'AI Connect', ['view', 'manage'])],
+    pages: [p('settings.ai-connect', '/settings/ai-connect', 'ai_connect', 'الربط بالذكاء الاصطناعي', 'AI Connect', {
+      icon: 'Shield', webOnly: true, ownerOnly: true, sidebarOrder: 90,
+    })],
   },
 ];
 

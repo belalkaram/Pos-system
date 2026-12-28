@@ -31,7 +31,7 @@ export const PATH_GROUPS: Array<[string, RouteGroup]> = [
   ['/invoices', 'invoices'], ['/inventory', 'inventory'], ['/manufacturing', 'manufacturing'],
   ['/sales-team', 'salesTeam'], ['/treasury', 'treasury'], ['/accounting', 'accounting'],
   ['/hr', 'hr'], ['/mobile-sales', 'mobileSales'], ['/pos/kitchen', 'kitchen'], ['/pos/display', 'webOnlyModule'], ['/basic-data/modifiers', 'webOnlyModule'], ['/pos', 'pos'],
-  ['/settings', 'settings'], ['/super-admin', 'superAdmin'],
+  ['/settings/ai-connect', 'webOnlyModule'], ['/settings', 'settings'], ['/super-admin', 'superAdmin'],
   // legacy aliases
   ['/menu', 'basicData'], ['/categories', 'basicData'], ['/warehouses', 'inventory'],
   ['/sales', 'invoices'], ['/purchases', 'invoices'], ['/employees', 'hr'], ['/reports', 'reports'],

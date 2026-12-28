@@ -30,6 +30,7 @@ import { posOrderDisplay } from '../pos/orderDisplay';
 import { adminModifiers, deleteModifierGroup, posModifiers, saveModifierGroup, setItemModifierGroups } from '../pos/modifiers';
 import { deliveryOptions, listDeliveries, outstandingDeliveries, settleDeliveries, updateDelivery } from '../restaurant/delivery';
 import { createReservation, listReservations, updateReservation } from '../restaurant/reservations';
+import type { McpConfig } from '../mcp/config';
 import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -51,6 +52,10 @@ export interface AppDeps {
   rateLimitStore?: RateLimitStore;
   /** reverse proxies in front of the API (nginx = 1; Vercel rewrite + host load balancer = 2). Default 1 */
   trustProxyHops?: number;
+  /** validated MCP server and OAuth 2.1 configuration */
+  mcp?: McpConfig;
+  /** optional route extension hook (used for staged integration / testing) */
+  mountExtra?: (app: express.Express) => void;
 }
 
 const ip = (req: Request) => req.ip;
@@ -122,6 +127,7 @@ export function createApp(deps: AppDeps) {
         modules: p.tenant.modules,
         disabledPages: p.tenant.features.disabledPages,
         capabilities: p.tenant.features.capabilities,
+        isOwner: p.isOwner,
       }),
     });
   });
@@ -356,6 +362,8 @@ export function createApp(deps: AppDeps) {
     res.json({ data: rows });
   }));
   app.use('/api/platform', platform);
+
+  deps.mountExtra?.(app);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'غير موجود')));
   if (deps.staticDir) serveWebApp(app, deps.staticDir);

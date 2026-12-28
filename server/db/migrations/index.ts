@@ -75,6 +75,130 @@ ALTER TABLE platform_admins
   ADD COLUMN recovery_codes JSONB NOT NULL DEFAULT '[]'::jsonb;
 `,
   },
+  {
+    // M1/M2: OAuth 2.1 clients, auth requests, grants (tenant & platform), one-time codes, and rotating refresh tokens.
+    id: '0004_mcp_oauth',
+    sql: `
+CREATE TABLE mcp_clients (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind TEXT NOT NULL CHECK (kind IN ('dcr','cimd','manual')),
+  client_id TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  redirect_uris JSONB NOT NULL DEFAULT '[]'::jsonb,
+  secret_hash TEXT,
+  auth_method TEXT NOT NULL DEFAULT 'none' CHECK (auth_method IN ('none','client_secret_post','client_secret_basic')),
+  realm TEXT CHECK (realm IS NULL OR realm IN ('tenant','platform')),
+  tenant_id UUID,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at TIMESTAMPTZ
+);
+CREATE INDEX mcp_clients_tenant_idx ON mcp_clients (tenant_id) WHERE tenant_id IS NOT NULL;
+CREATE INDEX mcp_clients_dcr_unused_idx ON mcp_clients (created_at) WHERE kind = 'dcr';
+
+CREATE TABLE mcp_auth_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id TEXT NOT NULL,
+  client_name TEXT NOT NULL DEFAULT '',
+  redirect_uri TEXT NOT NULL,
+  state TEXT,
+  scope TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  realm TEXT NOT NULL CHECK (realm IN ('tenant','platform')),
+  code_challenge TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mcp_auth_requests_expires_idx ON mcp_auth_requests (expires_at);
+
+CREATE TABLE mcp_grants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  realm TEXT NOT NULL CHECK (realm IN ('tenant','platform')),
+  tenant_id UUID,
+  vertical TEXT CHECK (vertical IS NULL OR vertical IN ('supermarket','restaurant','cafe')),
+  user_id UUID,
+  admin_id UUID REFERENCES platform_admins(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  client_name TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  revoked_by TEXT,
+  revoke_reason TEXT,
+  CHECK (
+    (realm = 'tenant' AND tenant_id IS NOT NULL AND vertical IS NOT NULL AND user_id IS NOT NULL AND admin_id IS NULL) OR
+    (realm = 'platform' AND tenant_id IS NULL AND vertical IS NULL AND user_id IS NULL AND admin_id IS NOT NULL)
+  )
+);
+CREATE INDEX mcp_grants_tenant_active_idx ON mcp_grants (tenant_id) WHERE revoked_at IS NULL;
+CREATE INDEX mcp_grants_admin_active_idx ON mcp_grants (admin_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE mcp_codes (
+  code_hash TEXT PRIMARY KEY,
+  grant_id UUID NOT NULL REFERENCES mcp_grants(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  code_challenge TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mcp_codes_grant_idx ON mcp_codes (grant_id);
+
+CREATE TABLE mcp_refresh_tokens (
+  token_hash TEXT PRIMARY KEY,
+  grant_id UUID NOT NULL REFERENCES mcp_grants(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  rotated_at TIMESTAMPTZ,
+  replaced_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mcp_refresh_tokens_grant_idx ON mcp_refresh_tokens (grant_id);
+`,
+  },
+  {
+    // M9: Pre-aggregated daily store totals and per-store health stats for the Super Admin MCP server (no raw records or names).
+    id: '0005_platform_metrics',
+    sql: `
+CREATE TABLE platform_daily_metrics (
+  tenant_id UUID NOT NULL,
+  vertical TEXT NOT NULL CHECK (vertical IN ('supermarket','restaurant','cafe')),
+  day DATE NOT NULL,
+  currency TEXT NOT NULL,
+  orders INT NOT NULL DEFAULT 0,
+  net_sales BIGINT NOT NULL DEFAULT 0,
+  refunds BIGINT NOT NULL DEFAULT 0,
+  discounts BIGINT NOT NULL DEFAULT 0,
+  vat BIGINT NOT NULL DEFAULT 0,
+  cash BIGINT NOT NULL DEFAULT 0,
+  card BIGINT NOT NULL DEFAULT 0,
+  credit BIGINT NOT NULL DEFAULT 0,
+  purchases BIGINT NOT NULL DEFAULT 0,
+  computed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, day)
+);
+CREATE INDEX platform_daily_metrics_day_idx ON platform_daily_metrics (day DESC);
+CREATE INDEX platform_daily_metrics_vertical_day_idx ON platform_daily_metrics (vertical, day DESC);
+
+CREATE TABLE platform_store_stats (
+  tenant_id UUID PRIMARY KEY,
+  users INT NOT NULL DEFAULT 0,
+  branches INT NOT NULL DEFAULT 0,
+  items INT NOT NULL DEFAULT 0,
+  customers INT NOT NULL DEFAULT 0,
+  last_order_at TIMESTAMPTZ,
+  last_activity_at TIMESTAMPTZ,
+  database_bytes BIGINT NOT NULL DEFAULT 0,
+  last_success_at TIMESTAMPTZ,
+  last_error TEXT,
+  last_full_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
 ];
 
 export const HUB_MIGRATIONS: readonly Migration[] = [
@@ -177,6 +301,20 @@ CREATE TABLE tenant_features (
     // V3: existing stores do not get delivery / reservations silently; new stores follow their plan.
     id: '0005_rollout_delivery_reservations',
     sql: `${rolloutModuleMigrationSql('delivery')}\n${rolloutModuleMigrationSql('reservations')}`,
+  },
+  {
+    // M1: add ai-connect to existing pro plan rows and hold it back for existing stores until Super Admin enables it.
+    id: '0007_mcp_rollout',
+    sql: [
+      `UPDATE plans
+       SET modules = modules || '["ai-connect"]'::jsonb,
+           updated_at = now()
+       WHERE id = 'pro'
+         AND modules IS NOT NULL
+         AND jsonb_typeof(modules) = 'array'
+         AND NOT (modules @> '["ai-connect"]'::jsonb);`,
+      rolloutModuleMigrationSql('ai-connect'),
+    ].join('\n'),
   },
 ];
 
@@ -947,6 +1085,34 @@ CREATE TRIGGER kv_price_version_update AFTER UPDATE ON bridge_kv FOR EACH ROW
 CREATE TRIGGER kv_price_version_delete AFTER DELETE ON bridge_kv FOR EACH ROW
   WHEN (OLD.key IN ('price_lists', 'customer_prices', 'customer_discounts'))
   EXECUTE FUNCTION keep_price_version('kv');
+`,
+  },
+  {
+    // M1/M3: tenant MCP tool call audit log + performance partial indexes for MCP queries and reports.
+    id: '0023_mcp',
+    sql: `
+CREATE TABLE mcp_calls (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  grant_id UUID NOT NULL,
+  client_name TEXT NOT NULL,
+  user_id UUID,
+  tool TEXT NOT NULL,
+  args JSONB NOT NULL DEFAULT '{}'::jsonb,
+  row_count INT NOT NULL DEFAULT 0,
+  duration_ms INT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  error_code TEXT
+);
+CREATE INDEX mcp_calls_at_idx ON mcp_calls (at DESC);
+CREATE INDEX mcp_calls_grant_idx ON mcp_calls (grant_id, at DESC);
+
+CREATE INDEX bridge_records_orders_created_idx ON bridge_records ((data->>'createdAt')) WHERE collection = 'orders';
+CREATE INDEX bridge_records_orders_customer_idx ON bridge_records ((data->>'customerId')) WHERE collection = 'orders';
+CREATE INDEX bridge_records_purchases_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'purchases';
+CREATE INDEX bridge_records_treasury_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'treasury';
+CREATE INDEX bridge_records_shifts_opened_idx ON bridge_records ((data->>'openedAt')) WHERE collection = 'shiftHistory';
+CREATE INDEX bridge_records_movements_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'stockMovements';
 `,
   },
 ];

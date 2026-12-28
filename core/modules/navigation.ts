@@ -10,6 +10,8 @@ export interface AccessContext {
   disabledPages?: ReadonlySet<string>;
   /** in-page capabilities enabled for the tenant */
   capabilities?: ReadonlySet<string>;
+  /** true only for the store owner (never implied by role/superuser) */
+  isOwner?: boolean;
 }
 
 /** Unknown paths are denied (secure default). Platform pages need no tenant module, only the permission. */
@@ -23,6 +25,7 @@ export function canAccessPath(ctx: AccessContext, pathname: string): boolean {
     if (ctx.disabledPages.has(page.id)) return false;
     if (page.aliasOf && ctx.disabledPages.has(page.aliasOf)) return false;
   }
+  if (page.ownerOnly) return ctx.isOwner === true;
   if (page.resource === null) return true;
   return can(ctx.permissions, page.resource, 'view');
 }

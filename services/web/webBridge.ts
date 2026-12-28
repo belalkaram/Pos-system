@@ -71,6 +71,7 @@ export function sessionFromMe(me: WebMe) {
       roles: me.user.roles,
       disabledPages: me.disabledPages,
       capabilities: me.capabilities,
+      isOwner: me.user.isOwner,
     },
     tenant: me.tenant,
   };

@@ -338,6 +338,7 @@ export const HUBS: readonly HubDef[] = [
       { pageId: 'settings.import', labelAr: 'الاستيراد', labelEn: 'Import' },
       { pageId: 'settings.backup', labelAr: 'النسخ الاحتياطي', labelEn: 'Backup' },
       { pageId: 'settings.audit', labelAr: 'السجل', labelEn: 'Activity Log' },
+      { pageId: 'settings.ai-connect', labelAr: 'الذكاء الاصطناعي', labelEn: 'AI Connect' },
     ],
   },
 ];
