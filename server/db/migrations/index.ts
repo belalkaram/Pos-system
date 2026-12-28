@@ -207,6 +207,16 @@ CREATE TABLE platform_store_stats (
 ALTER TABLE mcp_grants ADD COLUMN session_version INT;
 `,
   },
+  {
+    // Concurrent refreshes of one token produce sibling tokens; using one retires the others.
+    id: '0007_mcp_refresh_siblings',
+    sql: `
+ALTER TABLE mcp_refresh_tokens ADD COLUMN parent_hash TEXT;
+CREATE INDEX mcp_refresh_tokens_parent_idx ON mcp_refresh_tokens (parent_hash) WHERE parent_hash IS NOT NULL;
+CREATE INDEX mcp_refresh_tokens_expires_idx ON mcp_refresh_tokens (expires_at);
+CREATE INDEX mcp_codes_expires_idx ON mcp_codes (expires_at);
+`,
+  },
 ];
 
 export const HUB_MIGRATIONS: readonly Migration[] = [

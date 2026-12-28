@@ -196,7 +196,7 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
     expect(rows.map((r) => r.client_id)).toEqual(['fresh_unused', 'old_used']);
   });
 
-  it('supersedes previous child refresh token during 30s grace retry so only one active child exists', async () => {
+  it('keeps every grace-window child usable until one is used, then treats the others as reuse', async () => {
     const dir = topo.directory();
     const g = await createGrant(dir, {
       realm: 'tenant',
@@ -218,15 +218,19 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
     expect(r2.status).toBe('ok');
     if (r2.status !== 'ok') return;
 
-    const { rows } = await dir.query<{ count: string }>(
-      'SELECT count(*)::text AS count FROM mcp_refresh_tokens WHERE grant_id = $1 AND rotated_at IS NULL',
-      [g.id],
-    );
-    expect(Number(rows[0].count)).toBe(1);
+    const age = () =>
+      dir.query(`UPDATE mcp_refresh_tokens SET rotated_at = rotated_at - interval '30 minutes' WHERE grant_id = $1 AND rotated_at IS NOT NULL`, [g.id]);
 
-    // The latest issued token works; the superseded first child does not
-    const rLatest = await rotateRefreshToken(dir, r2.refreshToken);
-    expect(rLatest.status).toBe('ok');
+    // The client may have kept the FIRST answer; half an hour later it must still refresh
+    await age();
+    const r3 = await rotateRefreshToken(dir, r1.refreshToken);
+    expect(r3.status).toBe('ok');
+    if (r3.status !== 'ok') return;
+
+    // The sibling nobody kept is retired: using it later means two holders, so the grant ends
+    await age();
+    expect(await rotateRefreshToken(dir, r2.refreshToken)).toEqual({ status: 'reused', grantId: g.id });
+    expect((await rotateRefreshToken(dir, r3.refreshToken)).status).toBe('invalid');
   });
 
   it('rejects verifyActiveGrant when tid does not match grant.tenant_id even if gid and userId match', async () => {

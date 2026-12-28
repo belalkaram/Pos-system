@@ -53,6 +53,7 @@ interface McpRefreshTokenRow {
   expires_at: string | Date;
   rotated_at: string | Date | null;
   replaced_by: string | null;
+  parent_hash: string | null;
 }
 
 export type CreateGrantInput =
@@ -323,7 +324,8 @@ export type RotateRefreshResult =
 
 /**
  * Rotates a refresh token on use. A 30s grace window tolerates concurrent network retries;
- * replaying an already-rotated token outside the grace window revokes the entire grant.
+ * each such retry gets its own sibling token, and the first sibling used retires the rest.
+ * Replaying a rotated or retired token outside the grace window revokes the entire grant.
  */
 export async function rotateRefreshToken(dir: Queryable, rawToken: string): Promise<RotateRefreshResult> {
   if (!rawToken) return { status: 'invalid' };
@@ -339,9 +341,16 @@ export async function rotateRefreshToken(dir: Queryable, rawToken: string): Prom
   if (!isGrantActive(grant)) return { status: 'invalid' };
   if (new Date(row.expires_at).getTime() <= Date.now()) return { status: 'invalid' };
 
+  const nextRaw = randomToken(32);
+  const nextHash = hashToken(nextRaw);
+  const insertChild = () =>
+    dir.query(
+      `INSERT INTO mcp_refresh_tokens (token_hash, grant_id, expires_at, parent_hash)
+       VALUES ($1, $2, $3, $4)`,
+      [nextHash, grant.id, computeRefreshExpiry(grant.expires_at), tokenHash],
+    );
+
   if (row.rotated_at === null) {
-    const nextRaw = randomToken(32);
-    const nextHash = hashToken(nextRaw);
     const updated = await dir.query<McpRefreshTokenRow>(
       `UPDATE mcp_refresh_tokens
           SET rotated_at = now(), replaced_by = $2
@@ -350,11 +359,15 @@ export async function rotateRefreshToken(dir: Queryable, rawToken: string): Prom
       [tokenHash, nextHash],
     );
     if (updated.rows.length > 0) {
-      await dir.query(
-        `INSERT INTO mcp_refresh_tokens (token_hash, grant_id, expires_at)
-         VALUES ($1, $2, $3)`,
-        [nextHash, grant.id, computeRefreshExpiry(grant.expires_at)],
-      );
+      if (row.parent_hash) {
+        // The client settled on this sibling: retire the others, so a later use of one counts as reuse.
+        await dir.query(
+          `UPDATE mcp_refresh_tokens SET rotated_at = now()
+            WHERE parent_hash = $1 AND token_hash <> $2 AND rotated_at IS NULL`,
+          [row.parent_hash, tokenHash],
+        );
+      }
+      await insertChild();
       return { status: 'ok', grant, refreshToken: nextRaw };
     }
     // Concurrent request rotated it between SELECT and UPDATE: re-read and apply grace check.
@@ -368,25 +381,8 @@ export async function rotateRefreshToken(dir: Queryable, rawToken: string): Prom
 
   const rotatedAgeMs = Date.now() - new Date(row.rotated_at!).getTime();
   if (rotatedAgeMs <= MCP_LIMITS.refreshReuseGraceSeconds * 1000) {
-    const nextRaw = randomToken(32);
-    const nextHash = hashToken(nextRaw);
-    if (row.replaced_by) {
-      await dir.query(
-        `UPDATE mcp_refresh_tokens
-            SET rotated_at = now(), replaced_by = $2
-          WHERE token_hash = $1 AND rotated_at IS NULL`,
-        [row.replaced_by, nextHash],
-      );
-    }
-    await dir.query(
-      `UPDATE mcp_refresh_tokens SET replaced_by = $2 WHERE token_hash = $1`,
-      [tokenHash, nextHash],
-    );
-    await dir.query(
-      `INSERT INTO mcp_refresh_tokens (token_hash, grant_id, expires_at)
-       VALUES ($1, $2, $3)`,
-      [nextHash, grant.id, computeRefreshExpiry(grant.expires_at)],
-    );
+    // Network retry or parallel request: the caller may have kept either answer, so both children stay usable.
+    await insertChild();
     return { status: 'ok', grant, refreshToken: nextRaw };
   }
 
