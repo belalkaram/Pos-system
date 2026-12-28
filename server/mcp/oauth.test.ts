@@ -538,4 +538,101 @@ describe('MCP OAuth 2.1 + Connect Routes (§11-ب & §11-د)', () => {
     expect(revokeAll.status).toBe(200);
     expect(revokeAll.body.ok).toBe(true);
   });
+
+  it('does not rotate refresh token on wrong client_id or resource, and rejects disallowed cached CIMD', async () => {
+    const dir = topo.directory();
+    await dir.query(
+      `INSERT INTO mcp_clients (kind, client_id, name, redirect_uris, auth_method)
+       VALUES ('cimd', 'https://evil-removed.example/oauth.json', 'Removed CIMD', '["https://claude.ai/api/mcp/auth_callback"]'::jsonb, 'none')
+       ON CONFLICT (client_id) DO NOTHING`,
+    );
+    const badCimdAuth = await fetch(
+      `${baseUrl}/api/oauth/authorize?client_id=${encodeURIComponent('https://evil-removed.example/oauth.json')}&redirect_uri=${encodeURIComponent('https://claude.ai/api/mcp/auth_callback')}&response_type=code&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256`,
+      { redirect: 'manual' },
+    );
+    expect(badCimdAuth.status).toBe(400);
+
+    // Issue a real manual client token and verify wrong client probe does not burn the refresh token
+    const ownerClient = makeCookieClient(baseUrl);
+    expect((await ownerClient.request('POST', '/api/auth/login', { tenant: 'myshop', username: 'owner1', password: OWNER_PW })).status).toBe(200);
+    const man = await ownerClient.request('POST', '/api/mcp-connect/clients', {
+      name: 'Probe Test',
+      redirectUris: ['https://claude.ai/api/mcp/auth_callback'],
+    });
+    expect(man.status).toBe(201);
+    const c1Id = man.body.client.clientId;
+    const c1Sec = man.body.clientSecret;
+
+    const reg2 = await fetch(`${baseUrl}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Other Client', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] }),
+    });
+    const { client_id: c2Id } = await reg2.json();
+
+    const verifier = 'probe-pkce-verifier-with-43-plus-characters-123456789';
+    const authRes = await fetch(
+      `${baseUrl}/api/oauth/authorize?client_id=${encodeURIComponent(c1Id)}&redirect_uri=${encodeURIComponent('https://claude.ai/api/mcp/auth_callback')}&response_type=code&code_challenge=${s256(verifier)}&code_challenge_method=S256&resource=${encodeURIComponent(cfg.urls!.tenantResource)}`,
+      { redirect: 'manual' },
+    );
+    expect(authRes.status).toBe(302);
+    const reqId = new URL(authRes.headers.get('location')!.replace('/#/', '/')).searchParams.get('request')!;
+    const approved = await ownerClient.request('POST', `/api/mcp-connect/requests/${reqId}/approve`, {
+      password: OWNER_PW,
+      scopes: ['erp:read'],
+    });
+    const code = new URL(approved.body.redirectTo).searchParams.get('code')!;
+    const tokRes = await fetch(`${baseUrl}/api/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: c1Id,
+        client_secret: c1Sec,
+        code,
+        redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+        code_verifier: verifier,
+      }),
+    });
+    const tokBody = await tokRes.json();
+
+    // Probe with wrong client_id -> 400, must NOT rotate or revoke c1's refresh token
+    const probeWrongClient = await fetch(`${baseUrl}/api/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: c2Id,
+        refresh_token: tokBody.refresh_token,
+      }),
+    });
+    expect(probeWrongClient.status).toBe(400);
+
+    // Probe with wrong resource -> 400, must NOT rotate c1's refresh token
+    const probeWrongResource = await fetch(`${baseUrl}/api/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: c1Id,
+        client_secret: c1Sec,
+        refresh_token: tokBody.refresh_token,
+        resource: cfg.urls!.platformResource,
+      }),
+    });
+    expect(probeWrongResource.status).toBe(400);
+
+    // Legitimate client can still use the original refresh_token!
+    const validRefresh = await fetch(`${baseUrl}/api/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: c1Id,
+        client_secret: c1Sec,
+        refresh_token: tokBody.refresh_token,
+      }),
+    });
+    expect(validRefresh.status).toBe(200);
+  });
 });

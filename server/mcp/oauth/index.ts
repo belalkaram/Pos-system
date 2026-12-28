@@ -56,7 +56,7 @@ export function mountMcpOauthAndConnect(app: Express, deps: MountMcpOauthDeps): 
     max: deps.unauthRateLimitMax ?? MCP_LIMITS.unauthRequestsPerIpPer15Min,
     store: deps.rateLimitStore,
   });
-  const passwordLimiter = rateLimit({
+  const passwordLimiter = failClosedRateLimit({
     name: 'mcp-connect-password',
     windowMs: 15 * 60 * 1000,
     max: deps.passwordRateLimitMax ?? 10,

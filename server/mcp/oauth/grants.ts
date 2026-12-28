@@ -298,6 +298,20 @@ export async function issueRefreshToken(dir: Queryable, grantId: string, grantEx
   return raw;
 }
 
+export async function lookupRefreshTokenGrant(dir: Queryable, rawToken: string): Promise<McpGrantRow | null> {
+  if (!rawToken) return null;
+  const tokenHash = hashToken(rawToken);
+  const { rows } = await dir.query<McpRefreshTokenRow>(
+    'SELECT * FROM mcp_refresh_tokens WHERE token_hash = $1',
+    [tokenHash],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) return null;
+  const grant = await getGrant(dir, row.grant_id);
+  return isGrantActive(grant) ? grant : null;
+}
+
 export type RotateRefreshResult =
   | { status: 'ok'; grant: McpGrantRow; refreshToken: string }
   | { status: 'reused'; grantId: string }
@@ -350,7 +364,25 @@ export async function rotateRefreshToken(dir: Queryable, rawToken: string): Prom
 
   const rotatedAgeMs = Date.now() - new Date(row.rotated_at!).getTime();
   if (rotatedAgeMs <= MCP_LIMITS.refreshReuseGraceSeconds * 1000) {
-    const nextRaw = await issueRefreshToken(dir, grant.id, grant.expires_at);
+    const nextRaw = randomToken(32);
+    const nextHash = hashToken(nextRaw);
+    if (row.replaced_by) {
+      await dir.query(
+        `UPDATE mcp_refresh_tokens
+            SET rotated_at = now(), replaced_by = $2
+          WHERE token_hash = $1 AND rotated_at IS NULL`,
+        [row.replaced_by, nextHash],
+      );
+    }
+    await dir.query(
+      `UPDATE mcp_refresh_tokens SET replaced_by = $2 WHERE token_hash = $1`,
+      [tokenHash, nextHash],
+    );
+    await dir.query(
+      `INSERT INTO mcp_refresh_tokens (token_hash, grant_id, expires_at)
+       VALUES ($1, $2, $3)`,
+      [nextHash, grant.id, computeRefreshExpiry(grant.expires_at)],
+    );
     return { status: 'ok', grant, refreshToken: nextRaw };
   }
 

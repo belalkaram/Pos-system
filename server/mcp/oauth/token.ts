@@ -16,6 +16,7 @@ import {
 import {
   consumeAuthCode,
   issueRefreshToken,
+  lookupRefreshTokenGrant,
   revokeByRefreshToken,
   revokeGrant,
   rotateRefreshToken,
@@ -250,6 +251,19 @@ export function mountOAuthTokenRoutes(
           return;
         }
 
+        const preGrant = await lookupRefreshTokenGrant(dir, rawRefresh);
+        if (preGrant) {
+          if (preGrant.client_id !== client.client_id) {
+            oauthError(res, 400, 'invalid_grant', 'Refresh token belongs to a different client');
+            return;
+          }
+          const expectedResource = preGrant.realm === 'tenant' ? cfg.urls.tenantResource : cfg.urls.platformResource;
+          if (requestedResource !== undefined && requestedResource !== expectedResource) {
+            oauthError(res, 400, 'invalid_target', 'Refresh token cannot be exchanged for a different resource realm');
+            return;
+          }
+        }
+
         const rotated = await rotateRefreshToken(dir, rawRefresh);
         if (rotated.status !== 'ok') {
           oauthError(res, 400, 'invalid_grant', 'Refresh token is invalid, expired, or reused');
@@ -257,16 +271,6 @@ export function mountOAuthTokenRoutes(
         }
 
         const { grant, refreshToken } = rotated;
-        if (grant.client_id !== client.client_id) {
-          oauthError(res, 400, 'invalid_grant', 'Refresh token belongs to a different client');
-          return;
-        }
-
-        const expectedResource = grant.realm === 'tenant' ? cfg.urls.tenantResource : cfg.urls.platformResource;
-        if (requestedResource !== undefined && requestedResource !== expectedResource) {
-          oauthError(res, 400, 'invalid_target', 'Refresh token cannot be exchanged for a different resource realm');
-          return;
-        }
 
         const issued = await issueAccessTokenForGrant(topo, tokens, cfg, grant);
         if (issued.ok === false) {

@@ -299,6 +299,7 @@ export async function resolveClient(
 ): Promise<McpClientRecord | null> {
   if (!clientId || typeof clientId !== 'string' || clientId.length > 512) return null;
   if (clientId.startsWith('https://')) {
+    if (!isAllowedCimdUrl(clientId, cfg.cimdHosts)) return null;
     if (opts.allowCimdFetch !== false) {
       const fetched = await fetchCimdClient(dir, cfg, clientId, opts.fetchFn);
       if (fetched) return fetched;

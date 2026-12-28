@@ -188,4 +188,36 @@ describe('MCP OAuth grants, auth codes, and refresh token rotation', () => {
     const { rows } = await dir.query<{ client_id: string }>(`SELECT client_id FROM mcp_clients WHERE client_id IN ('old_unused','old_used','fresh_unused') ORDER BY client_id`);
     expect(rows.map((r) => r.client_id)).toEqual(['fresh_unused', 'old_used']);
   });
+
+  it('supersedes previous child refresh token during 30s grace retry so only one active child exists', async () => {
+    const dir = topo.directory();
+    const g = await createGrant(dir, {
+      realm: 'tenant',
+      tenantId: randomUUID(),
+      vertical: 'restaurant',
+      userId: randomUUID(),
+      clientId: 'grace-client',
+      clientName: 'Grace Client',
+      scope: 'erp:read',
+    });
+    const rt0 = await issueRefreshToken(dir, g.id, g.expires_at);
+    const r1 = await rotateRefreshToken(dir, rt0);
+    expect(r1.status).toBe('ok');
+    if (r1.status !== 'ok') return;
+
+    // Concurrent retry with rt0 inside 30s grace window
+    const r2 = await rotateRefreshToken(dir, rt0);
+    expect(r2.status).toBe('ok');
+    if (r2.status !== 'ok') return;
+
+    const { rows } = await dir.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM mcp_refresh_tokens WHERE grant_id = $1 AND rotated_at IS NULL',
+      [g.id],
+    );
+    expect(Number(rows[0].count)).toBe(1);
+
+    // The latest issued token works; the superseded first child does not
+    const rLatest = await rotateRefreshToken(dir, r2.refreshToken);
+    expect(rLatest.status).toBe('ok');
+  });
 });
