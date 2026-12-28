@@ -1,6 +1,6 @@
 // Signed session tokens. Tenant and platform tokens use different keys AND audiences: one can never pass as the other.
 import { createHmac } from 'node:crypto';
-import { SignJWT, jwtVerify } from 'jose';
+import { compactVerify, SignJWT, jwtVerify } from 'jose';
 import type { Vertical } from '../../core/modules/registry';
 import { MCP_LIMITS } from '../mcp/config';
 import { SecretBox } from './totp';
@@ -101,6 +101,14 @@ export class TokenService {
     } catch {
       return null;
     }
+  }
+
+  /** True when we signed this MCP token, even if it expired since: a genuine client, not a guess. Never grants access. */
+  async hasMcpSignature(token: string, realm: 'tenant' | 'platform'): Promise<boolean> {
+    try {
+      await compactVerify(token, realm === 'tenant' ? this.mcpTenantKey : this.mcpPlatformKey, { algorithms: ['HS256'] });
+      return true;
+    } catch { return false; }
   }
 
   signMcpPlatform(claims: Omit<McpPlatformClaims, 'kind'>, audienceUrl: string): Promise<string> {

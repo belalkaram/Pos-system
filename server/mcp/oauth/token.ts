@@ -5,7 +5,9 @@ import type { TokenService } from '../../auth/tokens';
 import { tenantBlocked } from '../../auth/service';
 import type { Topology } from '../../db/topology';
 import { loadTenantState } from '../../platform/tenants';
+import type { RateLimitStore } from '../../http/rateLimitStore';
 import { MCP_LIMITS, type McpConfig } from '../config';
+import { failureLimiter, type FailureLimiter } from '../failureLimiter';
 import {
   isClientAllowedFor,
   registerDcrClient,
@@ -144,12 +146,12 @@ async function issueAccessTokenForGrant(
 
 export function mountOAuthTokenRoutes(
   app: Express,
-  deps: { topo: Topology; tokens: TokenService; cfg: McpConfig; unauthLimiter: RequestHandler; fetchFn?: FetchLike },
+  deps: { topo: Topology; tokens: TokenService; cfg: McpConfig; registerLimiter: RequestHandler; countFailure: FailureLimiter; rateLimitStore: RateLimitStore; fetchFn?: FetchLike },
 ): void {
-  const { topo, tokens, cfg, unauthLimiter, fetchFn } = deps;
+  const { topo, tokens, cfg, registerLimiter, countFailure, rateLimitStore, fetchFn } = deps;
   const formParser = express.urlencoded({ extended: false, limit: '64kb' });
 
-  app.post('/api/oauth/register', unauthLimiter, async (req, res, next) => {
+  app.post('/api/oauth/register', registerLimiter, async (req, res, next) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       if (!cfg.urls || (!cfg.enabled && !cfg.platformEnabled)) {
@@ -167,7 +169,7 @@ export function mountOAuthTokenRoutes(
     }
   });
 
-  app.post('/api/oauth/token', unauthLimiter, formParser, async (req, res, next) => {
+  app.post('/api/oauth/token', formParser, async (req, res, next) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Pragma', 'no-cache');
@@ -196,6 +198,7 @@ export function mountOAuthTokenRoutes(
       const dir = topo.directory();
       const client = await resolveClient(dir, cfg, clientId, { fetchFn });
       if (!client || !verifyClientSecret(client, clientSecret)) {
+        if (!(await countFailure(req, res))) return;
         if (basic) res.setHeader('WWW-Authenticate', 'Basic realm="oauth"');
         oauthError(res, 401, 'invalid_client', 'Invalid client credentials');
         return;
@@ -216,6 +219,7 @@ export function mountOAuthTokenRoutes(
 
         const consumed = await consumeAuthCode(dir, code);
         if (consumed.status !== 'ok') {
+          if (!(await countFailure(req, res))) return;
           oauthError(res, 400, 'invalid_grant', 'Authorization code is invalid, expired, or already used');
           return;
         }
@@ -236,6 +240,7 @@ export function mountOAuthTokenRoutes(
           return;
         }
         if (!verifyPkceS256(codeVerifier, row.code_challenge)) {
+          if (!(await countFailure(req, res))) return;
           oauthError(res, 400, 'invalid_grant', 'PKCE code_verifier verification failed');
           return;
         }
@@ -291,8 +296,21 @@ export function mountOAuthTokenRoutes(
           }
         }
 
+        if (preGrant) {
+          const withinLimit = failureLimiter({
+            name: 'mcp-refresh-grant',
+            windowMs: 15 * 60 * 1000,
+            max: MCP_LIMITS.refreshesPerGrantPer15Min,
+            store: rateLimitStore,
+            key: () => preGrant.id,
+          });
+          if (!(await withinLimit(req, res))) return;
+        }
+
         const rotated = await rotateRefreshToken(dir, rawRefresh);
         if (rotated.status !== 'ok') {
+          // a token we once issued (expired or revoked) is a real client that must reconnect, not a guess
+          if (rotated.status === 'unknown' && !(await countFailure(req, res))) return;
           oauthError(res, 400, 'invalid_grant', 'Refresh token is invalid, expired, or reused');
           return;
         }
@@ -323,7 +341,7 @@ export function mountOAuthTokenRoutes(
     }
   });
 
-  app.post('/api/oauth/revoke', unauthLimiter, formParser, async (req, res, next) => {
+  app.post('/api/oauth/revoke', formParser, async (req, res, next) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       const body = (req.body ?? {}) as Record<string, unknown>;
@@ -339,6 +357,8 @@ export function mountOAuthTokenRoutes(
             const pClaims = await tokens.verifyMcpPlatform(token, cfg.urls.platformResource);
             if (pClaims) {
               await revokeGrant(dir, { grantId: pClaims.gid, realm: 'platform', revokedBy: 'client', reason: 'oauth_revoke' });
+            } else if (!(await countFailure(req, res))) {
+              return;
             }
           }
         }

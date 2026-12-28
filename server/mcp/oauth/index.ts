@@ -3,9 +3,9 @@ import type { Express, RequestHandler } from 'express';
 import type { TokenService } from '../../auth/tokens';
 import type { Topology } from '../../db/topology';
 import { AppError } from '../../http/errors';
-import { rateLimit } from '../../http/middleware';
-import type { RateLimitStore } from '../../http/rateLimitStore';
+import { memoryRateLimitStore, type RateLimitStore } from '../../http/rateLimitStore';
 import { MCP_LIMITS, type McpConfig } from '../config';
+import { failureLimiter } from '../failureLimiter';
 import { mountOAuthAuthorizeRoute } from './authorize';
 import type { FetchLike } from './clients';
 import { mountMcpConnectRoutes } from './connectRoutes';
@@ -23,17 +23,14 @@ export interface MountMcpOauthDeps {
   refreshMetrics?: () => Promise<unknown>;
 }
 
-/** Fail-closed IP rate limiter for unauthenticated OAuth endpoints. */
+/** Fail-closed per-IP limiter that counts every request (consent page, registration, password attempts). */
 function failClosedRateLimit(opts: {
   name: string;
   windowMs: number;
   max: number;
-  store?: RateLimitStore;
+  store: RateLimitStore;
 }): RequestHandler {
-  if (!opts.store) {
-    return rateLimit({ name: opts.name, windowMs: opts.windowMs, max: opts.max });
-  }
-  const store = opts.store;
+  const { store } = opts;
   return (req, res, next) => {
     const k = `${opts.name}:${req.ip ?? 'unknown'}`;
     store.hit(k, opts.windowMs).then(
@@ -50,31 +47,47 @@ function failClosedRateLimit(opts: {
 }
 
 export function mountMcpOauthAndConnect(app: Express, deps: MountMcpOauthDeps): void {
-  const unauthLimiter = failClosedRateLimit({
-    name: 'mcp-oauth-unauth',
-    windowMs: 15 * 60 * 1000,
+  const store = deps.rateLimitStore ?? memoryRateLimitStore();
+  const windowMs = 15 * 60 * 1000;
+  const authorizeLimiter = failClosedRateLimit({
+    name: 'mcp-oauth-authorize',
+    windowMs,
+    max: deps.unauthRateLimitMax ?? MCP_LIMITS.authorizeRequestsPerIpPer15Min,
+    store,
+  });
+  const registerLimiter = failClosedRateLimit({
+    name: 'mcp-oauth-register',
+    windowMs,
+    max: deps.unauthRateLimitMax ?? MCP_LIMITS.registrationsPerIpPer15Min,
+    store,
+  });
+  const countFailure = failureLimiter({
+    name: 'mcp-oauth-failed',
+    windowMs,
     max: deps.unauthRateLimitMax ?? MCP_LIMITS.unauthRequestsPerIpPer15Min,
-    store: deps.rateLimitStore,
+    store,
   });
   const passwordLimiter = failClosedRateLimit({
     name: 'mcp-connect-password',
     windowMs: 15 * 60 * 1000,
     max: deps.passwordRateLimitMax ?? 10,
-    store: deps.rateLimitStore,
+    store,
   });
 
   mountOAuthMetadataRoutes(app, deps.cfg);
   mountOAuthAuthorizeRoute(app, {
     topo: deps.topo,
     cfg: deps.cfg,
-    unauthLimiter,
+    unauthLimiter: authorizeLimiter,
     fetchFn: deps.fetchFn,
   });
   mountOAuthTokenRoutes(app, {
     topo: deps.topo,
     tokens: deps.tokens,
     cfg: deps.cfg,
-    unauthLimiter,
+    registerLimiter,
+    countFailure,
+    rateLimitStore: store,
     fetchFn: deps.fetchFn,
   });
   mountMcpConnectRoutes(app, {

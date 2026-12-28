@@ -15,7 +15,12 @@ export const PLATFORM_MCP_SCOPES = ['platform:read', 'platform:contacts'] as con
 export const MCP_LIMITS = Object.freeze({
   callsPerGrantPerMinute: 60,
   callsPerTenantPerDay: 3000,
+  /** failed token/code/bearer attempts per IP; successes are never counted */
   unauthRequestsPerIpPer15Min: 60,
+  authorizeRequestsPerIpPer15Min: 60,
+  /** registrations come from the AI provider's shared addresses */
+  registrationsPerIpPer15Min: 120,
+  refreshesPerGrantPer15Min: 60,
   maxActiveGrantsPerTenant: 10,
   maxManualClientsPerOwner: 10,
   maxReportRangeDays: 366,

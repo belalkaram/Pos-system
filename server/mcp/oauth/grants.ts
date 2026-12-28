@@ -318,6 +318,7 @@ export async function lookupRefreshTokenGrant(dir: Queryable, rawToken: string):
 }
 
 export type RotateRefreshResult =
+  | { status: 'unknown' }
   | { status: 'ok'; grant: McpGrantRow; refreshToken: string }
   | { status: 'reused'; grantId: string }
   | { status: 'invalid' };
@@ -335,7 +336,7 @@ export async function rotateRefreshToken(dir: Queryable, rawToken: string): Prom
     [tokenHash],
   );
   let row = rows[0];
-  if (!row) return { status: 'invalid' };
+  if (!row) return { status: 'unknown' };
 
   const grant = await getGrant(dir, row.grant_id);
   if (!isGrantActive(grant)) return { status: 'invalid' };

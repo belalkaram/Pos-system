@@ -339,7 +339,7 @@ describe('MCP HTTP Transport, Auth, Rate Limits & Audit', () => {
     });
     try {
       const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
-      const res = await mcpRpc(`${url}/api/mcp`, null, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+      const res = await mcpRpc(`${url}/api/mcp`, 'not-a-real-token', { jsonrpc: '2.0', id: 1, method: 'tools/list' });
       expect(res.status).toBe(503);
     } finally {
       await new Promise<void>((r) => srv.close(() => r()));

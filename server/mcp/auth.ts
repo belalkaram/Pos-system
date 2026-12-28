@@ -7,7 +7,7 @@ import type { TokenService } from '../auth/tokens';
 import type { Queryable } from '../db/driver';
 import type { Topology } from '../db/topology';
 import { AppError } from '../http/errors';
-import type { RateLimitStore } from '../http/rateLimitStore';
+import { memoryRateLimitStore, type RateLimitStore } from '../http/rateLimitStore';
 import { recordPlatformMcpCall, recordTenantMcpCall } from './audit';
 import { MCP_LIMITS, type McpConfig } from './config';
 import type {
@@ -17,6 +17,7 @@ import type {
   StoreProfileSummary,
   TenantMcpScope,
 } from './contracts';
+import { failureLimiter, type FailureLimiter } from './failureLimiter';
 import { revokeGrant, verifyActiveGrant } from './oauth/grants';
 import { readTx } from './readTx';
 import { timezoneForCountry } from './time';
@@ -40,27 +41,13 @@ function extractBearer(req: Request): string | null {
   return tok || null;
 }
 
-async function enforceUnauthIpLimit(
-  req: Request,
-  res: Response,
-  store: RateLimitStore | undefined,
-  max: number,
-  name: string,
-): Promise<boolean> {
-  if (!store) return true;
-  try {
-    const key = `${name}:${req.ip ?? 'unknown'}`;
-    const { hits, resetAt } = await store.hit(key, 15 * 60 * 1000);
-    if (hits > max) {
-      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))));
-      res.status(429).json({ error: 'rate_limited', error_description: 'Too many unauthenticated requests' });
-      return false;
-    }
-    return true;
-  } catch {
-    res.status(503).json({ error: 'rate_limit_unavailable', error_description: 'Rate limiter unavailable' });
-    return false;
-  }
+function bearerFailureLimiter(deps: McpAuthDeps, name: string): FailureLimiter {
+  return failureLimiter({
+    name,
+    windowMs: 15 * 60 * 1000,
+    max: deps.unauthRateLimitMax ?? MCP_LIMITS.unauthRequestsPerIpPer15Min,
+    store: deps.unauthRateLimitStore ?? memoryRateLimitStore(),
+  });
 }
 
 function sendUnauthorized(
@@ -132,8 +119,8 @@ async function loadStoreProfile(
 }
 
 export function requireMcp(deps: McpAuthDeps): RequestHandler {
-  const { topo, tokens, cfg, unauthRateLimitStore } = deps;
-  const unauthMax = deps.unauthRateLimitMax ?? MCP_LIMITS.unauthRequestsPerIpPer15Min;
+  const { topo, tokens, cfg } = deps;
+  const countFailure = bearerFailureLimiter(deps, 'mcp-unauth');
 
   return async (req: McpAuthenticatedRequest, res, next) => {
     try {
@@ -144,16 +131,13 @@ export function requireMcp(deps: McpAuthDeps): RequestHandler {
 
       const token = extractBearer(req);
       if (!token) {
-        const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'mcp-unauth');
-        if (!ok) return;
         sendUnauthorized(res, cfg.urls.tenantResourceMetadata, 'erp:read', 'Missing Bearer token');
         return;
       }
 
       const claims = await tokens.verifyMcpTenant(token, cfg.urls.tenantResource);
       if (!claims) {
-        const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'mcp-unauth');
-        if (!ok) return;
+        if (!(await tokens.hasMcpSignature(token, 'tenant')) && !(await countFailure(req, res))) return;
         sendUnauthorized(res, cfg.urls.tenantResourceMetadata, 'erp:read', 'Invalid or expired access token');
         return;
       }
@@ -165,8 +149,6 @@ export function requireMcp(deps: McpAuthDeps): RequestHandler {
         userId: claims.uid,
       });
       if (!grant || grant.session_version !== claims.sv) {
-        const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'mcp-unauth');
-        if (!ok) return;
         sendUnauthorized(res, cfg.urls.tenantResourceMetadata, 'erp:read', 'Grant has been revoked or expired');
         return;
       }
@@ -193,8 +175,6 @@ export function requireMcp(deps: McpAuthDeps): RequestHandler {
         if (err instanceof AppError) {
           if (err.status === 401) {
             await revokeGrant(dir, { grantId: grant.id, revokedBy: 'system', reason: 'session_changed' });
-            const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'mcp-unauth');
-            if (!ok) return;
             sendUnauthorized(res, cfg.urls.tenantResourceMetadata, 'erp:read', err.message);
             return;
           }
@@ -258,8 +238,8 @@ export function requireMcp(deps: McpAuthDeps): RequestHandler {
 }
 
 export function requirePlatformMcp(deps: McpAuthDeps): RequestHandler {
-  const { topo, tokens, cfg, unauthRateLimitStore } = deps;
-  const unauthMax = deps.unauthRateLimitMax ?? MCP_LIMITS.unauthRequestsPerIpPer15Min;
+  const { topo, tokens, cfg } = deps;
+  const countFailure = bearerFailureLimiter(deps, 'platform-mcp-unauth');
 
   return async (req: McpAuthenticatedRequest, res, next) => {
     try {
@@ -270,16 +250,13 @@ export function requirePlatformMcp(deps: McpAuthDeps): RequestHandler {
 
       const token = extractBearer(req);
       if (!token) {
-        const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'platform-mcp-unauth');
-        if (!ok) return;
         sendUnauthorized(res, cfg.urls.platformResourceMetadata, 'platform:read', 'Missing Bearer token');
         return;
       }
 
       const claims = await tokens.verifyMcpPlatform(token, cfg.urls.platformResource);
       if (!claims) {
-        const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'platform-mcp-unauth');
-        if (!ok) return;
+        if (!(await tokens.hasMcpSignature(token, 'platform')) && !(await countFailure(req, res))) return;
         sendUnauthorized(res, cfg.urls.platformResourceMetadata, 'platform:read', 'Invalid or expired access token');
         return;
       }
@@ -290,8 +267,6 @@ export function requirePlatformMcp(deps: McpAuthDeps): RequestHandler {
         adminId: claims.aid,
       });
       if (!grant || grant.session_version !== claims.sv) {
-        const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'platform-mcp-unauth');
-        if (!ok) return;
         sendUnauthorized(res, cfg.urls.platformResourceMetadata, 'platform:read', 'Grant has been revoked or expired');
         return;
       }
@@ -312,8 +287,6 @@ export function requirePlatformMcp(deps: McpAuthDeps): RequestHandler {
       } catch (err) {
         if (err instanceof AppError && err.status === 401) {
           await revokeGrant(dir, { grantId: grant.id, revokedBy: 'system', reason: 'session_changed' });
-          const ok = await enforceUnauthIpLimit(req, res, unauthRateLimitStore, unauthMax, 'platform-mcp-unauth');
-          if (!ok) return;
           sendUnauthorized(res, cfg.urls.platformResourceMetadata, 'platform:read', err.message);
           return;
         }

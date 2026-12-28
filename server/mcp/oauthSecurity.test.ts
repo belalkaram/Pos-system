@@ -1,7 +1,8 @@
 // Regression tests for the independent review: client ownership, session binding, refresh rotation, and IP limits.
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
+import { SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TokenService } from '../auth/tokens';
 import { pgliteCluster } from '../db/cluster';
@@ -13,6 +14,7 @@ import { setTenantModules } from '../platform/tenants';
 import { loadMcpConfig, MCP_LIMITS } from './config';
 import { createGrant, issueRefreshToken } from './oauth/grants';
 
+const SECRET = 'test-secret-that-is-at-least-32-characters-long';
 const ORIGIN = 'http://app.test';
 const ADMIN = { email: 'root@platform.test', name: 'Root', password: 'Platform-Pass-2026' };
 const PW = 'Owner-Pass-2026!';
@@ -28,7 +30,7 @@ describe('MCP OAuth security regressions', () => {
   let base: string;
   let adminId: string;
   const tenantIds: Record<string, string> = {};
-  const tokens = new TokenService('test-secret-that-is-at-least-32-characters-long');
+  const tokens = new TokenService(SECRET);
   const cfg = loadMcpConfig(
     { NODE_ENV: 'test', MCP_ENABLED: 'true', PLATFORM_MCP_ENABLED: 'true', PUBLIC_URL: 'https://app.test' },
     { allowedOrigins: [ORIGIN] },
@@ -234,6 +236,54 @@ describe('MCP OAuth security regressions', () => {
       await dir.query('UPDATE platform_admins SET session_version = session_version + 1 WHERE id = $1', [adminId]);
       expect((await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: first.body.refresh_token })).status).toBe(400);
       expect(await mcp('/api/platform-mcp', first.body.access_token)).toBe(401);
+    });
+  });
+
+  describe('shared provider IP', () => {
+    it('never blocks genuine clients, and answers 429 to repeated guesses', async () => {
+      const dir = topo.directory();
+      await dir.query(`INSERT INTO mcp_clients (kind, client_id, name, redirect_uris) VALUES ('dcr', 'dcr_shared', 'S', '["https://claude.ai/cb"]'::jsonb)`);
+      const uid = (slug: string) => topo.tenant(tenantIds[slug], 'supermarket').then(async (db) =>
+        (await db.query<{ id: string; session_version: number }>('SELECT id, session_version FROM users WHERE is_owner')).rows[0]);
+      const users = { 'shop-a': await uid('shop-a'), 'shop-b': await uid('shop-b') };
+      const refresh = async (raw: string) => token({ grant_type: 'refresh_token', client_id: 'dcr_shared', refresh_token: raw });
+      const newRefresh = async (slug: 'shop-a' | 'shop-b') => {
+        const g = await createGrant(dir, {
+          realm: 'tenant', tenantId: tenantIds[slug], vertical: 'supermarket', userId: users[slug].id,
+          clientId: 'dcr_shared', clientName: 'S', scope: 'erp:read', sessionVersion: users[slug].session_version,
+        });
+        return { grantId: g.id, raw: await issueRefreshToken(dir, g.id, g.expires_at) };
+      };
+
+      let ok = 0;
+      const held = { 'shop-a': await newRefresh('shop-a'), 'shop-b': await newRefresh('shop-b') };
+      for (let i = 0; i < 100; i++) {
+        const slug = i % 2 ? 'shop-a' : 'shop-b';
+        const res = await refresh(held[slug].raw);
+        if (res.status === 200) { ok++; held[slug].raw = res.body.refresh_token; }
+      }
+      expect(ok).toBe(100);
+
+      // genuine but expired access tokens keep getting 401 (which tells the client to refresh), never 429
+      const expired = await new SignJWT({ gid: held['shop-a'].grantId, uid: users['shop-a'].id, tid: tenantIds['shop-a'], v: 'supermarket', sv: 1, scope: 'erp:read' })
+        .setProtectedHeader({ alg: 'HS256' }).setIssuer('smart-erp').setAudience(cfg.urls!.tenantResource)
+        .setIssuedAt(1).setExpirationTime(2)
+        .sign(new Uint8Array(createHmac('sha256', SECRET).update('mcp-access-v1').digest()));
+      for (let i = 0; i < 70; i++) expect(await mcp('/api/mcp', expired)).toBe(401);
+
+      const guesses: number[] = [];
+      for (let i = 0; i < MCP_LIMITS.unauthRequestsPerIpPer15Min + 5; i++) guesses.push(await mcp('/api/mcp', `guess-${i}`));
+      expect(guesses[0]).toBe(401);
+      expect(guesses.at(-1)).toBe(429);
+      const guessedRefresh: number[] = [];
+      for (let i = 0; i < MCP_LIMITS.unauthRequestsPerIpPer15Min + 5; i++) guessedRefresh.push((await refresh(`guess-${i}`)).status);
+      expect(guessedRefresh.at(-1)).toBe(429);
+
+      // the address is now over the limit for failures, and real stores still work from it
+      const still = await refresh(held['shop-b'].raw);
+      expect(still.status).toBe(200);
+      expect(await mcp('/api/mcp', still.body.access_token)).toBe(200);
+      expect(await mcp('/api/mcp', expired)).toBe(401);
     });
   });
 });
