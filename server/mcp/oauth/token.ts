@@ -7,11 +7,13 @@ import type { Topology } from '../../db/topology';
 import { loadTenantState } from '../../platform/tenants';
 import { MCP_LIMITS, type McpConfig } from '../config';
 import {
+  isClientAllowedFor,
   registerDcrClient,
   resolveClient,
   touchClientLastUsed,
   verifyClientSecret,
   type FetchLike,
+  type McpClientRecord,
 } from './clients';
 import {
   consumeAuthCode,
@@ -59,6 +61,13 @@ function verifyPkceS256(verifier: string, expectedChallenge: string): boolean {
   const a = Buffer.from(actual, 'utf8');
   const b = Buffer.from(expectedChallenge, 'utf8');
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function grantAllowsClient(client: McpClientRecord, grant: McpGrantRow): boolean {
+  return isClientAllowedFor(
+    client,
+    grant.realm === 'tenant' ? { realm: 'tenant', tenantId: grant.tenant_id ?? '' } : { realm: 'platform' },
+  );
 }
 
 async function issueAccessTokenForGrant(
@@ -209,6 +218,11 @@ export function mountOAuthTokenRoutes(
           oauthError(res, 400, 'invalid_grant', 'Authorization code was issued to a different client');
           return;
         }
+        if (!grantAllowsClient(client, grant)) {
+          await revokeGrant(dir, { grantId: grant.id, revokedBy: 'system', reason: 'client_not_allowed' });
+          oauthError(res, 400, 'invalid_grant', 'Client is not registered for this account');
+          return;
+        }
         if (row.redirect_uri !== redirectUri) {
           oauthError(res, 400, 'invalid_grant', 'redirect_uri does not match authorization request');
           return;
@@ -255,6 +269,11 @@ export function mountOAuthTokenRoutes(
         if (preGrant) {
           if (preGrant.client_id !== client.client_id) {
             oauthError(res, 400, 'invalid_grant', 'Refresh token belongs to a different client');
+            return;
+          }
+          if (!grantAllowsClient(client, preGrant)) {
+            await revokeGrant(dir, { grantId: preGrant.id, revokedBy: 'system', reason: 'client_not_allowed' });
+            oauthError(res, 400, 'invalid_grant', 'Client is not registered for this account');
             return;
           }
           const expectedResource = preGrant.realm === 'tenant' ? cfg.urls.tenantResource : cfg.urls.platformResource;

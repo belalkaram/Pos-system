@@ -261,11 +261,16 @@ export function registerMcpTools<
 
 // ---------------- Connect UI / API DTOs ----------------
 
+export type McpClientKind = 'dcr' | 'cimd' | 'manual';
+
 export interface McpConsentRequestView {
   requestId: string;
   realm: 'tenant';
   clientId: string;
   clientName: string;
+  clientKind: McpClientKind;
+  /** Host that receives the authorization code; the client name is self-declared, this is not. */
+  redirectHost: string;
   requestedScopes: TenantMcpScope[];
   storeName: string;
   storeSlug: string;
@@ -278,6 +283,8 @@ export interface PlatformMcpConsentRequestView {
   realm: 'platform';
   clientId: string;
   clientName: string;
+  clientKind: McpClientKind;
+  redirectHost: string;
   requestedScopes: PlatformMcpScope[];
   adminEmail: string;
   adminName: string;

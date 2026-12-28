@@ -317,6 +317,26 @@ export async function resolveClient(
   return rows[0] ?? null;
 }
 
+/** Reads a stored client without any network fetch (CIMD clients are stored when the flow starts). */
+export async function getStoredClient(dir: Queryable, clientId: string): Promise<McpClientRecord | null> {
+  const { rows } = await dir.query<McpClientRecord>('SELECT * FROM mcp_clients WHERE client_id = $1', [clientId]);
+  return rows[0] ?? null;
+}
+
+/**
+ * A manual client belongs to whoever created it: one store, or the platform. It may carry any name and any https
+ * redirect URI, so accepting it elsewhere would let one store owner phish another store's data (S1).
+ */
+export function isClientAllowedFor(
+  client: McpClientRecord,
+  target: { realm: 'tenant'; tenantId: string } | { realm: 'platform' },
+): boolean {
+  if (client.realm && client.realm !== target.realm) return false;
+  if (client.kind !== 'manual') return true;
+  if (client.realm !== target.realm) return false;
+  return target.realm === 'tenant' ? client.tenant_id === target.tenantId : client.tenant_id === null;
+}
+
 export async function touchClientLastUsed(dir: Queryable, clientId: string): Promise<void> {
   await dir.query('UPDATE mcp_clients SET last_used_at = now() WHERE client_id = $1', [clientId]);
 }
@@ -348,6 +368,19 @@ export async function createManualClient(
       throw new AppError(400, 'INVALID_REDIRECT_URI', 'رابط الرجوع غير صالح (يجب أن يكون https أو localhost)');
     }
     redirectUris.push(raw.trim());
+  }
+
+  const { rows: countRows } = await dir.query<{ cnt: number }>(
+    `SELECT COUNT(*)::int AS cnt FROM mcp_clients
+      WHERE kind = 'manual' AND realm = $1 AND tenant_id IS NOT DISTINCT FROM $2::uuid`,
+    [input.realm, input.tenantId],
+  );
+  if ((countRows[0]?.cnt ?? 0) >= MCP_LIMITS.maxManualClientsPerOwner) {
+    throw new AppError(
+      409,
+      'MAX_CLIENTS_REACHED',
+      `تم بلوغ الحد الأقصى للعملاء اليدويين (${MCP_LIMITS.maxManualClientsPerOwner})، احذف عميلاً أولاً`,
+    );
   }
 
   const clientId = `mcp_man_${randomToken(16)}`;

@@ -26,7 +26,14 @@ import type {
   TenantMcpScope,
   TenantMcpStatusResponse,
 } from '../contracts';
-import { createManualClient, deleteManualClient, listManualClients } from './clients';
+import {
+  createManualClient,
+  deleteManualClient,
+  getStoredClient,
+  isClientAllowedFor,
+  listManualClients,
+  type McpClientRecord,
+} from './clients';
 import {
   createGrant,
   getTenantOversightSummary,
@@ -65,6 +72,19 @@ async function loadPendingAuthRequest(dir: Queryable, id: string, expectedRealm:
     throw new AppError(410, 'REQUEST_EXPIRED', 'انتهت صلاحية طلب الربط أو تم استخدامه بالفعل');
   }
   return row;
+}
+
+/** Refuses a request whose client is gone or belongs to another store/realm, before anything is shown or approved. */
+async function requireAllowedClient(
+  dir: Queryable,
+  clientId: string,
+  target: { realm: 'tenant'; tenantId: string } | { realm: 'platform' },
+): Promise<McpClientRecord> {
+  const client = await getStoredClient(dir, clientId);
+  if (!client || !isClientAllowedFor(client, target)) {
+    throw new AppError(403, 'CLIENT_NOT_ALLOWED', 'هذه الأداة غير مسجلة لهذا الحساب، لا توافق على روابط ربط لم تبدأها بنفسك');
+  }
+  return client;
 }
 
 async function consumeAuthRequest(dir: Queryable, id: string, expectedRealm: McpRealm): Promise<AuthRequestRow> {
@@ -252,6 +272,14 @@ export function mountMcpConnectRoutes(
         realm: 'tenant',
         tenantId: p.tenantId,
       });
+      await p.db.query(
+        'INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
+        [
+          p.userId, 'mcp.client.created', 'ai_connect', created.client.id,
+          JSON.stringify({ clientId: created.client.clientId, name: created.client.name, redirectUris: created.client.redirectUris }),
+          req.ip ?? null,
+        ],
+      );
       res.status(201).json(created);
     }),
   );
@@ -266,6 +294,10 @@ export function mountMcpConnectRoutes(
         tenantId: p.tenantId,
       });
       if (!ok) throw notFound();
+      await p.db.query(
+        'INSERT INTO audit_log (user_id, action, resource, record_id, changes, ip) VALUES ($1, $2, $3, $4, $5, $6)',
+        [p.userId, 'mcp.client.deleted', 'ai_connect', String(req.params.id), JSON.stringify({}), req.ip ?? null],
+      );
       res.json({ ok: true });
     }),
   );
@@ -308,11 +340,14 @@ export function mountMcpConnectRoutes(
     ah(async (req, res) => {
       const p = res.locals.principal!;
       const row = await loadPendingAuthRequest(dir, String(req.params.id), 'tenant');
+      const client = await requireAllowedClient(dir, row.client_id, { realm: 'tenant', tenantId: p.tenantId });
       const view: McpConsentRequestView = {
         requestId: row.id,
         realm: 'tenant',
         clientId: row.client_id,
         clientName: row.client_name || row.client_id,
+        clientKind: client.kind,
+        redirectHost: new URL(row.redirect_uri).host,
         requestedScopes: row.scope.split(/\s+/).filter(Boolean) as TenantMcpScope[],
         storeName: p.tenant.row.name,
         storeSlug: p.tenant.row.slug,
@@ -332,7 +367,8 @@ export function mountMcpConnectRoutes(
       }
       const p = res.locals.principal!;
       const id = String(req.params.id);
-      await loadPendingAuthRequest(dir, id, 'tenant');
+      const pending = await loadPendingAuthRequest(dir, id, 'tenant');
+      await requireAllowedClient(dir, pending.client_id, { realm: 'tenant', tenantId: p.tenantId });
       await verifyTenantOwnerPassword(p.db, p.userId, req.body?.password);
       const authReq = await consumeAuthRequest(dir, id, 'tenant');
       const scope = validateTenantScopes(req.body?.scopes, authReq.scope);
@@ -368,7 +404,10 @@ export function mountMcpConnectRoutes(
     '/requests/:id/deny',
     ah(async (req, res) => {
       if (!cfg.urls) throw new AppError(404, 'MCP_DISABLED', 'خادم MCP غير مفعّل');
-      const authReq = await consumeAuthRequest(dir, String(req.params.id), 'tenant');
+      const id = String(req.params.id);
+      const pending = await loadPendingAuthRequest(dir, id, 'tenant');
+      await requireAllowedClient(dir, pending.client_id, { realm: 'tenant', tenantId: res.locals.principal!.tenantId });
+      const authReq = await consumeAuthRequest(dir, id, 'tenant');
       const result: McpConsentDecisionResult = {
         redirectTo: buildDenyRedirect(authReq.redirect_uri, authReq.state, cfg.urls.issuer),
       };
@@ -472,11 +511,14 @@ export function mountMcpConnectRoutes(
     ah(async (req, res) => {
       const admin = res.locals.admin!;
       const row = await loadPendingAuthRequest(dir, String(req.params.id), 'platform');
+      const client = await requireAllowedClient(dir, row.client_id, { realm: 'platform' });
       const view: PlatformMcpConsentRequestView = {
         requestId: row.id,
         realm: 'platform',
         clientId: row.client_id,
         clientName: row.client_name || row.client_id,
+        clientKind: client.kind,
+        redirectHost: new URL(row.redirect_uri).host,
         requestedScopes: row.scope.split(/\s+/).filter(Boolean) as PlatformMcpScope[],
         adminEmail: admin.email,
         adminName: admin.name,
@@ -496,7 +538,8 @@ export function mountMcpConnectRoutes(
       }
       const admin = res.locals.admin!;
       const id = String(req.params.id);
-      await loadPendingAuthRequest(dir, id, 'platform');
+      const pending = await loadPendingAuthRequest(dir, id, 'platform');
+      await requireAllowedClient(dir, pending.client_id, { realm: 'platform' });
       const { factor } = await verifyPlatformAdminApproval(
         dir,
         tokens.box,
@@ -537,7 +580,10 @@ export function mountMcpConnectRoutes(
     '/requests/:id/deny',
     ah(async (req, res) => {
       if (!cfg.urls) throw new AppError(404, 'PLATFORM_MCP_DISABLED', 'خادم MCP للمنصة غير مفعّل');
-      const authReq = await consumeAuthRequest(dir, String(req.params.id), 'platform');
+      const id = String(req.params.id);
+      const pending = await loadPendingAuthRequest(dir, id, 'platform');
+      await requireAllowedClient(dir, pending.client_id, { realm: 'platform' });
+      const authReq = await consumeAuthRequest(dir, id, 'platform');
       const result: McpConsentDecisionResult = {
         redirectTo: buildDenyRedirect(authReq.redirect_uri, authReq.state, cfg.urls.issuer),
       };

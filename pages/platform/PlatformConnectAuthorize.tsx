@@ -138,6 +138,17 @@ const PlatformConnectAuthorize: React.FC = () => {
                     <span className="text-secondary font-bold">{ar ? 'الأداة' : 'Client'}</span>
                     <span className="font-black text-primary">{state.req.clientName}</span>
                   </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-secondary font-bold">{ar ? 'ترسل البيانات إلى' : 'Sends data to'}</span>
+                    <span dir="ltr" data-testid="redirect-host" className="font-black break-all">{state.req.redirectHost}</span>
+                  </div>
+                  {state.req.clientKind === 'manual' && (
+                    <p role="note" className="text-xs font-bold text-amber-500">
+                      {ar
+                        ? 'هذه أداة أضيفت يدوياً. وافق فقط إذا كنت أنت من أضافها وتعرف هذا الموقع.'
+                        : 'This client was added manually. Approve only if you added it and recognise this site.'}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">

@@ -17,6 +17,7 @@ export const MCP_LIMITS = Object.freeze({
   callsPerTenantPerDay: 3000,
   unauthRequestsPerIpPer15Min: 60,
   maxActiveGrantsPerTenant: 10,
+  maxManualClientsPerOwner: 10,
   maxReportRangeDays: 366,
   defaultPageLimit: 50,
   maxPageLimit: 200,
