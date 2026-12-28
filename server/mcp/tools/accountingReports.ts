@@ -110,7 +110,7 @@ export const monthlyProfitsTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'accounting');
+    requireModule(ctx, 'accounting', 'monthly_profits');
     const year = input.year ?? Number(storeDateKey(new Date(), ctx.store.timezone).slice(0, 4));
     const labels = input.language === 'ar' ? MONTHS_AR : MONTHS_EN;
 
@@ -318,7 +318,7 @@ export const receivablesAgingTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'customers');
+    requireModule(ctx, 'customers', 'customer_accounts');
     const asOf = input.asOf ?? storeDateKey(new Date(), ctx.store.timezone);
 
     const { customers, orders } = await ctx.runReadOnly(async (q) => ({
@@ -368,7 +368,7 @@ export const payablesAgingTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'suppliers');
+    requireModule(ctx, 'suppliers', 'supplier_accounts');
     const asOf = input.asOf ?? storeDateKey(new Date(), ctx.store.timezone);
 
     const { suppliers, purchases } = await ctx.runReadOnly(async (q) => ({
@@ -419,7 +419,11 @@ export const partyStatementTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, input.partyType === 'customer' ? 'customers' : 'suppliers');
+    requireModule(
+      ctx,
+      input.partyType === 'customer' ? 'customers' : 'suppliers',
+      input.partyType === 'customer' ? 'customer_accounts' : 'supplier_accounts',
+    );
     const hasRange = Boolean(input.preset || input.from || input.to);
     const resolved = hasRange ? resolveRangeFromInput(ctx, input, 'this_month') : undefined;
     const bounds: { from?: string; to?: string } = resolved ? storeLedgerBounds(resolved) : {};

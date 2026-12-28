@@ -282,7 +282,7 @@ const AiConnect: React.FC = () => {
           <h2 className="font-black text-textPrimary">
             {ar ? 'الاتصالات النشطة' : 'Active Connections'} ({activeGrants.length})
           </h2>
-          {activeGrants.length > 0 && (
+          {activeGrants.length > 0 && perms.can('ai_connect', 'manage') && (
             <button
               type="button"
               disabled={busyId === 'all'}
@@ -327,14 +327,16 @@ const AiConnect: React.FC = () => {
                     {ar ? 'آخر استخدام' : 'Last used'}: {fmtDate(g.lastUsedAt)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={busyId === g.id}
-                  onClick={() => handleRevokeGrant(g.id)}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-500/30 text-red-400 text-xs font-black hover:bg-red-500/10 shrink-0 disabled:opacity-50"
-                >
-                  <Unplug size={14} /> {ar ? 'فصل' : 'Disconnect'}
-                </button>
+                {perms.can('ai_connect', 'manage') && (
+                  <button
+                    type="button"
+                    disabled={busyId === g.id}
+                    onClick={() => handleRevokeGrant(g.id)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-500/30 text-red-400 text-xs font-black hover:bg-red-500/10 shrink-0 disabled:opacity-50"
+                  >
+                    <Unplug size={14} /> {ar ? 'فصل' : 'Disconnect'}
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -431,13 +433,15 @@ const AiConnect: React.FC = () => {
                   className="w-full px-3 py-2 bg-background border border-cardAccent rounded-2xl text-sm font-mono font-bold text-textPrimary"
                 />
               </div>
-              <button
-                type="submit"
-                disabled={creatingClient}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-primary text-background font-black text-sm disabled:opacity-50"
-              >
-                <Plus size={16} /> {ar ? 'إنشاء Client ID / Secret' : 'Create Client ID / Secret'}
-              </button>
+              {perms.can('ai_connect', 'manage') && (
+                <button
+                  type="submit"
+                  disabled={creatingClient}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-primary text-background font-black text-sm disabled:opacity-50"
+                >
+                  <Plus size={16} /> {ar ? 'إنشاء Client ID / Secret' : 'Create Client ID / Secret'}
+                </button>
+              )}
             </form>
 
             {(status?.manualClients ?? []).length > 0 && (

@@ -75,7 +75,7 @@ export const salesSummaryTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'pos');
+    requireModule(ctx, 'pos', 'pos_reports');
     const resolved = resolveRangeFromInput(ctx, input, 'today');
     const prev = previousPeriodRange(resolved);
 
@@ -155,7 +155,7 @@ export const salesTrendTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'pos');
+    requireModule(ctx, 'pos', 'pos_reports');
     const resolved = resolveRangeFromInput(ctx, input, 'last_7_days');
     const gran =
       input.granularity === 'auto'
@@ -247,7 +247,7 @@ export const topProductsTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'pos');
+    requireModule(ctx, 'pos', 'pos_reports');
     const resolved = resolveRangeFromInput(ctx, input, 'last_30_days');
     const orders = await ctx.runReadOnly((q) => readBridgeCollection<Order>(q, 'orders'));
     const rows = topProducts(orders, resolved.range, input.language, input.limit);
@@ -274,7 +274,7 @@ export const salesByCategoryTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'pos');
+    requireModule(ctx, 'pos', 'pos_reports');
     const resolved = resolveRangeFromInput(ctx, input, 'last_30_days');
     const { orders, categories } = await ctx.runReadOnly(async (q) => ({
       orders: await readBridgeCollection<Order>(q, 'orders'),
@@ -306,7 +306,7 @@ export const salesBreakdownTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'pos');
+    requireModule(ctx, 'pos', 'pos_reports');
     const resolved = resolveRangeFromInput(ctx, input, 'today');
     const tz = ctx.store.timezone;
 

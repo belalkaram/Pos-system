@@ -269,6 +269,11 @@ const PlatformAiConnect: React.FC = () => {
                 <li key={i} className="text-textPrimary/90">{s}</li>
               ))}
             </ol>
+            {(ar ? g.noteAr : g.noteEn) && (
+              <p className="text-[11px] font-bold text-secondary border-t border-cardAccent/60 pt-2 break-words">
+                {ar ? g.noteAr : g.noteEn}
+              </p>
+            )}
           </div>
         ))}
       </section>

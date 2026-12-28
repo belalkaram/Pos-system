@@ -70,7 +70,7 @@ export const inventoryStatusTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'inventory');
+    requireModule(ctx, 'inventory', 'stock_balances');
     const warehouseFilter = input.warehouseId ?? 'all';
 
     const { inventory, warehouses } = await ctx.runReadOnly(async (q) => ({
@@ -258,7 +258,7 @@ export const treasurySummaryTool: TenantMcpToolDef = {
     })
     .strict(),
   handler: async (ctx, input) => {
-    requireModule(ctx, 'treasury');
+    requireModule(ctx, 'treasury', 'treasury');
     const resolved = resolveRangeFromInput(ctx, input, 'this_month');
     const tz = ctx.store.timezone;
 

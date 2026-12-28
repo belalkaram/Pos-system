@@ -713,4 +713,20 @@ describe('MCP Report Tools (M5: 23 tools)', () => {
     expect(child.status, child.stderr).toBe(0);
     expect(JSON.parse(child.stdout.trim())).toEqual({ date: '2026-03-11', hour: 1 });
   });
+
+  it('enforces disabledResources on stock_balances, pos_reports, monthly_profits, customer_accounts, and supplier_accounts', async () => {
+    const cases: Array<{ resource: string; tool: string; args: Record<string, unknown> }> = [
+      { resource: 'stock_balances', tool: 'inventory_status', args: {} },
+      { resource: 'pos_reports', tool: 'sales_summary', args: {} },
+      { resource: 'monthly_profits', tool: 'monthly_profits', args: { year: 2026 } },
+      { resource: 'customer_accounts', tool: 'receivables_aging', args: {} },
+      { resource: 'supplier_accounts', tool: 'payables_aging', args: {} },
+      { resource: 'customer_accounts', tool: 'party_statement', args: { partyType: 'customer', partyId: 'cust-1' } },
+      { resource: 'supplier_accounts', tool: 'party_statement', args: { partyType: 'supplier', partyId: 'sup-1' } },
+    ];
+    for (const c of cases) {
+      const restricted = makeCtx(db, { disabledResources: new Set([c.resource]) });
+      await expect(runTool(restricted, c.tool, c.args)).rejects.toMatchObject({ code: 'RESOURCE_DISABLED' });
+    }
+  });
 });
