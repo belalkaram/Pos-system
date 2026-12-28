@@ -2,10 +2,13 @@
 import { createHmac } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import type { Vertical } from '../../core/modules/registry';
+import { MCP_LIMITS } from '../mcp/config';
 import { SecretBox } from './totp';
 
 export interface TenantClaims { kind: 'tenant'; uid: string; tid: string; v: Vertical; sv: number }
 export interface PlatformClaims { kind: 'platform'; aid: string; sv: number }
+export interface McpTenantClaims { kind: 'mcp-tenant'; gid: string; uid: string; tid: string; v: Vertical; sv: number; scope: string }
+export interface McpPlatformClaims { kind: 'mcp-platform'; gid: string; aid: string; sv: number; scope: string }
 
 const ISSUER = 'smart-erp';
 export const SESSION_TTL_SECONDS = 8 * 60 * 60;
@@ -13,6 +16,8 @@ export const SESSION_TTL_SECONDS = 8 * 60 * 60;
 export class TokenService {
   private readonly tenantKey: Uint8Array;
   private readonly platformKey: Uint8Array;
+  private readonly mcpTenantKey: Uint8Array;
+  private readonly mcpPlatformKey: Uint8Array;
   /** seals platform admins' TOTP secrets at rest (key derived from the same secret, separate label) */
   readonly box: SecretBox;
 
@@ -21,6 +26,8 @@ export class TokenService {
     const derive = (label: string) => new Uint8Array(createHmac('sha256', secret).update(label).digest());
     this.tenantKey = derive('tenant-session-v1');
     this.platformKey = derive('platform-session-v1');
+    this.mcpTenantKey = derive('mcp-access-v1');
+    this.mcpPlatformKey = derive('mcp-platform-access-v1');
     this.box = new SecretBox(secret);
   }
 
@@ -51,5 +58,89 @@ export class TokenService {
       if (typeof aid !== 'string' || typeof sv !== 'number') return null;
       return { kind: 'platform', aid, sv };
     } catch { return null; }
+  }
+
+  signMcpTenant(claims: Omit<McpTenantClaims, 'kind'>, audienceUrl: string): Promise<string> {
+    if (!audienceUrl) throw new Error('audienceUrl is required');
+    return new SignJWT({
+      gid: claims.gid,
+      uid: claims.uid,
+      tid: claims.tid,
+      v: claims.v,
+      sv: claims.sv,
+      scope: claims.scope,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(ISSUER)
+      .setAudience(audienceUrl)
+      .setIssuedAt()
+      .setExpirationTime(`${MCP_LIMITS.accessTokenTtlSeconds}s`)
+      .sign(this.mcpTenantKey);
+  }
+
+  async verifyMcpTenant(token: string, expectedAudienceUrl: string): Promise<McpTenantClaims | null> {
+    if (!expectedAudienceUrl) return null;
+    try {
+      const { payload } = await jwtVerify(token, this.mcpTenantKey, {
+        issuer: ISSUER,
+        audience: expectedAudienceUrl,
+        algorithms: ['HS256'],
+      });
+      const { gid, uid, tid, v, sv, scope } = payload as Record<string, unknown>;
+      if (
+        typeof gid !== 'string' || !gid ||
+        typeof uid !== 'string' || !uid ||
+        typeof tid !== 'string' || !tid ||
+        typeof v !== 'string' || !v ||
+        typeof sv !== 'number' ||
+        typeof scope !== 'string' || !scope
+      ) {
+        return null;
+      }
+      return { kind: 'mcp-tenant', gid, uid, tid, v: v as Vertical, sv, scope };
+    } catch {
+      return null;
+    }
+  }
+
+  signMcpPlatform(claims: Omit<McpPlatformClaims, 'kind'>, audienceUrl: string): Promise<string> {
+    if (!audienceUrl) throw new Error('audienceUrl is required');
+    return new SignJWT({
+      gid: claims.gid,
+      aid: claims.aid,
+      sv: claims.sv,
+      scope: claims.scope,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(ISSUER)
+      .setAudience(audienceUrl)
+      .setIssuedAt()
+      .setExpirationTime(`${MCP_LIMITS.accessTokenTtlSeconds}s`)
+      .sign(this.mcpPlatformKey);
+  }
+
+  async verifyMcpPlatform(token: string, expectedAudienceUrl: string): Promise<McpPlatformClaims | null> {
+    if (!expectedAudienceUrl) return null;
+    try {
+      const { payload } = await jwtVerify(token, this.mcpPlatformKey, {
+        issuer: ISSUER,
+        audience: expectedAudienceUrl,
+        algorithms: ['HS256'],
+      });
+      const rec = payload as Record<string, unknown>;
+      if (rec.tid !== undefined) return null;
+      const { gid, aid, sv, scope } = rec;
+      if (
+        typeof gid !== 'string' || !gid ||
+        typeof aid !== 'string' || !aid ||
+        typeof sv !== 'number' ||
+        typeof scope !== 'string' || !scope
+      ) {
+        return null;
+      }
+      return { kind: 'mcp-platform', gid, aid, sv, scope };
+    } catch {
+      return null;
+    }
   }
 }
