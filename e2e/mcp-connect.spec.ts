@@ -207,7 +207,7 @@ test.describe('MCP Connect & Platform AI Connect E2E (M6 + M9)', () => {
     await page.getByRole('button', { name: 'إظهار' }).click();
     await page.locator('input[placeholder*="Gemini"]').fill('Gemini E2E');
     await page.locator('button[type="submit"]').click();
-    await expect(page.getByText('Client Secret')).toBeVisible();
+    await expect(page.getByText('Client Secret', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'تم الحفظ' }).click();
 
     // 3. Switch to EN + mobile viewport (375x812) and disconnect grant

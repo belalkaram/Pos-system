@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-28 — الموجة 3 من MCP: المراجعة المتبادلة، إثبات الاختبارات الأمنية، الأداء، ودليل التشغيل
+
+- **إصلاحات المراجعة المتبادلة (A↔B↔C):**
+  - **OAuth والأمان (`C→A`):** التحقق من `client_id` و`resource` قبل تدوير `refresh_token` في [`token.ts`](../server/mcp/oauth/token.ts)، وإبطال الطفل السابق أثناء نافذة السماح `30s` في [`grants.ts`](../server/mcp/oauth/grants.ts)، ورفض `https://` غير المدرجة في `cimdHosts` قبل قراءة الكاش في [`clients.ts`](../server/mcp/oauth/clients.ts)، وتطبيق `failClosedRateLimit` على `passwordLimiter` في [`index.ts`](../server/mcp/oauth/index.ts).
+  - **الاستعلام والمنصة (`A→B`):** فحص `coveredResources` في `isSourceEnabled` وحماية حقول `datetime` عبر `safeTimestampSql` في [`read.ts`](../server/mcp/sources/read.ts)، وتقييد `audit_log.changes` بنطاق `erp:hr` في [`catalog.ts`](../server/mcp/sources/catalog.ts)، وإضافة `previousTotalsByCurrency` والترتيب المعزول حسب العملة في [`platform/tools.ts`](../server/mcp/platform/tools.ts).
+  - **التقارير والواجهات (`B→C`):** تمرير `resourceId` الدقيق (`pos_reports`، `monthly_profits`، `stock_balances`، `customer_accounts`، `supplier_accounts`، `treasury`) في [`salesReports.ts`](../server/mcp/tools/salesReports.ts) و[`accountingReports.ts`](../server/mcp/tools/accountingReports.ts) و[`opsReports.ts`](../server/mcp/tools/opsReports.ts)، وعرض ملاحظات الدليل في [`PlatformAiConnect.tsx`](../pages/platform/PlatformAiConnect.tsx)، وتوحيد بوابة `perms.can('ai_connect', 'manage')` في [`AiConnect.tsx`](../pages/Settings/AiConnect.tsx).
+- **إثبات الاختبارات الأمنية (6 طفرات فردية):** تعطيل `isOwner` و`revoked_at` و`tid` (بعد سد فجوة اختبار في [`grants.test.ts`](../server/mcp/grants.test.ts)) و`aud` و`READ ONLY` و`totp_enabled` أدى لفشل الاختبارات المخصصة وإعادة الكود نظيفاً.
+- **الأداء والتشغيل:** قياس أداء 20,000 فاتورة على PGlite (`EXPLAIN ANALYZE`: `12.285ms` عبر `bridge_records_orders_created_idx`، `query_records`: `83ms`، `sales_summary`: `252ms`)، وإنشاء [`docs/runbooks/mcp.md`](runbooks/mcp.md) مع قائمة الـ 25 سؤالاً لـ M7.
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2470 وحدة)، `npm run api:build` (`4.3mb`)، `npx vitest run --maxWorkers=2` (124 ملفاً: 1031 ناجح، 2 متخطى)، و`npx playwright test e2e/mcp-connect.spec.ts` (3/3 ناجح).
+
 ## 2026-12-28 — الموجة 2 من MCP: النقل والعزل، ملخصات وأدوات السوبر أدمن، وواجهات الربط (M3، M6، M9)
 
 - **M3 (طبقة النقل والعزل):**
