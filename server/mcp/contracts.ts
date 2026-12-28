@@ -94,6 +94,8 @@ export interface McpResultMeta {
   truncated: boolean;
   nextCursor: string | null;
   rowCount?: number;
+  /** What the numbers leave out, in words the assistant can repeat to the owner. */
+  note?: string;
 }
 
 export interface MissingStoreSummary {

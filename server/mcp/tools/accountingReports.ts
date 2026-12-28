@@ -17,6 +17,7 @@ import {
   vatReturnReport,
 } from '../../../services/accounting/reports';
 import { fromMinor, toMinor } from '../../../services/money';
+import type { PurchaseDoc } from '../../../services/business';
 import type { Customer, Order, Purchase, Supplier } from '../../../types';
 import { readAllJournalEntries } from '../../bridge/journalEntries';
 import { readAll } from '../../bridge/typedCollections';
@@ -382,6 +383,8 @@ export const payablesAgingTool: TenantMcpToolDef = {
       date: p.date,
       dueDate: p.dueDate,
       total: p.totalAmount,
+      refunded: (p as PurchaseDoc).refunded ?? 0,
+      status: (p as PurchaseDoc).status,
       paymentMethod: p.paymentMethod,
     }));
     const parties: AgingParty[] = suppliers.map((s) => ({

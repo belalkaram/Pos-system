@@ -170,6 +170,7 @@ export function buildMeta(
     truncated?: boolean;
     nextCursor?: string | null;
     rowCount?: number;
+    note?: string;
   } = {},
 ): McpResultMeta {
   return {
@@ -188,6 +189,7 @@ export function buildMeta(
     truncated: opts.truncated ?? false,
     nextCursor: opts.nextCursor ?? null,
     ...(opts.rowCount !== undefined ? { rowCount: opts.rowCount } : {}),
+    ...(opts.note ? { note: opts.note } : {}),
   };
 }
 
@@ -801,6 +803,12 @@ export async function executeAggregateRecords(
   const state: SqlBuildState = { params: [], where: [...base.where] };
   const resolvedRange = applyFiltersToSql(ctx, src, input.filters, input.dateRange, state);
 
+  const asksForStatus =
+    input.filters?.some((flt) => flt.field === 'status') ||
+    (typeof input.groupBy === 'object' && input.groupBy.field === 'status');
+  const leaveOutCancelled = Boolean(src.cancelledOutOfTotals) && !asksForStatus;
+  if (leaveOutCancelled) state.where.push(`r.data->>'status' IS DISTINCT FROM 'cancelled'`);
+
   let groupExpr: string | undefined;
   if (input.groupBy === 'day' || input.groupBy === 'month') {
     const df = src.fields.find((f) => f.name === src.dateField)!;
@@ -871,7 +879,15 @@ export async function executeAggregateRecords(
 
   return {
     rows: outRows,
-    meta: buildMeta(ctx, { resolvedRange, truncated, nextCursor: null, rowCount: outRows.length }),
+    meta: buildMeta(ctx, {
+      resolvedRange,
+      truncated,
+      nextCursor: null,
+      rowCount: outRows.length,
+      ...(leaveOutCancelled
+        ? { note: 'Cancelled records are left out. Filter or group by status to include them.' }
+        : {}),
+    }),
   };
 }
 
@@ -1026,6 +1042,7 @@ export async function executeSearchStore(
                   data->>'invoiceNumber' AS "invoiceNumber",
                   data->>'supplierName' AS "supplierName",
                   data->>'date' AS date,
+                  coalesce(data->>'status', 'active') AS status,
                   data->'totalAmount' AS "totalAmount"
              FROM bridge_records
             WHERE collection = 'purchases'
@@ -1038,6 +1055,7 @@ export async function executeSearchStore(
             id: row.id,
             invoiceNumber: row.invoiceNumber ?? null,
             supplierName: row.supplierName ?? null,
+            status: row.status ?? null,
             date: row.date ?? null,
             totalAmount: row.totalAmount != null && Number.isFinite(Number(row.totalAmount)) ? round2(Number(row.totalAmount)) : null,
           }),

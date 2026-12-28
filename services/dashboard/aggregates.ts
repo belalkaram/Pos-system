@@ -5,7 +5,7 @@ import type { Category, Order } from '../../types';
 import { fromMinor, toMinor } from '../money';
 import { addDays, inRange, localDateKey, ResolvedRange, spanDays, startOfDay } from './range';
 
-type OrderExtra = Order & { refunded?: { total?: number }; returnedQty?: Record<string, number> };
+type OrderExtra = Order & { refunded?: { total?: number; tax?: number }; returnedQty?: Record<string, number> };
 type OrderItem = Order['items'][number];
 
 export const CHART_COLORS = ['#FF9F43', '#00CFDE', '#28C76F', '#EA5455', '#7367F0', '#F1C40F'];
@@ -20,6 +20,10 @@ export const refundMinor = (o: Order): number => {
   const refunded = (o as OrderExtra).refunded?.total ?? 0;
   return Math.max(0, toMinor(refunded));
 };
+
+/** VAT that is still due after returns, in minor units (like orderNetMinor for the total). */
+export const orderNetVatMinor = (o: Order): number =>
+  Math.max(0, toMinor(o.tax || 0) - toMinor((o as OrderExtra).refunded?.tax ?? 0));
 
 /**
  * Quantity of one order line after returns. Returns are recorded per line on the order; a return is
@@ -55,13 +59,19 @@ export interface KpiSummary {
   avgInvoiceMinor: number;
   refundsMinor: number;
   refundsCount: number;
+  /** as given on the invoices; returns do not reduce it */
+  discountsMinor: number;
+  /** after returns */
+  vatMinor: number;
 }
 
 export function kpiSummary(orders: Order[], range: ResolvedRange): KpiSummary {
   const list = ordersInRange(orders, range);
-  let sales = 0, refunds = 0, refundsCount = 0;
+  let sales = 0, refunds = 0, refundsCount = 0, discounts = 0, vat = 0;
   for (const o of list) {
     sales += orderNetMinor(o);
+    discounts += toMinor(o.discount || 0);
+    vat += orderNetVatMinor(o);
     const r = refundMinor(o);
     if (r > 0) { refunds += r; refundsCount++; }
   }
@@ -72,6 +82,8 @@ export function kpiSummary(orders: Order[], range: ResolvedRange): KpiSummary {
     avgInvoiceMinor: invoices > 0 ? Math.round(sales / invoices) : 0,
     refundsMinor: refunds,
     refundsCount,
+    discountsMinor: discounts,
+    vatMinor: vat,
   };
 }
 

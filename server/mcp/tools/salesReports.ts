@@ -63,7 +63,7 @@ export const salesSummaryTool: TenantMcpToolDef = {
   name: 'sales_summary',
   title: 'Sales Summary',
   description:
-    'Get total sales, invoice count, average invoice value, refunds, and payment method split (cash/card/credit) with previous-period comparison. ملخص المبيعات والفواتير والمرتجعات وطرق الدفع مع مقارنة بالفترة السابقة.',
+    'Get total sales (after returns), invoice count, average invoice value, refunds, discounts given, VAT after returns, and payment method split (cash/card/credit) with previous-period comparison. ملخص المبيعات والفواتير والمرتجعات وطرق الدفع مع مقارنة بالفترة السابقة.',
   inputSchema: z
     .object({
       ...rangeInputFields,
@@ -127,6 +127,8 @@ export const salesSummaryTool: TenantMcpToolDef = {
         avgInvoice: fromMinor(kpi.avgInvoiceMinor),
         refunds: fromMinor(kpi.refundsMinor),
         refundsCount: kpi.refundsCount,
+        discounts: fromMinor(kpi.discountsMinor),
+        vat: fromMinor(kpi.vatMinor),
         paymentSplit: {
           cash: fromMinor(split.cashMinor),
           card: fromMinor(split.cardMinor),

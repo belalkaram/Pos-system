@@ -128,6 +128,48 @@ describe('every store tool runs on the real tenant schema (B2)', () => {
     }
   });
 
+  it('leaves cancelled invoices out of totals and agrees with sales_summary after returns (B3)', async () => {
+    const createdAt = new Date().toISOString();
+    const put = (collection: string, id: string, data: object) =>
+      db.query('INSERT INTO bridge_records (collection, id, data) VALUES ($1, $2, $3::jsonb)', [
+        collection, id, JSON.stringify({ id, createdAt, date: createdAt.slice(0, 10), items: [], ...data }),
+      ]);
+    await put('orders', 'b3-cancel', { status: 'cancelled', total: 900, tax: 117, discount: 0, paymentMethod: 'cash', refunded: { total: 900 } });
+    await put('orders', 'b3-return', { status: 'completed', total: 80, tax: 10, discount: 5, paymentMethod: 'cash', refunded: { total: 30.55, tax: 4 } });
+    await put('purchases', 'b3-p1', { supplierId: 's-1', totalAmount: 200, paymentMethod: 'credit', refunded: 50 });
+    await put('purchases', 'b3-p2', { supplierId: 's-1', totalAmount: 700, paymentMethod: 'credit', status: 'cancelled', refunded: 700 });
+    const call = async (tool: string, args: object) => {
+      const def = TOOLS.find((t) => t.name === tool)!;
+      return (await def.handler(ctx, def.inputSchema.parse(args))).data as Record<string, any>;
+    };
+    try {
+      const summary = await call('sales_summary', { preset: 'today' });
+      const net = await call('aggregate_records', { source: 'orders', op: 'sum', field: 'netTotal', dateRange: { preset: 'today' } });
+      expect(net.rows[0]).toMatchObject({ value: summary.totalSales, count: summary.invoices });
+      expect(summary.totalSales).toBe(214.45); // 115 + 50 + (80 - 30.55)
+      expect(net.meta.note).toContain('Cancelled');
+
+      const gross = await call('aggregate_records', { source: 'orders', op: 'sum', field: 'total' });
+      expect(gross.rows[0].value).toBe(245);
+      const byStatus = await call('aggregate_records', { source: 'orders', op: 'sum', field: 'total', groupBy: { field: 'status' } });
+      expect(byStatus.rows).toContainEqual({ group: 'cancelled', value: 900, count: 1 });
+      expect(byStatus.meta.note).toBeUndefined();
+      const onlyCancelled = await call('aggregate_records', {
+        source: 'orders', op: 'count', filters: [{ field: 'status', op: 'eq', value: 'cancelled' }],
+      });
+      expect(onlyCancelled.rows[0].value).toBe(1);
+
+      const purchases = await call('aggregate_records', { source: 'purchases', op: 'sum', field: 'netAmount' });
+      expect(purchases.rows[0]).toMatchObject({ value: 150, count: 1 });
+      // Balance 500: only the 150 still owed on the live invoice is current, as on the Reports page
+      await db.query(`UPDATE suppliers SET balance = 50000 WHERE bridge_id = 's-1'`);
+      const aging = await call('payables_aging', {});
+      expect(aging.rows[0]).toMatchObject({ current: 150, over90: 350, total: 500 });
+    } finally {
+      await db.query(`DELETE FROM bridge_records WHERE id LIKE 'b3-%'`);
+    }
+  });
+
   it('names the branch in sales_breakdown and keeps sales without a branch apart', async () => {
     const def = TOOLS.find((t) => t.name === 'sales_breakdown')!;
     const { data } = await def.handler(ctx, def.inputSchema.parse({ groupBy: 'branch' }));

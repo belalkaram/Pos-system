@@ -4,9 +4,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { VERTICAL_IDS, type Vertical } from '../../core/modules/registry';
-import { orderNetMinor, paymentSplit, refundMinor } from '../../services/dashboard/aggregates';
+import { orderNetMinor, orderNetVatMinor, paymentSplit, refundMinor } from '../../services/dashboard/aggregates';
 import { toMinor } from '../../services/money';
-import type { Order, Purchase } from '../../types';
+import type { PurchaseDoc } from '../../services/business';
+import type { Order } from '../../types';
 import { readTx } from '../mcp/readTx';
 import { resolveStoreRange, storeDateKey, timezoneForCountry } from '../mcp/time';
 import type { Db } from '../db/driver';
@@ -210,7 +211,7 @@ async function refreshSingleStore(
       const ordersRes = await q.query<{ data: Order }>(
         "SELECT data FROM bridge_records WHERE collection = 'orders'",
       );
-      const purchasesRes = await q.query<{ data: Purchase }>(
+      const purchasesRes = await q.query<{ data: PurchaseDoc }>(
         "SELECT data FROM bridge_records WHERE collection = 'purchases'",
       );
 
@@ -240,7 +241,7 @@ async function refreshSingleStore(
         acc.netSales += orderNetMinor(o);
         acc.refunds += refundMinor(o);
         acc.discounts += toMinor(Number(o.discount ?? 0));
-        acc.vat += toMinor(Number(o.tax ?? 0));
+        acc.vat += orderNetVatMinor(o);
 
         const split = paymentSplit([o], { from: undefined, to: undefined });
         acc.cash += split.cashMinor;
@@ -250,11 +251,12 @@ async function refreshSingleStore(
 
       for (const row of purchasesRes.rows) {
         const p = row.data;
+        if (p?.status === 'cancelled') continue;
         if (!p || typeof p.date !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(p.date)) continue;
         const day = p.date.slice(0, 10);
         if (!isFull && (day < fromDate || day > toDate)) continue;
         const acc = getAcc(day);
-        acc.purchases += toMinor(Number(p.totalAmount ?? 0));
+        acc.purchases += Math.max(0, toMinor(Number(p.totalAmount ?? 0)) - toMinor(Number(p.refunded ?? 0)));
       }
 
       const [usersR, branchesR, itemsR, customersR, lastOrderR, lastActR] = await Promise.all([

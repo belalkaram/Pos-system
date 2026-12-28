@@ -48,6 +48,8 @@ export interface SourceDef {
   hasSoftDelete?: boolean;
   dateField?: string;
   dateKind?: 'date_str' | 'timestamptz' | 'iso_str';
+  /** aggregate_records leaves cancelled records out unless the caller filters or groups by status. */
+  cancelledOutOfTotals?: boolean;
   /** Extra fixed SQL condition for table sources (constant text, never user input). */
   baseWhere?: string;
   /** bridge_kv only: completes a stored row with values the screens derive (null drops the row). */
@@ -74,13 +76,20 @@ const f = (
   ...(opts.storedAsText ? { storedAsText: true } : {}),
 });
 
+/** What is left of an invoice after returns; a cancelled one is worth 0 (same rule as services/dashboard orderNetMinor). */
+const netOfReturns = (total: string, returned: string): string => {
+  const num = (expr: string) => `(CASE WHEN jsonb_typeof(${expr}) = 'number' THEN ((${expr}) #>> '{}')::numeric ELSE 0 END)`;
+  return `(CASE WHEN r.data->>'status' = 'cancelled' THEN 0 ELSE GREATEST(0, ${num(total)} - ${num(returned)}) END)`;
+};
+
 export const DATA_SOURCES: readonly SourceDef[] = [
   // ======================== 1. SALES ========================
   {
     id: 'orders',
     labelEn: 'Sales Orders & Invoices',
     labelAr: 'طلبات وفواتير المبيعات',
-    descriptionEn: 'POS and sales invoices, totals, taxes, discounts, payment methods, and statuses.',
+    descriptionEn:
+      'POS and sales invoices, totals, taxes, discounts, payment methods, and statuses. total is the invoice as issued; netTotal is after returns (0 when cancelled) and is what sales reports sum.',
     descriptionAr: 'فواتير وطلبات المبيعات والضرائب والخصومات وطرق الدفع.',
     domain: 'sales',
     module: 'pos',
@@ -88,6 +97,7 @@ export const DATA_SOURCES: readonly SourceDef[] = [
     coveredResources: ['sales_invoices'],
     storage: 'bridge_records',
     storageKey: 'orders',
+    cancelledOutOfTotals: true,
     idExpr: 'r.id',
     defaultSortField: 'createdAt',
     dateField: 'createdAt',
@@ -104,6 +114,10 @@ export const DATA_SOURCES: readonly SourceDef[] = [
       f('tax', 'number', "r.data->'tax'", { isMoneyMajor: true, labelAr: 'الضريبة' }),
       f('serviceCharge', 'number', "r.data->'serviceCharge'", { isMoneyMajor: true, labelAr: 'رسوم الخدمة' }),
       f('total', 'number', "r.data->'total'", { isMoneyMajor: true, labelAr: 'الإجمالي' }),
+      f('refundedTotal', 'number', "r.data->'refunded'->'total'", { isMoneyMajor: true, labelAr: 'المرتجع' }),
+      f('netTotal', 'number', netOfReturns("r.data->'total'", "r.data->'refunded'->'total'"), { isMoneyMajor: true, labelAr: 'الصافي بعد المرتجع' }),
+      f('cancelReason', 'string', "r.data->>'cancelReason'", { labelAr: 'سبب الإلغاء' }),
+      f('cancelledAt', 'datetime', "r.data->>'cancelledAt'", { labelAr: 'تاريخ الإلغاء' }),
       f('customerId', 'string', "r.data->>'customerId'", { labelAr: 'معرف العميل' }),
       f('tableId', 'string', "r.data->>'tableId'", { labelAr: 'معرف الطاولة' }),
       f('shiftId', 'string', "r.data->>'shiftId'", { labelAr: 'معرف الوردية' }),
@@ -273,13 +287,15 @@ export const DATA_SOURCES: readonly SourceDef[] = [
     id: 'purchases',
     labelEn: 'Purchase Invoices',
     labelAr: 'فواتير المشتريات',
-    descriptionEn: 'Supplier purchase invoices, costs, VAT, and payment methods.',
+    descriptionEn:
+      'Supplier purchase invoices, costs, VAT, and payment methods. totalAmount is the invoice as issued; netAmount is after returns (0 when cancelled).',
     descriptionAr: 'فواتير الشراء من الموردين والتكاليف والضريبة.',
     domain: 'purchases',
     module: 'invoices',
     resource: 'purchase_invoices',
     storage: 'bridge_records',
     storageKey: 'purchases',
+    cancelledOutOfTotals: true,
     idExpr: 'r.id',
     defaultSortField: 'date',
     dateField: 'date',
@@ -294,8 +310,12 @@ export const DATA_SOURCES: readonly SourceDef[] = [
       f('branchId', 'string', "r.data->>'branchId'"),
       f('date', 'date', "r.data->>'date'"),
       f('dueDate', 'date', "r.data->>'dueDate'"),
+      f('status', 'string', "coalesce(r.data->>'status', 'active')"),
       f('totalAmount', 'number', "r.data->'totalAmount'", { isMoneyMajor: true }),
+      f('refunded', 'number', "r.data->'refunded'", { isMoneyMajor: true }),
+      f('netAmount', 'number', netOfReturns("r.data->'totalAmount'", "r.data->'refunded'"), { isMoneyMajor: true }),
       f('vat', 'number', "r.data->'vat'", { isMoneyMajor: true }),
+      f('refundedVat', 'number', "r.data->'refundedVat'", { isMoneyMajor: true }),
       f('paymentMethod', 'string', "r.data->>'paymentMethod'"),
       f('notes', 'string', "r.data->>'notes'"),
       f('items', 'json', "r.data->'items'"),

@@ -193,7 +193,7 @@ export const GENERAL_MCP_TOOLS: readonly TenantMcpToolDef[] = [
     name: 'aggregate_records',
     title: 'Aggregate Records',
     description:
-      'Compute count, sum, avg, min, or max over a whitelisted data source with optional groupBy (field, day, or month in store timezone) and filters. (تجميع وإحصائيات، مجموع، متوسط، عدد، حسب اليوم أو الشهر أو الحقل)',
+      'Compute count, sum, avg, min, or max over a whitelisted data source with optional groupBy (field, day, or month in store timezone) and filters. Cancelled orders and purchases are left out unless you filter or group by status; for sales after returns sum orders.netTotal. (تجميع وإحصائيات، مجموع، متوسط، عدد، حسب اليوم أو الشهر أو الحقل)',
     inputSchema: z
       .object({
         source: z.string().min(1).max(64),

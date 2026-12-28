@@ -98,7 +98,9 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
        ('orders', 'ord-2', $3::jsonb),
        ('orders', 'ord-3', $4::jsonb),
        ('orders', 'ord-cancel', $5::jsonb),
-       ('purchases', 'pur-1', $6::jsonb)`,
+       ('purchases', 'pur-1', $6::jsonb),
+       ('purchases', 'pur-returned', $7::jsonb),
+       ('purchases', 'pur-cancel', $8::jsonb)`,
       [
         JSON.stringify({ nameAr: 'موظف سري', baseSalary: CANARY_SALARY, status: 'active' }),
         JSON.stringify({
@@ -117,7 +119,7 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
           paymentMethod: 'split',
           splitPayment: { cash: 30.1, card: 20.4 },
           total: 50.5,
-          refunded: { total: 10.0 },
+          refunded: { total: 10.0, tax: 1.3 },
           discount: 0,
           tax: 6.59,
           createdAt: `${today}T12:00:00.000Z`,
@@ -146,6 +148,8 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
           date: today,
           totalAmount: 42.75,
         }),
+        JSON.stringify({ invoiceNumber: 'PUR-2', date: today, totalAmount: 100, refunded: 30.5 }),
+        JSON.stringify({ invoiceNumber: 'PUR-3', date: today, totalAmount: 500, status: 'cancelled', refunded: 500 }),
       ],
     );
 
@@ -333,6 +337,12 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
     expect(toMinor(sarRow.cash)).toBe(toMinor(summary.paymentSplit.cash));
     expect(toMinor(sarRow.card)).toBe(toMinor(summary.paymentSplit.card));
     expect(toMinor(sarRow.credit)).toBe(toMinor(summary.paymentSplit.credit));
+    expect(toMinor(sarRow.discounts)).toBe(toMinor(summary.discounts));
+    expect(toMinor(sarRow.vat)).toBe(toMinor(summary.vat));
+    // After returns, cancelled invoices left out (B6)
+    expect(summary.discounts).toBe(7.5);
+    expect(summary.vat).toBe(28.2); // 13.08 + (6.59 - 1.30) + 9.83
+    expect(sarRow.purchases).toBe(112.25); // 42.75 + (100 - 30.50)
   });
 
   it('never sums different currencies together, lists broken stores in missingStores, and excludes demo stores by default', async () => {
