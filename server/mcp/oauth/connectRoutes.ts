@@ -175,7 +175,10 @@ export function mountMcpConnectRoutes(
   },
 ): void {
   const { topo, tokens, cfg, passwordLimiter } = deps;
-  const dir = topo.directory();
+  const dir: Queryable = {
+    query: <T = Record<string, unknown>>(sql: string, params?: readonly unknown[]) => topo.directory().query<T>(sql, params),
+    exec: (sql: string) => topo.directory().exec(sql),
+  };
 
   // ---------------- Tenant Connect Routes (/api/mcp-connect/*) ----------------
   const tenantConnect = express.Router();

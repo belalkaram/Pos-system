@@ -403,7 +403,7 @@ function serveWebApp(app: express.Express, dir: string) {
     index: false, maxAge: 0, dotfiles: 'ignore',
     setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Content-Security-Policy', WEB_CSP); },
   }));
-  app.get(/^\/(?!api\/).*/, (req, res, next) => {
+  app.get(/^\/(?!api\/|\.well-known\/).*/, (req, res, next) => {
     if (req.path.includes('.')) return next(); // missing file → 404, not the SPA
     res.setHeader('Content-Security-Policy', WEB_CSP);
     res.setHeader('Cache-Control', 'no-cache');
