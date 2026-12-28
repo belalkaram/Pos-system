@@ -286,6 +286,15 @@ export function resolveStoreRange(
   }
 }
 
+/**
+ * Bounds for comparing the stored date text itself, so Postgres can use the index on it: [from, to).
+ * Two days wider than the period on each side, because the text may carry any UTC offset; callers still filter exactly.
+ */
+export function indexedDateBounds(fromDate: string, toDate: string): { from: string; to: string } {
+  const shift = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  return { from: shift(fromDate, -2), to: shift(toDate, 3) };
+}
+
 export function previousPeriodRange(current: ResolvedStoreRange): ResolvedStoreRange {
   const prevTo = addDaysYmd(current.fromDate, -1);
   const prevFrom = addDaysYmd(prevTo, -(current.days - 1));

@@ -1133,4 +1133,13 @@ CREATE INDEX bridge_records_shifts_opened_idx ON bridge_records ((data->>'opened
 CREATE INDEX bridge_records_movements_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'stockMovements';
 `,
   },
+  {
+    // The shift index of 0023 was on a field shifts do not have (openedAt); shifts and attendance are read by date.
+    id: '0024_mcp_date_indexes',
+    sql: `
+DROP INDEX bridge_records_shifts_opened_idx;
+CREATE INDEX bridge_records_shifts_start_idx ON bridge_records ((data->>'startTime')) WHERE collection = 'shiftHistory';
+CREATE INDEX bridge_records_attendance_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'attendance';
+`,
+  },
 ];

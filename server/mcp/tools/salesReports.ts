@@ -21,6 +21,7 @@ import {
   paginateRows,
   rangeInputFields,
   readBridgeCollection,
+  readBridgePeriod,
   requireModule,
   resolveRangeFromInput,
 } from './reportHelpers';
@@ -79,7 +80,8 @@ export const salesSummaryTool: TenantMcpToolDef = {
     const resolved = resolveRangeFromInput(ctx, input, 'today');
     const prev = previousPeriodRange(resolved);
 
-    const orders = await ctx.runReadOnly((q) => readBridgeCollection<Order>(q, 'orders'));
+    const readRange = { fromDate: input.comparePrevious ? prev.fromDate : resolved.fromDate, toDate: resolved.toDate };
+    const orders = await ctx.runReadOnly((q) => readBridgePeriod<Order>(q, 'orders', readRange, { withoutItems: true }));
     const kpi = kpiSummary(orders, resolved.range);
     const split = paymentSplit(orders, resolved.range);
 
@@ -168,7 +170,7 @@ export const salesTrendTool: TenantMcpToolDef = {
             : 'month'
         : input.granularity;
 
-    const orders = await ctx.runReadOnly((q) => readBridgeCollection<Order>(q, 'orders'));
+    const orders = await ctx.runReadOnly((q) => readBridgePeriod<Order>(q, 'orders', resolved, { withoutItems: true }));
     const list = ordersInRange(orders, resolved.range);
     const tz = ctx.store.timezone;
 
@@ -251,7 +253,7 @@ export const topProductsTool: TenantMcpToolDef = {
   handler: async (ctx, input) => {
     requireModule(ctx, 'pos', 'pos_reports');
     const resolved = resolveRangeFromInput(ctx, input, 'last_30_days');
-    const orders = await ctx.runReadOnly((q) => readBridgeCollection<Order>(q, 'orders'));
+    const orders = await ctx.runReadOnly((q) => readBridgePeriod<Order>(q, 'orders', resolved));
     const rows = topProducts(orders, resolved.range, input.language, input.limit);
     return {
       data: {
@@ -279,7 +281,7 @@ export const salesByCategoryTool: TenantMcpToolDef = {
     requireModule(ctx, 'pos', 'pos_reports');
     const resolved = resolveRangeFromInput(ctx, input, 'last_30_days');
     const { orders, categories } = await ctx.runReadOnly(async (q) => ({
-      orders: await readBridgeCollection<Order>(q, 'orders'),
+      orders: await readBridgePeriod<Order>(q, 'orders', resolved),
       categories: (await readAll(q, 'categories')).map((r) => r.data as unknown as Category),
     }));
     const rows = categoryDistribution(orders, resolved.range, categories, input.language, input.limit);
@@ -313,7 +315,7 @@ export const salesBreakdownTool: TenantMcpToolDef = {
     const tz = ctx.store.timezone;
 
     const { orders, branchNames } = await ctx.runReadOnly(async (q) => {
-      const ords = await readBridgeCollection<Order>(q, 'orders');
+      const ords = await readBridgePeriod<Order>(q, 'orders', resolved, { withoutItems: true });
       const names = new Map<string, string>();
       if (input.groupBy === 'branch') {
         const br = await q.query<{ id: string; code: string; name: string }>('SELECT id::text, code, name FROM branches');
@@ -410,7 +412,7 @@ export const itemProfitabilityTool: TenantMcpToolDef = {
     const { menuItems, inventory, orders } = await ctx.runReadOnly(async (q) => ({
       menuItems: (await readAll(q, 'menuItems')).map((r) => r.data as unknown as MenuItem),
       inventory: await readBridgeCollection<InventoryItem>(q, 'inventory'),
-      orders: await readBridgeCollection<Order>(q, 'orders'),
+      orders: await readBridgePeriod<Order>(q, 'orders', resolved),
     }));
 
     const result = computeItemProfitability({

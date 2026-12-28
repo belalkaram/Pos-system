@@ -9,7 +9,7 @@ import { toMinor } from '../../services/money';
 import type { PurchaseDoc } from '../../services/business';
 import type { Order } from '../../types';
 import { readTx } from '../mcp/readTx';
-import { resolveStoreRange, storeDateKey, timezoneForCountry } from '../mcp/time';
+import { indexedDateBounds, resolveStoreRange, storeDateKey, timezoneForCountry } from '../mcp/time';
 import type { Db } from '../db/driver';
 import type { Topology } from '../db/topology';
 
@@ -208,11 +208,17 @@ async function refreshSingleStore(
       const fromDate = isFull ? '1970-01-01' : addDaysYmd(today, -(DEFAULT_WINDOW_DAYS - 1));
       const toDate = today;
 
+      // The daily refresh reads its window through the date indexes; only the weekly full run reads everything
+      const bounds = indexedDateBounds(fromDate, toDate);
       const ordersRes = await q.query<{ data: Order }>(
-        "SELECT data FROM bridge_records WHERE collection = 'orders'",
+        `SELECT data - 'items' AS data FROM bridge_records
+          WHERE collection = 'orders'${isFull ? '' : ` AND data->>'createdAt' >= $1 AND data->>'createdAt' < $2`}`,
+        isFull ? [] : [bounds.from, bounds.to],
       );
       const purchasesRes = await q.query<{ data: PurchaseDoc }>(
-        "SELECT data FROM bridge_records WHERE collection = 'purchases'",
+        `SELECT data - 'items' AS data FROM bridge_records
+          WHERE collection = 'purchases'${isFull ? '' : ` AND data->>'date' >= $1 AND data->>'date' < $2`}`,
+        isFull ? [] : [bounds.from, bounds.to],
       );
 
       const daily = new Map<string, DailyAccumulator>();
@@ -265,8 +271,9 @@ async function refreshSingleStore(
         q.query<{ v: number }>('SELECT count(*)::int AS v FROM items WHERE deleted_at IS NULL'),
         q.query<{ v: number }>('SELECT count(*)::int AS v FROM customers WHERE deleted_at IS NULL'),
         q.query<{ v: string | null }>(
-          `SELECT max(CASE WHEN (data->>'createdAt') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' THEN (data->>'createdAt')::timestamptz ELSE NULL END)::text AS v
-             FROM bridge_records WHERE collection = 'orders'`,
+          `SELECT data->>'createdAt' AS v FROM bridge_records
+            WHERE collection = 'orders' AND data->>'createdAt' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T'
+            ORDER BY data->>'createdAt' DESC LIMIT 1`,
         ),
         q.query<{ v: string | null }>('SELECT max(at)::text AS v FROM audit_log'),
       ]);

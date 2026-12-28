@@ -29,7 +29,7 @@ import {
   limitField,
   paginateRows,
   rangeInputFields,
-  readBridgeCollection,
+  readCreditInvoices,
   readChartOfAccounts,
   requireModule,
   resolveRangeFromInput,
@@ -324,7 +324,7 @@ export const receivablesAgingTool: TenantMcpToolDef = {
 
     const { customers, orders } = await ctx.runReadOnly(async (q) => ({
       customers: (await readAll(q, 'customers')).map((r) => r.data as unknown as Customer),
-      orders: await readBridgeCollection<Order>(q, 'orders'),
+      orders: await readCreditInvoices<Order>(q, 'orders'),
     }));
 
     const docs: AgingDoc[] = orders.map((o) => ({
@@ -374,7 +374,7 @@ export const payablesAgingTool: TenantMcpToolDef = {
 
     const { suppliers, purchases } = await ctx.runReadOnly(async (q) => ({
       suppliers: (await readAll(q, 'suppliers')).map((r) => r.data as unknown as Supplier),
-      purchases: await readBridgeCollection<Purchase>(q, 'purchases'),
+      purchases: await readCreditInvoices<Purchase>(q, 'purchases'),
     }));
 
     const docs: AgingDoc[] = purchases.map((p) => ({

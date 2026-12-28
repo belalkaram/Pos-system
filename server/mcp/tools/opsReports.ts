@@ -26,6 +26,7 @@ import {
   rangeInputFields,
   readBridgeCollection,
   readBridgeKv,
+  readBridgePeriod,
   requireModule,
   resolveRangeFromInput,
 } from './reportHelpers';
@@ -262,7 +263,7 @@ export const treasurySummaryTool: TenantMcpToolDef = {
     const resolved = resolveRangeFromInput(ctx, input, 'this_month');
     const tz = ctx.store.timezone;
 
-    const allTx = await ctx.runReadOnly((q) => readBridgeCollection<TreasuryTransaction>(q, 'treasury'));
+    const allTx = await ctx.runReadOnly((q) => readBridgePeriod<TreasuryTransaction>(q, 'treasury', resolved));
     const filtered = allTx.filter((tx) => {
       const d = storeDateKey(tx.date, tz);
       if (d < resolved.fromDate || d > resolved.toDate) return false;
@@ -350,7 +351,7 @@ export const shiftsReportTool: TenantMcpToolDef = {
     const resolved = resolveRangeFromInput(ctx, input, 'last_7_days');
     const tz = ctx.store.timezone;
 
-    const shifts = await ctx.runReadOnly((q) => readBridgeCollection<Shift>(q, 'shiftHistory'));
+    const shifts = await ctx.runReadOnly((q) => readBridgePeriod<Shift>(q, 'shiftHistory', resolved));
     const filtered = shifts.filter((s) => {
       const d = storeDateKey(s.startTime, tz);
       if (d < resolved.fromDate || d > resolved.toDate) return false;
@@ -432,7 +433,7 @@ export const hrSummaryTool: TenantMcpToolDef = {
 
     const { employees, attendance, loans, payroll } = await ctx.runReadOnly(async (q) => ({
       employees: (await readBridgeCollection<Employee>(q, 'employees')).map((e) => stripSecrets(e)),
-      attendance: await readBridgeCollection<AttendanceRecord>(q, 'attendance'),
+      attendance: await readBridgePeriod<AttendanceRecord>(q, 'attendance', resolved),
       loans: await readBridgeCollection<Loan>(q, 'loans'),
       payroll: await readBridgeKv<Array<{ totalNet?: number; netSalary?: number; date?: string; month?: string }>>(
         q,

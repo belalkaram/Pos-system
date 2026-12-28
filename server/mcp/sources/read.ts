@@ -4,6 +4,7 @@ import { fromMinor, round2, sumMinor, toMinor } from '../../../services/money';
 import { MCP_LIMITS } from '../config';
 import { McpToolUserError, type McpContext, type McpResultMeta } from '../contracts';
 import {
+  indexedDateBounds,
   resolveStoreRange,
   storeDateKey,
   storeMonthKey,
@@ -403,6 +404,14 @@ function applyFiltersToSql(
     }
     const df = src.fields.find((f) => f.name === src.dateField);
     if (!df) return resolved;
+
+    if (src.storage === 'bridge_records') {
+      // Lets Postgres use the index on the stored text; the exact condition follows
+      const bounds = indexedDateBounds(resolved.fromDate, resolved.toDate);
+      const pLow = pushParam(state, bounds.from);
+      const pHigh = pushParam(state, bounds.to);
+      state.where.push(`${df.sqlExpr} >= $${pLow} AND ${df.sqlExpr} < $${pHigh}`);
+    }
 
     if (src.dateKind === 'date_str') {
       const safeDate = safeDateStrSql(df.sqlExpr);

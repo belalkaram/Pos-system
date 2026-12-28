@@ -10,6 +10,7 @@ import type { Queryable } from '../../db/driver';
 import { MCP_LIMITS } from '../config';
 import { McpToolUserError, type McpContext, type McpResultMeta } from '../contracts';
 import {
+  indexedDateBounds,
   MCP_RANGE_PRESETS,
   type ResolvedStoreRange,
   resolveStoreRange,
@@ -108,6 +109,48 @@ export function buildMeta(
 export async function readBridgeCollection<T>(q: Queryable, collection: string): Promise<T[]> {
   const res = await q.query<{ data: T }>(
     'SELECT data FROM bridge_records WHERE collection = $1 ORDER BY seq, id',
+    [collection],
+  );
+  return res.rows.map((r) => r.data);
+}
+
+/** The date field each collection is read by; every one has an index (tenant migrations 0023, 0024). */
+const COLLECTION_DATE = {
+  orders: 'createdAt',
+  purchases: 'date',
+  treasury: 'date',
+  shiftHistory: 'startTime',
+  attendance: 'date',
+} as const;
+
+/**
+ * Records of a period, read through the date index instead of loading the whole collection.
+ * The result has a small margin on both sides: the caller applies the exact store-time filter.
+ */
+export async function readBridgePeriod<T>(
+  q: Queryable,
+  collection: keyof typeof COLLECTION_DATE,
+  period: { fromDate: string; toDate: string },
+  opts: { withoutItems?: boolean } = {},
+): Promise<T[]> {
+  const col = COLLECTION_DATE[collection];
+  const bounds = indexedDateBounds(period.fromDate, period.toDate);
+  // Collection and field are literals of the map above; the partial index is only used with a literal collection
+  const res = await q.query<{ data: T }>(
+    `SELECT ${opts.withoutItems ? `data - 'items'` : 'data'} AS data FROM bridge_records
+      WHERE collection = '${collection}' AND data->>'${col}' >= $1 AND data->>'${col}' < $2
+      ORDER BY seq, id`,
+    [bounds.from, bounds.to],
+  );
+  return res.rows.map((r) => r.data);
+}
+
+/** Invoices on account that may still be owed; the only ones an aging report looks at. */
+export async function readCreditInvoices<T>(q: Queryable, collection: 'orders' | 'purchases'): Promise<T[]> {
+  const res = await q.query<{ data: T }>(
+    `SELECT data - 'items' AS data FROM bridge_records
+      WHERE collection = $1 AND data->>'paymentMethod' = 'credit' AND data->>'status' IS DISTINCT FROM 'cancelled'
+      ORDER BY seq, id`,
     [collection],
   );
   return res.rows.map((r) => r.data);
