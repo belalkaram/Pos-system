@@ -152,6 +152,8 @@ const AuditLog = React.lazy(() => import('./pages/Settings/AuditLog'));
 const Backup = React.lazy(() => import('./pages/Settings/Backup'));
 // web (multi-tenant API): real users/roles/branches and audit log instead of the desktop screens
 const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'));
+const AiConnect = React.lazy(() => import('./pages/Settings/AiConnect'));
+const ConnectAuthorize = React.lazy(() => import('./pages/ConnectAuthorize'));
 const CustomersWeb = React.lazy(() => import('./pages/BasicData/CustomersWeb'));
 const ItemsWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.ItemsWeb })));
 const CategoriesWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.CategoriesWeb })));
@@ -459,6 +461,7 @@ const App: React.FC = () => {
                       <Route path="settings/import" element={<ImportData />} />
                       <Route path="settings/audit" element={isWebRuntime() ? <WebAuditLog /> : <AuditLog />} />
                       <Route path="settings/backup" element={<Backup />} />
+                      <Route path="settings/ai-connect" element={isWebRuntime() ? <AiConnect /> : <PlaceholderPage titleAr="الربط بالذكاء الاصطناعي" titleEn="AI Connect" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     {/* المسارات القديمة للتوافق — كلها محمية بنفس صلاحيات نظيراتها */}
@@ -496,6 +499,7 @@ const App: React.FC = () => {
 
                 {/* Super Admin Routes */}
                 <Route path="/super-admin/*" element={<Navigate to={isWebRuntime() ? '/platform' : '/'} replace />} />
+                <Route path="/connect/authorize" element={<ConnectAuthorize />} />
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

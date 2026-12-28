@@ -3,7 +3,7 @@
 // Every action is enforced and audited by /api/platform; this UI only presents it.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowRight, Building, Copy, ExternalLink, LayoutDashboard, LogOut, Menu, Plus, RefreshCw, Search, ShieldAlert, Store, User, X } from 'lucide-react';
+import { Activity, ArrowRight, Bot, Building, Copy, ExternalLink, LayoutDashboard, LogOut, Menu, Plus, RefreshCw, Search, ShieldAlert, Store, Unplug, User, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Modal } from '../../components/ui/Modal';
 import { DataTable, type Column } from '../../components/dynamic/DataTable';
@@ -16,6 +16,9 @@ import {
 import { MODULES, type Vertical } from '../../core/modules/registry';
 import { AUDIT_ACTIONS, AdminsNavIcon, ChangeMyPasswordDialog, TwoFactorDialog, PlatformAdminsPage, TenantAdminActions, TenantBackupsCard, TenantUsageCard } from './PlatformExtras';
 import { TenantFeaturesPanel } from './TenantFeaturesPanel';
+import { platformMcpApi } from '../../services/web/mcpApi';
+import PlatformAiConnect from './PlatformAiConnect';
+import PlatformConnectAuthorize from './PlatformConnectAuthorize';
 import { KeyRound, Smartphone } from 'lucide-react';
 import { promptDialog } from '../../store/dialogStore';
 import { Select } from '../../components/ui/fields';
@@ -76,6 +79,7 @@ const PlatformApp: React.FC = () => {
     { to: '/platform/tenants', end: false, label: ar ? 'العملاء (المتاجر)' : 'Tenants (Stores)', icon: Store },
     { to: '/platform/admins', end: false, label: ar ? 'مشرفو المنصة' : 'Platform Admins', icon: AdminsNavIcon },
     { to: '/platform/audit', end: false, label: ar ? 'سجل المنصة' : 'Platform Audit', icon: Activity },
+    { to: '/platform/ai-connect', end: false, label: ar ? 'الربط بالذكاء الاصطناعي' : 'AI Connect', icon: Bot },
   ];
   return (
     <div className="platform-console min-h-screen bg-background text-textPrimary flex flex-col md:flex-row" dir={dir}>
@@ -125,6 +129,8 @@ const PlatformApp: React.FC = () => {
           <Route path="tenants/:id" element={<TenantPage />} />
           <Route path="admins" element={<PlatformAdminsPage myEmail={auth.email} />} />
           <Route path="audit" element={<PlatformAudit />} />
+          <Route path="ai-connect" element={<PlatformAiConnect />} />
+          <Route path="connect" element={<PlatformConnectAuthorize />} />
           <Route path="*" element={<Navigate to="/platform" replace />} />
         </Routes>
       </main>
@@ -600,6 +606,7 @@ const TenantPage: React.FC = () => {
 
       {d.status !== 'provisioning' && d.status !== 'failed' && <TenantUsageCard tenantId={d.id} />}
       {d.status !== 'provisioning' && d.status !== 'failed' && <TenantBackupsCard tenantId={d.id} />}
+      {d.status !== 'provisioning' && d.status !== 'failed' && <TenantMcpOversightCard tenantId={d.id} />}
 
       <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
         <h2 className="font-black">{ar ? 'الخطة' : 'Plan'}</h2>
@@ -616,6 +623,60 @@ const TenantPage: React.FC = () => {
 
       <TenantFeaturesPanel tenant={d} plans={plans} onSaved={t.reload} />
     </div>
+  );
+};
+
+const TenantMcpOversightCard: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
+  const { addToast } = useToastStore();
+  const s = useAsync(() => platformMcpApi.getTenantOversight(tenantId), [tenantId]);
+  const [revoking, setRevoking] = useState(false);
+
+  const revokeAll = async () => {
+    setRevoking(true);
+    try {
+      await platformMcpApi.revokeAllTenantGrants(tenantId);
+      addToast(ar ? 'تم فصل كل اتصالات المتجر' : 'All store AI connections disconnected', 'success');
+      s.reload();
+    } catch (e) {
+      addToast(errText(e, ar), 'error');
+    } finally {
+      setRevoking(false);
+    }
+  };
+
+  return (
+    <section className="bg-surface border border-cardAccent rounded-2xl p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-black flex items-center gap-2">
+          <Bot size={16} className="text-primary" /> {ar ? 'اتصالات الذكاء الاصطناعي (MCP)' : 'AI Connections (MCP)'}
+        </h2>
+        {(s.data?.activeGrants ?? 0) > 0 && (
+          <button type="button" disabled={revoking} onClick={revokeAll} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 text-xs font-black disabled:opacity-50">
+            <Unplug size={13} /> {ar ? 'فصل كل اتصالات المتجر' : 'Disconnect All Connections'}
+          </button>
+        )}
+      </div>
+      {s.error ? (
+        <p className="text-xs font-bold text-red-400">{s.error}</p>
+      ) : !s.data ? (
+        <RefreshCw className="animate-spin text-primary" size={16} />
+      ) : (
+        <div className="grid sm:grid-cols-2 gap-2.5 text-sm">
+          <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+            <p className="text-[11px] font-black text-secondary">{ar ? 'الاتصالات النشطة' : 'Active Connections'}</p>
+            <p className="font-black text-textPrimary mt-0.5">{s.data.activeGrants}</p>
+          </div>
+          <div className="bg-background/50 border border-cardAccent/60 rounded-xl px-3.5 py-2.5">
+            <p className="text-[11px] font-black text-secondary">{ar ? 'آخر استخدام' : 'Last Used'}</p>
+            <p className="font-bold text-textPrimary mt-0.5">
+              {s.data.lastUsedAt ? new Date(s.data.lastUsedAt).toLocaleString(ar ? AR_GREGORIAN_LOCALE : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
   );
 };
 
