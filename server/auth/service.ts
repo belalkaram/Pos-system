@@ -16,7 +16,7 @@ export const LOCK_MINUTES = 15;
 const invalid = () => new AppError(401, 'INVALID_CREDENTIALS', 'بيانات الدخول غير صحيحة');
 const locked = () => new AppError(423, 'ACCOUNT_LOCKED', `الحساب مقفل مؤقتاً بعد ${MAX_FAILED_ATTEMPTS} محاولات فاشلة؛ حاول بعد ${LOCK_MINUTES} دقيقة`);
 
-function tenantBlocked(state: TenantState): AppError | null {
+export function tenantBlocked(state: TenantState): AppError | null {
   const st = state.row.status;
   if (st === 'provisioning' || st === 'failed') return new AppError(503, 'TENANT_NOT_READY', 'حساب المتجر قيد التجهيز');
   const a = tenantAccess(state.config);
@@ -117,10 +117,15 @@ export async function loadRoles(db: Queryable, userId: string): Promise<RoleDefi
   }));
 }
 
+export interface TenantSessionClaims {
+  uid: string;
+  tid: string;
+  v: Vertical;
+  sv: number;
+}
+
 /** Re-validated on EVERY request: user active, session version, tenant status — revocation is immediate. */
-export async function loadTenantPrincipal(topo: Topology, tokens: TokenService, token: string): Promise<TenantPrincipal> {
-  const claims = await tokens.verifyTenant(token);
-  if (!claims) throw new AppError(401, 'UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد');
+export async function loadPrincipalByClaims(topo: Topology, claims: TenantSessionClaims): Promise<TenantPrincipal> {
   const hub = await topo.hub(claims.v);
   const state = await loadTenantState(hub, claims.v, claims.tid);
   if (!state) throw new AppError(401, 'UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد');
@@ -145,6 +150,38 @@ export async function loadTenantPrincipal(topo: Topology, tokens: TokenService, 
     mustChangePassword: user.must_change_password, tenantId: claims.tid, vertical: claims.v, tenant: state, db,
     permissions: compilePermissions(roles), branchIds: branches.rows.map((b) => b.branch_id), roles: roles.map((r) => r.slug),
   };
+}
+
+export async function loadTenantPrincipal(topo: Topology, tokens: TokenService, token: string): Promise<TenantPrincipal> {
+  const claims = await tokens.verifyTenant(token);
+  if (!claims) throw new AppError(401, 'UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد');
+  return loadPrincipalByClaims(topo, claims);
+}
+
+/** Re-verifies owner password and lockout state before approving a tenant MCP OAuth consent request. */
+export async function verifyTenantOwnerPassword(db: Queryable, userId: string, password: unknown): Promise<{ sessionVersion: number }> {
+  const { rows } = await db.query<UserRow>('SELECT * FROM users WHERE id = $1', [userId]);
+  const user = rows[0];
+  if (!user || !user.is_active) {
+    await verifyPassword(typeof password === 'string' ? password : 'x', await dummyHash());
+    throw invalid();
+  }
+  if (!user.is_owner) throw new AppError(403, 'OWNER_ONLY', 'الربط متاح لمالك المتجر فقط');
+  if (user.must_change_password) throw new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'يجب تغيير كلمة المرور أولاً');
+  if (isLocked(user.locked_until)) throw locked();
+  const rawPassword = typeof password === 'string' ? password : '';
+  if (!rawPassword || rawPassword.length > 256) {
+    await verifyPassword(rawPassword || 'x', await dummyHash());
+    await recordFailure(db, 'users', user.id);
+    throw invalid();
+  }
+  const ok = await verifyPassword(rawPassword, user.password_hash);
+  if (!ok) {
+    await recordFailure(db, 'users', user.id);
+    throw invalid();
+  }
+  await db.query('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = $1', [user.id]);
+  return { sessionVersion: user.session_version };
 }
 
 export async function changeTenantPassword(p: TenantPrincipal, oldPassword: unknown, newPassword: unknown) {
@@ -217,13 +254,57 @@ export async function platformLogin(topo: Topology, tokens: TokenService, input:
   return { token: await tokens.sign({ kind: 'platform', aid: admin.id, sv: admin.session_version }) };
 }
 
-export interface PlatformPrincipal { kind: 'platform'; adminId: string; email: string; name: string }
+export interface PlatformPrincipal { kind: 'platform'; adminId: string; email: string; name: string; totpEnabled: boolean }
+
+export async function loadPlatformAdminByClaims(topo: Topology, claims: { aid: string; sv: number }): Promise<PlatformPrincipal> {
+  const { rows } = await topo.directory().query<AdminRow>('SELECT * FROM platform_admins WHERE id = $1', [claims.aid]);
+  const a = rows[0];
+  if (!a || a.status !== 'active' || a.session_version !== claims.sv) throw new AppError(401, 'UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد');
+  return { kind: 'platform', adminId: a.id, email: a.email, name: a.name, totpEnabled: !!a.totp_enabled };
+}
 
 export async function loadPlatformPrincipal(topo: Topology, tokens: TokenService, token: string): Promise<PlatformPrincipal> {
   const claims = await tokens.verifyPlatform(token);
   if (!claims) throw new AppError(401, 'UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد');
-  const { rows } = await topo.directory().query<AdminRow>('SELECT * FROM platform_admins WHERE id = $1', [claims.aid]);
-  const a = rows[0];
-  if (!a || a.status !== 'active' || a.session_version !== claims.sv) throw new AppError(401, 'UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد');
-  return { kind: 'platform', adminId: a.id, email: a.email, name: a.name };
+  return loadPlatformAdminByClaims(topo, claims);
+}
+
+/** Re-verifies platform admin password, TOTP enrollment, and a fresh second-factor code before approving platform MCP consent. */
+export async function verifyPlatformAdminApproval(
+  dir: Queryable,
+  box: SecretBox,
+  adminId: string,
+  password: unknown,
+  code: unknown,
+): Promise<{ sessionVersion: number; factor: 'totp' | 'recovery' }> {
+  const { rows } = await dir.query<AdminRow>('SELECT * FROM platform_admins WHERE id = $1', [adminId]);
+  const admin = rows[0];
+  if (!admin || admin.status !== 'active') {
+    await verifyPassword(typeof password === 'string' ? password : 'x', await dummyHash());
+    throw invalid();
+  }
+  if (!admin.totp_enabled) {
+    throw new AppError(403, 'TOTP_SETUP_REQUIRED', 'يجب تفعيل التحقق بخطوتين قبل ربط أداة ذكاء اصطناعي');
+  }
+  if (isLocked(admin.locked_until)) throw locked();
+  const rawPassword = typeof password === 'string' ? password : '';
+  if (!rawPassword || rawPassword.length > 256) {
+    await verifyPassword(rawPassword || 'x', await dummyHash());
+    await recordFailure(dir, 'platform_admins', admin.id);
+    throw invalid();
+  }
+  const ok = await verifyPassword(rawPassword, admin.password_hash);
+  if (!ok) {
+    await recordFailure(dir, 'platform_admins', admin.id);
+    throw invalid();
+  }
+  const rawCode = typeof code === 'string' ? code : '';
+  if (!rawCode.trim()) throw new AppError(401, 'TOTP_REQUIRED', 'أدخل رمز التحقق من تطبيق المصادقة');
+  const factor = rawCode.length <= 32 ? await checkSecondFactor(dir, box, admin, rawCode) : null;
+  if (!factor) {
+    await recordFailure(dir, 'platform_admins', admin.id);
+    throw new AppError(401, 'TOTP_INVALID', 'رمز التحقق غير صحيح أو مستخدم من قبل');
+  }
+  await dir.query('UPDATE platform_admins SET failed_attempts = 0, locked_until = NULL WHERE id = $1', [admin.id]);
+  return { sessionVersion: admin.session_version, factor };
 }

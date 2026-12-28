@@ -2,8 +2,26 @@
   "buildCommand": "npm run build && npm run api:build",
   "rewrites": [
     {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/internal/metrics-refresh",
+      "schedule": "0 1 * * *"
     }
   ],
   "regions": [

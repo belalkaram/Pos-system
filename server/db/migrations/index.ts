@@ -1,6 +1,7 @@
 // Schema for the three database tiers. NEVER edit an applied migration — add a new one (checksums enforce it).
 // Money columns are BIGINT minor units (halalas); quantities NUMERIC(14,3).
 import type { Migration } from '../migrate';
+import { grantSystemRolesSql, rolloutModuleMigrationSql } from './rollout';
 
 export const DIRECTORY_MIGRATIONS: readonly Migration[] = [
   {
@@ -72,6 +73,148 @@ ALTER TABLE platform_admins
   ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN totp_last_step BIGINT,
   ADD COLUMN recovery_codes JSONB NOT NULL DEFAULT '[]'::jsonb;
+`,
+  },
+  {
+    // M1/M2: OAuth 2.1 clients, auth requests, grants (tenant & platform), one-time codes, and rotating refresh tokens.
+    id: '0004_mcp_oauth',
+    sql: `
+CREATE TABLE mcp_clients (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind TEXT NOT NULL CHECK (kind IN ('dcr','cimd','manual')),
+  client_id TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  redirect_uris JSONB NOT NULL DEFAULT '[]'::jsonb,
+  secret_hash TEXT,
+  auth_method TEXT NOT NULL DEFAULT 'none' CHECK (auth_method IN ('none','client_secret_post','client_secret_basic')),
+  realm TEXT CHECK (realm IS NULL OR realm IN ('tenant','platform')),
+  tenant_id UUID,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at TIMESTAMPTZ
+);
+CREATE INDEX mcp_clients_tenant_idx ON mcp_clients (tenant_id) WHERE tenant_id IS NOT NULL;
+CREATE INDEX mcp_clients_dcr_unused_idx ON mcp_clients (created_at) WHERE kind = 'dcr';
+
+CREATE TABLE mcp_auth_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id TEXT NOT NULL,
+  client_name TEXT NOT NULL DEFAULT '',
+  redirect_uri TEXT NOT NULL,
+  state TEXT,
+  scope TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  realm TEXT NOT NULL CHECK (realm IN ('tenant','platform')),
+  code_challenge TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mcp_auth_requests_expires_idx ON mcp_auth_requests (expires_at);
+
+CREATE TABLE mcp_grants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  realm TEXT NOT NULL CHECK (realm IN ('tenant','platform')),
+  tenant_id UUID,
+  vertical TEXT CHECK (vertical IS NULL OR vertical IN ('supermarket','restaurant','cafe')),
+  user_id UUID,
+  admin_id UUID REFERENCES platform_admins(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  client_name TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  revoked_by TEXT,
+  revoke_reason TEXT,
+  CHECK (
+    (realm = 'tenant' AND tenant_id IS NOT NULL AND vertical IS NOT NULL AND user_id IS NOT NULL AND admin_id IS NULL) OR
+    (realm = 'platform' AND tenant_id IS NULL AND vertical IS NULL AND user_id IS NULL AND admin_id IS NOT NULL)
+  )
+);
+CREATE INDEX mcp_grants_tenant_active_idx ON mcp_grants (tenant_id) WHERE revoked_at IS NULL;
+CREATE INDEX mcp_grants_admin_active_idx ON mcp_grants (admin_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE mcp_codes (
+  code_hash TEXT PRIMARY KEY,
+  grant_id UUID NOT NULL REFERENCES mcp_grants(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  code_challenge TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mcp_codes_grant_idx ON mcp_codes (grant_id);
+
+CREATE TABLE mcp_refresh_tokens (
+  token_hash TEXT PRIMARY KEY,
+  grant_id UUID NOT NULL REFERENCES mcp_grants(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  rotated_at TIMESTAMPTZ,
+  replaced_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mcp_refresh_tokens_grant_idx ON mcp_refresh_tokens (grant_id);
+`,
+  },
+  {
+    // M9: Pre-aggregated daily store totals and per-store health stats for the Super Admin MCP server (no raw records or names).
+    id: '0005_platform_metrics',
+    sql: `
+CREATE TABLE platform_daily_metrics (
+  tenant_id UUID NOT NULL,
+  vertical TEXT NOT NULL CHECK (vertical IN ('supermarket','restaurant','cafe')),
+  day DATE NOT NULL,
+  currency TEXT NOT NULL,
+  orders INT NOT NULL DEFAULT 0,
+  net_sales BIGINT NOT NULL DEFAULT 0,
+  refunds BIGINT NOT NULL DEFAULT 0,
+  discounts BIGINT NOT NULL DEFAULT 0,
+  vat BIGINT NOT NULL DEFAULT 0,
+  cash BIGINT NOT NULL DEFAULT 0,
+  card BIGINT NOT NULL DEFAULT 0,
+  credit BIGINT NOT NULL DEFAULT 0,
+  purchases BIGINT NOT NULL DEFAULT 0,
+  computed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, day)
+);
+CREATE INDEX platform_daily_metrics_day_idx ON platform_daily_metrics (day DESC);
+CREATE INDEX platform_daily_metrics_vertical_day_idx ON platform_daily_metrics (vertical, day DESC);
+
+CREATE TABLE platform_store_stats (
+  tenant_id UUID PRIMARY KEY,
+  users INT NOT NULL DEFAULT 0,
+  branches INT NOT NULL DEFAULT 0,
+  items INT NOT NULL DEFAULT 0,
+  customers INT NOT NULL DEFAULT 0,
+  last_order_at TIMESTAMPTZ,
+  last_activity_at TIMESTAMPTZ,
+  database_bytes BIGINT NOT NULL DEFAULT 0,
+  last_success_at TIMESTAMPTZ,
+  last_error TEXT,
+  last_full_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
+  {
+    // A grant lives only as long as the session version it was approved under (password change, 2FA reset, disable).
+    // NULL = approved before this column existed: treated as ended, the owner connects again.
+    id: '0006_mcp_grant_session',
+    sql: `
+ALTER TABLE mcp_grants ADD COLUMN session_version INT;
+`,
+  },
+  {
+    // Concurrent refreshes of one token produce sibling tokens; using one retires the others.
+    id: '0007_mcp_refresh_siblings',
+    sql: `
+ALTER TABLE mcp_refresh_tokens ADD COLUMN parent_hash TEXT;
+CREATE INDEX mcp_refresh_tokens_parent_idx ON mcp_refresh_tokens (parent_hash) WHERE parent_hash IS NOT NULL;
+CREATE INDEX mcp_refresh_tokens_expires_idx ON mcp_refresh_tokens (expires_at);
+CREATE INDEX mcp_codes_expires_idx ON mcp_codes (expires_at);
 `,
   },
 ];
@@ -166,6 +309,30 @@ CREATE TABLE tenant_features (
   {
     id: '0003_tenant_modules_reason',
     sql: `ALTER TABLE tenant_modules ADD COLUMN reason TEXT;`,
+  },
+  {
+    // G1 rollout: stores that already exist get the new section switched off until the platform admin enables it
+    id: '0004_cafe_modules_rollout',
+    sql: [rolloutModuleMigrationSql('order-display'), rolloutModuleMigrationSql('modifiers')].join('\n'),
+  },
+  {
+    // V3: existing stores do not get delivery / reservations silently; new stores follow their plan.
+    id: '0005_rollout_delivery_reservations',
+    sql: `${rolloutModuleMigrationSql('delivery')}\n${rolloutModuleMigrationSql('reservations')}`,
+  },
+  {
+    // M1: add ai-connect to existing pro plan rows and hold it back for existing stores until Super Admin enables it.
+    id: '0007_mcp_rollout',
+    sql: [
+      `UPDATE plans
+       SET modules = modules || '["ai-connect"]'::jsonb,
+           updated_at = now()
+       WHERE id = 'pro'
+         AND modules IS NOT NULL
+         AND jsonb_typeof(modules) = 'array'
+         AND NOT (modules @> '["ai-connect"]'::jsonb);`,
+      rolloutModuleMigrationSql('ai-connect'),
+    ].join('\n'),
   },
 ];
 
@@ -694,6 +861,285 @@ BEGIN
     END IF;
   END IF;
 END $$;
+`,
+  },
+  {
+    // R6: refused invoices kept for a manager, VAT / service rate history, and indexes for the integrity checks.
+    id: '0010_bridge_integrity',
+    sql: `
+CREATE TABLE sales_review (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id TEXT NOT NULL UNIQUE,
+  invoice_number TEXT NOT NULL,
+  total BIGINT NOT NULL DEFAULT 0,
+  code TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  order_data JSONB NOT NULL,
+  related JSONB NOT NULL DEFAULT '{}'::jsonb,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  client_id TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'reviewed', 'accepted')),
+  note TEXT,
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX sales_review_open_idx ON sales_review (created_at DESC) WHERE status = 'open';
+
+CREATE TABLE sales_rate_history (
+  seq SERIAL PRIMARY KEY,
+  tax_rate DOUBLE PRECISION NOT NULL,
+  service_rate DOUBLE PRECISION NOT NULL,
+  effective_from TIMESTAMPTZ NOT NULL,
+  changed_by UUID REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX bridge_records_invoice_idx ON bridge_records ((data->>'invoiceNumber')) WHERE collection = 'orders';
+CREATE INDEX bridge_records_shift_idx ON bridge_records ((data->>'shiftId')) WHERE collection = 'orders';
+`,
+  },
+  {
+    // V1: what each invoice took from the expiry batches (batch_id NULL = the part no batch covered), so that a
+    // re-sent invoice never takes twice and a cancel / return refills the same batches (server/pos/batchConsumption.ts).
+    id: '0013_batch_consumptions',
+    sql: `
+CREATE TABLE batch_consumptions (
+  id BIGSERIAL PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  item_id UUID NOT NULL REFERENCES items(id),
+  batch_id UUID REFERENCES batches(id),
+  quantity NUMERIC(14,3) NOT NULL CHECK (quantity > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX batch_consumptions_order_idx ON batch_consumptions (order_id);
+CREATE INDEX batches_item_idx ON batches (item_id, expires_on) WHERE deleted_at IS NULL;
+`,
+  },
+  {
+    // G1: the display-only role for food stores that already exist (new ones are seeded from the role templates)
+    id: '0015_order_display_role',
+    sql: [
+      `INSERT INTO roles (slug, name_ar, name_en, is_system, superuser)
+       SELECT 'order_display', 'شاشة عرض', 'Order Display Screen', true, false
+       WHERE EXISTS (SELECT 1 FROM tenant_info WHERE vertical IN ('restaurant', 'cafe'))
+       ON CONFLICT (slug) DO NOTHING;`,
+      grantSystemRolesSql('order_display', ['view'], ['order_display', 'branch_manager']),
+    ].join('\n'),
+  },
+  {
+    // G2: modifier groups. Item and stock references are the text ids the POS knows (inventory is still in
+    // bridge_records, and a menu item may be linked before its row arrives by sync).
+    id: '0016_modifiers',
+    sql: `
+CREATE TABLE modifier_groups (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL DEFAULT '',
+  min_select INT NOT NULL DEFAULT 0 CHECK (min_select >= 0),
+  max_select INT NOT NULL DEFAULT 1 CHECK (max_select >= 1),
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ,
+  CHECK (min_select <= max_select)
+);
+CREATE TABLE modifier_options (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id UUID NOT NULL REFERENCES modifier_groups(id) ON DELETE CASCADE,
+  name_ar TEXT NOT NULL,
+  name_en TEXT NOT NULL DEFAULT '',
+  price BIGINT NOT NULL DEFAULT 0 CHECK (price >= 0),
+  inventory_item_id TEXT,
+  inventory_qty NUMERIC(14,3) CHECK (inventory_qty IS NULL OR inventory_qty >= 0),
+  inventory_unit TEXT,
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE INDEX modifier_options_group_idx ON modifier_options (group_id);
+CREATE TABLE item_modifier_groups (
+  item_id TEXT NOT NULL,
+  group_id UUID NOT NULL REFERENCES modifier_groups(id) ON DELETE CASCADE,
+  sort_order INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (item_id, group_id)
+);
+${grantSystemRolesSql('modifiers', ['view', 'create', 'update', 'delete'], ['branch_manager'])}
+`,
+  },
+  {
+    id: '0018_reservations',
+    sql: `
+CREATE TABLE reservations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  guests INT NOT NULL DEFAULT 2 CHECK (guests > 0),
+  table_ref TEXT,              -- id of a record in the bridge 'tables' collection
+  starts_at TIMESTAMPTZ NOT NULL,
+  duration_minutes INT NOT NULL DEFAULT 90 CHECK (duration_minutes > 0),
+  status TEXT NOT NULL DEFAULT 'booked' CHECK (status IN ('booked','seated','cancelled','no_show')),
+  note TEXT NOT NULL DEFAULT '',
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX reservations_time_idx ON reservations (starts_at);
+CREATE INDEX reservations_table_idx ON reservations (table_ref, starts_at) WHERE status IN ('booked','seated');
+${grantSystemRolesSql('reservations', ['view', 'create', 'update'], ['branch_manager', 'cashier', 'waiter'])}
+${grantSystemRolesSql('reservations', ['delete', 'export', 'print'], ['branch_manager'])}
+`,
+  },
+  {
+    id: '0019_delivery',
+    sql: `
+CREATE TABLE drivers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  phone TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE TABLE delivery_zones (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  fee BIGINT NOT NULL DEFAULT 0 CHECK (fee >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  custom JSONB NOT NULL DEFAULT '{}'::jsonb,
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+CREATE TABLE deliveries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_ref TEXT NOT NULL UNIQUE,      -- id of the invoice in the bridge 'orders' collection
+  order_number TEXT NOT NULL DEFAULT '',
+  customer_ref TEXT,
+  name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  zone_id UUID REFERENCES delivery_zones(id),
+  fee BIGINT NOT NULL DEFAULT 0 CHECK (fee >= 0),
+  driver_id UUID REFERENCES drivers(id),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','assigned','out','delivered','returned')),
+  cash_due BIGINT NOT NULL DEFAULT 0 CHECK (cash_due >= 0),
+  assigned_at TIMESTAMPTZ,
+  out_at TIMESTAMPTZ,
+  delivered_at TIMESTAMPTZ,
+  returned_at TIMESTAMPTZ,
+  settled_at TIMESTAMPTZ,
+  settled_by UUID REFERENCES users(id),
+  branch_id UUID REFERENCES branches(id),
+  created_by UUID REFERENCES users(id),
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX deliveries_created_idx ON deliveries (created_at DESC);
+CREATE INDEX deliveries_open_idx ON deliveries (status) WHERE settled_at IS NULL;
+${grantSystemRolesSql('deliveries', ['view', 'create', 'update'], ['branch_manager', 'cashier'])}
+${grantSystemRolesSql('deliveries', ['void', 'approve', 'export', 'print'], ['branch_manager'])}
+${grantSystemRolesSql('drivers', ['view', 'create', 'update', 'delete'], ['branch_manager'])}
+${grantSystemRolesSql('delivery_zones', ['view', 'create', 'update', 'delete'], ['branch_manager'])}
+${grantSystemRolesSql('delivery_settlement', ['view', 'create'], ['branch_manager', 'cashier'])}
+${grantSystemRolesSql('delivery_settlement', ['view'], ['accountant'])}
+`,
+  },
+  {
+    // Prices that were replaced in the last days: an invoice from a till that was offline is still priced correctly.
+    // Triggers cover every way a price changes (screens, API, import). Checked by server/security/salePricing.ts.
+    id: '0020_price_versions',
+    sql: `
+CREATE TABLE price_versions (
+  id BIGSERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  data JSONB NOT NULL,
+  valid_until TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX price_versions_ref_idx ON price_versions (kind, ref, valid_until);
+CREATE INDEX price_versions_until_idx ON price_versions (valid_until);
+
+CREATE FUNCTION keep_price_version() RETURNS trigger LANGUAGE plpgsql AS $fn$
+DECLARE old_row JSONB := to_jsonb(OLD);
+BEGIN
+  DELETE FROM price_versions WHERE valid_until < now() - interval '10 days';
+  IF TG_ARGV[0] = 'item' THEN
+    old_row := jsonb_build_object('price', OLD.price, 'category_id', OLD.category_id,
+      'variants', OLD.bridge_data->'variants', 'addons', OLD.bridge_data->'addons');
+  END IF;
+  INSERT INTO price_versions (kind, ref, data) VALUES (TG_ARGV[0], coalesce(to_jsonb(OLD)->>'id', to_jsonb(OLD)->>'key'), old_row);
+  RETURN NULL;
+END
+$fn$;
+CREATE TRIGGER items_price_version AFTER UPDATE ON items FOR EACH ROW
+  WHEN (OLD.price IS DISTINCT FROM NEW.price OR OLD.category_id IS DISTINCT FROM NEW.category_id
+    OR OLD.bridge_data->'variants' IS DISTINCT FROM NEW.bridge_data->'variants'
+    OR OLD.bridge_data->'addons' IS DISTINCT FROM NEW.bridge_data->'addons')
+  EXECUTE FUNCTION keep_price_version('item');
+CREATE TRIGGER options_price_version AFTER UPDATE ON modifier_options FOR EACH ROW
+  WHEN (OLD.price IS DISTINCT FROM NEW.price) EXECUTE FUNCTION keep_price_version('option');
+CREATE TRIGGER zones_price_version AFTER UPDATE ON delivery_zones FOR EACH ROW
+  WHEN (OLD.fee IS DISTINCT FROM NEW.fee) EXECUTE FUNCTION keep_price_version('zone');
+CREATE TRIGGER promotions_price_version AFTER UPDATE OR DELETE ON promotions FOR EACH ROW
+  EXECUTE FUNCTION keep_price_version('promotion');
+CREATE TRIGGER kv_price_version_update AFTER UPDATE ON bridge_kv FOR EACH ROW
+  WHEN (OLD.key IN ('price_lists', 'customer_prices', 'customer_discounts') AND OLD.value IS DISTINCT FROM NEW.value)
+  EXECUTE FUNCTION keep_price_version('kv');
+CREATE TRIGGER kv_price_version_delete AFTER DELETE ON bridge_kv FOR EACH ROW
+  WHEN (OLD.key IN ('price_lists', 'customer_prices', 'customer_discounts'))
+  EXECUTE FUNCTION keep_price_version('kv');
+`,
+  },
+  {
+    // M1/M3: tenant MCP tool call audit log + performance partial indexes for MCP queries and reports.
+    id: '0023_mcp',
+    sql: `
+CREATE TABLE mcp_calls (
+  id BIGSERIAL PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  grant_id UUID NOT NULL,
+  client_name TEXT NOT NULL,
+  user_id UUID,
+  tool TEXT NOT NULL,
+  args JSONB NOT NULL DEFAULT '{}'::jsonb,
+  row_count INT NOT NULL DEFAULT 0,
+  duration_ms INT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  error_code TEXT
+);
+CREATE INDEX mcp_calls_at_idx ON mcp_calls (at DESC);
+CREATE INDEX mcp_calls_grant_idx ON mcp_calls (grant_id, at DESC);
+
+CREATE INDEX bridge_records_orders_created_idx ON bridge_records ((data->>'createdAt')) WHERE collection = 'orders';
+CREATE INDEX bridge_records_orders_customer_idx ON bridge_records ((data->>'customerId')) WHERE collection = 'orders';
+CREATE INDEX bridge_records_purchases_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'purchases';
+CREATE INDEX bridge_records_treasury_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'treasury';
+CREATE INDEX bridge_records_shifts_opened_idx ON bridge_records ((data->>'openedAt')) WHERE collection = 'shiftHistory';
+CREATE INDEX bridge_records_movements_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'stockMovements';
+`,
+  },
+  {
+    // The shift index of 0023 was on a field shifts do not have (openedAt); shifts and attendance are read by date.
+    id: '0024_mcp_date_indexes',
+    sql: `
+DROP INDEX bridge_records_shifts_opened_idx;
+CREATE INDEX bridge_records_shifts_start_idx ON bridge_records ((data->>'startTime')) WHERE collection = 'shiftHistory';
+CREATE INDEX bridge_records_attendance_date_idx ON bridge_records ((data->>'date')) WHERE collection = 'attendance';
 `,
   },
 ];

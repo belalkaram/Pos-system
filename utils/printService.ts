@@ -8,6 +8,7 @@ import { AppSettings, Order, Shift } from '../types';
 import { escapeHtml as esc } from '../security/escapeHtml';
 import { presentDocument } from './documentViewer';
 import { lineTotal } from '../services/totals';
+import { orderDisplayLabel } from '../services/numbering';
 import { formatDate, formatTime, formatDateTime } from './dateFormat';
 
 function bi(arText: string, enText: string, bilingual: boolean): string {
@@ -652,9 +653,9 @@ export function printPurchaseInvoice(options: {
           <tr>
             <td>${i + 1}</td>
             <td>${esc(item.name)}</td>
-            <td>${item.quantity}</td>
-            <td>${item.price.toLocaleString()}</td>
-            <td>${item.total.toLocaleString()}</td>
+            <td>${esc(item.quantity)}</td>
+            <td>${esc(item.price.toLocaleString())}</td>
+            <td>${esc(item.total.toLocaleString())}</td>
           </tr>
         `).join('')}
       </tbody>
@@ -802,7 +803,7 @@ export function buildTaxInvoiceA4Html(options: TaxInvoiceA4Options): string {
         <div class="invoice-info-group">
           <h4>${bi('معلومات الفاتورة', 'Invoice Details', bilingual)}</h4>
           <p>${bi('رقم الفاتورة', 'Invoice #', bilingual)}: ${((order as any).invoiceNumber ? esc((order as any).invoiceNumber) : `#${esc(order.id)}`)}</p>
-          ${order.orderNumber ? `<p>${bi('رقم الطلب', 'Order #', bilingual)}: ${esc('#' + order.orderNumber)}</p>` : ''}
+          ${order.orderNumber ? `<p>${bi('رقم الطلب', 'Order #', bilingual)}: ${esc(orderDisplayLabel(order))}</p>` : ''}
           <p>${bi('التاريخ', 'Date', bilingual)}: ${formatDate(created, 'ar')}</p>
           <p>${bi('الوقت', 'Time', bilingual)}: ${formatTime(created, 'ar')}</p>
         </div>
@@ -836,8 +837,8 @@ export function buildTaxInvoiceA4Html(options: TaxInvoiceA4Options): string {
           ${order.items.map((item: any, i: number) => `
             <tr>
               <td>${i + 1}</td>
-              <td>${esc(formatBilingualName(item.nameAr, item.nameEn, bilingual))}${item.selectedVariant ? ` (${esc(formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual))})` : ''}</td>
-              <td>${item.quantity}</td>
+              <td>${esc(formatBilingualName(item.nameAr, item.nameEn, bilingual))}${item.selectedVariant ? ` (${esc(formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual))})` : ''}${item.selectedAddons?.length ? ` + ${esc(item.selectedAddons.map((a: any) => formatBilingualName(a.nameAr, a.nameEn, bilingual)).join('، '))}` : ''}</td>
+              <td>${esc(item.quantity)}</td>
               <td>${item.totalItemPrice.toFixed(2)}</td>
               <td>${lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</td>
             </tr>
@@ -971,7 +972,7 @@ export function buildThermalReceiptHtml(options: ThermalReceiptOptions): string 
         <div class="receipt-items">
           ${order.items.map((item: any) => `
             <div class="receipt-item">
-              <span>${esc(formatBilingualName(item.nameAr, item.nameEn, bilingual))}${item.selectedVariant ? ` (${esc(formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual))})` : ''} x${item.quantity}</span>
+              <span>${esc(formatBilingualName(item.nameAr, item.nameEn, bilingual))}${item.selectedVariant ? ` (${esc(formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual))})` : ''}${item.selectedAddons?.length ? ` + ${esc(item.selectedAddons.map((a: any) => formatBilingualName(a.nameAr, a.nameEn, bilingual)).join('، '))}` : ''} x${esc(item.quantity)}</span>
               <span>${lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</span>
             </div>
           `).join('')}

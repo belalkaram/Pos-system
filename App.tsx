@@ -27,6 +27,11 @@ const Presentation = React.lazy(() => import('./pages/Presentation'));
 // 1. البيانات الأساسية (Basic Data)
 // ============================================
 const PlaceholderPage = React.lazy(() => import('./components/PlaceholderPage'));
+const Reservations = React.lazy(() => import('./pages/Reservations'));
+const DeliveryBoard = React.lazy(() => import('./pages/Delivery/DeliveryBoard'));
+const DriverSettlement = React.lazy(() => import('./pages/Delivery/DriverSettlement'));
+const Drivers = React.lazy(() => import('./pages/Delivery/Drivers'));
+const Zones = React.lazy(() => import('./pages/Delivery/Zones'));
 const CustomersSetup = React.lazy(() => import('./pages/BasicData/CustomersSetup'));
 const SuppliersSetup = React.lazy(() => import('./pages/BasicData/SuppliersSetup'));
 const BranchesWarehouses = React.lazy(() => import('./pages/BasicData/BranchesWarehouses'));
@@ -35,6 +40,7 @@ const Menu = React.lazy(() => import('./pages/Menu'));
 const PriceLists = React.lazy(() => import('./pages/BasicData/PriceLists'));
 const Banks = React.lazy(() => import('./pages/BasicData/Banks'));
 const Agents = React.lazy(() => import('./pages/BasicData/Agents'));
+const Modifiers = React.lazy(() => import('./pages/BasicData/Modifiers'));
 
 // ============================================
 // 2. إدارة العملاء (Customer Management)
@@ -134,6 +140,7 @@ const Kitchen = React.lazy(() => import('./pages/Kitchen'));
 const Tables = React.lazy(() => import('./pages/Tables'));
 const Shifts = React.lazy(() => import('./pages/Shifts'));
 const Reports = React.lazy(() => import('./pages/Reports'));
+const OrderDisplay = React.lazy(() => import('./pages/POS/OrderDisplay'));
 
 // ============================================
 // 13. الإعدادات (Settings)
@@ -145,6 +152,8 @@ const AuditLog = React.lazy(() => import('./pages/Settings/AuditLog'));
 const Backup = React.lazy(() => import('./pages/Settings/Backup'));
 // web (multi-tenant API): real users/roles/branches and audit log instead of the desktop screens
 const AccessControl = React.lazy(() => import('./pages/Settings/AccessControl'));
+const AiConnect = React.lazy(() => import('./pages/Settings/AiConnect'));
+const ConnectAuthorize = React.lazy(() => import('./pages/ConnectAuthorize'));
 const CustomersWeb = React.lazy(() => import('./pages/BasicData/CustomersWeb'));
 const ItemsWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.ItemsWeb })));
 const CategoriesWeb = React.lazy(() => import('./pages/BasicData/CatalogWeb').then((m) => ({ default: m.CategoriesWeb })));
@@ -274,6 +283,11 @@ const App: React.FC = () => {
                 {/* Super Admin console (web): own login + session, outside the store's routes */}
                 <Route path="/platform/*" element={isWebRuntime() ? <PlatformApp /> : <Navigate to="/login" replace />} />
 
+                {/* customer-facing order screen: outside the data provider, its display user may read nothing else */}
+                <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
+                  <Route path="/pos/display" element={isWebRuntime() ? <OrderDisplay /> : <PlaceholderPage titleAr="شاشة عرض الطلبات" titleEn="Order Display" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
+                </Route>
+
                 <Route element={<ProtectedRoute withData />}>
                   {/* Cashier screen: full window, outside the system layout */}
                   <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
@@ -302,6 +316,7 @@ const App: React.FC = () => {
                       <Route path="basic-data/price-lists" element={<PriceLists />} />
                       <Route path="basic-data/banks" element={<Banks />} />
                       <Route path="basic-data/agents" element={<Agents />} />
+                      <Route path="basic-data/modifiers" element={isWebRuntime() ? <Modifiers /> : <PlaceholderPage titleAr="مجموعات الإضافات" titleEn="Modifier Groups" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     {/* ======================================== */}
@@ -421,7 +436,12 @@ const App: React.FC = () => {
                     {/* 12. نقطة البيع (POS) */}
                     {/* ======================================== */}
                     <Route element={<ProtectedRoute allowedRoles={ROUTE_GROUPS.pos} />}>
+                      {([['delivery', DeliveryBoard, 'التوصيل', 'Delivery'], ['delivery/settlement', DriverSettlement, 'تسوية السائقين', 'Driver Settlement'],
+                        ['delivery/drivers', Drivers, 'السائقون', 'Drivers'], ['delivery/zones', Zones, 'مناطق التوصيل', 'Delivery Zones']] as const).map(([path, Page, titleAr, titleEn]) => (
+                        <Route key={path} path={path} element={isWebRuntime() ? <Page /> : <PlaceholderPage titleAr={titleAr} titleEn={titleEn} descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
+                      ))}
                       <Route path="pos/tables" element={<Tables />} />
+                      <Route path="pos/reservations" element={isWebRuntime() ? <Reservations /> : <PlaceholderPage titleAr="الحجوزات" titleEn="Reservations" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                       <Route path="pos/shifts" element={<Shifts />} />
                       <Route path="pos/reports" element={<Reports />} />
                       <Route path="pos/promotions" element={isWebRuntime() ? <PromotionsWeb /> : <PlaceholderPage titleAr="العروض والخصومات" titleEn="Promotions" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
@@ -441,6 +461,7 @@ const App: React.FC = () => {
                       <Route path="settings/import" element={<ImportData />} />
                       <Route path="settings/audit" element={isWebRuntime() ? <WebAuditLog /> : <AuditLog />} />
                       <Route path="settings/backup" element={<Backup />} />
+                      <Route path="settings/ai-connect" element={isWebRuntime() ? <AiConnect /> : <PlaceholderPage titleAr="الربط بالذكاء الاصطناعي" titleEn="AI Connect" descriptionAr="متاحة في نسخة الويب المتصلة بالسيرفر" descriptionEn="Available in the web (server) edition" />} />
                     </Route>
 
                     {/* المسارات القديمة للتوافق — كلها محمية بنفس صلاحيات نظيراتها */}
@@ -478,6 +499,7 @@ const App: React.FC = () => {
 
                 {/* Super Admin Routes */}
                 <Route path="/super-admin/*" element={<Navigate to={isWebRuntime() ? '/platform' : '/'} replace />} />
+                <Route path="/connect/authorize" element={<ConnectAuthorize />} />
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

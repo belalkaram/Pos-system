@@ -212,6 +212,7 @@ export const TenantFeaturesPanel: React.FC<Props> = ({ tenant, plans, onSaved })
         modules: nextEff.modules,
         disabledPages: nextEff.disabledPages,
         capabilities: nextEff.capabilities,
+        isOwner: true,
       },
       { isWeb: true },
     );

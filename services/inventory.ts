@@ -30,6 +30,20 @@ export const convertQty = (qty: number, fromUnit?: string, toUnit?: string): num
   return qty;
 };
 
+/** Units a recipe may be written in for a stock item kept in `stockUnit` (the stock unit first). */
+export const recipeUnits = (stockUnit?: string): string[] => {
+  const pair = ({ kg: ['g'], g: ['kg'], l: ['ml'], ml: ['l'] } as Record<string, string[]>)[normUnit(stockUnit)];
+  return pair && stockUnit ? [stockUnit, ...pair] : [];
+};
+
+/** Quantity of one recipe line expressed in the stock item's unit. */
+export const recipeQty = (r: { inventoryItemId: string; quantity: number; unit?: string }, inventory?: InventoryItem[]): number =>
+  convertQty(r.quantity, r.unit, inventory?.find(i => i.id === r.inventoryItemId)?.unit);
+
+/** Ingredient cost of one unit of a menu item at current average costs (not rounded). */
+export const recipeCost = (recipe: MenuItem['recipe'], inventory: InventoryItem[]): number =>
+  (recipe ?? []).reduce((s, r) => s + recipeQty(r, inventory) * (inventory.find(i => i.id === r.inventoryItemId)?.costPerUnit ?? 0), 0);
+
 export const getQty = (inv: InventoryItem | undefined, warehouseId: string): number =>
   inv?.warehouseQuantities?.[warehouseId] ?? 0;
 
@@ -71,7 +85,7 @@ export const recipeRequirements = (
       acc.set(fgId, q3((acc.get(fgId) ?? 0) + line.quantity));
     } else if (menu?.recipe && menu.recipe.length > 0) {
       for (const r of menu.recipe) {
-        acc.set(r.inventoryItemId, q3((acc.get(r.inventoryItemId) ?? 0) + r.quantity * line.quantity));
+        acc.set(r.inventoryItemId, q3((acc.get(r.inventoryItemId) ?? 0) + recipeQty(r, inventory) * line.quantity));
       }
     } else if (fgItem) {
       acc.set(fgId, q3((acc.get(fgId) ?? 0) + line.quantity));

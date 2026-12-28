@@ -76,7 +76,7 @@ describe('feature dependencies (F2)', () => {
         expect(d.impactAr.trim().length).toBeGreaterThan(0);
       }
     }
-    expect(totalDeps).toBe(54);
+    expect(totalDeps).toBe(57);
   });
 
   it('has no cycles in hard dependencies', () => {

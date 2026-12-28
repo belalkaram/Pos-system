@@ -1,4 +1,5 @@
 
+import { isServiceLine } from '../services/delivery';
 import { usePermissions } from '../security/usePermissions';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useData } from '../context/DataContext';
@@ -9,6 +10,8 @@ import {
 } from 'lucide-react';
 import { Order, Table } from '../types';
 import { setBatchStatus } from '../services/pos/tableTabs';
+import { neededItems } from '../services/pos/kitchenSummary';
+import { orderDisplayLabel } from '../services/numbering';
 import { EmptyState } from '../components/ui/Atoms';
 
 // Local WebAudio beep: no external asset, works offline.
@@ -77,7 +80,7 @@ const KitchenTicket = React.memo(({
                 <div className="flex justify-between items-start mb-3">
                     <div className="space-y-0.5">
                         <div className="flex items-center gap-1.5">
-                            <span className={`${isCompact ? 'text-lg' : 'text-xl'} font-black text-textPrimary`}>{label ?? (order.orderNumber ? `#${order.orderNumber}` : `#${order.id.slice(-4)}`)}</span>
+                            <span className={`${isCompact ? 'text-lg' : 'text-xl'} font-black text-textPrimary`}>{label ?? orderDisplayLabel(order)}</span>
                             {isLate && <AlertTriangle size={14} className="text-red-500" />}
                         </div>
                         <p className="text-xs font-black text-secondary uppercase tracking-widest truncate max-w-[80px]">
@@ -152,6 +155,7 @@ const Kitchen: React.FC = () => {
     const tickets = useMemo<Ticket[]>(() => {
         const paid: Ticket[] = orders
             .filter(o => o.status !== 'completed' && o.status !== 'cancelled')
+            .map(o => ({ ...o, items: o.items.filter(it => !isServiceLine(it)) }))
             .map(o => {
                 const hasKitchenFilter = o.items.some(it => typeof (it as any).kitchenQty === 'number');
                 if (!hasKitchenFilter) return { key: `o-${o.id}`, order: o };
@@ -193,17 +197,7 @@ const Kitchen: React.FC = () => {
         setPrevOrdersCount(activeOrders.length);
     }, [activeOrders.length, prevOrdersCount, isMuted]);
 
-    const consolidatedItems = useMemo(() => {
-        const counts: Record<string, { name: string, qty: number, variant?: string }> = {};
-        activeOrders.forEach(order => {
-            order.items.forEach(item => {
-                const key = `${item.id}-${item.selectedVariant?.id || 'base'}`;
-                if (counts[key]) counts[key].qty += item.quantity;
-                else counts[key] = { name: ar ? item.nameAr : (item.nameEn || item.nameAr), qty: item.quantity, variant: ar ? item.selectedVariant?.nameAr : (item.selectedVariant?.nameEn || item.selectedVariant?.nameAr) };
-            });
-        });
-        return Object.values(counts);
-    }, [activeOrders]);
+    const consolidatedItems = useMemo(() => neededItems(activeOrders, ar), [activeOrders, ar]);
 
     return (
         <div className="h-full bg-background font-cairo overflow-hidden flex flex-col gap-3">
@@ -249,10 +243,10 @@ const Kitchen: React.FC = () => {
                             <ListOrdered size={14} />
                             <span className="text-xs font-black uppercase whitespace-nowrap">{ar ? 'المطلوب:' : 'Needed:'}</span>
                         </div>
-                        {consolidatedItems.map((item, idx) => (
-                            <div key={idx} className="bg-background px-3 py-1.5 rounded-lg border border-primary/10 flex items-center gap-2 shadow-sm">
+                        {consolidatedItems.map((item) => (
+                            <div key={item.key} className="bg-background px-3 py-1.5 rounded-lg border border-primary/10 flex items-center gap-2 shadow-sm">
                                 <span className="text-sm font-black text-primary leading-none">{item.qty}</span>
-                                <span className="text-xs font-black text-textPrimary truncate max-w-[70px]">{item.name}</span>
+                                <span className="text-xs font-black text-textPrimary whitespace-nowrap">{item.name}</span>
                             </div>
                         ))}
                     </div>

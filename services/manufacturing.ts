@@ -43,7 +43,7 @@ export function productionInputFor(
 ): ProductionInput {
   const ingredients = (item.recipe ?? [])
     .filter(r => r.inventoryItemId && r.quantity > 0)
-    .map(r => ({ itemId: r.inventoryItemId, quantity: r.quantity, unit: inventory.find(i => i.id === r.inventoryItemId)?.unit }));
+    .map(r => ({ itemId: r.inventoryItemId, quantity: r.quantity, unit: r.unit ?? inventory.find(i => i.id === r.inventoryItemId)?.unit }));
   return {
     orderId: order.id,
     outputItemId: item.id,

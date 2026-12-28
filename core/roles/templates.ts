@@ -37,6 +37,10 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
       ...grantsFor([...MASTER, 'agents', 'banks'], ['view', 'create', 'update', 'export', 'print']),
       ...grantsFor(['branches'], ['view']),
       ...grantsFor(['promotions'], ['view', 'create', 'update', 'delete']),
+      ...grantsFor(['order_display'], ['view']),
+      ...grantsFor(['modifiers'], ['view', 'create', 'update', 'delete']),
+      ...grantsFor(['reservations']),
+      ...grantsFor(['deliveries', 'drivers', 'delivery_zones', 'delivery_settlement']),
       ...grantsFor(['pos', 'shifts', 'pos_reports', 'tables', 'kitchen', 'sales_invoices', 'sales_returns', 'purchase_invoices', 'purchase_returns', 'invoice_reports', ...INVENTORY, 'bom', 'manufacturing_orders'], undefined, 'branch'),
       ...grantsFor(['employees', 'attendance'], ['view', 'create', 'update'], 'branch'),
       ...view(['audit_log', 'reports', 'customer_accounts', 'supplier_accounts']),
@@ -50,13 +54,16 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
       ...grantsFor(['sales_invoices'], ['view', 'print'], 'own'),
       ...grantsFor(['customers'], ['view', 'create']),
       ...grantsFor(['tables'], ['view', 'update']),
+      ...grantsFor(['reservations'], ['view', 'create', 'update']),
+      ...grantsFor(['deliveries'], ['view', 'create', 'update']),
+      ...grantsFor(['delivery_settlement']),
       ...view(['kitchen', 'items', 'categories']),
     ],
     fieldRules: HIDE_COSTS,
   },
   waiter: {
     slug: 'waiter', nameAr: 'ويتر', nameEn: 'Waiter', isSystem: true,
-    grants: [...grantsFor(['pos'], ['view', 'create'], 'own'), ...grantsFor(['tables'], ['view', 'update']), ...view(['kitchen', 'items', 'categories'])],
+    grants: [...grantsFor(['pos'], ['view', 'create'], 'own'), ...grantsFor(['tables'], ['view', 'update']), ...grantsFor(['reservations'], ['view', 'create', 'update']), ...view(['kitchen', 'items', 'categories'])],
     fieldRules: HIDE_COSTS,
   },
   chef: {
@@ -69,10 +76,16 @@ export const ROLE_TEMPLATES: Record<string, RoleDefinition> = {
     grants: [...grantsFor(['kitchen']), ...grantsFor(['pos'], ['view', 'create', 'print'], 'own'), ...grantsFor(['tables'], ['view', 'update']), ...view(['items', 'categories'])],
     fieldRules: HIDE_COSTS,
   },
+  // the screen customers read: it can see waiting order numbers and nothing else
+  order_display: {
+    slug: 'order_display', nameAr: 'شاشة عرض', nameEn: 'Order Display Screen', isSystem: true,
+    grants: grantsFor(['order_display'], ['view']),
+  },
   accountant: {
     slug: 'accountant', nameAr: 'محاسب', nameEn: 'Accountant', isSystem: true,
     grants: [
       ...grantsFor(['dashboard', 'reports', ...FINANCE, 'customer_receipts', 'customer_accounts', 'supplier_payments', 'supplier_accounts', 'payroll', 'loans']),
+      ...view(['delivery_settlement']),
       ...grantsFor(['sales_invoices', 'purchase_invoices', 'sales_returns', 'purchase_returns', 'invoice_reports', 'deleted_invoices', 'item_profits'], ['view', 'export', 'print']),
       ...view(MASTER),
     ],

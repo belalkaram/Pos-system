@@ -9,6 +9,7 @@
 | القسم | الملف | المحتوى |
 |---|---|---|
 | الخطة | [RESTRUCTURE_PLAN.md](RESTRUCTURE_PLAN.md) | الرؤية، المراحل R0–R11، المخاطر |
+| | [MCP_PLAN.md](MCP_PLAN.md) | ربط المتجر بـ Claude / ChatGPT / Gemini عبر MCP (مقترحة) |
 | المعمارية | [architecture/overview.md](architecture/overview.md) | المكوّنات وتدفق الطلب |
 | | [architecture/database-topology.md](architecture/database-topology.md) | دليل ← قاعدة مركزية لكل فئة ← قاعدة لكل عميل |
 | | [architecture/permissions.md](architecture/permissions.md) | نموذج الصلاحيات (مورد/عملية/نطاق/حقل) |

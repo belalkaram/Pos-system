@@ -33,11 +33,14 @@ import { getActiveDeviceCode } from '../services/device';
 import { lineTotal } from '../services/totals';
 import { createScanDetector, DEFAULT_SCALE_CONFIG, resolveScan } from '../services/pos/barcode';
 import { useActivePromotions, useCartPromotions } from '../features/pos/hooks/usePromotions';
+import { useExpiredItems } from '../features/pos/hooks/useExpiredItems';
+import { useModifiers } from '../features/pos/hooks/useModifiers';
+import { ModifierPicker } from '../components/pos/ModifierPicker';
+import { groupsForItem, selectionProblems, toAddons } from '../services/pos/modifiers';
 import { fromMinor, round2, toMinor } from '../services/money';
 import type { SaleOrder } from '../services/business';
 import { isWebRuntime } from '../services/web/runtime';
 import { dataApi } from '../services/web/dataApi';
-import { localToday } from '../services/pos/promotions';
 import { Select, NumberInput } from '../components/ui/fields';
 import { confirmDialog } from '../store/dialogStore';
 import {
@@ -46,6 +49,11 @@ import {
 } from '../services/pos/tableTabs';
 import { ArrowLeftRight, Combine, Send, SplitSquareHorizontal } from 'lucide-react';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
+import { ReservationNotice } from '../features/reservations/ReservationNotice';
+import { DeliveryFields, EMPTY_DELIVERY } from '../features/delivery/DeliveryFields';
+import { OutstandingCashNotice } from '../features/delivery/OutstandingCashNotice';
+import { useDeliveryOptions } from '../features/delivery/useDeliveryOptions';
+import { deliveryFeeLine, type OrderDelivery } from '../services/delivery';
 
 const readList = <T,>(key: string): T[] => {
     try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -85,7 +93,7 @@ const CATEGORY_COLORS = [
 
 const POS: React.FC = () => {
     const { can: allowed } = usePermissions();
-    const { menuItems, addOrder, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, closeShift, flushNow, customers, orders, treasury, inventory } = useData();
+    const { menuItems, addOrder, confirmSaved, categories, settings, nextOrderNumber, tables, updateTable, activeShift, openShift, closeShift, customers, orders, treasury, inventory } = useData();
     const { t, language, setLanguage } = useLanguage();
     const ar = language === 'ar';
     const { user, userRole, logout, tenant } = useAuth();
@@ -136,6 +144,7 @@ const POS: React.FC = () => {
     const [selectionModal, setSelectionModal] = useState<{ show: boolean, product?: MenuItem }>({ show: false });
     const [selectedVar, setSelectedVar] = useState<ProductVariant | null>(null);
     const [selectedAds, setSelectedAds] = useState<ProductAddon[]>([]);
+    const [selectedOptions, setSelectedOptions] = useState<Set<string>>(() => new Set());
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     // retail scanning (R7): typed/scanned code in the bar, or a hardware scanner anywhere on the screen
     const [scanText, setScanText] = useState('');
@@ -146,16 +155,21 @@ const POS: React.FC = () => {
     const [splitCashInput, setSplitCashInput] = useState('');
     const [editingQtyIdx, setEditingQtyIdx] = useState<number | null>(null);
     const [editingQtyVal, setEditingQtyVal] = useState('');
-    const [expiredItemIds, setExpiredItemIds] = useState<Set<string>>(() => new Set());
 
     const [customerId, setCustomerId] = useState<string>('');
     const [priceListId, setPriceListId] = useState<string>('');
     const [salesRepId, setSalesRepId] = useState<string>('');
+    const deliveryOptions = useDeliveryOptions(!isRetailMode);
+    const [delivery, setDelivery] = useState<OrderDelivery>(EMPTY_DELIVERY);
     const salesAgents = useMemo(
         () => readList<{ id: string; name: string; isActive?: boolean }>('sales_agents_list').filter(a => a.isActive !== false),
         []
     );
     const selectedAgent = useMemo(() => salesAgents.find(a => a.id === salesRepId), [salesAgents, salesRepId]);
+    useEffect(() => {
+        const c = customers.find(x => x.id === customerId) as { name?: string; phone?: string; address?: string } | undefined;
+        if (c) setDelivery(d => ({ ...d, name: c.name ?? '', phone: c.phone ?? '', address: c.address ?? '' }));
+    }, [customerId]);
     const pricingCtx = useMemo<PricingContext>(() => ({
         customerId: customerId || undefined,
         priceListId: canPriceList ? (priceListId || undefined) : undefined,
@@ -183,10 +197,16 @@ const POS: React.FC = () => {
         pricingCtx.features?.customerDiscounts !== false,
     );
     const promotions = useActivePromotions();
+    const isItemExpired = useExpiredItems(orders.length);
+    const modifiers = useModifiers(tenant?.id ?? '');
     const promo = useCartPromotions(billLines, promotions);
     // customer discount + promotions, never more than the items (both are VAT-inclusive like the prices)
     const orderDiscount = fromMinor(Math.min(toMinor(itemsGross), toMinor(customerDiscount) + toMinor(promo.discount)));
-    const { subtotal, serviceCharge, tax, total } = useCartCalculation(billLines, settings, orderType, orderDiscount);
+    // the delivery fee is added after discounts and promotions, which apply to the goods only
+    const deliveryOn = orderType === 'delivery' && deliveryOptions.enabled;
+    const deliveryFee = deliveryOn ? (deliveryOptions.zones.find(z => z.id === delivery.zoneId)?.fee ?? 0) : 0;
+    const chargedLines = useMemo(() => (deliveryFee > 0 && billLines.length ? [...billLines, deliveryFeeLine(deliveryFee)] : billLines), [billLines, deliveryFee]);
+    const { subtotal, serviceCharge, tax, total } = useCartCalculation(chargedLines, settings, orderType, orderDiscount);
     const currency = language === 'ar' ? settings.currencyAr : settings.currencyEn;
     const tender = cashTender(cashReceived, total);
     const receivedNum = tender.received;
@@ -223,16 +243,15 @@ const POS: React.FC = () => {
             finalizeOrder('credit');
         }
     };
-    const isItemExpired = (itemId: string) => expiredItemIds.has(itemId) || expiredItemIds.has(`FG-${itemId}`);
     const handleScan = (code: string) => {
         const r = resolveScan(code, menuItems, settings.scaleBarcode ?? DEFAULT_SCALE_CONFIG);
         if (r.ok === false) { addToast((r as { message: string }).message, 'error'); return false; }
         const { item, quantity, source } = r as { item: MenuItem; quantity: number; source: string };
         if (isItemExpired(item.id)) {
-            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" يحتوي على دفعة منتهية الصلاحية ولا يمكن بيعه` : `Blocked: "${item.nameEn}" has an expired batch`, 'error');
+            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" كل الكمية المتبقية منه منتهية الصلاحية ولا يمكن بيعه` : `Blocked: all remaining stock of "${item.nameEn}" is expired`, 'error');
             return false;
         }
-        if (source !== 'scale' && (item.variants.length > 0 || item.addons.length > 0)) { handleProductClick(item); return true; }
+        if (source !== 'scale' && (item.variants.length > 0 || item.addons.length > 0 || groupsForItem(modifiers, item.id).length > 0)) { handleProductClick(item); return true; }
         addToCart(item, null, [], quantity);
         if (source === 'scale') addToast(`${ar ? item.nameAr : (item.nameEn || item.nameAr)}: ${quantity.toFixed(3)} ${ar ? 'كغ' : 'kg'}`, 'success');
         return true;
@@ -260,26 +279,6 @@ const POS: React.FC = () => {
     useEffect(() => {
         if (isRetailMode && orderType === 'dine-in') setOrderType('takeaway');
     }, [isRetailMode, orderType]);
-
-    useEffect(() => {
-        if (!isWebRuntime()) return;
-        let cancelled = false;
-        dataApi.list<Record<string, any>>('batches', { limit: 500 })
-            .then((res) => {
-                if (cancelled || !Array.isArray(res?.data)) return;
-                const today = localToday();
-                const expired = new Set<string>();
-                for (const b of res.data) {
-                    const exp = String(b.expiresOn || b.expiresAt || '').slice(0, 10);
-                    if (Number(b.quantity) > 0 && exp && exp < today && b.itemId) {
-                        expired.add(String(b.itemId));
-                    }
-                }
-                setExpiredItemIds(expired);
-            })
-            .catch(() => { /* offline or API unavailable */ });
-        return () => { cancelled = true; };
-    }, []);
 
     useEffect(() => {
         const preSelected = localStorage.getItem('selectedTableId');
@@ -357,10 +356,11 @@ const POS: React.FC = () => {
     const handleProductClick = (item: MenuItem) => {
         if (!item.available) return;
         if (isItemExpired(item.id)) {
-            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" يحتوي على دفعة منتهية الصلاحية ولا يمكن بيعه` : `Blocked: "${item.nameEn}" has an expired batch`, 'error');
+            addToast(language === 'ar' ? `تحذير: الصنف "${item.nameAr}" كل الكمية المتبقية منه منتهية الصلاحية ولا يمكن بيعه` : `Blocked: all remaining stock of "${item.nameEn}" is expired`, 'error');
             return;
         }
-        if (item.variants.length > 0 || item.addons.length > 0) {
+        if (item.variants.length > 0 || item.addons.length > 0 || groupsForItem(modifiers, item.id).length > 0) {
+            setSelectedOptions(new Set());
             // regular size (no surcharge) first; a 0-priced size stands for it when the menu defines one
             setSelectedVar(item.variants.find(v => !v.price) ?? null);
             setSelectedAds([]);
@@ -372,7 +372,9 @@ const POS: React.FC = () => {
 
     const handleConfirmSelection = () => {
         if (selectionModal.product) {
-            addToCart(selectionModal.product, selectedVar, selectedAds);
+            const groups = groupsForItem(modifiers, selectionModal.product.id);
+            if (selectionProblems(groups, selectedOptions).length) return;
+            addToCart(selectionModal.product, selectedVar, [...selectedAds, ...toAddons(groups, selectedOptions)]);
             setSelectionModal({ show: false });
         }
     };
@@ -390,6 +392,7 @@ const POS: React.FC = () => {
     const handleHold = () => {
         if (cart.length === 0) return;
         holdOrder(currentCartMeta());
+        setDelivery(EMPTY_DELIVERY); // the next customer must not inherit this address
         setCustomerId('');
         setPriceListId('');
         setSalesRepId('');
@@ -454,8 +457,21 @@ const POS: React.FC = () => {
         setTableModal('split');
     };
 
+    /** Wait until the sale is stored for good. No receipt before that: a printed invoice must never be lost. */
+    const waitUntilSaved = async (order: Order): Promise<boolean> => {
+        while (!(await confirmSaved(order.id))) {
+            const again = await confirmDialog(
+                ar ? `الفاتورة ${(order as SaleOrder).invoiceNumber ?? ''} لم تُحفظ على هذا الجهاز (قد تكون مساحة التخزين ممتلئة). لا تسلّم الإيصال ولا تغلق الصفحة. إعادة المحاولة؟`
+                    : `Invoice ${(order as SaleOrder).invoiceNumber ?? ''} was not saved on this device (storage may be full). Do not hand over a receipt or close the page. Try again?`,
+                { title: ar ? 'لم تُحفظ الفاتورة' : 'Invoice not saved' },
+            );
+            if (!again) return false;
+        }
+        return true;
+    };
+
     /** Pay the picked part of the table's bill as its own invoice; the rest stays on the table. */
-    const paySplit = (method: 'cash' | 'card' | 'credit') => {
+    const paySplit = async (method: 'cash' | 'card' | 'credit') => {
         if (!selectedTable || saleDone.current) return;
         if (!activeShift) { addToast(needShiftMessage, 'warning'); setShowShiftModal(true); return; }
         if (method === 'credit' && !customerId) { addToast(ar ? 'اختر العميل أولاً للبيع الآجل' : 'Select a customer first for credit sale', 'error'); return; }
@@ -487,6 +503,7 @@ const POS: React.FC = () => {
         setTableModal(null);
         saleDone.current = true;
         setLastOrder(savedOrder);
+        if (!(await waitUntilSaved(savedOrder))) { saleDone.current = false; return; }
         if (after.value.status === 'available') addToast(ar ? `تم إغلاق حساب ${selectedTable.name}` : `Closed bill for ${selectedTable.name}`, 'success');
         setShowSuccessModal(true);
     };
@@ -533,12 +550,16 @@ const POS: React.FC = () => {
             addToast(ar ? 'يرجى اختيار الطاولة أولاً' : 'Please select a table first', 'error');
             return;
         }
+        if (deliveryOn && (!delivery.phone.trim() || !delivery.address.trim())) {
+            addToast(ar ? 'اكتب جوال وعنوان المستلم أولاً' : "Enter the recipient's phone and address first", 'error');
+            return;
+        }
 
         // paying a table's open bill: its rounds were already sent to the kitchen, so the invoice is complete
         // and the table is freed; unsent cart lines are part of the bill too.
         let tableAfter: typeof selectedTable;
         let kitchenBusy = false; // rounds not yet ready/served stay on the kitchen screen as this paid invoice
-        let orderItems: CartItem[] = [...billLines];
+        let orderItems: CartItem[] = [...chargedLines];
         if (tabOpen && selectedTable) {
             const sent = cart.length ? sendToTable(selectedTable, cart, new Date().toISOString(), `b${Date.now()}`) : { ok: true as const, value: selectedTable };
             if (sent.ok === false) { addToast(TAB_ERRORS[(sent as { error: string }).error] ?? (ar ? 'تعذر الدفع' : 'Payment failed'), 'error'); return; }
@@ -580,6 +601,7 @@ const POS: React.FC = () => {
             changeAmount: method === 'cash' ? changeAmount : 0,
             type: orderType,
             tableId: selectedTableId || undefined,
+            ...(deliveryOn ? { delivery: { ...delivery, name: delivery.name.trim() || customers.find(c => c.id === customerId)?.name || '' } } : {}),
             status: tableAfter && !kitchenBusy ? 'completed' : 'pending',
             createdAt: new Date().toISOString(),
             performedBy: { name: user || 'Anonymous', role: userRole || 'Unknown' },
@@ -594,6 +616,7 @@ const POS: React.FC = () => {
         }
         saleDone.current = true;
         setLastOrder(savedOrder);
+        if (!(await waitUntilSaved(savedOrder))) { resetPOS(); return; }
         if (isAutoPrint) {
             // show the receipt as a PDF-style preview (handlePrintOrder persists first); printing stays an explicit button
             setTimeout(() => { void handlePrintOrder(savedOrder, 'thermal'); }, 300);
@@ -609,11 +632,12 @@ const POS: React.FC = () => {
         // after a split payment the rest of the bill is still on the table: stay on it
         setSelectedTableId(id => (id && hasTab(tables.find(tb => tb.id === id)) ? id : null));
         setCustomerId(''); setPriceListId(''); setSalesRepId('');
+        setDelivery(EMPTY_DELIVERY);
         setShowSuccessModal(false);
     };
 
     const handlePrintOrder = async (order: Order, type: 'a4' | 'thermal') => {
-        await flushNow(); // persist BEFORE opening the print window
+        if (!(await waitUntilSaved(order))) return; // persist BEFORE opening the print window
         const qrValue = generateZatcaBase64(
             settings.restaurantNameAr,
             settings.taxId,
@@ -786,6 +810,10 @@ const POS: React.FC = () => {
                     )}
                 </div>
 
+                {deliveryOn && <DeliveryFields value={delivery} onChange={setDelivery} zones={deliveryOptions.zones} currency={currency} />}
+
+                {!isRetailMode && orderType === 'dine-in' && <ReservationNotice tableId={selectedTableId} />}
+
                 {canAgentSelect && (
                     <div className="pos-row">
                         <Select aria-label={ar ? 'مندوب المبيعات' : 'Sales Rep'} className="pos-field" value={salesRepId} onChange={e => setSalesRepId(e.target.value)}>
@@ -840,7 +868,7 @@ const POS: React.FC = () => {
                 <div className="pos-total">
                     <div>
                         <span className="font-black text-sm">{ar ? `الإجمالي (${currency})` : `Total (${currency})`}</span>
-                        <small>{ar ? `شامل ضريبة ${tax.toFixed(2)}` : `Incl. VAT ${tax.toFixed(2)}`}{serviceCharge > 0 && (ar ? ` · خدمة ${serviceCharge.toFixed(2)}` : ` · Service ${serviceCharge.toFixed(2)}`)}</small>
+                        <small>{ar ? `شامل ضريبة ${tax.toFixed(2)}` : `Incl. VAT ${tax.toFixed(2)}`}{serviceCharge > 0 && (ar ? ` · خدمة ${serviceCharge.toFixed(2)}` : ` · Service ${serviceCharge.toFixed(2)}`)}{deliveryFee > 0 && (ar ? ` · توصيل ${deliveryFee.toFixed(2)}` : ` · Delivery ${deliveryFee.toFixed(2)}`)}</small>
                         {customerDiscount > 0 && <small>{ar ? 'خصم العميل' : 'Customer Discount'} -{customerDiscount.toFixed(2)}</small>}
                         {promo.applied.map((a) => <small key={a.promotionId} className="pos-promo">{a.name} -{a.amount.toFixed(2)}</small>)}
                     </div>
@@ -897,6 +925,8 @@ const POS: React.FC = () => {
             {/* Product Selection Modal */}
             {selectionModal.show && selectionModal.product && (() => {
                 const selBase = effectiveBasePrice(selectionModal.product.id, selectionModal.product.basePrice, pricingCtx);
+                const selGroups = groupsForItem(modifiers, selectionModal.product.id);
+                const selModifiers = toAddons(selGroups, selectedOptions);
                 return (
                 <Modal isOpen={selectionModal.show} onClose={() => setSelectionModal({ show: false })}>
                     <Modal.Header title={ar ? 'تخصيص الصنف' : 'Customize Item'} subtitle={ar ? selectionModal.product.nameAr : (selectionModal.product.nameEn || selectionModal.product.nameAr)} />
@@ -949,11 +979,13 @@ const POS: React.FC = () => {
                                     </div>
                                 </div>
                             )}
+
+                            <ModifierPicker groups={selGroups} selected={selectedOptions} onChange={setSelectedOptions} currency={currency} />
                         </div>
                     </Modal.Body>
                     <Modal.Footer>
-                        <Button fullWidth size="lg" onClick={handleConfirmSelection}>
-                            {ar ? 'تأكيد الإضافة' : 'Confirm Add'} · {(selBase + (selectedVar?.price || 0) + selectedAds.reduce((n, a) => n + a.price, 0)).toFixed(2)} {currency}
+                        <Button fullWidth size="lg" onClick={handleConfirmSelection} disabled={selectionProblems(selGroups, selectedOptions).length > 0}>
+                            {ar ? 'تأكيد الإضافة' : 'Confirm Add'} · {(selBase + (selectedVar?.price || 0) + [...selectedAds, ...selModifiers].reduce((n, a) => n + a.price, 0)).toFixed(2)} {currency}
                         </Button>
                     </Modal.Footer>
                 </Modal>
@@ -1143,6 +1175,7 @@ const POS: React.FC = () => {
                                 <label className="text-xs font-black text-secondary uppercase tracking-widest block mr-2 text-right">{ar ? 'الرصيد الفعلي بالدرج' : 'Actual Drawer Balance'}</label>
                                 <NumberInput type="number" min={0} step="any" autoFocus placeholder="0.00" className="w-full px-3 py-2 bg-background border border-cardAccent rounded-xl text-textPrimary font-black text-xl text-center outline-none" value={closeShiftBalance} onChange={e => setCloseShiftBalance(e.target.value)} />
                             </div>
+                            <OutstandingCashNotice currency={currency} />
                             <FeatureLink to="/pos/shifts" onClick={() => setShowCloseShiftModal(false)} className="w-full py-2 text-xs font-black text-primary hover:underline">
                                 {ar ? 'عرض تفاصيل وسجل الورديات' : 'View Shift Details & History'}
                             </FeatureLink>

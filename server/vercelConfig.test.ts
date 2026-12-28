@@ -6,8 +6,13 @@ import { poolMax } from './db/driver';
 const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
 
 describe('vercel.json', () => {
-  it('sends every /api/* path to the API function', () => {
-    expect(vercel.rewrites).toEqual([{ source: '/api/(.*)', destination: '/api' }]);
+  it('sends OAuth discovery .well-known paths and every /api/* path to the API function', () => {
+    expect(vercel.rewrites).toEqual([
+      { source: '/.well-known/oauth-protected-resource', destination: '/api' },
+      { source: '/.well-known/oauth-protected-resource/(.*)', destination: '/api' },
+      { source: '/.well-known/oauth-authorization-server', destination: '/api' },
+      { source: '/api/(.*)', destination: '/api' },
+    ]);
     expect(vercel.functions['api/index.js']).toBeTruthy();
   });
   it('serves the same CSP as the Express static server', () => {

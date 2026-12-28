@@ -1,5 +1,78 @@
 # Changelog
 
+## 2026-12-28 — إصلاح بنود المراجعة المستقلة لخادم MCP
+
+- **الربط والأمان:** العميل اليدوي يعمل لمتجره فقط، وشاشة الموافقة تعرض عنوان الرجوع الحقيقي (`befa994`). تغيير كلمة المرور أو 2FA يُنهي الربط، والتجديد لا يعيده (`5cc1f8f`، هجرة `directory 0006`). التجديد المتزامن لا يفصل المتجر (`2e202a6`، هجرة `directory 0007`). حد الـ IP يحسب المحاولات الفاشلة فقط، لأن Claude وChatGPT يخدمان متاجر كثيرة من عناوين مشتركة (`06929c0`).
+- **صحة البيانات:**
+  - حقول كل المصادر المخزنة بالمفاتيح طابقت ما تحفظه الشاشات فعلاً (`f05029f`). الوصفات تُقرأ من الصنف نفسه بدل المستند القديم `bom_recipes`، ورقم الفاتورة `invoiceNumber` أضيف للطلبات والبحث.
+  - تفصيل المبيعات حسب الفرع كان يفشل. اختبار يشغّل كل أداة بكل اختياراتها كشف أيضاً فشل التصفية بالتاريخ على 8 مصادر، منها العملاء والموردون والتوصيل، وقد أُصلحت (`56547de`).
+  - `aggregate_records` لا يجمع الملغى إلا بطلب صريح، وأضيف `netTotal` و`netAmount` بعد المرتجع. ضريبة ومشتريات المنصة أصبحت بعد المرتجع والإلغاء، وأعمار الموردين مطابقة لشاشة التقارير (`b5649be`).
+  - المقارنة بالفترة السابقة في المنصة تطبق نفس الفلاتر، و`unavailableVerticals` يوضح أي نشاط لم يُقرأ (`35af5a7`).
+- **السرعة:** التقارير والإحصائيات تقرأ الفترة المطلوبة عبر الفهارس (`4922405`، هجرة `tenant 0024`: فهرس الورديات كان على حقل غير موجود). على 20,000 فاتورة (PGlite، وسيط 5 مرات) قراءة الفواتير: قبل 233ms؛ بعد 1.5ms لأسبوع، و4.4ms لشهر، و48ms لسنة.
+- **التشغيل:** أخطاء الأدوات وفشل التدقيق في سجل السيرفر بدون بيانات المتجر (`eef8a5e`)، تحديث يدوي مرة كل 10 دقائق وحذف صفوف OAuth المنتهية (`9bd0376`)، وCron يومي على Vercel.
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` و`api:build` و`server:build` (نجحت)، `npx vitest run` على نصفين (129 ملفاً: 1170 ناجح، 2 متخطى)، `npx playwright test e2e/mcp-connect.spec.ts` (3/3)، وتشغيل اختبارات الأدوات والمصادر والسرعة على PostgreSQL 18.3 حقيقي مؤقت (126/126)، و`npm audit --omit=dev` (0 ثغرات).
+- **لم يُختبر:** الاتصال الفعلي من Claude وChatGPT وGemini (M7)، وباقي ملفات Playwright لأنها تحتاج بيئة `dev:local`.
+
+## 2026-12-28 — الموجة 3 من MCP: المراجعة المتبادلة، إثبات الاختبارات الأمنية، الأداء، ودليل التشغيل
+
+- **إصلاحات المراجعة المتبادلة (A↔B↔C):**
+  - **OAuth والأمان (`C→A`):** التحقق من `client_id` و`resource` قبل تدوير `refresh_token` في [`token.ts`](../server/mcp/oauth/token.ts)، وإبطال الطفل السابق أثناء نافذة السماح `30s` في [`grants.ts`](../server/mcp/oauth/grants.ts)، ورفض `https://` غير المدرجة في `cimdHosts` قبل قراءة الكاش في [`clients.ts`](../server/mcp/oauth/clients.ts)، وتطبيق `failClosedRateLimit` على `passwordLimiter` في [`index.ts`](../server/mcp/oauth/index.ts).
+  - **الاستعلام والمنصة (`A→B`):** فحص `coveredResources` في `isSourceEnabled` وحماية حقول `datetime` عبر `safeTimestampSql` في [`read.ts`](../server/mcp/sources/read.ts)، وتقييد `audit_log.changes` بنطاق `erp:hr` في [`catalog.ts`](../server/mcp/sources/catalog.ts)، وإضافة `previousTotalsByCurrency` والترتيب المعزول حسب العملة في [`platform/tools.ts`](../server/mcp/platform/tools.ts).
+  - **التقارير والواجهات (`B→C`):** تمرير `resourceId` الدقيق (`pos_reports`، `monthly_profits`، `stock_balances`، `customer_accounts`، `supplier_accounts`، `treasury`) في [`salesReports.ts`](../server/mcp/tools/salesReports.ts) و[`accountingReports.ts`](../server/mcp/tools/accountingReports.ts) و[`opsReports.ts`](../server/mcp/tools/opsReports.ts)، وعرض ملاحظات الدليل في [`PlatformAiConnect.tsx`](../pages/platform/PlatformAiConnect.tsx)، وتوحيد بوابة `perms.can('ai_connect', 'manage')` في [`AiConnect.tsx`](../pages/Settings/AiConnect.tsx).
+- **إثبات الاختبارات الأمنية (6 طفرات فردية):** تعطيل `isOwner` و`revoked_at` و`tid` (بعد سد فجوة اختبار في [`grants.test.ts`](../server/mcp/grants.test.ts)) و`aud` و`READ ONLY` و`totp_enabled` أدى لفشل الاختبارات المخصصة وإعادة الكود نظيفاً.
+- **الأداء والتشغيل:** قياس أداء 20,000 فاتورة على PGlite (`EXPLAIN ANALYZE`: `12.285ms` عبر `bridge_records_orders_created_idx`، `query_records`: `83ms`، `sales_summary`: `252ms`)، وإنشاء [`docs/runbooks/mcp.md`](runbooks/mcp.md) مع قائمة الـ 25 سؤالاً لـ M7.
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2470 وحدة)، `npm run api:build` (`4.3mb`)، `npx vitest run --maxWorkers=2` (124 ملفاً: 1031 ناجح، 2 متخطى)، و`npx playwright test e2e/mcp-connect.spec.ts` (3/3 ناجح).
+
+## 2026-12-28 — الموجة 2 من MCP: النقل والعزل، ملخصات وأدوات السوبر أدمن، وواجهات الربط (M3، M6، M9)
+
+- **M3 (طبقة النقل والعزل):**
+  - إضافة [`server/mcp/auth.ts`](../server/mcp/auth.ts) (`requireMcp` و`requirePlatformMcp`)، و[`server/mcp/audit.ts`](../server/mcp/audit.ts)، و[`server/mcp/server.ts`](../server/mcp/server.ts)، و[`server/mcp/http.ts`](../server/mcp/http.ts) بحدود fail-closed (`60/د` لكل ربط، `3000/يوم` لكل متجر، `60/15د` لغير المصادَق) وفحص `Origin`.
+  - حذف `server/mcp/runtime.ts` وتصديره من [`server/vercelEntry.ts`](../server/vercelEntry.ts)، وتحديث [`vercel.json`](../vercel.json) لمسارات `/.well-known/oauth-*`.
+  - اختبارات [`transport.test.ts`](../server/mcp/transport.test.ts) (البروتوكولان `2026-07-28` و2025) و[`isolation.test.ts`](../server/mcp/isolation.test.ts) (اختبار تلقائي لكل أداة من `tools/list` + 50 طلباً متزامناً).
+- **M9 (السوبر أدمن):**
+  - إضافة [`server/platform/metrics.ts`](../server/platform/metrics.ts) (اتصال معزول `{ max: 1 }` مع فحص `tenant_info` و`readTx`، قفل ذرّي، مسار `/api/internal/metrics-refresh` بـ `CRON_SECRET`، مجدول VPS في [`server/index.ts`](../server/index.ts)، وأمر CLI `refresh-metrics`)، و9 أدوات في [`server/mcp/platform/tools.ts`](../server/mcp/platform/tools.ts)، و[`ADR-0010`](adr/0010-platform-metrics.md).
+- **M6 + واجهة M9:** إضافة [`services/web/mcpApi.ts`](../services/web/mcpApi.ts) و[`AiConnect.tsx`](../pages/Settings/AiConnect.tsx) و[`ConnectAuthorize.tsx`](../pages/ConnectAuthorize.tsx) و[`PlatformAiConnect.tsx`](../pages/platform/PlatformAiConnect.tsx) و[`PlatformConnectAuthorize.tsx`](../pages/platform/PlatformConnectAuthorize.tsx) وبطاقة اتصالات المتجر في [`PlatformApp.tsx`](../pages/platform/PlatformApp.tsx).
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2470 وحدة)، `npm run api:build` (`4.3mb`)، `npm run server:build` (`4.3mb`)، `npx vitest run --maxWorkers=2` (124 ملفاً: 1025 ناجح، 2 متخطى)، و`npx playwright test e2e/mcp-connect.spec.ts` (3/3 ناجح).
+
+## 2026-12-28 — الموجة 1 من MCP: الهوية، OAuth 2.1، الاستعلام العام، والتقارير (M1، M2، M4، M5)
+
+- **الخطوة 0 (قبل الوكلاء):**
+  - إصلاح [`server/mcp/config.ts`](../server/mcp/config.ts) لتجاهل أخطاء متغيرات MCP و`CRON_SECRET` مع تحذير بدون تسريب القيم عند تعطيل الخادمين، مع بقاء الرفض الصارم عند التفعيل.
+  - تحديث `es-toolkit` إلى `1.54.0` (`npm audit --omit=dev` = `0 vulnerabilities`).
+  - إضافة [`server/mcp/contracts.ts`](../server/mcp/contracts.ts)، و`readTx` في [`server/db/driver.ts`](../server/db/driver.ts) و[`server/mcp/readTx.ts`](../server/mcp/readTx.ts)، و[`server/mcp/time.ts`](../server/mcp/time.ts) بتوقيت المتجر، والهجرات المحجوزة (`directory 0004/0005`، `hub 0007`، `tenant 0023`)، وموديول `ai-connect` وخاصية `ownerOnly` و`isOwner`.
+- **M1 وM2 (الأمان وOAuth 2.1):** فصل 4 مفاتيح توقيع و`audience` في [`server/auth/tokens.ts`](../server/auth/tokens.ts)، واستخراج `loadPrincipalByClaims` في [`server/auth/service.ts`](../server/auth/service.ts)، وتنفيذ [`server/mcp/oauth/`](../server/mcp/oauth/index.ts) (DCR، CIMD محمي ضد SSRF، عميل يدوي بـ hash، PKCE `S256`، تدوير refresh token وإلغاء فوري، ومسارات `/api/mcp-connect/*` و`/api/platform/mcp-connect/*` مع التحقق بخطوتين).
+- **M4 (الاستعلام العام):** فهرس [`server/mcp/sources/catalog.ts`](../server/mcp/sources/catalog.ts) لكل المجالات الـ 11 مع قائمة استثناءات صريحة واختبار اكتمال، ومحرك [`server/mcp/sources/read.ts`](../server/mcp/sources/read.ts) و7 أدوات في [`server/mcp/tools/general.ts`](../server/mcp/tools/general.ts).
+- **M5 (التقارير):** استخراج [`computeItemProfitability`](../services/inventory/itemProfitability.ts) من [`ItemProfits.tsx`](../pages/Inventory/ItemProfits.tsx)، وتنفيذ 23 أداة تقارير في [`server/mcp/tools/reports.ts`](../server/mcp/tools/reports.ts) مطابقة لدوال الشاشة بالهللة.
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2464 وحدة)، `npm run api:build` (`dist-server/vercel.cjs` 4.1mb)، و`npx vitest run --maxWorkers=2` (121 ملفاً: 1012 ناجح و2 متخطى).
+
+## 2026-12-28 — تجهيز خادم MCP (المرحلة M0)
+
+- **الفرع والاعتماديات:** إنشاء فرع `feat/mcp` من `feat/verticals-integration` ودمج `feat/verticals-complete` فيه. تثبيت حزم MCP v2 الرسمية (`@modelcontextprotocol/server` 2.6.0 و`@modelcontextprotocol/node` 2.1.3 و`zod` 4.6.7).
+- **الإعدادات والتحقق:** إضافة [`server/mcp/config.ts`](../server/mcp/config.ts) لإدارة `MCP_ENABLED` و`PLATFORM_MCP_ENABLED` (افتراضياً `false`) و`PUBLIC_URL` (إلزامي بـ `https://` في الإنتاج عند التفعيل، ولا يُستنتج من `Host`) وقوائم `MCP_REDIRECT_HOSTS` و`MCP_CIMD_HOSTS` و`MCP_ALLOWED_ORIGINS` و`CRON_SECRET` والحدود التشغيلية (`MCP_LIMITS`)، وربطه في [`server/config.ts`](../server/config.ts).
+- **التحقق من التجميع:** إضافة [`server/mcp/runtime.ts`](../server/mcp/runtime.ts) وتصديره من [`server/vercelEntry.ts`](../server/vercelEntry.ts) لتضمين حزم MCP v2 في حزمة CommonJS والتحقق منها عبر `node`.
+- **التوثيق المعماري:** إضافة [`docs/adr/0009-mcp-server.md`](adr/0009-mcp-server.md) وتحديث [`docs/adr/README.md`](adr/README.md).
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2460 وحدة)، `npm run api:build` (`dist-server/vercel.cjs` 4.0mb)، `npm run server:build` (`dist-server/index.cjs` 3.1mb)، فحص `node` لـ `api/index.js` و`verifyMcpSdkRuntime()`، و`npx vitest run --maxWorkers=2` (110 ملفات: 964 ناجح و2 متخطى، منها 13 اختباراً جديداً في `server/mcp/config.test.ts`).
+
+## 2026-12-25 — السيرفر يرفض السعر الأقل من المسجل والخصم غير المستحق
+
+- **المشكلة:** السيرفر كان يراجع مجاميع الفاتورة ولا يقارن السعر بالكتالوج، فيمكن لكاشير يعدّل الطلب أن يبيع بأي سعر أو خصم.
+- **الحل:** (`server/security/salePricing.ts`، `services/pos/saleRules.ts`) كل فاتورة جديدة تُقارن بسعر الصنف والحجم والإضافات وقائمة الأسعار وسعر العميل ورسوم منطقة التوصيل، وخصمها بالعروض وخصم العميل. الأقل من ذلك يحتاج صلاحية «تعديل السعر» أو «خصم» على شاشة الكاشير، وإلا تذهب الفاتورة إلى «فواتير تحتاج مراجعة» دون نقدية أو مخزون.
+- **الأسعار السابقة:** migration `0020_price_versions` يحفظ كل سعر يتغير، ويُقبل حتى 72 ساعة بعد تغييره (جهاز بلا إنترنت أو طاولة مفتوحة).
+- **حدود:** الأصناف تُطابق باسم الحجم والإضافة المسجلين على الفاتورة؛ السيرفر لا يعرف إن سُلّم للعميل صنف مختلف. نسخة سطح المكتب المستقلة لا تمر بهذا الفحص.
+- **التحقق:** `sale-pricing.test.ts` واختبارا الهجوم اللذان كانا متخطَّيين، و`e2e/sale-pricing.spec.ts` بحساب كاشير (طاولة بعرض وحساب مقسّم).
+
+## 2026-12-25 — استكمال السوبر ماركت والكافيه والمطعم، وسلامة البيانات، والأمان، والسرعة
+
+- **سلامة البيانات (R6):** البيعة دفعة واحدة محفوظة على الجهاز، والسيرفر يحسب المخزون والأرصدة وإجمالي الوردية من الحركات الجديدة. الفاتورة المرفوضة لا تترك نقدية ولا مخزوناً ولا قيداً، وتظهر في «فواتير تحتاج مراجعة».
+- **سوبر ماركت:** خصم دفعات الصلاحية تلقائياً، ومنع بيع الصنف الذي انتهت كل كميته، ودرج الوردية المتوقع.
+- **كافيه:** شاشة عرض الطلبات (G1)، ومجموعات الإضافات بخصم مخزونها (G2). **إصلاح:** وصفة 18 جم على خامة بالكيلو كانت تخصم 18 كجم.
+- **مطعم:** الحجوزات (G5) والتوصيل بالسائقين وتسوية نقديتهم (G3)، والمطبخ يغيّر حالة التحضير فقط.
+- **الأمان:** منع الكاشير من تعديل الخزينة أو فاتورة محفوظة، وعزل الفروع في الفواتير والمشتريات والخزينة والورديات، ومنع الاستيلاء على حساب أعلى صلاحية، وحد الائتمان على السيرفر.
+- **السرعة:** قراءات متوازية وضغط gzip. قياس `scripts/bench-bridge.mts` على 20,000 فاتورة: تحميل بيانات المتجر 1570 ← 1167 مللي ثانية و19.8 ← نحو 1.2 ميجابايت، وحفظ البيعة 20 ← 12 مللي ثانية (تشغيل واحد لكل نسخة).
+- **الواجهة:** الشريط العلوي والجداول الفارغة على الموبايل، وقوائم الاختيار تعرض كل الأصناف بدل أول 200.
+- **التحقق:** `tsc` بلا أخطاء، والبناء ناجح، و`vitest` 108 ملفات: 938 ناجح و4 متخطى. في متصفح Edge وPostgres: كل الصفحات للفئات الثلاث (`e2e/pages.spec.ts`)، وجهازان مع انقطاع النت، ودورة التوصيل والإضافات والصلاحية، وصفحات 6 أدوار (`e2e/roles.spec.ts`).
+- **متبقٍ:** [VERTICALS_COMPLETION_PLAN](VERTICALS_COMPLETION_PLAN.md) القسم 5.
+
 ## 2026-12-18 — الطباعة تطبع الفاتورة فقط + فلاتر لوحة التحكم على الشمال
 
 - **الطباعة:** زر "طباعة / حفظ PDF" كان بيطبع الـ iframe اللي جوه صفحة التطبيق، فكان بيطلع معاه جزء من هيكل الصفحة. دلوقتي `printHtmlInSeparateWindow` (`utils/documentViewer.ts`) بتكتب المستند في نافذة فاضية وتطبعها هي بس. الـ iframe بقى للمعاينة فقط. اختبارات في `tests/documentViewer.test.ts`.

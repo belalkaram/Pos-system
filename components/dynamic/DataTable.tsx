@@ -26,10 +26,11 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
   const language = useLanguageCode();
   const resolvedEmptyTitle = emptyTitle ?? (language === 'ar' ? 'لا توجد بيانات بعد' : 'No data yet');
   const colSpan = columns.length + (actions ? 1 : 0);
-  let body: React.ReactNode;
+  let body: React.ReactNode = null;
+  /** below the table, not inside it: a wide table would push the message off a phone screen */
+  let message: React.ReactNode = null;
   if (error) {
-    body = (
-        <tr><td colSpan={colSpan} className="p-2">
+    message = (
           <EmptyState
             variant="error"
             compact
@@ -37,7 +38,6 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
             actionLabel={onRetry ? (language === 'ar' ? 'إعادة المحاولة' : 'Retry') : undefined}
             onAction={onRetry}
           />
-        </td></tr>
         );
   } else if (loading && !rows) {
           body = [0, 1, 2].map((i) => (
@@ -46,11 +46,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
             </tr>
           ));
   } else if (!rows?.length) {
-          body = (
-              <tr><td colSpan={colSpan} className="p-2">
-                <EmptyState compact title={resolvedEmptyTitle} description={emptyHint} />
-              </td></tr>
-              );
+          message = <EmptyState compact title={resolvedEmptyTitle} description={emptyHint} />;
   } else {
                 body = rows.map((row) => (
                   <tr key={rowKey(row)} className="border-b border-cardAccent/50 hover:bg-background/30">
@@ -64,8 +60,8 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
                 ));
   }
               return (
-              <div className="bg-surface rounded-3xl border border-cardAccent overflow-x-auto" aria-busy={loading || undefined}>
-                <table className="w-full min-w-[600px]">
+              <div className="bg-surface rounded-3xl border border-cardAccent overflow-hidden" aria-busy={loading || undefined}>
+                <div className="overflow-x-auto"><table className="w-full min-w-[600px]">
                   <thead>
                     <tr className="border-b border-cardAccent bg-background/50">
                       {columns.map((c) => <th key={c.key} scope="col" className="text-right p-3 text-xs font-black text-secondary">{c.label}</th>)}
@@ -73,7 +69,8 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, onRetry, e
                     </tr>
                   </thead>
                   <tbody>{body}</tbody>
-                </table>
+                </table></div>
+                {message && <div className="p-2">{message}</div>}
               </div>
               );
 }

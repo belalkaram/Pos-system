@@ -52,6 +52,11 @@ export function checkOrder(
     const price = num(l.totalItemPrice);
     if (!Number.isFinite(qty) || qty <= 0 || qty > MAX_QTY) return fail('ORDER_LINE_INVALID', `الكمية غير صالحة في السطر ${i + 1}`);
     if (!Number.isFinite(price) || price < 0 || price > MAX_PRICE) return fail('ORDER_LINE_INVALID', `السعر غير صالح في السطر ${i + 1}`);
+    // modifier choices never lower a price or give stock back
+    const choices = Array.isArray(l.selectedAddons) ? l.selectedAddons as Record<string, any>[] : [];
+    if (choices.some((a) => a?.groupId && (!(num(a.price) >= 0) || (a.stock && !(num(a.stock.qty) >= 0))))) {
+      return fail('ORDER_LINE_INVALID', `إضافة بسعر أو كمية غير صالحة في السطر ${i + 1}`);
+    }
     gross += lineTotal(price, qty);
   }
 

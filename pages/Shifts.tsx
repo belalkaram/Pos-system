@@ -1,3 +1,4 @@
+import { OutstandingCashNotice } from '../features/delivery/OutstandingCashNotice';
 import React, { useMemo, useState } from 'react';
 import { NumberInput } from '../components/ui/fields';
 import { usePermissions } from '../security/usePermissions';
@@ -12,7 +13,8 @@ import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Atoms';
 import { useToastStore } from '../store/toastStore';
 import type { SaleOrder } from '../services/business';
-import { fromMinor, round2, toMinor } from '../services/money';
+import { round2 } from '../services/money';
+import { shiftBreakdown } from '../services/pos/shiftCash';
 import { printShiftZReport } from '../utils/printService';
 import { AR_GREGORIAN_LOCALE } from '../utils/dateFormat';
 
@@ -30,29 +32,11 @@ const Shifts: React.FC = () => {
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [endBalanceInput, setEndBalanceInput] = useState('');
 
-  // Live breakdown for the active shift (mirrors DataContext.closeShift exactly)
-  const activeBreakdown = useMemo(() => {
-    if (!activeShift) return null;
-    const shiftOrders = (orders as SaleOrder[]).filter(o => o.shiftId === activeShift.id);
-    const netOf = (o: SaleOrder) => Math.max(0, toMinor(o.total) - toMinor(o.status === 'cancelled' ? o.total : (o.refunded?.total ?? 0)));
-    const cashOrders = shiftOrders.filter(o => o.paymentMethod === 'cash');
-    const cashSales = fromMinor(cashOrders.reduce((s, o) => s + toMinor(o.total), 0));
-    const cashRefunds = fromMinor(cashOrders.reduce((s, o) => s + toMinor(o.status === 'cancelled' ? o.total : (o.refunded?.total ?? 0)), 0));
-    const cardSales = fromMinor(shiftOrders.filter(o => o.paymentMethod === 'card').reduce((s, o) => s + netOf(o), 0));
-    const creditSales = fromMinor(shiftOrders.filter(o => o.paymentMethod === 'credit').reduce((s, o) => s + netOf(o), 0));
-    const shiftCashTx = treasury.filter(t =>
-      !t.id.startsWith('TX-S-')
-      && !t.id.startsWith('TX-R-')
-      && t.paymentMethod !== 'bank'
-      && (t.date || '') >= activeShift.startTime
-    );
-    const cashReceipts = fromMinor(shiftCashTx.filter(t => t.type === 'income').reduce((s, t) => s + toMinor(t.amount), 0));
-    const cashExpenses = fromMinor(shiftCashTx.filter(t => t.type === 'expense').reduce((s, t) => s + toMinor(t.amount), 0));
-    const expectedBalance = fromMinor(
-      toMinor(activeShift.startBalance) + toMinor(cashSales) - toMinor(cashRefunds) + toMinor(cashReceipts) - toMinor(cashExpenses)
-    );
-    return { cashSales, cardSales, creditSales, cashRefunds, cashExpenses, cashReceipts, expectedBalance };
-  }, [activeShift, orders, treasury]);
+  // Live breakdown for the active shift (same rules as DataContext.closeShift)
+  const activeBreakdown = useMemo(
+    () => (activeShift ? shiftBreakdown(activeShift, orders as SaleOrder[], treasury) : null),
+    [activeShift, orders, treasury],
+  );
 
   const handleConfirmOpen = () => {
     const val = round2(Number(startBalanceInput) || 0);
@@ -209,7 +193,7 @@ const Shifts: React.FC = () => {
                           </div>
                           <div>
                             <p className="font-black text-textPrimary">{shift.userName}</p>
-                            <p className="text-xs text-secondary font-bold">{new Date(shift.startTime).toLocaleDateString()}</p>
+                            <p className="text-xs text-secondary font-bold">{new Date(shift.startTime).toLocaleDateString(ar ? AR_GREGORIAN_LOCALE : 'en-US')}</p>
                           </div>
                         </div>
                       </td>
@@ -329,6 +313,7 @@ const Shifts: React.FC = () => {
                 </span>
               </div>
             </div>
+            <OutstandingCashNotice currency={currency} />
           </Modal.Body>
           <Modal.Footer>
             <div className="grid grid-cols-2 gap-2 w-full">

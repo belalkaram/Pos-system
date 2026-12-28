@@ -23,17 +23,42 @@ const read = <T,>(key: string, fallback: T): T => {
 };
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } };
 
+// ---- web runtime: the journal is kept in memory (the server table is the source). localStorage holds about 5 MB for
+// everything, and a store passes that after some thousand entries.
+let memoryJournal: JournalEntry[] | null = null;
+let onJournalSaved: (() => void) | null = null;
+const deletedDraftIds = new Set<string>();
+
+export const useMemoryJournal = (onSaved: () => void) => { memoryJournal = []; onJournalSaved = onSaved; };
+export const getMemoryJournal = (): JournalEntry[] | null => memoryJournal;
+/** Replace the entries with what the server holds (no write back). */
+export const setMemoryJournal = (entries: JournalEntry[]) => { if (memoryJournal) memoryJournal = entries; };
+export const resetMemoryJournal = () => { if (memoryJournal) memoryJournal = []; deletedDraftIds.clear(); };
+/** Drafts deleted on this device that the server does not know about yet. */
+export const pendingDraftDeletes = (): string[] => [...deletedDraftIds];
+export const draftDeletesSent = (ids: readonly string[]) => { for (const id of ids) deletedDraftIds.delete(id); };
+
+const readEntries = (): JournalEntry[] => memoryJournal ?? read<JournalEntry[]>(KEYS.entries, []);
+const writeEntries = (entries: JournalEntry[]) => {
+  if (!memoryJournal) { write(KEYS.entries, entries); return; }
+  // a screen may save a list it loaded before another device's entries arrived: keep those
+  const mine = new Set(entries.map(e => e.id));
+  const arrived = memoryJournal.filter(e => !mine.has(e.id) && !deletedDraftIds.has(e.id));
+  memoryJournal = arrived.length ? [...entries, ...arrived] : entries;
+  onJournalSaved?.();
+};
+
 /** Loads the ledger. First run (or a legacy/mock chart) installs the Saudi chart and archives the old data. */
 export const loadLedger = (): LedgerState => {
   let accounts = read<Account[] | null>(KEYS.accounts, null);
-  let entries = read<JournalEntry[]>(KEYS.entries, []);
+  let entries = readEntries();
   if (needsChartMigration(accounts)) {
     if (accounts?.length) write(KEYS.legacyAccounts, accounts);
     const known = new Set(buildDefaultChart().map(a => a.code));
     if (entries.some(e => e.lines?.some(l => !known.has(l.accountCode)))) {
       write(KEYS.legacyEntries, entries);
       entries = [];
-      write(KEYS.entries, entries);
+      if (memoryJournal) memoryJournal = entries; else write(KEYS.entries, entries);
     }
     accounts = buildDefaultChart();
     write(KEYS.accounts, accounts);
@@ -70,9 +95,18 @@ export const subscribeLedger = (cb: () => void): (() => void) => {
 };
 
 export const saveLedger = (l: LedgerState) => {
-  write(KEYS.entries, l.entries);
+  writeEntries(l.entries);
   write(KEYS.lock, l.lock);
   notifyLedgerChanged();
+};
+/** Remove a draft entry (posted entries are only reversed). */
+export const deleteDraftEntry = (id: string): boolean => {
+  const l = loadLedger();
+  const e = l.entries.find(x => x.id === id);
+  if (!e || e.status !== 'draft') return false;
+  if (memoryJournal) deletedDraftIds.add(id);
+  saveLedger({ ...l, entries: l.entries.filter(x => x.id !== id) });
+  return true;
 };
 export const loadCounters = (): Counters =>
   mergeCountersMax(read<Counters>(KEYS.counters, {}), loadDeviceCounters(getActiveDeviceTenant()));

@@ -66,7 +66,10 @@ export const HUBS: readonly HubDef[] = [
     icon: 'LayoutGrid',
     section: 'selling',
     order: 20,
-    tabs: [{ pageId: 'tables.hall', labelAr: 'الطاولات', labelEn: 'Tables' }],
+    tabs: [
+      { pageId: 'tables.hall', labelAr: 'الطاولات', labelEn: 'Tables' },
+      { pageId: 'reservations.list', labelAr: 'الحجوزات', labelEn: 'Reservations' },
+    ],
   },
   {
     id: 'kitchen',
@@ -75,7 +78,24 @@ export const HUBS: readonly HubDef[] = [
     icon: 'ChefHat',
     section: 'selling',
     order: 30,
-    tabs: [{ pageId: 'kitchen.orders', labelAr: 'طلبات المطبخ', labelEn: 'Kitchen Orders' }],
+    tabs: [
+      { pageId: 'kitchen.orders', labelAr: 'طلبات المطبخ', labelEn: 'Kitchen Orders' },
+      { pageId: 'order-display.screen', labelAr: 'شاشة العرض', labelEn: 'Customer Display' },
+    ],
+  },
+  {
+    id: 'delivery',
+    labelAr: 'التوصيل',
+    labelEn: 'Delivery',
+    icon: 'Bike',
+    section: 'selling',
+    order: 35,
+    tabs: [
+      { pageId: 'delivery.board', labelAr: 'الطلبات', labelEn: 'Orders' },
+      { pageId: 'delivery.settlement', labelAr: 'التسوية', labelEn: 'Settlement' },
+      { pageId: 'delivery.drivers', labelAr: 'السائقون', labelEn: 'Drivers' },
+      { pageId: 'delivery.zones', labelAr: 'المناطق', labelEn: 'Zones' },
+    ],
   },
   {
     id: 'shifts',
@@ -161,6 +181,7 @@ export const HUBS: readonly HubDef[] = [
     tabs: [
       { pageId: 'basic-data.items', labelAr: 'الأصناف', labelEn: 'Items' },
       { pageId: 'basic-data.categories', labelAr: 'الأقسام', labelEn: 'Categories' },
+      { pageId: 'modifiers.groups', labelAr: 'الإضافات', labelEn: 'Modifiers' },
       { pageId: 'basic-data.price-lists', labelAr: 'قوائم الأسعار', labelEn: 'Price Lists' },
       { pageId: 'promotions.list', labelAr: 'العروض', labelEn: 'Promotions' },
       { pageId: 'inventory.barcode', labelAr: 'الباركود', labelEn: 'Barcode' },
@@ -317,6 +338,7 @@ export const HUBS: readonly HubDef[] = [
       { pageId: 'settings.import', labelAr: 'الاستيراد', labelEn: 'Import' },
       { pageId: 'settings.backup', labelAr: 'النسخ الاحتياطي', labelEn: 'Backup' },
       { pageId: 'settings.audit', labelAr: 'السجل', labelEn: 'Activity Log' },
+      { pageId: 'settings.ai-connect', labelAr: 'الذكاء الاصطناعي', labelEn: 'AI Connect' },
     ],
   },
 ];

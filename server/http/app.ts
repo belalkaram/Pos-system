@@ -21,9 +21,20 @@ import {
 import {
   findTenantVertical, listTenants, loadPlans, loadTenantExtraDetails, loadTenantState, previewTenantFeatures, publicTenant, setTenantFeatures, setTenantModules, setTenantPlan, setTenantStatus,
 } from '../platform/tenants';
-import { changes as bridgeChanges, clientIdOf, featuresVersionFor, getState as bridgeState, kvAll, kvRemove, kvSet, registerDevice, sync as bridgeSync } from '../bridge/service';
+import { changes as bridgeChanges, clientIdOf, featuresVersionFor, getState as bridgeState, kvAll, kvRemove, kvSet, listSalesReview, registerDevice, resolveSalesReview, sync as bridgeSync } from '../bridge/service';
+import { compressJson } from './compress';
 import { AppError, errorHandler, type Logger } from './errors';
 import { posPromotions } from '../pos/promotions';
+import { expiredItems, expirySummary } from '../pos/expiry';
+import { posOrderDisplay } from '../pos/orderDisplay';
+import { adminModifiers, deleteModifierGroup, posModifiers, saveModifierGroup, setItemModifierGroups } from '../pos/modifiers';
+import { deliveryOptions, listDeliveries, outstandingDeliveries, settleDeliveries, updateDelivery } from '../restaurant/delivery';
+import { createReservation, listReservations, updateReservation } from '../restaurant/reservations';
+import { loadMcpConfig, type McpConfig } from '../mcp/config';
+import { mountMcpHttpRoutes } from '../mcp/http';
+import { mountMcpOauthAndConnect } from '../mcp/oauth';
+import { PLATFORM_MCP_TOOLS } from '../mcp/platform/tools';
+import { mountMetricsCronRoute, refreshPlatformMetrics } from '../platform/metrics';
 import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -45,6 +56,10 @@ export interface AppDeps {
   rateLimitStore?: RateLimitStore;
   /** reverse proxies in front of the API (nginx = 1; Vercel rewrite + host load balancer = 2). Default 1 */
   trustProxyHops?: number;
+  /** validated MCP server and OAuth 2.1 configuration */
+  mcp?: McpConfig;
+  /** optional route extension hook (used for staged integration / testing) */
+  mountExtra?: (app: express.Express) => void;
 }
 
 const ip = (req: Request) => req.ip;
@@ -58,6 +73,7 @@ export function createApp(deps: AppDeps) {
   app.set('trust proxy', deps.trustProxyHops ?? 1); // req.ip = client address; wrong hop count lets clients spoof it or share one rate-limit bucket
   app.use(requestId());
   app.use(helmet({ contentSecurityPolicy: false })); // API only; the web app sets its own CSP
+  app.use(compressJson());
   // 256 KB everywhere; the bridge sync carries record batches and gets 8 MB (each record is still capped at 256 KB)
   const smallJson = express.json({ limit: '256kb' });
   const bridgeJson = express.json({ limit: '8mb' });
@@ -115,6 +131,7 @@ export function createApp(deps: AppDeps) {
         modules: p.tenant.modules,
         disabledPages: p.tenant.features.disabledPages,
         capabilities: p.tenant.features.capabilities,
+        isOwner: p.isOwner,
       }),
     });
   });
@@ -161,8 +178,27 @@ export function createApp(deps: AppDeps) {
   tenantApi.get('/bridge/state', ah(async (_req, res) => { res.json(await bridgeState(P(res))); }));
   tenantApi.post('/bridge/device', ah(async (req, res) => { res.json({ data: await registerDevice(P(res), req.body?.deviceId, req.body?.label) }); }));
   tenantApi.get('/pos/promotions', ah(async (_req, res) => { res.json({ data: await posPromotions(P(res)) }); }));
+  tenantApi.get('/pos/expired-items', ah(async (_req, res) => { res.json({ data: await expiredItems(P(res)) }); }));
+  tenantApi.get('/pos/expiry-summary', ah(async (req, res) => { res.json({ data: await expirySummary(P(res), req.query.days) }); }));
+  tenantApi.get('/pos/order-display', ah(async (_req, res) => { res.json({ data: await posOrderDisplay(P(res)) }); }));
+  tenantApi.get('/pos/modifiers', ah(async (_req, res) => { res.json({ data: await posModifiers(P(res)) }); }));
+  tenantApi.get('/pos/modifiers/admin', ah(async (_req, res) => { res.json({ data: await adminModifiers(P(res)) }); }));
+  tenantApi.post('/pos/modifiers/groups', ah(async (req, res) => { res.status(201).json({ data: await saveModifierGroup(P(res), null, req.body, ip(req)) }); }));
+  tenantApi.put('/pos/modifiers/groups/:id', ah(async (req, res) => { res.json({ data: await saveModifierGroup(P(res), id(req), req.body, ip(req)) }); }));
+  tenantApi.delete('/pos/modifiers/groups/:id', ah(async (req, res) => { await deleteModifierGroup(P(res), id(req), ip(req)); res.status(204).end(); }));
+  tenantApi.put('/pos/modifiers/items/:id', ah(async (req, res) => { await setItemModifierGroups(P(res), id(req), req.body, ip(req)); res.json({ ok: true }); }));
+  tenantApi.get('/pos/reservations', ah(async (req, res) => { res.json({ data: await listReservations(P(res), req.query) }); }));
+  tenantApi.post('/pos/reservations', ah(async (req, res) => { res.status(201).json({ data: await createReservation(P(res), req.body) }); }));
+  tenantApi.patch('/pos/reservations/:id', ah(async (req, res) => { res.json({ data: await updateReservation(P(res), String(req.params.id), req.body) }); }));
+  tenantApi.get('/pos/delivery', ah(async (req, res) => { res.json({ data: await listDeliveries(P(res), req.query.scope) }); }));
+  tenantApi.get('/pos/delivery/options', ah(async (_req, res) => { res.json({ data: await deliveryOptions(P(res)) }); }));
+  tenantApi.get('/pos/delivery/outstanding', ah(async (_req, res) => { res.json({ data: await outstandingDeliveries(P(res)) }); }));
+  tenantApi.post('/pos/delivery/settle', ah(async (req, res) => { res.json({ data: await settleDeliveries(P(res), req.body) }); }));
+  tenantApi.patch('/pos/delivery/:id', ah(async (req, res) => { res.json({ data: await updateDelivery(P(res), String(req.params.id), req.body) }); }));
   tenantApi.post('/bridge/sync', ah(async (req, res) => { res.json(await bridgeSync(P(res), req.body, cid(req), ip(req))); }));
   tenantApi.get('/bridge/changes', ah(async (req, res) => { res.json(await bridgeChanges(P(res), req.query.since, cid(req))); }));
+  tenantApi.get('/bridge/sales-review', ah(async (_req, res) => { res.json({ data: await listSalesReview(P(res)) }); }));
+  tenantApi.post('/bridge/sales-review/:id', ah(async (req, res) => { await resolveSalesReview(P(res), id(req), req.body?.note, ip(req)); res.json({ ok: true }); }));
   tenantApi.get('/bridge/kv', ah(async (_req, res) => { res.json({ data: await kvAll(P(res)) }); }));
   tenantApi.put('/bridge/kv/:key', ah(async (req, res) => { await kvSet(P(res), String(req.params.key), req.body?.value); res.json({ ok: true }); }));
   tenantApi.delete('/bridge/kv/:key', ah(async (req, res) => { await kvRemove(P(res), String(req.params.key)); res.status(204).end(); }));
@@ -331,6 +367,31 @@ export function createApp(deps: AppDeps) {
   }));
   app.use('/api/platform', platform);
 
+  if (deps.mountExtra) {
+    deps.mountExtra(app);
+  } else {
+    const mcpConfig = deps.mcp ?? loadMcpConfig(process.env, {
+      production: deps.secureCookies,
+      allowedOrigins: deps.allowedOrigins,
+      warn: (msg) => log('warn', msg),
+    });
+    mountMcpOauthAndConnect(app, {
+      topo,
+      tokens,
+      cfg: mcpConfig,
+      rateLimitStore: deps.rateLimitStore,
+      refreshMetrics: () => refreshPlatformMetrics(topo),
+    });
+    mountMcpHttpRoutes(app, {
+      topo,
+      tokens,
+      cfg: mcpConfig,
+      rateLimitStore: deps.rateLimitStore,
+      platformTools: PLATFORM_MCP_TOOLS,
+    });
+    mountMetricsCronRoute(app, { topo, cfg: mcpConfig, log });
+  }
+
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'غير موجود')));
   if (deps.staticDir) serveWebApp(app, deps.staticDir);
   app.use(errorHandler(log));
@@ -354,7 +415,7 @@ function serveWebApp(app: express.Express, dir: string) {
     index: false, maxAge: 0, dotfiles: 'ignore',
     setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Content-Security-Policy', WEB_CSP); },
   }));
-  app.get(/^\/(?!api\/).*/, (req, res, next) => {
+  app.get(/^\/(?!api\/|\.well-known\/).*/, (req, res, next) => {
     if (req.path.includes('.')) return next(); // missing file → 404, not the SPA
     res.setHeader('Content-Security-Policy', WEB_CSP);
     res.setHeader('Cache-Control', 'no-cache');

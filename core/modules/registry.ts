@@ -69,6 +69,8 @@ export interface PageDef {
   sidebarOrder?: number;
   /** Available only on web builds (hidden on desktop/electron when isWeb === false) */
   webOnly?: boolean;
+  /** Accessible only to the store owner (`isOwner === true`), never grantable to staff roles */
+  ownerOnly?: boolean;
 }
 
 export interface ModuleManifest {
@@ -114,6 +116,7 @@ interface PageOpts {
   dependsOn?: readonly DependencyDef[];
   sidebarOrder?: number;
   webOnly?: boolean;
+  ownerOnly?: boolean;
 }
 
 const p = (id: string, path: string, resource: string | null, labelAr: string, labelEn: string, opts: PageOpts = {}): PageDef => ({
@@ -507,24 +510,55 @@ export const MODULES: readonly ModuleManifest[] = [
     requires: ['pos'], resources: [r('online_orders', 'الطلبات الإلكترونية', 'Online Orders', DOC), r('store_page', 'صفحة المتجر', 'Store Page', ['view', 'update'])], pages: [],
   },
   {
-    id: 'delivery', labelAr: 'التوصيل', labelEn: 'Delivery', group: 'sales', verticals: FOOD, status: 'planned',
-    requires: ['pos'], resources: [r('deliveries', 'التوصيل', 'Deliveries', DOC), r('drivers', 'السائقون', 'Drivers')], pages: [],
+    id: 'delivery', labelAr: 'التوصيل', labelEn: 'Delivery', group: 'sales', icon: 'Bike', sidebarParent: 'pos', verticals: FOOD, legacyGroup: 'pos',
+    requires: ['pos'],
+    resources: [
+      r('deliveries', 'التوصيل', 'Deliveries', DOC), r('drivers', 'السائقون', 'Drivers'), r('delivery_zones', 'مناطق التوصيل', 'Delivery Zones'),
+      r('delivery_settlement', 'تسوية نقدية السائقين', 'Driver Cash Settlement', ['view', 'create']),
+    ],
+    pages: [
+      p('delivery.board', '/delivery', 'deliveries', 'طلبات التوصيل', 'Delivery Orders', {
+        icon: 'Bike', sidebarOrder: 45, webOnly: true,
+        dependsOn: [{ target: 'page:basic-data.customers', kind: 'soft', impactAr: 'بيانات العميل تُكتب يدوياً في الكاشير', fallbackAr: 'إدخال الاسم والجوال يدوياً' }],
+      }),
+      p('delivery.settlement', '/delivery/settlement', 'delivery_settlement', 'تسوية نقدية السائقين', 'Driver Settlement', { icon: 'Banknote', sidebarOrder: 46, webOnly: true }),
+      p('delivery.drivers', '/delivery/drivers', 'drivers', 'السائقون', 'Drivers', { icon: 'Users', sidebarOrder: 47, webOnly: true }),
+      p('delivery.zones', '/delivery/zones', 'delivery_zones', 'مناطق التوصيل', 'Delivery Zones', { icon: 'Route', sidebarOrder: 48, webOnly: true }),
+    ],
   },
   {
-    id: 'reservations', labelAr: 'الحجوزات', labelEn: 'Reservations', group: 'sales', verticals: ['restaurant'], status: 'planned',
-    requires: ['tables'], resources: [r('reservations', 'الحجوزات', 'Reservations')], pages: [],
+    id: 'reservations', labelAr: 'الحجوزات', labelEn: 'Reservations', group: 'sales', icon: 'CalendarClock', sidebarParent: 'pos', verticals: ['restaurant'], legacyGroup: 'pos',
+    requires: ['tables'], resources: [r('reservations', 'الحجوزات', 'Reservations')],
+    pages: [p('reservations.list', '/pos/reservations', 'reservations', 'الحجوزات', 'Reservations', {
+      icon: 'CalendarClock', sidebarOrder: 35, webOnly: true,
+      dependsOn: [{ target: 'page:tables.hall', kind: 'hard', impactAr: 'الحجوزات تفتح الطاولة من شاشة الصالة' }],
+    })],
   },
   {
-    id: 'modifiers', labelAr: 'الإضافات والتخصيص', labelEn: 'Modifiers', group: 'basicData', verticals: FOOD, status: 'planned',
-    requires: ['basic-data'], resources: [r('modifiers', 'الإضافات', 'Modifiers')], pages: [],
+    id: 'modifiers', labelAr: 'الإضافات والتخصيص', labelEn: 'Modifiers', group: 'basicData', icon: 'ListPlus', verticals: FOOD,
+    requires: ['basic-data'], resources: [r('modifiers', 'الإضافات', 'Modifiers')],
+    pages: [p('modifiers.groups', '/basic-data/modifiers', 'modifiers', 'مجموعات الإضافات', 'Modifier Groups', { icon: 'ListPlus', sidebarOrder: 65, webOnly: true })],
   },
   {
-    id: 'order-display', labelAr: 'شاشة عرض الطلبات', labelEn: 'Order Display', group: 'sales', verticals: ['cafe'], status: 'planned',
-    requires: ['pos'], resources: [r('order_display', 'شاشة الطلبات', 'Order Display', ['view'])], pages: [],
+    id: 'order-display', labelAr: 'شاشة عرض الطلبات', labelEn: 'Order Display', group: 'sales', icon: 'Monitor', sidebarParent: 'pos',
+    verticals: FOOD, requires: ['pos'],
+    resources: [r('order_display', 'شاشة الطلبات', 'Order Display', ['view'])],
+    pages: [p('order-display.screen', '/pos/display', 'order_display', 'شاشة عرض الطلبات', 'Order Display', {
+      icon: 'Monitor', sidebarOrder: 25, webOnly: true,
+      dependsOn: [{ target: 'page:kitchen.orders', kind: 'hard', impactAr: 'شاشة عرض الطلبات تحتاج شاشة المطبخ: لا توجد شاشة أخرى تغيّر حالة الطلب إلى جاهز' }],
+    })],
   },
   {
     id: 'loyalty', labelAr: 'برنامج الولاء', labelEn: 'Loyalty', group: 'sales', verticals: ALL_V, status: 'planned',
     requires: ['basic-data'], resources: [r('loyalty', 'الولاء', 'Loyalty', [...CRUD, 'approve'])], pages: [],
+  },
+  {
+    id: 'ai-connect', labelAr: 'الربط بالذكاء الاصطناعي', labelEn: 'AI Connect', group: 'system', icon: 'Shield', sidebarParent: 'settings',
+    verticals: ALL_V,
+    resources: [r('ai_connect', 'الربط بالذكاء الاصطناعي', 'AI Connect', ['view', 'manage'])],
+    pages: [p('settings.ai-connect', '/settings/ai-connect', 'ai_connect', 'الربط بالذكاء الاصطناعي', 'AI Connect', {
+      icon: 'Shield', webOnly: true, ownerOnly: true, sidebarOrder: 90,
+    })],
   },
 ];
 

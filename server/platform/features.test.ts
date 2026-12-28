@@ -560,6 +560,11 @@ describe('tenant feature visibility on pglite (F4)', () => {
           }],
         },
       },
+      // R6: an existing balance moves only with its journal entry
+      journalEntries: [{ id: 'je-r25', entryNumber: 'JE-r25', date: '2026-12-01', status: 'posted', partyType: 'customer', partyId: 'cust-r25', lines: [
+        { accountId: '1130', accountCode: '1130', accountName: 'AR', debit: 75, credit: 0 },
+        { accountId: '4110', accountCode: '4110', accountName: 'Sales', debit: 0, credit: 75 },
+      ] }],
     });
     expect(okCustBalance.status).toBe(200);
     expect(okCustBalance.body.rejected).toEqual([]);

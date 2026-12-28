@@ -31,6 +31,7 @@ export function accessContextFor(role: UserRole | null, access: AuthSession['acc
       modules: new Set(access.modules),
       disabledPages: access.disabledPages ? new Set(access.disabledPages) : undefined,
       capabilities: access.capabilities ? new Set(access.capabilities) : undefined,
+      isOwner: access.isOwner === true,
     };
   }
   return legacyAccessContext(role);

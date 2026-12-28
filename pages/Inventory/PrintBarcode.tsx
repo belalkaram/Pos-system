@@ -6,6 +6,7 @@ import { escapeHtml } from '../../security/escapeHtml';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { presentDocument } from '../../utils/documentViewer';
+import { labelCode } from '../../services/pos/barcode';
 import { Printer, Search, CheckSquare, Square, AlertTriangle } from 'lucide-react';
 
 // Code 128 bar/space width patterns, index = symbol value (0..106). Last entry is the STOP symbol.
@@ -88,19 +89,25 @@ const PrintBarcode: React.FC = () => {
     const [source, setSource] = useState<Source>('sell');
 
     const printableItems = useMemo(() => {
+        // Labels carry the code the POS scanner resolves and the selling price - also for the inventory tab,
+        // where printing the stock record would give an unreadable id and put the cost price on the shelf.
+        const sellable = new Map(menuItems.map(item => [item.id, item]));
         if (source === 'inventory') {
-            return (inventory || []).map(item => ({
-                id: item.id,
-                name: (isAr ? item.nameAr : item.nameEn) || '',
-                price: item.costPerUnit,
-                code: String(item.id)
-            }));
+            return (inventory || []).map(item => {
+                const sold = sellable.get(item.id);
+                return {
+                    id: item.id,
+                    name: (isAr ? item.nameAr : item.nameEn) || '',
+                    price: sold?.basePrice,
+                    code: labelCode(sold ?? { id: item.id })
+                };
+            });
         }
         return menuItems.map(item => ({
             id: item.id,
             name: (isAr ? item.nameAr : item.nameEn) || '',
             price: item.basePrice,
-            code: String(item.barcode || item.plu || item.id)
+            code: labelCode(item)
         }));
     }, [menuItems, inventory, isAr, source]);
 
@@ -130,7 +137,7 @@ const PrintBarcode: React.FC = () => {
         printItems.forEach(item => {
             const svg = buildBarcodeSvgHtml(item.code);
             for (let i = 0; i < copyCount; i++) {
-                html += `<div class="label">${svg}<div class="code">${escapeHtml(item.code)}</div><div class="name">${escapeHtml(item.name)}</div><div><strong>${escapeHtml(item.price)} ${escapeHtml(currency)}</strong></div></div>`;
+                html += `<div class="label">${svg}<div class="code">${escapeHtml(item.code)}</div><div class="name">${escapeHtml(item.name)}</div>${item.price === undefined ? '' : `<div><strong>${escapeHtml(item.price)} ${escapeHtml(currency)}</strong></div>`}</div>`;
             }
         });
         presentDocument(html, isAr ? 'طباعة الباركود' : 'Print Barcode', 'a4');
@@ -181,7 +188,7 @@ const PrintBarcode: React.FC = () => {
                             <BarcodeSvg code={item.code} height={32} />
                             <p className="font-black text-textPrimary text-sm truncate mt-2">{item.name}</p>
                             <p className="text-secondary text-xs font-mono truncate">{item.code}</p>
-                            <p className="text-primary font-bold mt-1">{item.price} {currency}</p>
+                            {item.price !== undefined && <p className="text-primary font-bold mt-1">{item.price} {currency}</p>}
                         </div>
                     ))}
                 </div>

@@ -76,12 +76,15 @@ export function canGrantRole(actor: PermissionSet, role: Pick<RoleDefinition, 'g
 export function permissionCatalog(p: TenantPrincipal) {
   need(p, 'roles', 'view');
   const disabled = p.tenant.features.disabledResources;
+  const ownerOnlyResources = new Set(
+    MODULES.flatMap((m) => m.pages.filter((pg) => pg.ownerOnly && pg.resource).map((pg) => pg.resource!)),
+  );
   return MODULES
     .filter((m) => !m.platform && m.status !== 'planned' && p.tenant.modules.has(m.id))
     .map((m) => ({
       id: m.id, labelAr: m.labelAr, labelEn: m.labelEn, group: m.group, groupLabelAr: NAV_GROUPS[m.group]?.labelAr,
       resources: m.resources
-        .filter((r) => !disabled.has(r.id))
+        .filter((r) => !disabled.has(r.id) && !ownerOnlyResources.has(r.id))
         .map((r) => ({
           id: r.id, labelAr: r.labelAr, labelEn: r.labelEn, actions: r.actions,
           fields: (ENTITIES[r.id]?.fields ?? []).map((f) => ({ name: f.name, labelAr: f.labelAr, labelEn: f.labelEn })),
@@ -281,11 +284,14 @@ async function resolveRoles(p: TenantPrincipal, q: Queryable, slugs: unknown): P
   return defs.map((d) => d.id);
 }
 
-async function resolveBranches(q: Queryable, ids: unknown): Promise<string[]> {
+async function resolveBranches(p: TenantPrincipal, q: Queryable, ids: unknown): Promise<string[]> {
   if (!Array.isArray(ids) || ids.length > 200 || ids.some((s) => typeof s !== 'string' || !UUID.test(s))) throw invalid({ branchIds: 'قائمة فروع غير صالحة' });
   if (!ids.length) throw invalid({ branchIds: 'اختر فرعاً واحداً على الأقل' });
   const r = await q.query<{ id: string }>('SELECT id FROM branches WHERE id = ANY($1::uuid[]) AND is_active', [ids]);
   if (r.rows.length !== new Set(ids).size) throw invalid({ branchIds: 'فرع غير موجود أو غير نشط' });
+  if (!p.permissions.superuser && r.rows.some((x) => !p.branchIds.includes(x.id))) {
+    throw new AppError(403, 'ESCALATION', 'لا يمكنك إسناد فرع لست مسنداً إليه');
+  }
   return r.rows.map((x) => x.id);
 }
 
@@ -307,7 +313,7 @@ export async function createUser(p: TenantPrincipal, input: any, ip?: string) {
   const hash = await hashPassword(input.password);
   const id = await p.db.tx(async (q) => {
     const roleIds = await resolveRoles(p, q, input.roles);
-    const branchIds = await resolveBranches(q, input.branchIds);
+    const branchIds = await resolveBranches(p, q, input.branchIds);
     const dup = await q.query('SELECT 1 FROM users WHERE lower(username) = $1', [username]);
     if (dup.rows.length) throw new AppError(409, 'USERNAME_TAKEN', 'اسم المستخدم مستخدم بالفعل', { username: 'اسم المستخدم مستخدم بالفعل' });
     const u = await q.query<{ id: string }>(
@@ -326,6 +332,12 @@ async function targetUser(p: TenantPrincipal, id: string) {
   const u = (await loadUsers(p.db, 'WHERE id = $1', [id]))[0];
   if (!u) throw notFound();
   if (u.isOwner && !p.isOwner) throw new AppError(403, 'OWNER_PROTECTED', 'حساب المالك لا يعدّله إلا المالك');
+  // resetting the password of someone with more rights would be a way to take those rights
+  if (id !== p.userId && !p.permissions.superuser && u.roles.length) {
+    for (const d of await loadRoleDefs(p.db, 'WHERE r.slug = ANY($1::text[])', [u.roles])) {
+      if (!canGrantRole(p.permissions, d).ok) throw new AppError(403, 'ESCALATION', 'لا يمكنك تعديل مستخدم صلاحياته أعلى من صلاحياتك');
+    }
+  }
   return u;
 }
 
@@ -359,7 +371,7 @@ export async function updateUser(p: TenantPrincipal, id: string, input: any, ip?
       for (const r of roleIds) await q.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)', [id, r]);
     }
     if (input.branchIds !== undefined) {
-      const branchIds = await resolveBranches(q, input.branchIds);
+      const branchIds = await resolveBranches(p, q, input.branchIds);
       await q.query('DELETE FROM user_branches WHERE user_id = $1', [id]);
       for (const b of branchIds) await q.query('INSERT INTO user_branches (user_id, branch_id) VALUES ($1, $2)', [id, b]);
     }

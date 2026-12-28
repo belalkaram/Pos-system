@@ -5,7 +5,7 @@ import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useData } from '../../context/DataContext';
 import { useLedger } from '../../services/useLedger';
-import { loadLedger, saveLedger, loadCounters, saveCounters } from '../../services/store';
+import { deleteDraftEntry, loadLedger, saveLedger, loadCounters, saveCounters } from '../../services/store';
 import { allocateNumber, newJournalEntryId } from '../../services/numbering';
 import { getActiveDeviceCode } from '../../services/device';
 import { assertDateOpen, buildClosingEntry } from '../../services/accounting/periods';
@@ -286,8 +286,7 @@ const JournalEntries: React.FC = () => {
             return;
         }
         if (await confirmDialog(language === 'ar' ? 'هل تريد حذف هذا القيد؟' : 'Delete this entry?')) {
-            const freshLg = loadLedger();
-            saveLedger({ ...freshLg, entries: freshLg.entries.filter(e => e.id !== id) });
+            deleteDraftEntry(id);
         }
     };
 

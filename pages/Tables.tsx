@@ -9,6 +9,8 @@ import { EmptyState } from '../components/ui/Atoms';
 import { confirmDialog } from '../store/dialogStore';
 import { useToastStore } from '../store/toastStore';
 import { billTotals, hasTab, pendingBatches, tabLines } from '../services/pos/tableTabs';
+import { useUpcomingReservations } from '../features/reservations/useUpcoming';
+import { timeLabel, upcomingFor } from '../services/pos/reservations';
 import type { Table } from '../types';
 
 const minutesSince = (iso: string | undefined, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000)) : 0);
@@ -25,6 +27,7 @@ const Tables: React.FC = () => {
     const [newTableCap, setNewTableCap] = useState(4);
     const [now, setNow] = useState(() => Date.now());
     const currency = ar ? settings.currencyAr : settings.currencyEn;
+    const reservations = useUpcomingReservations();
 
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 30000);
@@ -87,6 +90,7 @@ const Tables: React.FC = () => {
                         const total = tab ? billTotals(tabLines(table), settings, true).total : 0;
                         const waiting = tab ? pendingBatches(table).length : 0;
                         const mins = minutesSince(table.tab?.openedAt, now);
+                        const booking = upcomingFor(reservations.list, table.id, reservations.now);
                         return (
                             <div
                                 key={table.id}
@@ -113,6 +117,12 @@ const Tables: React.FC = () => {
                                     </div>
                                 ) : (
                                     <p className={`mt-2 text-xs font-black ${busy ? 'text-primary' : 'text-accentGreen'}`}>{busy ? (ar ? 'مشغولة (طلب مدفوع)' : 'Occupied (Paid Order)') : (ar ? 'متاحة' : 'Available')}</p>
+                                )}
+
+                                {booking && (
+                                    <p className="mt-2 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[11px] font-black" title={booking.name}>
+                                        {ar ? `محجوزة ${timeLabel(booking.startsAt)}` : `Booked ${timeLabel(booking.startsAt)}`}
+                                    </p>
                                 )}
 
                                 <span className={`absolute top-4 right-4 w-3 h-3 rounded-full ${busy ? 'bg-primary' : 'bg-accentGreen'}`} />

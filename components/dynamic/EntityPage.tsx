@@ -51,7 +51,7 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
   const [offset, setOffset] = useState(0);
   const [sort, setSort] = useState<{ field?: string; dir: 'asc' | 'desc' }>({ dir: 'asc' });
   const list = useAsync(() => dataApi.list<Row>(r, { q: query, limit: PAGE, offset, sort: sort.field, dir: sort.dir }), [r, query, offset, sort.field, sort.dir]);
-  // relation fields: the target's first listed text field is the label (one page of up to 200 is enough for lookups)
+  // relation fields: the target's first listed text field is the label
   const relFields = entity.fields.filter((f) => f.type === 'relation' && f.relation && (!fieldRule || fieldRule(f.name) !== 'hidden'));
   const rel = useAsync(async () => {
     const out: Options = {};
@@ -59,8 +59,8 @@ export const EntityPage: React.FC<{ entity: EntityDef; title?: string; subtitle?
       const target = ENTITIES[f.relation!];
       const labelField = target?.fields.find((x) => x.showInTable && x.type === 'text')?.name ?? 'id';
       try {
-        const res = await dataApi.list<Row>(f.relation!, { limit: 1000 });
-        out[f.name] = res.data.map((x) => ({ value: x.id, label: String(x[labelField] ?? x.id) }));
+        const rows = await dataApi.listAll<Row>(f.relation!);
+        out[f.name] = rows.map((x) => ({ value: x.id, label: String(x[labelField] ?? x.id) }));
       } catch { /* no read access to the target: plain text field */ }
     }
     return out;

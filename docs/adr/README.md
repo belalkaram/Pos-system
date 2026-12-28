@@ -11,5 +11,7 @@
 | [0005](0005-auth-sessions.md) | الجلسات: JWT في cookie httpOnly + session version | مقبول |
 | [0006](0006-hosting-neon-then-vps.md) | الاستضافة: Neon مؤقتاً ثم VPS | مقبول |
 | [0007](0007-shared-permission-engine.md) | محرك صلاحيات واحد للواجهة والسيرفر | مقبول |
+| [0009](0009-mcp-server.md) | خادما MCP منفصلان لربط المتاجر والسوبر أدمن | مقبول |
+| [0010](0010-platform-metrics.md) | جداول الملخصات اليومية لإجماليات المنصة | مقبول |
 
 القرارات الأقدم (D-01..D-10) في [`../DECISIONS.md`](../DECISIONS.md).

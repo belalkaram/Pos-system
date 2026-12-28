@@ -4,12 +4,12 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, ShoppingCart, Archive, Users, Settings,
   LogOut, Menu as MenuIcon, FileText, BarChart3, UtensilsCrossed,
-  Truck, Landmark, Wallet, Warehouse, Bell, X, Trash, Grid, Info as InfoIcon,
+  Bike, CalendarClock, Truck, Landmark, Wallet, Warehouse, Bell, X, Trash, Grid, Info as InfoIcon,
   PanelLeftClose, PanelLeft, ShieldCheck, ChefHat, LayoutGrid, Search, Command,
   ChevronLeft, History, Sun, Moon, BookOpen, Factory,
   UserCheck, Receipt, Building2, Calculator, Car, CreditCard, Package,
   ClipboardList, Target, TrendingUp, Banknote, FileSpreadsheet, UserCog,
-  Clock, DollarSign, Route, BarChart, Database, Shield, HardDrive
+  Clock, DollarSign, Route, BarChart, Database, Shield, HardDrive, Monitor, ListPlus
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useData } from '../context/DataContext';
@@ -21,7 +21,7 @@ import { DocumentViewer } from './DocumentViewer';
 import { HubTabs } from './HubTabs';
 import { usePermissions } from '../security/usePermissions';
 import { isWebRuntime } from '../services/web/runtime';
-import { getPendingOutboxCount, subscribeOutbox } from '../services/web/outbox';
+import { getPendingOutboxCount, outboxSummary, subscribeOutbox } from '../services/web/outbox';
 import { confirmDialog } from '../store/dialogStore';
 import { PAGE_BY_ID, findPage } from '../core/modules/registry';
 import { HUB_SECTIONS, buildHubs, findHubForPath, type BuiltHub, type HubSectionId } from '../core/modules/hubs';
@@ -30,10 +30,11 @@ export const SIDEBAR_ICONS: Record<string, any> = {
   LayoutDashboard, ShoppingCart, Archive, Users, Settings,
   FileText, BarChart3, UtensilsCrossed, Truck, Landmark, Wallet,
   Warehouse, Bell, Grid, InfoIcon, ChefHat, LayoutGrid, History,
+  Bike, CalendarClock,
   BookOpen, Factory, UserCheck, Receipt, Building2, Calculator,
   Car, CreditCard, Package, ClipboardList, Target, TrendingUp,
   Banknote, FileSpreadsheet, UserCog, Clock, DollarSign, Route,
-  BarChart, Database, Shield, HardDrive, Trash,
+  BarChart, Database, Shield, HardDrive, Trash, Monitor, ListPlus,
 };
 
 const normalizeArabic = (s: string): string =>
@@ -251,11 +252,12 @@ const Layout: React.FC = () => {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
-  const [pendingOutboxCount, setPendingOutboxCount] = useState(() => (isWebRuntime() ? getPendingOutboxCount() : 0));
+  const [outbox, setOutbox] = useState(() => (isWebRuntime() ? outboxSummary() : null));
+  const pendingOutboxCount = outbox?.total ?? 0;
 
   useEffect(() => {
     if (!isWebRuntime()) return;
-    const syncCount = () => setPendingOutboxCount(getPendingOutboxCount());
+    const syncCount = () => setOutbox(outboxSummary());
     syncCount();
     const unsub = subscribeOutbox(syncCount);
     window.addEventListener('storage', syncCount);
@@ -312,7 +314,7 @@ const Layout: React.FC = () => {
 
       <aside
         className={`fixed inset-y-0 start-0 z-50 no-print bg-surface border-e border-cardAccent flex flex-col shadow-2xl transition-all duration-300 md:static md:translate-x-0 
-          ${isSidebarOpen ? 'translate-x-0' : (isRTL ? 'translate-x-full' : '-translate-x-full')} 
+          ${isSidebarOpen ? 'translate-x-0' : 'invisible md:visible ' + (isRTL ? 'translate-x-full' : '-translate-x-full')} 
           ${isCollapsed ? 'w-20' : 'w-60'}`}
       >
         {/* Header */}
@@ -449,23 +451,35 @@ const Layout: React.FC = () => {
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-dvh overflow-hidden">
         <header className="h-16 no-print flex items-center justify-between px-4 md:px-5 bg-surface z-30 shrink-0 border-b border-cardAccent">
-          <div className="flex items-center gap-4 flex-1">
-            <button className="md:hidden p-2 text-textPrimary bg-background rounded-xl border border-cardAccent" onClick={() => setIsSidebarOpen(true)}>
+          <div className="flex items-center gap-3 md:gap-4 flex-1 min-w-0">
+            <button className="md:hidden shrink-0 p-2 text-textPrimary bg-background rounded-xl border border-cardAccent" onClick={() => setIsSidebarOpen(true)}>
               <MenuIcon size={24} />
             </button>
-            <div className="flex items-center gap-4">
-              <h2 className="text-lg font-black text-textPrimary truncate max-w-[200px] md:max-w-none">{getPageTitle()}</h2>
+            <div className="flex items-center gap-2 md:gap-4 flex-1 min-w-0">
+              <h2 className="text-lg font-black text-textPrimary truncate min-w-0" title={getPageTitle()}>{getPageTitle()}</h2>
               {pendingOutboxCount > 0 && (
                 <span
                   data-testid="pending-outbox-badge"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black whitespace-nowrap"
+                  className="inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black whitespace-nowrap"
                 >
                   {pendingOutboxCount} {language === 'ar' ? 'مبيعات معلّقة' : 'pending sync'}
                 </span>
               )}
+              {!!outbox?.blocked && (
+                <span role="alert" title={outbox.blockedReason} className="block min-w-[5rem] truncate px-2.5 py-1 rounded-xl bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-black">
+                  {language === 'ar' ? `${outbox.blocked} رفضها الخادم: ${outbox.blockedReason ?? ''}` : `${outbox.blocked} refused by the server: ${outbox.blockedReason ?? ''}`}
+                </span>
+              )}
+              {!!outbox?.others.length && (
+                <span data-testid="outbox-others" title={outbox.others.map((o) => o.userName).join('، ')} className="block min-w-[5rem] truncate px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black">
+                  {language === 'ar'
+                    ? `مبيعات معلّقة للموظف ${outbox.others.map((o) => o.userName).join('، ')}: تُرسل عند دخوله من هذا الجهاز`
+                    : `Pending sales of ${outbox.others.map((o) => o.userName).join(', ')}: sent when they sign in here`}
+                </span>
+              )}
               <button
                 onClick={() => setIsCommandOpen(true)}
-                className="hidden md:flex items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"
+                className="hidden md:flex shrink-0 items-center gap-3 px-4 py-2 bg-background border border-cardAccent rounded-2xl text-secondary hover:text-textPrimary transition-all group"
               >
                 <Search size={14} className="group-hover:text-primary transition-colors" />
                 <span className="text-xs font-black uppercase tracking-widest">
@@ -474,7 +488,7 @@ const Layout: React.FC = () => {
               </button>
             </div>
           </div>
-          <div className="flex items-center gap-2 md:gap-4 relative">
+          <div className="flex shrink-0 items-center gap-2 md:gap-4 relative ms-2">
             {/* Role Badge */}
             <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-background rounded-xl border border-cardAccent text-xs font-black text-primary whitespace-nowrap">
               <ShieldCheck size={14} />

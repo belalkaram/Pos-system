@@ -29,11 +29,17 @@ export interface ProductAddon {
   nameAr: string;
   nameEn: string;
   price: number;
+  /** set when the choice came from a modifier group: a copy taken at the time of sale */
+  groupId?: string;
+  /** stock one unit of this choice consumes */
+  stock?: { itemId: string; qty: number; unit?: string };
 }
 
 export interface RecipeItem {
   inventoryItemId: string;
   quantity: number;
+  /** unit the quantity is written in (g for an ingredient stocked in kg); absent = the stock item's unit */
+  unit?: string;
 }
 
 export interface MenuItem {
@@ -66,6 +72,8 @@ export interface CartItem extends MenuItem {
 
 export interface Order {
   id: string;
+  /** delivery orders (module `delivery`): travels with the invoice; the server creates the delivery row from it */
+  delivery?: import('./services/delivery').OrderDelivery;
   orderNumber?: string;
   issuedAt?: string;
   printed?: boolean;
@@ -164,6 +172,8 @@ export interface AppSettings {
   defaultCompactView?: boolean;
   salesWarehouseId?: string;
   allowNegativeStock?: boolean;
+  /** customer order display: list delivery orders too (takeaway is always listed) */
+  orderDisplayDelivery?: boolean;
   adminUsername?: string;
   adminPassword?: string;
   receiptFooter?: string;

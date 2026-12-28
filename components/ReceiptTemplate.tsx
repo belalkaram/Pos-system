@@ -4,6 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { generateZatcaBase64 } from '../utils/zatca';
 import { Order, AppSettings } from '../types';
 import { lineTotal } from '../services/totals';
+import { orderDisplayLabel } from '../services/numbering';
 import { isValidSaudiVat } from '../services/zatca/vat';
 import { useLanguageCode } from '../context/LanguageContext';
 import { formatDate, formatTime } from '../utils/dateFormat';
@@ -88,7 +89,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                 {order.orderNumber && (
                     <div className="flex justify-between">
                         <span className="!text-gray-600">{bi('رقم الطلب', 'Order #', bilingual)}:</span>
-                        <span className="font-bold !text-black">#{order.orderNumber}</span>
+                        <span className="font-bold !text-black">{orderDisplayLabel(order)}</span>
                     </div>
                 )}
                 <div className="flex justify-between">
@@ -115,6 +116,7 @@ export const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({ order, setting
                             <td className="py-2">
                                 <div className="font-black !text-black">{formatBilingualName(item.nameAr, item.nameEn, bilingual)}</div>
                                 {item.selectedVariant && <div className="text-xs !text-gray-500 font-bold">({formatBilingualName(item.selectedVariant.nameAr, item.selectedVariant.nameEn, bilingual)})</div>}
+                                {item.selectedAddons?.length > 0 && <div className="text-xs !text-gray-500 font-bold">+ {item.selectedAddons.map((a: any) => formatBilingualName(a.nameAr, a.nameEn, bilingual)).join('، ')}</div>}
                             </td>
                             <td className="py-2 text-center !text-black font-bold">{item.quantity}</td>
                             <td className="py-2 text-left font-black !text-black">{lineTotal(item.totalItemPrice, item.quantity).toFixed(2)}</td>

@@ -1,8 +1,9 @@
 // Web implementation of the renderer's `ipcRenderer.invoke` contract (ADR-0008). The legacy screens keep calling
 // the same channels; here they go to the API server instead of the Electron main process.
 import { api, ApiError, NETWORK_ERROR, setExpectedSession } from './apiClient';
-import { diffCollection, emptySnapshot, mergeRemote, snapshotFrom, VALUE_KEYS, type CollectionDiff, type CollectionSnapshot, type SnapRecord } from './sync';
+import { diffCollection, emptySnapshot, keepMerged, mergeRemote, snapshotFrom, VALUE_KEYS, type CollectionDiff, type CollectionSnapshot, type SnapRecord } from './sync';
 import { BRIDGE_COLLECTIONS } from '../../core/bridge/collections';
+import { buildDefaultChart } from '../accounting/chart';
 import type { PermissionSet } from '../../core/permissions/engine';
 import type { UserRole } from '../../types';
 import { initKvBridge, type BridgeHandle } from '../../utils/kvBridge';
@@ -12,13 +13,19 @@ import {
   OUTBOX_KEY,
   diffJournalEntries,
   enqueueOutboxBatch,
+  isOwnBatch,
   journalEntryFingerprint,
   loadOutbox,
+  openOutbox,
   overlayOutboxOnCollections,
   overlayOutboxOnJournalEntries,
   removeOutboxBatch,
+  setOutboxBlocked,
+  setOutboxUser,
+  withOutboxLock,
   type OutboxBatch,
 } from './outbox';
+import { draftDeletesSent, getMemoryJournal, pendingDraftDeletes, resetMemoryJournal, setMemoryJournal, useMemoryJournal } from '../store';
 import {
   DEVICE_CODES_KEY,
   DEVICE_COUNTERS_KEY,
@@ -64,6 +71,7 @@ export function sessionFromMe(me: WebMe) {
       roles: me.user.roles,
       disabledPages: me.disabledPages,
       capabilities: me.capabilities,
+      isOwner: me.user.isOwner,
     },
     tenant: me.tenant,
   };
@@ -159,6 +167,19 @@ function mergeKvCounters(localRaw: string | null, remoteRaw: string): string | n
   return JSON.stringify(merged);
 }
 
+interface SyncReply { denied: string[]; rejected?: { collection: string; id: string; code?: string; reason: string }[]; rev: number }
+
+/** A request that never answers must not hold the queue. */
+const SYNC_TIMEOUT_MS = 30_000;
+/** Accounting entries alone are sent after this, if no screen saved its documents in the meantime. */
+const JOURNAL_FALLBACK_MS = 3_000;
+const MERGE_GRACE_MS = 2_000;
+/** An entry waits this long at most for the sale or purchase it belongs to. */
+const JOURNAL_HOLD_MS = 60_000;
+const DOC_OF_SOURCE: Record<string, 'orders' | 'purchases'> = {
+  sale: 'orders', sale_return: 'orders', purchase: 'purchases', purchase_return: 'purchases',
+};
+
 export function createWebBridge(): WebBridge {
   let snaps: Record<string, CollectionSnapshot> = {};
   let values: Record<string, string> = {};
@@ -166,7 +187,10 @@ export function createWebBridge(): WebBridge {
   let writable = new Set<string>();
   let rev = 0;
   let lastLogin: { tenant: string; username: string } | null = null;
+  /** sending to the server, one flush at a time */
   let syncing: Promise<boolean> = Promise.resolve(true);
+  /** comparing with the snapshots and saving to the outbox, one write at a time */
+  let queueing: Promise<unknown> = Promise.resolve();
   const origSetItem = typeof Storage !== 'undefined' ? Storage.prototype.setItem : null;
 
   let kv: BridgeHandle | null = null;
@@ -177,20 +201,43 @@ export function createWebBridge(): WebBridge {
   let lastOfflineWarnAt = 0;
   let currentTenantId: string | null = null;
   let syncedJournalFingerprints = new Map<string, string>();
-  let journalFlushQueued = false;
-  let wroteInCurrentTick = false;
+  /** entry objects already compared (unchanged objects are skipped) */
+  let seenEntries = new WeakSet<object>();
+  let journalTimer: ReturnType<typeof setTimeout> | null = null;
+  let currentUser: { id: string; name: string } | null = null;
+  let blockedRetried = false;
+  /** remote records merged a moment ago (see keepMerged) */
+  let recentMerges: { at: number; name: string; id: string; before: string | undefined }[] = [];
+
+  const scheduleJournalFlush = () => {
+    if (journalTimer) clearTimeout(journalTimer);
+    journalTimer = setTimeout(() => { journalTimer = null; void write({}).catch(() => false); }, JOURNAL_FALLBACK_MS);
+  };
+  useMemoryJournal(scheduleJournalFlush);
 
   const syncJournalBaseline = (entries: any[]) => {
     const next = new Map<string, string>();
+    seenEntries = new WeakSet();
     for (const e of entries) {
       if (e && typeof e === 'object' && typeof e.id === 'string' && e.id) {
         next.set(e.id, journalEntryFingerprint(e));
+        seenEntries.add(e);
       }
     }
     syncedJournalFingerprints = next;
   };
+  /** Take the server's journal, plus what this device has not sent yet. */
+  const loadServerJournal = (raw: string | undefined) => {
+    let list: any[] = [];
+    try { const parsed = raw ? JSON.parse(raw) : []; if (Array.isArray(parsed)) list = parsed; } catch { /* unreadable */ }
+    const all = overlayOutboxOnJournalEntries(list, ownBatches());
+    syncJournalBaseline(all);
+    setMemoryJournal(all);
+  };
 
-  const isTransientSyncError = (e: unknown) => !(e instanceof ApiError) || e.status >= 500;
+  const ownBatches = () => loadOutbox(currentTenantId).filter((b) => isOwnBatch(b, currentUser?.id));
+
+  const isTransientSyncError = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
 
   const notifyOfflineSyncFailure = (e: unknown) => {
     const now = Date.now();
@@ -206,9 +253,7 @@ export function createWebBridge(): WebBridge {
   const ensureOnlineRetry = () => {
     if (onlineListener || typeof window === 'undefined') return;
     onlineListener = () => {
-      if (currentTenantId && loadOutbox(currentTenantId).length > 0) {
-        syncing = syncing.then(() => flushOutbox()).catch(() => false);
-      }
+      if (ownBatches().length > 0) void flush();
       if (pendingRetryData) {
         const snap = pendingRetryData;
         pendingRetryData = null;
@@ -256,7 +301,12 @@ export function createWebBridge(): WebBridge {
   const resetSession = () => {
     kv?.uninstall(); kv = null; kvStarting = null;
     currentTenantId = null;
-    syncedJournalFingerprints = new Map();
+    currentUser = null;
+    blockedRetried = false;
+    setOutboxUser(null);
+    if (journalTimer) { clearTimeout(journalTimer); journalTimer = null; }
+    resetMemoryJournal();
+    syncJournalBaseline([]);
     setActiveDeviceTenant(null);
     clearBusinessStorage();
     resetData();
@@ -288,7 +338,10 @@ export function createWebBridge(): WebBridge {
       // /api/me tells which session the browser holds: from now on every request must still be that session
       const m = await api<WebMe>('GET', '/api/me', undefined, { expectSession: false });
       setExpectedSession(`${m.tenant.id}:${m.user.id}`);
+      await openOutbox();
       currentTenantId = m.tenant.id;
+      currentUser = { id: m.user.id, name: m.user.displayName || m.user.username };
+      setOutboxUser(m.user.id);
       setActiveDeviceTenant(m.tenant.id);
       // Re-register on every online /api/me so a server DB restore or cleared pos_devices is detected immediately.
       try {
@@ -333,15 +386,24 @@ export function createWebBridge(): WebBridge {
     }
     for (const name of s.access.read) if (BRIDGE_COLLECTIONS[name] && !snaps[name]) snaps[name] = emptySnapshot();
     for (const [k, v] of Object.entries(s.values)) { values[k] = JSON.stringify(v ?? null); out[k] = v; }
-    const pendingBatches = loadOutbox(currentTenantId);
+    if (!blockedRetried) {
+      // once per session: what refused a batch may have been fixed since
+      blockedRetried = true;
+      for (const b of ownBatches()) if (b.blocked) await setOutboxBlocked(b.tenantId, b.id, undefined);
+    }
+    const pendingBatches = ownBatches();
     if (pendingBatches.length > 0) {
-      const overlaid = overlayOutboxOnCollections(
-        Object.fromEntries(Object.entries(out).filter(([, v]) => Array.isArray(v)) as [string, any[]][]),
-        pendingBatches,
-      );
-      for (const [col, arr] of Object.entries(overlaid)) out[col] = arr;
+      const lists = Object.fromEntries(Object.entries(out).filter(([, v]) => Array.isArray(v)) as [string, any[]][]);
+      for (const [col, arr] of Object.entries(overlayOutboxOnCollections(lists, pendingBatches))) {
+        out[col] = arr;
+        // already queued: the next save must not queue them again
+        if (BRIDGE_COLLECTIONS[col]) snaps[col] = diffCollection(snaps[col] ?? emptySnapshot(), arr).next;
+      }
+      for (const b of pendingBatches) {
+        for (const [k, v] of Object.entries(b.values ?? {})) { out[k] = v; values[k] = JSON.stringify(v ?? null); }
+      }
       ensureOnlineRetry();
-      setTimeout(() => { syncing = syncing.then(() => flushOutbox()).catch(() => false); }, 250);
+      setTimeout(() => { void flush(); }, 250);
     }
     return out;
   }
@@ -350,44 +412,21 @@ export function createWebBridge(): WebBridge {
     rejected: { collection: string; id: string; code?: string; reason: string }[],
     localOrdersList: any[],
   ) {
-    const dupOrdersToKeepLocal: any[] = [];
     for (const x of rejected) {
       console.error('bridge: rejected', x.collection, x.id, x.reason);
-      if (x.collection === 'orders' && x.code === 'DUPLICATE_NUMBER') {
-        const orig = localOrdersList.find((o) => o && o.id === x.id);
-        if (orig && (orig.invoiceNumber || orig.issuedAt || orig.printed || orig.printedAt)) {
-          dupOrdersToKeepLocal.push(orig);
-          try {
-            const prevDup = JSON.parse(localStorage.getItem(DUPLICATE_PRINTED_ORDERS_KEY) || '[]');
-            const entry = { ...orig, _rejectedReason: x.reason, _rejectedAt: new Date().toISOString() };
-            const nextDup = Array.isArray(prevDup) ? [...prevDup.filter((d: any) => d?.id !== orig.id), entry] : [entry];
-            localStorage.setItem(DUPLICATE_PRINTED_ORDERS_KEY, JSON.stringify(nextDup));
-          } catch { /* ignore */ }
-          useToastStore.getState().addToast(`تنبيه: فاتورة برقم مكرر (${orig.invoiceNumber ?? x.id}) — محفوظة في «فواتير تحتاج مراجعة» ولا يُعاد ترقيمها`, 'error');
-          continue;
-        }
-      }
-      useToastStore.getState().addToast(`لم يُحفظ ${x.collection === 'orders' ? 'الطلب' : 'السجل'} #${x.id}: ${x.reason}`, 'error');
+      if (x.code === 'SOURCE_REJECTED') continue; // reported with its document
+      const invoice = x.collection === 'orders' ? localOrdersList.find((o) => o && o.id === x.id)?.invoiceNumber : undefined;
+      useToastStore.getState().addToast(invoice && x.code !== 'STALE_DOCUMENT'
+        ? `لم تُقبل الفاتورة ${invoice}: ${x.reason} — تجدها في «فواتير تحتاج مراجعة»`
+        : `لم يُحفظ ${x.collection === 'orders' ? 'الطلب' : 'السجل'} ${invoice ?? `#${x.id}`}: ${x.reason}`, 'error');
     }
 
     try {
       const [fresh, kvRes] = await Promise.all([
-        readState(),
+        readState({ preservePending: true }),
         api<{ data: Record<string, string> }>('GET', '/api/bridge/kv').catch(() => null),
       ]);
-      const serverOrders = Array.isArray(fresh.orders) ? (fresh.orders as any[]) : [];
-      const mergedOrders = dupOrdersToKeepLocal.length
-        ? [...dupOrdersToKeepLocal, ...serverOrders.filter((o) => !dupOrdersToKeepLocal.some((d) => d.id === o?.id))]
-        : serverOrders;
-      fresh.orders = mergedOrders;
-      if (kvRes?.data?.journal_entries !== undefined) {
-        setLocalKvOnly('journal_entries', kvRes.data.journal_entries);
-        kvCache['journal_entries'] = kvRes.data.journal_entries;
-        try {
-          const parsedJe = JSON.parse(kvRes.data.journal_entries);
-          if (Array.isArray(parsedJe)) syncJournalBaseline(parsedJe);
-        } catch { /* ignore */ }
-      }
+      if (kvRes?.data) loadServerJournal(kvRes.data.journal_entries);
       if (typeof window !== 'undefined') {
         for (const col of Object.keys(BRIDGE_COLLECTIONS)) {
           const serverRows = Array.isArray(fresh[col]) ? fresh[col] : [];
@@ -403,25 +442,17 @@ export function createWebBridge(): WebBridge {
     }
   }
 
-  async function sendSyncPayload(payload: {
-    collections: Record<string, CollectionDiff>;
-    values: Record<string, unknown>;
-    journalEntries?: any[];
-    localOrders?: any[];
-  }): Promise<{ ok: boolean }> {
-    const body: Record<string, unknown> = { collections: payload.collections, values: payload.values };
-    if (payload.journalEntries?.length) body.journalEntries = payload.journalEntries;
-    const r = await api<{ denied: string[]; rejected?: { collection: string; id: string; code?: string; reason: string }[]; rev: number }>('POST', '/api/bridge/sync', body);
+  /** Rejected records leave the snapshots, so the re-read state is compared correctly. */
+  function forgetRejected(r: SyncReply) {
     const rejectedByCol = new Map<string, Set<string>>();
     for (const x of r.rejected ?? []) {
       let set = rejectedByCol.get(x.collection);
       if (!set) { set = new Set(); rejectedByCol.set(x.collection, set); }
       set.add(x.id);
     }
-    for (const [name, s] of Object.entries(snaps)) {
-      if (r.denied.includes(name)) continue;
-      const badIds = rejectedByCol.get(name);
-      if (!badIds?.size) continue;
+    for (const [name, badIds] of rejectedByCol) {
+      const s = snaps[name];
+      if (!s || r.denied.includes(name)) continue;
       const order: string[] = [];
       const records = new Map<string, SnapRecord>();
       for (const id of s.order) {
@@ -431,119 +462,190 @@ export function createWebBridge(): WebBridge {
       }
       snaps[name] = { order, records };
     }
-    if (r.denied.length) console.warn('bridge: changes not permitted for', r.denied.join(', '));
-    if (r.rejected?.length) {
-      await applyServerRejections(r.rejected, payload.localOrders ?? []);
-    }
-    return { ok: true };
   }
 
-  async function flushOutbox(): Promise<boolean> {
-    if (!currentTenantId) return true;
-    const batches = loadOutbox(currentTenantId);
-    if (!batches.length) return true;
-    for (const batch of batches) {
-      try {
-        const ordersUpsert = batch.collections?.orders?.upsert?.map((u) => u.data) ?? [];
-        await sendSyncPayload({
-          collections: batch.collections,
-          values: batch.values,
-          journalEntries: batch.journalEntries,
-          localOrders: ordersUpsert,
-        });
-        removeOutboxBatch(currentTenantId, batch.id);
-      } catch (e) {
-        console.error('bridge sync failed', e);
-        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-          return false;
+  type Payload = Pick<OutboxBatch, 'collections' | 'values' | 'journalEntries' | 'journalDeletes'>;
+
+  const postSync = (payload: Payload) => {
+    const body: Record<string, unknown> = { collections: payload.collections, values: payload.values };
+    if (payload.journalEntries?.length) body.journalEntries = payload.journalEntries;
+    if (payload.journalDeletes?.length) body.journalDeletes = payload.journalDeletes;
+    const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(SYNC_TIMEOUT_MS) : undefined;
+    return api<SyncReply>('POST', '/api/bridge/sync', body, { signal });
+  };
+
+  const ordersIn = (payload: Payload) => payload.collections?.orders?.upsert?.map((u) => u.data) ?? [];
+
+  /** What the user's role may not write any more: kept on the device instead of being lost in silence. */
+  function deniedPart(batch: OutboxBatch, r: SyncReply): OutboxBatch | null {
+    if (!r.denied.length || (r.rejected ?? []).some((x) => x.code === 'FEATURE_DISABLED')) return null;
+    const collections = Object.fromEntries(Object.entries(batch.collections ?? {}).filter(([n]) => r.denied.includes(n)));
+    const journalEntries = r.denied.includes('journal_entries') ? batch.journalEntries ?? [] : [];
+    if (!Object.keys(collections).length && !journalEntries.length) return null;
+    return {
+      ...batch, id: `${batch.id}-d`, collections, values: {}, journalEntries, journalDeletes: undefined,
+      blocked: { code: 'DENIED', message: 'صلاحياتك الحالية لا تسمح بحفظ هذه العمليات؛ راجع المدير' },
+    };
+  }
+
+  /** Send this user's saved operations in order. True when none is left. */
+  async function sendOutbox(): Promise<boolean> {
+    const tenant = currentTenantId, user = currentUser;
+    if (!tenant || !ownBatches().length) return true;
+    return withOutboxLock(tenant, async () => {
+      const tried = new Set<string>();
+      for (;;) {
+        if (currentTenantId !== tenant || currentUser?.id !== user?.id) return false;
+        const batch = ownBatches().find((b) => !b.blocked && !tried.has(b.id));
+        if (!batch) break;
+        tried.add(batch.id);
+        let r: SyncReply;
+        try {
+          r = await postSync(batch);
+        } catch (e) {
+          console.error('bridge sync failed', e);
+          if (isTransientSyncError(e)) {
+            ensureOnlineRetry();
+            notifyOfflineSyncFailure(e);
+            return false;
+          }
+          const err = e as ApiError;
+          if (err.status === 401 || err.status === 403 || err.status === 409) return false; // the session, not the batch
+          await setOutboxBlocked(tenant, batch.id, { code: err.code, message: err.message });
+          useToastStore.getState().addToast(`عمليات محفوظة على الجهاز رفضها الخادم: ${err.message}`, 'error');
+          continue;
         }
-        if (isTransientSyncError(e)) {
-          ensureOnlineRetry();
-          notifyOfflineSyncFailure(e);
+        const rest = deniedPart(batch, r);
+        if (rest) {
+          await enqueueOutboxBatch(tenant, rest);
+          useToastStore.getState().addToast(rest.blocked!.message, 'error');
         }
-        return false;
+        // removed before the state is read again: a refused invoice must not be laid over it and sent once more
+        await removeOutboxBatch(tenant, batch.id);
+        forgetRejected(r);
+        if (r.rejected?.length) await applyServerRejections(r.rejected, ordersIn(batch));
       }
+      return ownBatches().length === 0;
+    });
+  }
+
+  function flush(): Promise<boolean> {
+    syncing = syncing.then(sendOutbox).catch((e) => { console.error('bridge: flush failed', e); return false; });
+    return syncing;
+  }
+
+  /** Entries whose sale / purchase is not saved yet wait for it: both must reach the server together. */
+  function heldEntries(data: Record<string, unknown>, delta: any[]): Set<string> {
+    const held = new Set<string>();
+    const now = Date.now();
+    const docs: Partial<Record<'orders' | 'purchases', Map<string, any>>> = {};
+    for (const e of delta) {
+      const col = DOC_OF_SOURCE[String(e.sourceType ?? '')];
+      if (!col || !e.sourceId || !(now - Date.parse(String(e.createdAt)) < JOURNAL_HOLD_MS)) continue;
+      const map = docs[col] ??= new Map((Array.isArray(data[col]) ? data[col] as any[] : []).map((d) => [String(d?.id), d]));
+      const source = String(e.sourceId);
+      const found = e.sourceType === 'sale' || e.sourceType === 'purchase'
+        ? map.has(source) || !!snaps[col]?.records.has(source)
+        : [...map.values()].some((d) => Array.isArray(d?.returnIds) && d.returnIds.includes(source));
+      if (!found) held.add(e.id);
     }
-    pendingRetryData = null;
-    return true;
+    return held;
+  }
+
+  /** Compare with what was last saved and put the difference in the outbox. Throws when it cannot be stored. */
+  async function collect(data: Record<string, unknown>, takenAt: number): Promise<Payload | null> {
+    const collections: Record<string, CollectionDiff> = {};
+    const nextSnaps: Record<string, CollectionSnapshot> = {};
+    for (const name of Object.keys(BRIDGE_COLLECTIONS)) {
+      if (!writable.has(name) || !Array.isArray(data[name])) continue;
+      const snap = snaps[name] ?? emptySnapshot();
+      const merged = new Map(recentMerges.filter((m) => m.name === name && m.at > takenAt - MERGE_GRACE_MS).map((m) => [m.id, m.before]));
+      const { diff, next } = keepMerged(diffCollection(snap, data[name] as unknown[]), snap, merged);
+      if (diff.upsert || diff.delete) collections[name] = diff;
+      nextSnaps[name] = next;
+    }
+    const vals: Record<string, unknown> = {};
+    for (const k of VALUE_KEYS) {
+      if (!writable.has(k) || !(k in data)) continue;
+      const json = JSON.stringify(data[k] ?? null);
+      if (values[k] !== json) vals[k] = data[k] ?? null;
+    }
+    const local = getMemoryJournal() ?? [];
+    const diffed = diffJournalEntries(syncedJournalFingerprints, local, seenEntries);
+    const held = heldEntries(data, diffed.delta);
+    const journalEntries = diffed.delta.filter((e) => !held.has(e.id));
+    const journalDeletes = pendingDraftDeletes();
+
+    if (!Object.keys(collections).length && !Object.keys(vals).length && !journalEntries.length && !journalDeletes.length) {
+      if (held.size) scheduleJournalFlush();
+      return null;
+    }
+    const payload: Payload = { collections, values: vals, journalEntries, ...(journalDeletes.length ? { journalDeletes } : {}) };
+    const base = snaps;
+    if (currentTenantId) {
+      await enqueueOutboxBatch(currentTenantId, {
+        id: `ob-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        tenantId: currentTenantId, userId: currentUser?.id, userName: currentUser?.name,
+        createdAt: new Date().toISOString(), ...payload,
+      });
+    }
+    // only now is it safe to consider these changes saved (unless the state was read again meanwhile: it holds them)
+    if (snaps === base) {
+      for (const [name, s] of Object.entries(nextSnaps)) snaps[name] = s;
+      for (const [k, v] of Object.entries(vals)) values[k] = JSON.stringify(v ?? null);
+    }
+    for (const e of journalEntries) syncedJournalFingerprints.set(e.id, journalEntryFingerprint(e));
+    for (const e of local) if (e && typeof e === 'object' && !held.has((e as any).id)) seenEntries.add(e);
+    draftDeletesSent(journalDeletes);
+    if (held.size) scheduleJournalFlush();
+    return payload;
+  }
+
+  const queue = (data: Record<string, unknown>) => {
+    const takenAt = Date.now();
+    const run = queueing.then(() => collect(data, takenAt));
+    queueing = run.catch(() => null);
+    return run;
+  };
+
+  /** True once the changes are stored on this device (or the server); sending goes on in the background. */
+  async function saveLocally(data: Record<string, unknown>): Promise<boolean> {
+    if (!currentTenantId) return write(data);
+    try {
+      await queue(data);
+      void flush();
+      return true;
+    } catch (e) {
+      console.error('bridge: the device could not store the operation', e);
+      return false;
+    }
   }
 
   async function write(data: Record<string, unknown>): Promise<boolean> {
-    wroteInCurrentTick = true;
-    // serialize writes: a diff is always computed against what the previous write left on the server
-    const run = syncing.then(async () => {
-      wroteInCurrentTick = false;
-      const collections: Record<string, CollectionDiff> = {};
-      const nextSnaps: Record<string, CollectionSnapshot> = {};
-      for (const name of Object.keys(BRIDGE_COLLECTIONS)) {
-        if (!writable.has(name) || !Array.isArray(data[name])) continue;
-        const { diff, next } = diffCollection(snaps[name] ?? emptySnapshot(), data[name] as unknown[]);
-        if (diff.upsert || diff.delete) collections[name] = diff;
-        nextSnaps[name] = next;
+    let payload: Payload | null;
+    try {
+      payload = await queue(data);
+    } catch (e) {
+      console.error('bridge: the device could not store the operation', e);
+      useToastStore.getState().addToast('تعذر حفظ العمليات على هذا الجهاز (مساحة التخزين ممتلئة؟). لا تغلق الصفحة', 'error');
+      return false;
+    }
+    if (currentTenantId) return flush();
+    if (!payload) return true;
+    try {
+      const r = await postSync(payload);
+      forgetRejected(r);
+      if (r.rejected?.length) await applyServerRejections(r.rejected, ordersIn(payload));
+      return true;
+    } catch (e) {
+      console.error('bridge sync failed', e);
+      if (isTransientSyncError(e)) {
+        pendingRetryData = data;
+        ensureOnlineRetry();
+        notifyOfflineSyncFailure(e);
       }
-      const vals: Record<string, unknown> = {};
-      for (const k of VALUE_KEYS) {
-        if (!writable.has(k) || !(k in data)) continue;
-        const json = JSON.stringify(data[k] ?? null);
-        if (values[k] !== json) vals[k] = data[k] ?? null;
-      }
-      let journalDelta: any[] = [];
-      let nextJournalFingerprints = syncedJournalFingerprints;
-      try {
-        const rawJe = getLocalKv('journal_entries');
-        if (rawJe) {
-          const parsedJe = JSON.parse(rawJe);
-          if (Array.isArray(parsedJe)) {
-            const diffed = diffJournalEntries(syncedJournalFingerprints, parsedJe);
-            journalDelta = diffed.delta;
-            nextJournalFingerprints = diffed.nextFingerprints;
-          }
-        }
-      } catch { /* ignore */ }
-
-      const hasChanges = Object.keys(collections).length > 0 || Object.keys(vals).length > 0 || journalDelta.length > 0;
-      if (!hasChanges) {
-        return currentTenantId ? await flushOutbox() : true;
-      }
-
-      for (const [name, s] of Object.entries(nextSnaps)) snaps[name] = s;
-      for (const [k, v] of Object.entries(vals)) values[k] = JSON.stringify(v ?? null);
-      syncedJournalFingerprints = nextJournalFingerprints;
-
-      if (currentTenantId) {
-        const batch: OutboxBatch = {
-          id: `ob-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-          tenantId: currentTenantId,
-          createdAt: new Date().toISOString(),
-          collections,
-          values: vals,
-          journalEntries: journalDelta,
-        };
-        enqueueOutboxBatch(currentTenantId, batch);
-        return await flushOutbox();
-      }
-
-      try {
-        await sendSyncPayload({
-          collections,
-          values: vals,
-          journalEntries: journalDelta,
-          localOrders: Array.isArray(data.orders) ? (data.orders as any[]) : [],
-        });
-        if (pendingRetryData === data) pendingRetryData = null;
-        return true;
-      } catch (e) {
-        console.error('bridge sync failed', e);
-        if (isTransientSyncError(e)) {
-          pendingRetryData = data;
-          ensureOnlineRetry();
-          notifyOfflineSyncFailure(e);
-        }
-        return false;
-      }
-    });
-    syncing = run.catch(() => false);
-    return run;
+      return false;
+    }
   }
 
   const applyRemoteKv = (entries: Record<string, string>, opts?: { skipPending?: boolean }) => {
@@ -552,9 +654,10 @@ export function createWebBridge(): WebBridge {
     for (const [k, remoteVal] of Object.entries(entries)) {
       if (typeof remoteVal !== 'string') continue;
       if (opts?.skipPending && pendingKvOps.has(k)) continue;
+      if (k === 'journal_entries') { loadServerJournal(remoteVal); ledgerChanged = true; continue; }
       const localVal = getLocalKv(k);
       let nextVal: string | null = null;
-      if (k === 'journal_entries' || k === 'deleted_invoices') {
+      if (k === 'deleted_invoices') {
         const merged = mergeKvArrayById(localVal, remoteVal);
         if (merged !== null && merged !== localVal) nextVal = merged;
       } else if (k === 'invoice_counters') {
@@ -567,7 +670,7 @@ export function createWebBridge(): WebBridge {
         setLocalKvOnly(k, nextVal);
         kvCache[k] = nextVal;
         updatedKv[k] = nextVal;
-        if (k === 'journal_entries' || k === 'chart_of_accounts' || k === 'accounting_lock') {
+        if (k === 'chart_of_accounts' || k === 'accounting_lock') {
           ledgerChanged = true;
         }
       } else if (localVal !== null) {
@@ -582,8 +685,10 @@ export function createWebBridge(): WebBridge {
 
   /** Changes made on other devices since the last poll; records we already hold are filtered out. */
   async function pollChanges() {
+    if (ownBatches().some((b) => !b.blocked)) await flush();
+    await queueing;
     await syncing; // never read changes in the middle of a write
-    const c = await api<{ rev: number; collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string>; journalEntries?: any[]; featuresVersion?: string }>('GET', `/api/bridge/changes?since=${rev}`);
+    const c = await api<{ rev: number; collections: Record<string, CollectionDiff>; values: Record<string, unknown>; kv?: Record<string, string>; journalEntries?: any[]; journalDeletes?: string[]; featuresVersion?: string }>('GET', `/api/bridge/changes?since=${rev}`);
     if (c.featuresVersion) {
       if (lastFeaturesVersion && c.featuresVersion !== lastFeaturesVersion) {
         await syncing;
@@ -627,30 +732,24 @@ export function createWebBridge(): WebBridge {
       const updatedKv = applyRemoteKv(c.kv);
       if (Object.keys(updatedKv).length) out.kv = updatedKv;
     }
-    if (Array.isArray(c.journalEntries) && c.journalEntries.length > 0) {
-      try {
-        const curRaw = getLocalKv('journal_entries');
-        const curArr = curRaw ? JSON.parse(curRaw) : [];
-        const byId = new Map<string, any>();
-        if (Array.isArray(curArr)) {
-          for (const item of curArr) if (item && typeof item.id === 'string') byId.set(item.id, item);
-        }
-        for (const inc of c.journalEntries) {
-          if (inc && typeof inc.id === 'string') {
-            byId.set(inc.id, inc);
-            syncedJournalFingerprints.set(inc.id, journalEntryFingerprint(inc));
-          }
-        }
-        const nextStr = JSON.stringify([...byId.values()]);
-        setLocalKvOnly('journal_entries', nextStr);
-        kvCache['journal_entries'] = nextStr;
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('ledger-updated'));
-        }
-      } catch { /* ignore */ }
-    }
-    if (currentTenantId && loadOutbox(currentTenantId).length > 0) {
-      void (syncing = syncing.then(() => flushOutbox()).catch(() => false));
+    const incoming = (c.journalEntries ?? []).filter((e) => e && typeof e.id === 'string');
+    const removed = new Set((c.journalDeletes ?? []).filter((id) => syncedJournalFingerprints.has(id)));
+    if (incoming.length || removed.size) {
+      const byId = new Map<string, any>((getMemoryJournal() ?? []).filter((e: any) => !removed.has(e.id)).map((e: any) => [e.id, e]));
+      for (const id of removed) syncedJournalFingerprints.delete(id);
+      let changed = removed.size > 0;
+      for (const inc of incoming) {
+        const fp = journalEntryFingerprint(inc);
+        if (byId.has(inc.id) && syncedJournalFingerprints.get(inc.id) === fp) continue;
+        byId.set(inc.id, inc);
+        syncedJournalFingerprints.set(inc.id, fp);
+        seenEntries.add(inc);
+        changed = true;
+      }
+      if (changed) {
+        setMemoryJournal([...byId.values()]);
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ledger-updated'));
+      }
     }
     return out;
   }
@@ -672,7 +771,15 @@ export function createWebBridge(): WebBridge {
   const bridge: WebBridge = {
     isWeb: true,
     mergeInto(collection, local, change) {
-      const { items, snapshot } = mergeRemote(local, change, snaps[collection] ?? emptySnapshot());
+      const known = snaps[collection] ?? emptySnapshot();
+      const { items, snapshot } = mergeRemote(local, change, known);
+      const at = Date.now();
+      recentMerges = recentMerges.filter((m) => m.at > at - 60_000);
+      // React may run this updater twice: the second time the change is already in the snapshot
+      for (const u of change.upsert ?? []) {
+        const before = known.records.get(u.id)?.json;
+        if (before !== JSON.stringify(u.data)) recentMerges.push({ at, name: collection, id: u.id, before });
+      }
       snaps[collection] = snapshot;
       return items;
     },
@@ -714,41 +821,23 @@ export function createWebBridge(): WebBridge {
         // ---- data ----
         case 'db-read': return readState();
         case 'db-write': return write(args[0] ?? {});
+        case 'db-save-local': return saveLocally(args[0] ?? {});
         case 'db-changes': return pollChanges();
         case 'db-kv-bootstrap': {
           // the server is authoritative: local leftovers are never imported (they may belong to another store)
           const r = await api<{ data: Record<string, string> }>('GET', '/api/bridge/kv');
           const entries = { ...r.data };
-          if (entries.journal_entries !== undefined) {
-            try {
-              const serverJe = JSON.parse(entries.journal_entries);
-              if (Array.isArray(serverJe)) {
-                syncJournalBaseline(serverJe);
-                const pendingBatches = loadOutbox(currentTenantId);
-                if (pendingBatches.length > 0) {
-                  entries.journal_entries = JSON.stringify(overlayOutboxOnJournalEntries(serverJe, pendingBatches));
-                }
-              }
-            } catch { /* ignore */ }
-          }
+          loadServerJournal(entries.journal_entries);
+          delete entries.journal_entries; // held in memory, see services/store.ts
           kvCache = { ...entries };
           return { entries, migrated: 0 };
         }
         case 'db-kv-set': {
           const k = String(args[0]);
           const v = String(args[1]);
-          if (k === 'journal_entries') {
-            kvCache[k] = v;
-            pendingKvOps.delete(k);
-            if (!journalFlushQueued) {
-              journalFlushQueued = true;
-              queueMicrotask(() => {
-                journalFlushQueued = false;
-                if (!wroteInCurrentTick) void write({});
-              });
-            }
-            return true;
-          }
+          if (k === 'journal_entries') return true; // sent with its documents
+          // every screen builds the standard chart itself; it is stored only once somebody changes it
+          if (k === 'chart_of_accounts' && kvCache[k] === undefined && v === JSON.stringify(buildDefaultChart())) return true;
           try {
             await api('PUT', `/api/bridge/kv/${encodeURIComponent(k)}`, { value: args[1] });
             kvCache[k] = v;
