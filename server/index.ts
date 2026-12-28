@@ -6,6 +6,7 @@ import { migrateAllTenants, bootstrapPlatform } from './platform/bootstrap';
 import { createApp } from './http/app';
 import type { Logger } from './http/errors';
 import { startBackupSchedule } from './ops/backup';
+import { startMetricsSchedule } from './platform/metrics';
 import { memoryRateLimitStore, postgresRateLimitStore } from './http/rateLimitStore';
 
 const log: Logger = (level, msg, meta) => {
@@ -24,14 +25,16 @@ async function main() {
   const tenants = await migrateAllTenants(topo);
   const applied = tenants.ok.filter((r) => r.applied.length);
   log(tenants.failed.length ? 'error' : 'info', 'store databases migrated', { stores: tenants.ok.length, updated: applied.length, failed: tenants.failed });
-  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir, trustProxyHops: cfg.trustProxyHops, backupDir: cfg.backup?.dir,
+  const app = createApp({ topo, tokens: new TokenService(cfg.jwtSecret), allowedOrigins: cfg.allowedOrigins, secureCookies: cfg.production, log, staticDir: cfg.staticDir, trustProxyHops: cfg.trustProxyHops, backupDir: cfg.backup?.dir, mcp: cfg.mcp,
     rateLimitStore: cfg.rateLimitStore === 'postgres' ? postgresRateLimitStore(topo.directory()) : memoryRateLimitStore(),
   });
   const stopBackups = cfg.backup ? startBackupSchedule(topo, cfg.backup, log) : () => {};
+  const stopMetrics = cfg.mcp.platformEnabled ? startMetricsSchedule(topo, {}, log) : () => {};
   const server = app.listen(cfg.port, () => log('info', `API listening on :${cfg.port}`));
   const shutdown = (sig: string) => {
     log('info', `shutting down (${sig})`);
     stopBackups();
+    stopMetrics();
     server.close(() => { topo.close().finally(() => process.exit(0)); });
     setTimeout(() => process.exit(1), 10_000).unref();
   };

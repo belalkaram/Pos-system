@@ -31,7 +31,10 @@ import { adminModifiers, deleteModifierGroup, posModifiers, saveModifierGroup, s
 import { deliveryOptions, listDeliveries, outstandingDeliveries, settleDeliveries, updateDelivery } from '../restaurant/delivery';
 import { createReservation, listReservations, updateReservation } from '../restaurant/reservations';
 import { loadMcpConfig, type McpConfig } from '../mcp/config';
+import { mountMcpHttpRoutes } from '../mcp/http';
 import { mountMcpOauthAndConnect } from '../mcp/oauth';
+import { PLATFORM_MCP_TOOLS } from '../mcp/platform/tools';
+import { mountMetricsCronRoute, refreshPlatformMetrics } from '../platform/metrics';
 import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -377,7 +380,16 @@ export function createApp(deps: AppDeps) {
       tokens,
       cfg: mcpConfig,
       rateLimitStore: deps.rateLimitStore,
+      refreshMetrics: () => refreshPlatformMetrics(topo),
     });
+    mountMcpHttpRoutes(app, {
+      topo,
+      tokens,
+      cfg: mcpConfig,
+      rateLimitStore: deps.rateLimitStore,
+      platformTools: PLATFORM_MCP_TOOLS,
+    });
+    mountMetricsCronRoute(app, { topo, cfg: mcpConfig, log });
   }
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'غير موجود')));
