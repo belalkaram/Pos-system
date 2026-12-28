@@ -1,5 +1,6 @@
 // Environment configuration, validated once at startup. Secrets only come from the environment.
 import { pgCluster, pgliteCluster, type Cluster } from './db/cluster';
+import { parseMcpConfig, type McpConfig } from './mcp/config';
 
 export interface ServerConfig {
   port: number;
@@ -19,6 +20,8 @@ export interface ServerConfig {
   trustProxyHops: number;
   /** automatic backups: folder (unset = off), every N hours, keep N days */
   backup?: { dir: string; intervalHours: number; keepDays: number };
+  /** MCP server and OAuth 2.1 configuration */
+  mcp: McpConfig;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -40,6 +43,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   if (env.BACKUP_DIR && (!(intervalHours >= 1 && intervalHours <= 168) || !(keepDays >= 1 && keepDays <= 3650))) {
     problems.push('BACKUP_INTERVAL_HOURS must be 1-168 and BACKUP_KEEP_DAYS 1-3650');
   }
+  const port = Number(env.PORT) || 8080;
+  const mcpResult = parseMcpConfig(env, { production, port, allowedOrigins });
+  problems.push(...mcpResult.problems);
   if (problems.length) throw new Error('Invalid configuration:\n - ' + problems.join('\n - '));
 
   const maintenanceDb = env.DB_MAINTENANCE_DB ?? 'postgres';
@@ -50,7 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     if (m && v) clusters[m[1].toLowerCase()] = pgCluster(m[1].toLowerCase(), v, maintenanceDb);
   }
   return {
-    port: Number(env.PORT) || 8080,
+    port,
     production,
     jwtSecret,
     allowedOrigins,
@@ -62,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     trustProxyHops,
     rateLimitStore: env.RATE_LIMIT_STORE === 'memory' ? 'memory' : 'postgres',
     backup: env.BACKUP_DIR ? { dir: env.BACKUP_DIR, intervalHours, keepDays } : undefined,
+    mcp: mcpResult.config,
   };
 }
 
