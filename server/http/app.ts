@@ -30,7 +30,8 @@ import { posOrderDisplay } from '../pos/orderDisplay';
 import { adminModifiers, deleteModifierGroup, posModifiers, saveModifierGroup, setItemModifierGroups } from '../pos/modifiers';
 import { deliveryOptions, listDeliveries, outstandingDeliveries, settleDeliveries, updateDelivery } from '../restaurant/delivery';
 import { createReservation, listReservations, updateReservation } from '../restaurant/reservations';
-import type { McpConfig } from '../mcp/config';
+import { loadMcpConfig, type McpConfig } from '../mcp/config';
+import { mountMcpOauthAndConnect } from '../mcp/oauth';
 import type { RateLimitStore } from './rateLimitStore';
 import {
   ah, clearCookie, originGuard, PLATFORM_COOKIE, rateLimit, requestId, requirePlatform, requireTenant, sessionCookie, TENANT_COOKIE,
@@ -363,7 +364,21 @@ export function createApp(deps: AppDeps) {
   }));
   app.use('/api/platform', platform);
 
-  deps.mountExtra?.(app);
+  if (deps.mountExtra) {
+    deps.mountExtra(app);
+  } else {
+    const mcpConfig = deps.mcp ?? loadMcpConfig(process.env, {
+      production: deps.secureCookies,
+      allowedOrigins: deps.allowedOrigins,
+      warn: (msg) => log('warn', msg),
+    });
+    mountMcpOauthAndConnect(app, {
+      topo,
+      tokens,
+      cfg: mcpConfig,
+      rateLimitStore: deps.rateLimitStore,
+    });
+  }
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'غير موجود')));
   if (deps.staticDir) serveWebApp(app, deps.staticDir);
