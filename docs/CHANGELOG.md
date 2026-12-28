@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-28 — الموجة 2 من MCP: النقل والعزل، ملخصات وأدوات السوبر أدمن، وواجهات الربط (M3، M6، M9)
+
+- **M3 (طبقة النقل والعزل):**
+  - إضافة [`server/mcp/auth.ts`](../server/mcp/auth.ts) (`requireMcp` و`requirePlatformMcp`)، و[`server/mcp/audit.ts`](../server/mcp/audit.ts)، و[`server/mcp/server.ts`](../server/mcp/server.ts)، و[`server/mcp/http.ts`](../server/mcp/http.ts) بحدود fail-closed (`60/د` لكل ربط، `3000/يوم` لكل متجر، `60/15د` لغير المصادَق) وفحص `Origin`.
+  - حذف `server/mcp/runtime.ts` وتصديره من [`server/vercelEntry.ts`](../server/vercelEntry.ts)، وتحديث [`vercel.json`](../vercel.json) لمسارات `/.well-known/oauth-*`.
+  - اختبارات [`transport.test.ts`](../server/mcp/transport.test.ts) (البروتوكولان `2026-07-28` و2025) و[`isolation.test.ts`](../server/mcp/isolation.test.ts) (اختبار تلقائي لكل أداة من `tools/list` + 50 طلباً متزامناً).
+- **M9 (السوبر أدمن):**
+  - إضافة [`server/platform/metrics.ts`](../server/platform/metrics.ts) (اتصال معزول `{ max: 1 }` مع فحص `tenant_info` و`readTx`، قفل ذرّي، مسار `/api/internal/metrics-refresh` بـ `CRON_SECRET`، مجدول VPS في [`server/index.ts`](../server/index.ts)، وأمر CLI `refresh-metrics`)، و9 أدوات في [`server/mcp/platform/tools.ts`](../server/mcp/platform/tools.ts)، و[`ADR-0010`](adr/0010-platform-metrics.md).
+- **M6 + واجهة M9:** إضافة [`services/web/mcpApi.ts`](../services/web/mcpApi.ts) و[`AiConnect.tsx`](../pages/Settings/AiConnect.tsx) و[`ConnectAuthorize.tsx`](../pages/ConnectAuthorize.tsx) و[`PlatformAiConnect.tsx`](../pages/platform/PlatformAiConnect.tsx) و[`PlatformConnectAuthorize.tsx`](../pages/platform/PlatformConnectAuthorize.tsx) وبطاقة اتصالات المتجر في [`PlatformApp.tsx`](../pages/platform/PlatformApp.tsx).
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2470 وحدة)، `npm run api:build` (`4.3mb`)، `npm run server:build` (`4.3mb`)، `npx vitest run --maxWorkers=2` (124 ملفاً: 1025 ناجح، 2 متخطى)، و`npx playwright test e2e/mcp-connect.spec.ts` (3/3 ناجح).
+
 ## 2026-12-28 — الموجة 1 من MCP: الهوية، OAuth 2.1، الاستعلام العام، والتقارير (M1، M2، M4، M5)
 
 - **الخطوة 0 (قبل الوكلاء):**
