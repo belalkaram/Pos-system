@@ -314,11 +314,9 @@ export const salesBreakdownTool: TenantMcpToolDef = {
       const ords = await readBridgeCollection<Order>(q, 'orders');
       const names = new Map<string, string>();
       if (input.groupBy === 'branch') {
-        const br = await q.query<{ id: string; name_ar: string | null; name_en: string | null }>(
-          'SELECT id::text, name_ar, name_en FROM branches WHERE deleted_at IS NULL',
-        );
+        const br = await q.query<{ id: string; code: string; name: string }>('SELECT id::text, code, name FROM branches');
         for (const r of br.rows) {
-          names.set(r.id, r.name_ar || r.name_en || r.id);
+          names.set(r.id, r.name || r.code);
         }
       }
       return { orders: ords, branchNames: names };
@@ -340,7 +338,7 @@ export const salesBreakdownTool: TenantMcpToolDef = {
           break;
         case 'branch':
           key = o.branchId || 'default';
-          label = o.branchId ? (branchNames.get(o.branchId) ?? o.branchId) : 'الفرع الرئيسي';
+          label = o.branchId ? (branchNames.get(o.branchId) ?? o.branchId) : 'بدون فرع محدد';
           break;
         case 'order_type':
           key = o.type || 'takeaway';

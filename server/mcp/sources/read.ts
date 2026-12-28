@@ -219,8 +219,11 @@ function safeDateStrSql(expr: string): string {
   return `(CASE WHEN (${expr}) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN LEFT((${expr}), 10) ELSE NULL END)`;
 }
 
-function safeTimestampSql(expr: string, kind: 'timestamptz' | 'iso_str', tzParamIdx: number): string {
-  if (kind === 'timestamptz') return expr;
+/** Real timestamptz columns need no time zone parameter: an unused parameter makes Postgres reject the statement. */
+function safeTimestampSql(ctx: McpContext, src: SourceDef, field: FieldDef, state: SqlBuildState): string {
+  const expr = field.sqlExpr;
+  if (src.storage !== 'bridge_records' && !field.storedAsText) return expr;
+  const tzParamIdx = ensureTzParam(state, ctx.store.timezone);
   return `(CASE WHEN (${expr}) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' THEN (${expr})::timestamptz WHEN (${expr}) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ((${expr})::timestamp AT TIME ZONE $${tzParamIdx}) ELSE NULL END)`;
 }
 
@@ -242,6 +245,9 @@ function convertFilterValue(field: FieldDef, raw: unknown): unknown {
     if (raw === 'true') return true;
     if (raw === 'false') return false;
     throw new McpToolUserError('INVALID_FILTER', `Filter value for boolean field "${field.name}" must be a boolean.`);
+  }
+  if (field.type === 'datetime' && Number.isNaN(Date.parse(String(raw)))) {
+    throw new McpToolUserError('INVALID_FILTER', `Filter value for datetime field "${field.name}" must be an ISO 8601 date/time.`);
   }
   return String(raw);
 }
@@ -342,6 +348,8 @@ function applyFiltersToSql(
         state.where.push(`${expr} = ANY($${pIdx}::numeric[])`);
       } else if (field.type === 'boolean') {
         state.where.push(`${expr} = ANY($${pIdx}::boolean[])`);
+      } else if (field.type === 'datetime') {
+        state.where.push(`${safeTimestampSql(ctx, src, field, state)} = ANY($${pIdx}::timestamptz[])`);
       } else {
         state.where.push(`${expr} = ANY($${pIdx}::text[])`);
       }
@@ -372,9 +380,8 @@ function applyFiltersToSql(
       flt.op === 'lt' ? '<' :
       '<=';
 
-    if (field.type === 'datetime' && src.dateKind !== 'date_str') {
-      const tzIdx = ensureTzParam(state, ctx.store.timezone);
-      const tsExpr = safeTimestampSql(expr, src.dateKind === 'timestamptz' ? 'timestamptz' : 'iso_str', tzIdx);
+    if (field.type === 'datetime') {
+      const tsExpr = safeTimestampSql(ctx, src, field, state);
       state.where.push(`${tsExpr} ${sqlOp} $${pIdx}::timestamptz`);
     } else {
       state.where.push(`${expr} ${sqlOp} $${pIdx}`);
@@ -401,8 +408,7 @@ function applyFiltersToSql(
       const pTo = pushParam(state, resolved.toDate);
       state.where.push(`${safeDate} >= $${pFrom} AND ${safeDate} <= $${pTo}`);
     } else {
-      const tzIdx = ensureTzParam(state, ctx.store.timezone);
-      const safeTs = safeTimestampSql(df.sqlExpr, src.dateKind, tzIdx);
+      const safeTs = safeTimestampSql(ctx, src, df, state);
       const pFrom = pushParam(state, resolved.range.from.toISOString());
       const pTo = pushParam(state, resolved.range.to.toISOString());
       state.where.push(`${safeTs} >= $${pFrom}::timestamptz AND ${safeTs} <= $${pTo}::timestamptz`);
@@ -803,7 +809,7 @@ export async function executeAggregateRecords(
       groupExpr = input.groupBy === 'day' ? `LEFT(${safeD}, 10)` : `LEFT(${safeD}, 7)`;
     } else {
       const tzIdx = ensureTzParam(state, ctx.store.timezone);
-      const safeTs = safeTimestampSql(df.sqlExpr, src.dateKind!, tzIdx);
+      const safeTs = safeTimestampSql(ctx, src, df, state);
       const fmt = input.groupBy === 'day' ? 'YYYY-MM-DD' : 'YYYY-MM';
       groupExpr = `to_char((${safeTs}) AT TIME ZONE $${tzIdx}, '${fmt}')`;
     }

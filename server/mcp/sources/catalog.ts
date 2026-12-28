@@ -22,6 +22,8 @@ export interface FieldDef {
   /** Stored as major units (SAR) in JSON; summed in halalas via services/money.ts. */
   isMoneyMajor?: boolean;
   labelAr?: string;
+  /** A date/time kept in a text column (ISO 8601), not in timestamptz. */
+  storedAsText?: boolean;
 }
 
 export interface SourceDef {
@@ -69,6 +71,7 @@ const f = (
   ...(opts.isMoneyMinor ? { isMoneyMinor: true } : {}),
   ...(opts.isMoneyMajor ? { isMoneyMajor: true } : {}),
   ...(opts.labelAr ? { labelAr: opts.labelAr } : {}),
+  ...(opts.storedAsText ? { storedAsText: true } : {}),
 });
 
 export const DATA_SOURCES: readonly SourceDef[] = [
@@ -911,7 +914,7 @@ export const DATA_SOURCES: readonly SourceDef[] = [
       f('isClosing', 'boolean', 't.is_closing'),
       f('needsReview', 'boolean', 't.needs_review'),
       f('reviewReason', 'string', 't.review_reason'),
-      f('createdAt', 'datetime', 't.created_at'),
+      f('createdAt', 'datetime', 't.created_at', { storedAsText: true }),
       f('lines', 'json', 't.lines'),
     ],
   },
