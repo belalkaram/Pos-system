@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-28 — الموجة 1 من MCP: الهوية، OAuth 2.1، الاستعلام العام، والتقارير (M1، M2، M4، M5)
+
+- **الخطوة 0 (قبل الوكلاء):**
+  - إصلاح [`server/mcp/config.ts`](../server/mcp/config.ts) لتجاهل أخطاء متغيرات MCP و`CRON_SECRET` مع تحذير بدون تسريب القيم عند تعطيل الخادمين، مع بقاء الرفض الصارم عند التفعيل.
+  - تحديث `es-toolkit` إلى `1.54.0` (`npm audit --omit=dev` = `0 vulnerabilities`).
+  - إضافة [`server/mcp/contracts.ts`](../server/mcp/contracts.ts)، و`readTx` في [`server/db/driver.ts`](../server/db/driver.ts) و[`server/mcp/readTx.ts`](../server/mcp/readTx.ts)، و[`server/mcp/time.ts`](../server/mcp/time.ts) بتوقيت المتجر، والهجرات المحجوزة (`directory 0004/0005`، `hub 0007`، `tenant 0023`)، وموديول `ai-connect` وخاصية `ownerOnly` و`isOwner`.
+- **M1 وM2 (الأمان وOAuth 2.1):** فصل 4 مفاتيح توقيع و`audience` في [`server/auth/tokens.ts`](../server/auth/tokens.ts)، واستخراج `loadPrincipalByClaims` في [`server/auth/service.ts`](../server/auth/service.ts)، وتنفيذ [`server/mcp/oauth/`](../server/mcp/oauth/index.ts) (DCR، CIMD محمي ضد SSRF، عميل يدوي بـ hash، PKCE `S256`، تدوير refresh token وإلغاء فوري، ومسارات `/api/mcp-connect/*` و`/api/platform/mcp-connect/*` مع التحقق بخطوتين).
+- **M4 (الاستعلام العام):** فهرس [`server/mcp/sources/catalog.ts`](../server/mcp/sources/catalog.ts) لكل المجالات الـ 11 مع قائمة استثناءات صريحة واختبار اكتمال، ومحرك [`server/mcp/sources/read.ts`](../server/mcp/sources/read.ts) و7 أدوات في [`server/mcp/tools/general.ts`](../server/mcp/tools/general.ts).
+- **M5 (التقارير):** استخراج [`computeItemProfitability`](../services/inventory/itemProfitability.ts) من [`ItemProfits.tsx`](../pages/Inventory/ItemProfits.tsx)، وتنفيذ 23 أداة تقارير في [`server/mcp/tools/reports.ts`](../server/mcp/tools/reports.ts) مطابقة لدوال الشاشة بالهللة.
+- **التحقق الفعلي:** `npx tsc --noEmit` (0 أخطاء)، `npm run build` (2464 وحدة)، `npm run api:build` (`dist-server/vercel.cjs` 4.1mb)، و`npx vitest run --maxWorkers=2` (121 ملفاً: 1012 ناجح و2 متخطى).
+
 ## 2026-12-28 — تجهيز خادم MCP (المرحلة M0)
 
 - **الفرع والاعتماديات:** إنشاء فرع `feat/mcp` من `feat/verticals-integration` ودمج `feat/verticals-complete` فيه. تثبيت حزم MCP v2 الرسمية (`@modelcontextprotocol/server` 2.6.0 و`@modelcontextprotocol/node` 2.1.3 و`zod` 4.6.7).

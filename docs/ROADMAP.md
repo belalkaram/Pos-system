@@ -12,8 +12,8 @@
 > **مسار H (مقترح): دمج صفحات السايد بار في مداخل بتبويبات.** H1–H3 ✅. نفس الملف، وفيه ترتيب التنفيذ الموحّد · القرار D-16.
 > **مسار J (مانع إطلاق): سلامة القيود وأرقام الفواتير.** J1 ✅ · J2 🔴 (الجولة 6: R6-1 إلى R6-6) · J3–J4 ⬜. [LEDGER_INTEGRITY_PLAN.md](LEDGER_INTEGRITY_PLAN.md) · القرار D-17.
 > **مسار Z (مقترح): الربط مع منصة فاتورة، ZATCA المرحلة الثانية.** Z1–Z5 ⬜ · موعد الموجة 25: 1 فبراير 2027. [ZATCA_PHASE2_PLAN.md](ZATCA_PHASE2_PLAN.md) · القرار D-18.
-> **2026-12-28 — مسار M: خادما MCP منفصلان للمتاجر (`/api/mcp`) والسوبر أدمن (`/api/platform-mcp`).** M0 ✅ · M1–M9 ⬜. [MCP_PLAN.md](MCP_PLAN.md) · [ADR-0009](adr/0009-mcp-server.md).
-> التحقق الفعلي بعد M0 (2026-12-28): `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2460 وحدة) · `npm run api:build` (`dist-server/vercel.cjs` 4.0mb) · `npm run server:build` (`dist-server/index.cjs` 3.1mb) · تشغيل الحزمة بـ `node` ناجح · `npx vitest run --maxWorkers=2` (110 ملفات، 964 ناجح، 2 متخطى).
+> **2026-12-28 — مسار M: خادما MCP منفصلان للمتاجر (`/api/mcp`) والسوبر أدمن (`/api/platform-mcp`).** M0 ✅ · M1 ✅ · M2 ✅ · M4 ✅ · M5 ✅ · M3, M6, M9 🟦 · M7, M8 ⬜. [MCP_PLAN.md](MCP_PLAN.md) · [ADR-0009](adr/0009-mcp-server.md).
+> التحقق الفعلي بعد الموجة 1 (2026-12-28): `npx tsc --noEmit` (0 أخطاء) · `npm run build` (2464 وحدة) · `npm run api:build` (`dist-server/vercel.cjs` 4.1mb) · `npx vitest run --maxWorkers=2` (121 ملفاً، 1012 ناجح، 2 متخطى).
 
 القاعدة: لا تنتقل لمرحلة قبل نجاح **"بوابة الخروج"** الخاصة بها. بعد كل مرحلة: `npx tsc --noEmit` + `npm run build` + `npm test` + تحديث هذا الملف وـ `CHANGELOG.md`.
 
