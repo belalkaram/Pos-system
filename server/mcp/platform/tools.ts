@@ -6,6 +6,7 @@ import { VERTICAL_IDS, type Vertical } from '../../../core/modules/registry';
 import { fromMinor } from '../../../services/money';
 import { DEMO_STORES } from '../../demo/demoData';
 import { MCP_LIMITS } from '../config';
+import { mcpLog } from '../log';
 import {
   McpToolUserError,
   type MissingStoreSummary,
@@ -75,8 +76,15 @@ interface DailyMetricRow {
   purchasesMinor: number;
 }
 
-async function loadAllHubTenants(ctx: PlatformMcpContext, includeDemo: boolean): Promise<HubTenantRow[]> {
+interface HubTenants {
+  tenants: HubTenantRow[];
+  /** Verticals whose hub could not be read: their stores are missing from every total. */
+  unavailableVerticals: Vertical[];
+}
+
+async function loadAllHubTenants(ctx: PlatformMcpContext, includeDemo: boolean): Promise<HubTenants> {
   const all: HubTenantRow[] = [];
+  const unavailableVerticals: Vertical[] = [];
   for (const vertical of VERTICAL_IDS) {
     let rows: Array<{
       id: string;
@@ -112,7 +120,9 @@ async function loadAllHubTenants(ctx: PlatformMcpContext, includeDemo: boolean):
         ),
       );
       rows = res.rows as typeof rows;
-    } catch {
+    } catch (e) {
+      mcpLog('error', 'platform hub could not be read', { vertical, error: String((e as Error)?.message ?? e) });
+      unavailableVerticals.push(vertical);
       continue;
     }
 
@@ -140,7 +150,7 @@ async function loadAllHubTenants(ctx: PlatformMcpContext, includeDemo: boolean):
       });
     }
   }
-  return all;
+  return { tenants: all, unavailableVerticals };
 }
 
 async function loadDirectoryStats(
@@ -277,11 +287,13 @@ function buildPlatformMeta(
   asOf: string | null,
   missingStores: MissingStoreSummary[],
   includeDemo: boolean,
+  unavailableVerticals: Vertical[],
   opts: { resolved?: ResolvedStoreRange; truncated?: boolean; nextCursor?: string | null } = {},
 ): PlatformMcpResultMeta {
   return {
     asOf,
     missingStores,
+    unavailableVerticals,
     includeDemo,
     ...(opts.resolved
       ? {
@@ -350,7 +362,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
     requiredScopes: ['platform:read'],
     handler: async (ctx, input) => {
       const resolved = resolveStoreRange(input, { defaultPreset: 'this_month', enforceMaxDays: true });
-      const [tenants, { statsMap, asOf }, metrics] = await Promise.all([
+      const [{ tenants, unavailableVerticals }, { statsMap, asOf }, metrics] = await Promise.all([
         loadAllHubTenants(ctx, input.include_demo),
         loadDirectoryStats(ctx),
         loadDailyMetrics(ctx, resolved.fromDate, resolved.toDate),
@@ -410,7 +422,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
           storesByVertical,
           storesByPlan,
           salesByCurrency,
-          meta: buildPlatformMeta(asOf, missingStores, input.include_demo, { resolved }),
+          meta: buildPlatformMeta(asOf, missingStores, input.include_demo, unavailableVerticals, { resolved }),
         },
         rowCount: salesByCurrency.length || 1,
       };
@@ -438,7 +450,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
       const prev = previousPeriodRange(resolved);
       const limit = Math.min(input.limit ?? MCP_LIMITS.defaultPageLimit, MCP_LIMITS.maxPageLimit);
 
-      const [tenantsAll, { statsMap, asOf }, curMetrics, prevMetrics] = await Promise.all([
+      const [{ tenants: tenantsAll, unavailableVerticals }, { statsMap, asOf }, curMetrics, prevMetrics] = await Promise.all([
         loadAllHubTenants(ctx, input.include_demo),
         loadDirectoryStats(ctx),
         loadDailyMetrics(ctx, resolved.fromDate, resolved.toDate),
@@ -520,10 +532,11 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
 
       const curBuckets = accumulate(curMetrics);
       const isTimeBucket = input.groupBy === 'day' || input.groupBy === 'month';
-      const prevBuckets = input.comparePrevious && !isTimeBucket ? accumulate(prevMetrics) : new Map();
+      const prevBuckets = accumulate(prevMetrics); // empty unless comparePrevious
 
       const previousTotalsByCurrency = input.comparePrevious
-        ? [...prevMetrics.reduce((acc, m) => {
+        ? // From the filtered buckets, so vertical / currency / demo filters apply to both periods alike
+          [...[...prevBuckets.values()].reduce((acc, m) => {
             const cur = acc.get(m.currency) ?? { currency: m.currency, netSalesMinor: 0, orders: 0 };
             cur.netSalesMinor += m.netSalesMinor;
             cur.orders += m.orders;
@@ -572,7 +585,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
           groupBy: input.groupBy,
           rows,
           ...(previousTotalsByCurrency ? { previousTotalsByCurrency } : {}),
-          meta: buildPlatformMeta(asOf, missingStores, input.include_demo, { resolved, truncated }),
+          meta: buildPlatformMeta(asOf, missingStores, input.include_demo, unavailableVerticals, { resolved, truncated }),
         },
         rowCount: rows.length,
       };
@@ -599,7 +612,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
       const resolved = resolveStoreRange(input, { defaultPreset: 'this_month', enforceMaxDays: true });
       const prev = previousPeriodRange(resolved);
 
-      const [tenantsAll, { statsMap, asOf }, curMetrics, prevMetrics] = await Promise.all([
+      const [{ tenants: tenantsAll, unavailableVerticals }, { statsMap, asOf }, curMetrics, prevMetrics] = await Promise.all([
         loadAllHubTenants(ctx, input.include_demo),
         loadDirectoryStats(ctx),
         loadDailyMetrics(ctx, resolved.fromDate, resolved.toDate),
@@ -682,7 +695,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
           order: input.order,
           ...(rankPerCurrency ? { rankedByCurrency: true } : {}),
           rows,
-          meta: buildPlatformMeta(asOf, missingStores, input.include_demo, { resolved, truncated }),
+          meta: buildPlatformMeta(asOf, missingStores, input.include_demo, unavailableVerticals, { resolved, truncated }),
         },
         rowCount: rows.length,
       };
@@ -706,7 +719,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
     requiredScopes: ['platform:read'],
     handler: async (ctx, input) => {
       const limit = Math.min(input.limit ?? MCP_LIMITS.defaultPageLimit, MCP_LIMITS.maxPageLimit);
-      const [tenantsAll, { statsMap, asOf }] = await Promise.all([
+      const [{ tenants: tenantsAll, unavailableVerticals }, { statsMap, asOf }] = await Promise.all([
         loadAllHubTenants(ctx, input.include_demo),
         loadDirectoryStats(ctx),
       ]);
@@ -752,7 +765,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
         data: {
           stores,
           totalMatching: filtered.length,
-          meta: buildPlatformMeta(asOf, computeMissingStores(tenantsAll, statsMap), input.include_demo, { truncated }),
+          meta: buildPlatformMeta(asOf, computeMissingStores(tenantsAll, statsMap), input.include_demo, unavailableVerticals, { truncated }),
         },
         rowCount: stores.length,
       };
@@ -775,7 +788,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
         throw new McpToolUserError('INVALID_INPUT', 'Provide either tenantId or slug.');
       }
 
-      const [tenantsAll, { statsMap, asOf }] = await Promise.all([
+      const [{ tenants: tenantsAll, unavailableVerticals }, { statsMap, asOf }] = await Promise.all([
         loadAllHubTenants(ctx, true),
         loadDirectoryStats(ctx),
       ]);
@@ -784,6 +797,13 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
         (t) => (input.tenantId && t.tenantId === input.tenantId) || (input.slug && t.slug === input.slug),
       );
       if (!store) {
+        if (unavailableVerticals.length) {
+          throw new McpToolUserError(
+            'HUB_UNAVAILABLE',
+            `Store not found, but these verticals could not be read: ${unavailableVerticals.join(', ')}.`,
+            'Try again later.',
+          );
+        }
         throw new McpToolUserError('STORE_NOT_FOUND', 'Store not found.');
       }
 
@@ -848,7 +868,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
             currency,
             ...formatMetricBucket(b),
           })),
-          meta: buildPlatformMeta(asOf, [], DEMO_SLUGS.has(store.slug), { resolved }),
+          meta: buildPlatformMeta(asOf, [], DEMO_SLUGS.has(store.slug), unavailableVerticals, { resolved }),
         },
         rowCount: 1,
       };
@@ -867,7 +887,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
       .strict(),
     requiredScopes: ['platform:read'],
     handler: async (ctx, input) => {
-      const [tenants, { statsMap, asOf }] = await Promise.all([
+      const [{ tenants, unavailableVerticals }, { statsMap, asOf }] = await Promise.all([
         loadAllHubTenants(ctx, input.include_demo),
         loadDirectoryStats(ctx),
       ]);
@@ -934,7 +954,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
           suspended,
           cancelled,
           expectedMonthlyPlanValueByPlan,
-          meta: buildPlatformMeta(asOf, computeMissingStores(tenants, statsMap), input.include_demo),
+          meta: buildPlatformMeta(asOf, computeMissingStores(tenants, statsMap), input.include_demo, unavailableVerticals),
         },
         rowCount: expiringTrials.length + expiredTrials.length + pastDue.length + suspended.length + cancelled.length,
       };
@@ -956,7 +976,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
     requiredScopes: ['platform:read'],
     handler: async (ctx, input) => {
       const limit = Math.min(input.limit ?? MCP_LIMITS.defaultPageLimit, MCP_LIMITS.maxPageLimit);
-      const [tenantsAll, { statsMap, asOf }] = await Promise.all([
+      const [{ tenants: tenantsAll, unavailableVerticals }, { statsMap, asOf }] = await Promise.all([
         loadAllHubTenants(ctx, input.include_demo),
         loadDirectoryStats(ctx),
       ]);
@@ -997,7 +1017,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
           inactiveDays: input.inactiveDays,
           stores: rows,
           totalInactive: inactive.length,
-          meta: buildPlatformMeta(asOf, computeMissingStores(tenants, statsMap), input.include_demo, { truncated }),
+          meta: buildPlatformMeta(asOf, computeMissingStores(tenants, statsMap), input.include_demo, unavailableVerticals, { truncated }),
         },
         rowCount: rows.length,
       };
@@ -1015,7 +1035,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
       .strict(),
     requiredScopes: ['platform:read'],
     handler: async (ctx, input) => {
-      const [tenants, { statsMap, asOf }] = await Promise.all([
+      const [{ tenants, unavailableVerticals }, { statsMap, asOf }] = await Promise.all([
         loadAllHubTenants(ctx, input.include_demo),
         loadDirectoryStats(ctx),
       ]);
@@ -1065,7 +1085,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
           failedProvisioning,
           failedMetrics,
           databases,
-          meta: buildPlatformMeta(asOf, computeMissingStores(tenants, statsMap), input.include_demo),
+          meta: buildPlatformMeta(asOf, computeMissingStores(tenants, statsMap), input.include_demo, unavailableVerticals),
         },
         rowCount: databases.length,
       };
@@ -1148,7 +1168,7 @@ export const PLATFORM_MCP_TOOLS: readonly PlatformMcpToolDef[] = [
       return {
         data: {
           entries,
-          meta: buildPlatformMeta(null, [], false, { resolved, truncated }),
+          meta: buildPlatformMeta(null, [], false, [], { resolved, truncated }),
         },
         rowCount: entries.length,
       };

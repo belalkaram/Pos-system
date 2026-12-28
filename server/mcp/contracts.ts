@@ -107,6 +107,8 @@ export interface MissingStoreSummary {
 export interface PlatformMcpResultMeta {
   asOf: string | null;
   missingStores: MissingStoreSummary[];
+  /** Verticals whose hub could not be read; when not empty the totals are incomplete. */
+  unavailableVerticals: Vertical[];
   includeDemo: boolean;
   period?: { preset?: string; from: string | null; to: string | null };
   truncated: boolean;

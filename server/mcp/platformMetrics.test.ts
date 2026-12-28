@@ -443,4 +443,53 @@ describe('Platform Metrics Aggregation & Super Admin MCP Tools (§11-د)', () =>
     const dailyData = daily.data as any;
     expect(Array.isArray(dailyData.previousTotalsByCurrency)).toBe(true);
   });
+
+  it('applies the vertical, currency and demo filters to previousTotalsByCurrency (B4)', async () => {
+    const { previous } = await topo.directory().query<{ previous: string }>(
+      `SELECT ((now() AT TIME ZONE 'Asia/Riyadh')::date - 1)::text AS previous`,
+    ).then((r) => r.rows[0]);
+    for (const [id, vertical, currency, net] of [
+      [sarTenantId, 'supermarket', 'SAR', 10_000],
+      [egpTenantId, 'restaurant', 'EGP', 20_000],
+      [demoTenantId, 'cafe', 'SAR', 70_000],
+    ] as const) {
+      await topo.directory().query(
+        `INSERT INTO platform_daily_metrics (tenant_id, vertical, day, currency, orders, net_sales, refunds, discounts, vat, cash, card, credit, purchases, computed_at)
+         VALUES ($1, $2, $3::date, $4, 1, $5, 0, 0, 0, 0, 0, 0, 0, now())`,
+        [id, vertical, previous, currency, net],
+      );
+    }
+    const totals = async (args: object) =>
+      (await platformTool('platform_sales_totals').handler(makePlatformCtx(topo), {
+        groupBy: 'day', preset: 'today', comparePrevious: true, include_demo: false, ...args,
+      })).data.previousTotalsByCurrency;
+
+    expect(await totals({ vertical: 'restaurant' })).toEqual([{ currency: 'EGP', netSales: 200, orders: 1 }]);
+    expect(await totals({ currency: 'SAR' })).toEqual([{ currency: 'SAR', netSales: 100, orders: 1 }]);
+    expect(await totals({ currency: 'SAR', include_demo: true })).toEqual([{ currency: 'SAR', netSales: 800, orders: 2 }]);
+  });
+
+  it('says which verticals could not be read instead of returning short totals silently (B5)', async () => {
+    const ctx = makePlatformCtx(topo);
+    const healthy = await platformTool('platform_overview').handler(ctx, { preset: 'today', include_demo: false });
+    expect((healthy.data.meta as any).unavailableVerticals).toEqual([]);
+
+    const down: PlatformMcpContext = {
+      ...ctx,
+      runHubReadOnly: (vertical, fn) =>
+        vertical === 'restaurant' ? Promise.reject(new Error('hub down')) : ctx.runHubReadOnly(vertical, fn),
+    };
+    const partial = await platformTool('platform_overview').handler(down, { preset: 'today', include_demo: false });
+    expect((partial.data.meta as any).unavailableVerticals).toEqual(['restaurant']);
+    await expect(platformTool('get_store').handler(down, { slug: 'egp-grill' })).rejects.toMatchObject({ code: 'HUB_UNAVAILABLE' });
+
+    const brokenTopo = Object.create(topo, {
+      hub: { value: (v: string) => (v === 'restaurant' ? Promise.reject(new Error('hub down')) : topo.hub(v as 'cafe')) },
+    }) as Topology;
+    const logged: string[] = [];
+    const res = await refreshPlatformMetrics(brokenTopo, { log: (_l, msg) => logged.push(msg) });
+    expect(res.unavailableVerticals).toEqual(['restaurant']);
+    expect(res.succeeded).toBe(2); // sar and demo still refreshed
+    expect(logged).toContain('platform metrics hub could not be read');
+  });
 });

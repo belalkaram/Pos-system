@@ -37,6 +37,8 @@ export interface MetricsRefreshResult {
   processed: number;
   succeeded: number;
   failed: StoreRefreshFailure[];
+  /** Verticals whose hub could not be read, so none of their stores were refreshed. */
+  unavailableVerticals: Vertical[];
   durationMs: number;
 }
 
@@ -89,7 +91,10 @@ async function releaseLock(dirDb: Db): Promise<void> {
   await dirDb.query('DELETE FROM rate_limits WHERE key = $1', [LOCK_KEY]).catch(() => {});
 }
 
-async function collectTargets(topo: Topology): Promise<StoreTarget[]> {
+async function collectTargets(
+  topo: Topology,
+  log: MetricsLog,
+): Promise<{ targets: StoreTarget[]; unavailableVerticals: Vertical[] }> {
   const dirDb = topo.directory();
   const statsRes = await dirDb.query<{
     tenant_id: string;
@@ -108,26 +113,24 @@ async function collectTargets(topo: Topology): Promise<StoreTarget[]> {
   );
 
   const targets: StoreTarget[] = [];
+  const unavailableVerticals: Vertical[] = [];
   for (const vertical of VERTICAL_IDS) {
-    let hub: Db;
+    let rows: { tenant_id: string; slug: string; server_key: string; db_name: string }[];
     try {
-      hub = await topo.hub(vertical);
-    } catch {
-      continue;
-    }
-    const { rows } = await hub.query<{
-      tenant_id: string;
-      slug: string;
-      server_key: string;
-      db_name: string;
-    }>(
+      const hub = await topo.hub(vertical);
+      ({ rows } = await hub.query<(typeof rows)[number]>(
       `SELECT t.id::text AS tenant_id, t.slug, td.server_key, td.db_name
          FROM tenants t
          JOIN tenant_databases td ON td.tenant_id = t.id
         WHERE t.deleted_at IS NULL
           AND td.status = 'ready'
           AND t.status IN ('trial', 'active', 'past_due', 'suspended')`,
-    );
+      ));
+    } catch (err: any) {
+      log('error', 'platform metrics hub could not be read', { vertical, error: String(err?.message ?? err) });
+      unavailableVerticals.push(vertical);
+      continue;
+    }
 
     for (const r of rows) {
       const st = statsMap.get(r.tenant_id);
@@ -149,7 +152,7 @@ async function collectTargets(topo: Topology): Promise<StoreTarget[]> {
     return ta - tb;
   });
 
-  return targets;
+  return { targets, unavailableVerticals };
 }
 
 async function refreshSingleStore(
@@ -392,12 +395,13 @@ export async function refreshPlatformMetrics(
       processed: 0,
       succeeded: 0,
       failed: [],
+      unavailableVerticals: [],
       durationMs: Date.now() - started,
     };
   }
 
   try {
-    const allTargets = await collectTargets(topo);
+    const { targets: allTargets, unavailableVerticals } = await collectTargets(topo, log);
     const targets = opts.maxStores ? allTargets.slice(0, opts.maxStores) : allTargets;
     let cursor = 0;
     let succeeded = 0;
@@ -431,6 +435,7 @@ export async function refreshPlatformMetrics(
       processed: targets.length,
       succeeded,
       failed,
+      unavailableVerticals,
       durationMs: Date.now() - started,
     };
   } finally {
@@ -451,11 +456,12 @@ export function startMetricsSchedule(
     running = true;
     try {
       const r = await refreshPlatformMetrics(topo, { log });
-      log(r.failed.length ? 'warn' : 'info', 'platform metrics refresh finished', {
+      log(r.failed.length || r.unavailableVerticals.length ? 'warn' : 'info', 'platform metrics refresh finished', {
         skipped: r.skipped,
         processed: r.processed,
         succeeded: r.succeeded,
         failedCount: r.failed.length,
+        unavailableVerticals: r.unavailableVerticals,
         durationMs: r.durationMs,
       });
     } catch (e: any) {
