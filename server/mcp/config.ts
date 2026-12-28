@@ -60,6 +60,7 @@ export interface McpConfig {
   cimdHosts: string[];
   allowedOrigins: string[];
   cronSecret?: string;
+  warnings: string[];
   limits: typeof MCP_LIMITS;
 }
 
@@ -67,15 +68,20 @@ export interface ParseMcpConfigOptions {
   production?: boolean;
   port?: number;
   allowedOrigins?: readonly string[];
+  warn?: (msg: string) => void;
 }
 
 const DOMAIN_HOST_RE = /^(?!-)[a-z0-9-]+(?:\.(?!-)[a-z0-9-]+)+$/;
 const IPV4_RE = /^\d+(?:\.\d+){3}$/;
 
-function parseBoolFlag(raw: string | undefined, name: string, problems: string[]): boolean {
+function defaultStderrJsonWarn(msg: string): void {
+  process.stderr.write(JSON.stringify({ t: new Date().toISOString(), level: 'warn', msg }) + '\n');
+}
+
+function parseBoolFlag(raw: string | undefined, name: string, issues: string[]): boolean {
   if (raw === undefined || raw === '' || raw === 'false') return false;
   if (raw === 'true') return true;
-  problems.push(`${name} must be true or false`);
+  issues.push(`${name} must be true or false`);
   return false;
 }
 
@@ -84,27 +90,27 @@ function splitList(raw: string | undefined): string[] {
   return raw.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-function parsePublicUrl(raw: string, production: boolean, problems: string[]): string | undefined {
+function parsePublicUrl(raw: string, production: boolean, issues: string[]): string | undefined {
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
-    problems.push('PUBLIC_URL must be a valid URL');
+    issues.push('PUBLIC_URL must be a valid URL');
     return undefined;
   }
   const allowedProtocols = production ? ['https:'] : ['http:', 'https:'];
   if (!allowedProtocols.includes(u.protocol)) {
-    problems.push(production ? 'PUBLIC_URL must use https:// in production' : 'PUBLIC_URL must use http:// or https://');
+    issues.push(production ? 'PUBLIC_URL must use https:// in production' : 'PUBLIC_URL must use http:// or https://');
     return undefined;
   }
   if (u.username || u.password || u.search || u.hash || u.pathname !== '/') {
-    problems.push('PUBLIC_URL must be an origin without path, query, hash, or credentials');
+    issues.push('PUBLIC_URL must be an origin without path, query, hash, or credentials');
     return undefined;
   }
   return u.origin;
 }
 
-function validateDomainHost(raw: string, envName: string, problems: string[]): string | undefined {
+function validateDomainHost(raw: string, envName: string, issues: string[]): string | undefined {
   const host = raw.toLowerCase();
   if (
     !DOMAIN_HOST_RE.test(host) ||
@@ -114,31 +120,31 @@ function validateDomainHost(raw: string, envName: string, problems: string[]): s
     host.endsWith('.local') ||
     host.endsWith('.internal')
   ) {
-    problems.push(`${envName} contains an invalid public domain hostname: ${raw}`);
+    issues.push(`${envName} contains an invalid public domain hostname`);
     return undefined;
   }
   return host;
 }
 
-function validateOriginEntry(raw: string, production: boolean, envName: string, problems: string[]): string | undefined {
+function validateOriginEntry(raw: string, production: boolean, envName: string, issues: string[]): string | undefined {
   if (raw.includes('*')) {
-    problems.push(`${envName} must not contain wildcards: ${raw}`);
+    issues.push(`${envName} must not contain wildcards`);
     return undefined;
   }
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
-    problems.push(`${envName} contains an invalid origin URL: ${raw}`);
+    issues.push(`${envName} contains an invalid origin URL`);
     return undefined;
   }
   const allowedProtocols = production ? ['https:'] : ['http:', 'https:'];
   if (!allowedProtocols.includes(u.protocol)) {
-    problems.push(`${envName} must use ${production ? 'https://' : 'http:// or https://'} origins: ${raw}`);
+    issues.push(`${envName} must use ${production ? 'https://' : 'http:// or https://'} origins`);
     return undefined;
   }
   if (u.username || u.password || u.search || u.hash || u.pathname !== '/' || raw !== u.origin) {
-    problems.push(`${envName} must contain clean origins without path, trailing slash, query, hash, or credentials: ${raw}`);
+    issues.push(`${envName} must contain clean origins without path, trailing slash, query, hash, or credentials`);
     return undefined;
   }
   return u.origin;
@@ -166,20 +172,24 @@ export function parseMcpConfig(
   env: NodeJS.ProcessEnv = process.env,
   opts: ParseMcpConfigOptions = {},
 ): { config: McpConfig; problems: string[] } {
-  const problems: string[] = [];
+  const issues: string[] = [];
   const production = opts.production ?? env.NODE_ENV === 'production';
   const port = opts.port ?? (Number(env.PORT) || 8080);
 
-  const enabled = parseBoolFlag(env.MCP_ENABLED, 'MCP_ENABLED', problems);
-  const platformEnabled = parseBoolFlag(env.PLATFORM_MCP_ENABLED, 'PLATFORM_MCP_ENABLED', problems);
+  const enabled = parseBoolFlag(env.MCP_ENABLED, 'MCP_ENABLED', issues);
+  const platformEnabled = parseBoolFlag(env.PLATFORM_MCP_ENABLED, 'PLATFORM_MCP_ENABLED', issues);
+  const active = enabled || platformEnabled;
 
   const rawPublicUrl = env.PUBLIC_URL?.trim();
   let publicUrl: string | undefined;
   if (rawPublicUrl) {
-    publicUrl = parsePublicUrl(rawPublicUrl, production, problems);
+    publicUrl = parsePublicUrl(rawPublicUrl, production, issues);
+    if (!active && !publicUrl && !production) {
+      publicUrl = `http://localhost:${port}`;
+    }
   } else if (production) {
-    if (enabled || platformEnabled) {
-      problems.push('PUBLIC_URL (https://...) is required in production when MCP_ENABLED or PLATFORM_MCP_ENABLED is true');
+    if (active) {
+      issues.push('PUBLIC_URL (https://...) is required in production when MCP_ENABLED or PLATFORM_MCP_ENABLED is true');
     }
   } else {
     publicUrl = `http://localhost:${port}`;
@@ -187,30 +197,40 @@ export function parseMcpConfig(
 
   const redirectHostSet = new Set<string>(DEFAULT_MCP_REDIRECT_HOSTS);
   for (const raw of splitList(env.MCP_REDIRECT_HOSTS)) {
-    const valid = validateDomainHost(raw, 'MCP_REDIRECT_HOSTS', problems);
+    const valid = validateDomainHost(raw, 'MCP_REDIRECT_HOSTS', issues);
     if (valid) redirectHostSet.add(valid);
   }
 
   const cimdHostSet = new Set<string>(DEFAULT_MCP_CIMD_HOSTS);
   for (const raw of splitList(env.MCP_CIMD_HOSTS)) {
-    const valid = validateDomainHost(raw, 'MCP_CIMD_HOSTS', problems);
+    const valid = validateDomainHost(raw, 'MCP_CIMD_HOSTS', issues);
     if (valid) cimdHostSet.add(valid);
   }
 
   const baseOrigins = opts.allowedOrigins ?? splitList(env.ALLOWED_ORIGINS);
   const allowedOriginSet = new Set<string>(baseOrigins);
   for (const raw of splitList(env.MCP_ALLOWED_ORIGINS)) {
-    const valid = validateOriginEntry(raw, production, 'MCP_ALLOWED_ORIGINS', problems);
+    const valid = validateOriginEntry(raw, production, 'MCP_ALLOWED_ORIGINS', issues);
     if (valid) allowedOriginSet.add(valid);
   }
 
   let cronSecret: string | undefined;
   if (env.CRON_SECRET !== undefined && env.CRON_SECRET !== '') {
     if (env.CRON_SECRET.trim() !== env.CRON_SECRET || env.CRON_SECRET.length < 32) {
-      problems.push('CRON_SECRET must be at least 32 characters without surrounding whitespace');
+      issues.push('CRON_SECRET must be at least 32 characters without surrounding whitespace');
     } else {
       cronSecret = env.CRON_SECRET;
     }
+  }
+
+  const problems = active ? issues : [];
+  const warnings = active
+    ? []
+    : issues.map((m) => `${m} (ignored while MCP_ENABLED and PLATFORM_MCP_ENABLED are false)`);
+
+  if (warnings.length) {
+    const warn = opts.warn ?? defaultStderrJsonWarn;
+    for (const w of warnings) warn(w);
   }
 
   return {
@@ -223,6 +243,7 @@ export function parseMcpConfig(
       cimdHosts: [...cimdHostSet],
       allowedOrigins: [...allowedOriginSet],
       cronSecret,
+      warnings,
       limits: MCP_LIMITS,
     },
     problems,

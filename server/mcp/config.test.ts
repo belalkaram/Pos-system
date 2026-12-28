@@ -5,6 +5,7 @@ import {
   DEFAULT_MCP_REDIRECT_HOSTS,
   loadMcpConfig,
   MCP_LIMITS,
+  parseMcpConfig,
 } from './config';
 import { verifyMcpSdkRuntime } from './runtime';
 
@@ -17,18 +18,19 @@ const prodBase = {
 
 describe('MCP configuration (loadMcpConfig)', () => {
   it('defaults both kill switches to false and leaves publicUrl undefined in production when disabled', () => {
-    const cfg = loadMcpConfig({ NODE_ENV: 'production' });
+    const cfg = loadMcpConfig({ NODE_ENV: 'production' }, { warn: () => {} });
     expect(cfg.enabled).toBe(false);
     expect(cfg.platformEnabled).toBe(false);
     expect(cfg.publicUrl).toBeUndefined();
     expect(cfg.urls).toBeUndefined();
+    expect(cfg.warnings).toEqual([]);
     expect(cfg.limits).toBe(MCP_LIMITS);
     expect(cfg.redirectHosts).toEqual([...DEFAULT_MCP_REDIRECT_HOSTS]);
     expect(cfg.cimdHosts).toEqual([...DEFAULT_MCP_CIMD_HOSTS]);
   });
 
   it('defaults publicUrl to http://localhost:<port> in development and builds canonical URLs', () => {
-    const cfg = loadMcpConfig({ NODE_ENV: 'development', PORT: '9090' });
+    const cfg = loadMcpConfig({ NODE_ENV: 'development', PORT: '9090' }, { warn: () => {} });
     expect(cfg.publicUrl).toBe('http://localhost:9090');
     expect(cfg.urls).toBeDefined();
     expect(cfg.urls!.issuer).toBe('http://localhost:9090');
@@ -53,7 +55,7 @@ describe('MCP configuration (loadMcpConfig)', () => {
     ).toThrow(/https/);
   });
 
-  it('normalizes trailing slash on PUBLIC_URL and rejects paths, queries, hashes, credentials, or invalid URLs', () => {
+  it('normalizes trailing slash on PUBLIC_URL and rejects paths, queries, hashes, credentials, or invalid URLs when enabled', () => {
     const cfg = loadMcpConfig({
       NODE_ENV: 'production',
       MCP_ENABLED: 'true',
@@ -69,17 +71,23 @@ describe('MCP configuration (loadMcpConfig)', () => {
       'https://pos.example.com#frag',
       'https://user:pass@pos.example.com',
     ]) {
-      expect(() => loadMcpConfig({ NODE_ENV: 'production', PUBLIC_URL: bad })).toThrow(/PUBLIC_URL/);
+      expect(() => loadMcpConfig({ NODE_ENV: 'production', MCP_ENABLED: 'true', PUBLIC_URL: bad })).toThrow(/PUBLIC_URL/);
     }
   });
 
-  it.each(['1', 'yes', 'TRUE', '0'])('rejects invalid boolean flag value %s', (bad) => {
-    expect(() => loadMcpConfig({ MCP_ENABLED: bad })).toThrow(/MCP_ENABLED/);
-    expect(() => loadMcpConfig({ PLATFORM_MCP_ENABLED: bad })).toThrow(/PLATFORM_MCP_ENABLED/);
+  it.each(['1', 'yes', 'TRUE', '0'])('rejects invalid boolean flag value %s when the other MCP flag is enabled', (bad) => {
+    expect(() =>
+      loadMcpConfig({ MCP_ENABLED: 'true', PUBLIC_URL: 'https://pos.example.com', PLATFORM_MCP_ENABLED: bad }),
+    ).toThrow(/PLATFORM_MCP_ENABLED/);
+    expect(() =>
+      loadMcpConfig({ PLATFORM_MCP_ENABLED: 'true', PUBLIC_URL: 'https://pos.example.com', MCP_ENABLED: bad }),
+    ).toThrow(/MCP_ENABLED/);
   });
 
-  it('extends, lowercases, and deduplicates MCP_REDIRECT_HOSTS and MCP_CIMD_HOSTS while rejecting unsafe hosts', () => {
+  it('extends, lowercases, and deduplicates MCP_REDIRECT_HOSTS and MCP_CIMD_HOSTS while rejecting unsafe hosts when enabled', () => {
     const cfg = loadMcpConfig({
+      MCP_ENABLED: 'true',
+      PUBLIC_URL: 'http://localhost:8080',
       MCP_REDIRECT_HOSTS: 'Claude.AI, partner.example.com, partner.example.com',
       MCP_CIMD_HOSTS: 'tools.example.org',
     });
@@ -100,15 +108,17 @@ describe('MCP configuration (loadMcpConfig)', () => {
       'db.local',
       'metadata.internal',
     ]) {
-      expect(() => loadMcpConfig({ MCP_REDIRECT_HOSTS: bad })).toThrow(/MCP_REDIRECT_HOSTS/);
-      expect(() => loadMcpConfig({ MCP_CIMD_HOSTS: bad })).toThrow(/MCP_CIMD_HOSTS/);
+      expect(() => loadMcpConfig({ MCP_ENABLED: 'true', MCP_REDIRECT_HOSTS: bad })).toThrow(/MCP_REDIRECT_HOSTS/);
+      expect(() => loadMcpConfig({ MCP_ENABLED: 'true', MCP_CIMD_HOSTS: bad })).toThrow(/MCP_CIMD_HOSTS/);
     }
   });
 
-  it('merges MCP_ALLOWED_ORIGINS with ALLOWED_ORIGINS and enforces https and clean origins in production', () => {
+  it('merges MCP_ALLOWED_ORIGINS with ALLOWED_ORIGINS and enforces https and clean origins in production when enabled', () => {
     const cfg = loadMcpConfig(
       {
         NODE_ENV: 'production',
+        MCP_ENABLED: 'true',
+        PUBLIC_URL: 'https://pos.example.com',
         MCP_ALLOWED_ORIGINS: 'https://claude.ai, https://chatgpt.com, https://app.example.com',
       },
       { production: true, allowedOrigins: ['https://app.example.com'] },
@@ -122,23 +132,89 @@ describe('MCP configuration (loadMcpConfig)', () => {
       'https://claude.ai/',
       'not-an-origin',
     ]) {
-      expect(() => loadMcpConfig({ NODE_ENV: 'production', MCP_ALLOWED_ORIGINS: bad })).toThrow(/MCP_ALLOWED_ORIGINS/);
+      expect(() =>
+        loadMcpConfig({ NODE_ENV: 'production', MCP_ENABLED: 'true', PUBLIC_URL: 'https://pos.example.com', MCP_ALLOWED_ORIGINS: bad }),
+      ).toThrow(/MCP_ALLOWED_ORIGINS/);
     }
   });
 
-  it('validates CRON_SECRET without leaking the secret value in error messages', () => {
-    expect(loadMcpConfig({}).cronSecret).toBeUndefined();
+  it('validates CRON_SECRET without leaking the secret value in error messages when enabled', () => {
+    expect(loadMcpConfig({ MCP_ENABLED: 'true' }).cronSecret).toBeUndefined();
     const secret = 's'.repeat(32);
-    expect(loadMcpConfig({ CRON_SECRET: secret }).cronSecret).toBe(secret);
+    expect(loadMcpConfig({ MCP_ENABLED: 'true', CRON_SECRET: secret }).cronSecret).toBe(secret);
 
     const shortSecret = 'too-short-secret-value';
-    expect(() => loadMcpConfig({ CRON_SECRET: shortSecret })).toThrow(/CRON_SECRET/);
+    expect(() => loadMcpConfig({ MCP_ENABLED: 'true', CRON_SECRET: shortSecret })).toThrow(/CRON_SECRET/);
     try {
-      loadMcpConfig({ CRON_SECRET: shortSecret });
+      loadMcpConfig({ MCP_ENABLED: 'true', CRON_SECRET: shortSecret });
     } catch (e: any) {
       expect(String(e.message)).not.toContain(shortSecret);
     }
-    expect(() => loadMcpConfig({ CRON_SECRET: ` ${'a'.repeat(32)}` })).toThrow(/CRON_SECRET/);
+    expect(() => loadMcpConfig({ MCP_ENABLED: 'true', CRON_SECRET: ` ${'a'.repeat(32)}` })).toThrow(/CRON_SECRET/);
+  });
+
+  it('does NOT fail server startup when both MCP_ENABLED and PLATFORM_MCP_ENABLED are false, warns without leaking values, and ignores invalid values', () => {
+    const warnings: string[] = [];
+    const badPublic = 'http://bad-url.internal/subpath';
+    const badRedirect = 'https://evil-redirect.internal:8443';
+    const badCimd = '169.254.169.254';
+    const badOrigin = 'https://*.wildcard-bad.example';
+    const badCron = 'bad-secret-value';
+
+    const { config, problems } = parseMcpConfig(
+      {
+        ...prodBase,
+        MCP_ENABLED: 'yes',
+        PLATFORM_MCP_ENABLED: 'false',
+        PUBLIC_URL: badPublic,
+        MCP_REDIRECT_HOSTS: `${badRedirect}, good.example.com`,
+        MCP_CIMD_HOSTS: badCimd,
+        MCP_ALLOWED_ORIGINS: badOrigin,
+        CRON_SECRET: badCron,
+      },
+      { production: true, allowedOrigins: ['https://app.example.com'], warn: (m) => warnings.push(m) },
+    );
+
+    expect(problems).toEqual([]);
+    expect(config.enabled).toBe(false);
+    expect(config.platformEnabled).toBe(false);
+    expect(config.publicUrl).toBeUndefined();
+    expect(config.urls).toBeUndefined();
+    expect(config.cronSecret).toBeUndefined();
+    expect(config.redirectHosts).toContain('good.example.com');
+    expect(config.redirectHosts).not.toContain(badRedirect);
+    expect(config.cimdHosts).toEqual([...DEFAULT_MCP_CIMD_HOSTS]);
+    expect(config.allowedOrigins).toEqual(['https://app.example.com']);
+    expect(warnings.length).toBe(6);
+
+    const joined = warnings.join('\n');
+    expect(joined).toContain('MCP_ENABLED');
+    expect(joined).toContain('PUBLIC_URL');
+    expect(joined).toContain('CRON_SECRET');
+    for (const secretOrRaw of [badPublic, badRedirect, badCimd, badOrigin, badCron, 'yes']) {
+      expect(joined).not.toContain(secretOrRaw);
+    }
+
+    const origStderr = process.stderr.write.bind(process.stderr);
+    const captured: string[] = [];
+    process.stderr.write = ((chunk: unknown) => {
+      captured.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      const full = loadConfig({
+        ...prodBase,
+        PUBLIC_URL: badPublic,
+        CRON_SECRET: badCron,
+      });
+      expect(full.mcp.enabled).toBe(false);
+      expect(full.mcp.platformEnabled).toBe(false);
+      expect(full.mcp.cronSecret).toBeUndefined();
+      expect(captured.join('')).not.toContain(badCron);
+      expect(captured.join('')).not.toContain(badPublic);
+    } finally {
+      process.stderr.write = origStderr;
+    }
   });
 
   it('integrates with loadConfig in server/config.ts', () => {
